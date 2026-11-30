@@ -326,8 +326,10 @@ window.seekToFrame = function seekToFrame(frame) {
     pillEl.textContent = 'IRIS · PERSONAL CREATIVE AGENT';
     titleEl.textContent = CONFIG.headline;
     subEl.textContent = CONFIG.subheadline;
-    titleEl.style.opacity = String(0.15 + 0.85 * local);
-    titleEl.style.transform = 'translateY(' + ((1 - local) * 28).toFixed(1) + 'px)';
+    titleEl.style.opacity = String(0.75 + 0.25 * local);
+    titleEl.style.transform = 'translateY(' + ((1 - local) * 10).toFixed(1) + 'px)';
+    subEl.style.opacity = String(0.55 + 0.25 * local);
+    subEl.style.transform = 'translateY(' + ((1 - local) * 14).toFixed(1) + 'px)';
   } else {
     const slideSpan = 0.75 / Math.max(1, CONFIG.slides.length);
     const idx = Math.min(CONFIG.slides.length - 1, Math.floor((progress - 0.25) / slideSpan));
@@ -336,8 +338,10 @@ window.seekToFrame = function seekToFrame(frame) {
     pillEl.textContent = slide.tag;
     titleEl.textContent = slide.title;
     subEl.textContent = slide.subtitle;
-    titleEl.style.opacity = String(0.2 + 0.8 * local);
-    titleEl.style.transform = 'translateY(' + ((1 - local) * 22).toFixed(1) + 'px)';
+    titleEl.style.opacity = String(0.7 + 0.3 * local);
+    titleEl.style.transform = 'translateY(' + ((1 - local) * 10).toFixed(1) + 'px)';
+    subEl.style.opacity = String(0.55 + 0.25 * local);
+    subEl.style.transform = 'translateY(' + ((1 - local) * 14).toFixed(1) + 'px)';
   }
 };
   window.seekToFrame(0);

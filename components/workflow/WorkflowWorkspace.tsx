@@ -1,5 +1,6 @@
 import { WorkflowStartScreen } from './WorkflowStartScreen';
 import { buildSampleCanvasSeed, workflowFitOnOpen } from './templates';
+import { runZeroKeyOnboardingTask } from '../../services/zeroKeyOnboardingRunner';
 import { nanoid } from 'nanoid';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
@@ -631,6 +632,20 @@ assetLibrary={assetLibrary}
               onSample={() => {
                 const sample = buildSampleCanvasSeed(language);
                 workflowFitOnOpen.add(createProject(sample.title, { nodes: sample.nodes, connections: sample.connections }));
+              }}
+              onRunZeroKey={async taskId => {
+                try {
+                  const run = await runZeroKeyOnboardingTask(taskId, language);
+                  workflowFitOnOpen.add(createProject(run.title, { nodes: run.nodes, connections: run.connections }));
+                  onNotify?.(
+                    language === 'zho'
+                      ? `真实本地运算完成（${run.elapsedMs}ms · $0）：已生成 ${run.nodes.length} 个可编辑画布节点。`
+                      : `Real local run complete (${run.elapsedMs}ms · $0): materialized ${run.nodes.length} editable Canvas nodes.`,
+                    'success',
+                  );
+                } catch (err) {
+                  onNotify?.(displayError(err, language === 'zho' ? '本地任务执行失败' : 'Local task failed'), 'error');
+                }
               }}
             />
           )}
