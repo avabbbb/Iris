@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { CHAT_DEMO } from './e2e-chat-demo.mjs';
 
 const ROOT = resolve(new URL('..', import.meta.url).pathname);
 const OUT = resolve(process.argv[2] || join(ROOT, '.tmp', 'cli-link-e2e'));
@@ -288,6 +289,19 @@ async function main() {
   // 9. 脚本化场景报告。
   const e2e = record('agent-e2e', await cli(['agent', 'e2e', '--out', OUT, '--target', 'web'], { timeoutMs: 600_000 }));
   await shot(page, 'after-e2e');
+
+  // 9b. 聊天整页（Hark 式）：在页面里发演示对话（假模型按内容回复，scripts/e2e-chat-demo.mjs），截一张有真实往来的图。
+  await page.locator('.studio-top-menu__modes [role=tab]', { hasText: '聊天' }).click();
+  const composer = page.locator('.agent-conversation--page textarea').first();
+  await composer.waitFor({ timeout: 15_000 });
+  for (const turn of CHAT_DEMO) {
+    await composer.fill(turn.prompt);
+    await composer.press('Enter');
+    await page.waitForFunction(() => !document.querySelector('.agent-conversation--page .agent-composer__send--stop'), null, { timeout: 60_000 });
+    await sleep(800);
+  }
+  expect(await page.locator('.agent-conversation--page .workflow-agent__message--assistant').count() >= CHAT_DEMO.length, 'chat page shows the demo replies');
+  await shot(page, 'chat-page');
 
   // 10. 关标签页：CLI 收到 TAB_OFFLINE。
   await page.close();

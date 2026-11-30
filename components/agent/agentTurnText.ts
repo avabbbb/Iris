@@ -2,11 +2,14 @@
 // 这些是写给模型的，不该原样出现在用户自己的气泡里。
 
 const PREAMBLE = /^(\[(创作模式|首选(视频|图片)模型): [^\]]+\]\s*)+\n?/;
+// 内核把易变单轮上下文（宿主状态、已读技能、记忆提醒）放在用户消息最前面（services/promptCacheEngine.ts formatTurnDeltaEnvelope），
+// 它只写给模型；气泡里去掉，否则第二轮起用户会看到 <iris_turn_context>…。
+const TURN_DELTA = /^\s*<iris_turn_context>[\s\S]*?<\/iris_turn_context>\s*/;
 
 /** 把内核里存的用户消息还原成用户当时看到的样子：正文 + 「引用：@…」「附件：…」。 */
 export function displayUserTurnText(text: string): string {
   if (!text) return text;
-  const blocks = text.replace(PREAMBLE, '').split(/\n{2,}/);
+  const blocks = text.replace(TURN_DELTA, '').replace(PREAMBLE, '').split(/\n{2,}/);
   const out: string[] = [];
   for (const block of blocks) {
     const trimmed = block.trim();

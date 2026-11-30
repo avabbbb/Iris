@@ -30,8 +30,10 @@ describe('floating top bar', () => {
 
   it('Connections and Chat content sits below the floating bar', () => {
     expect(chrome).toMatch(/\.app-shell--floating-topbar \.agent-connections-page\s*\{[^}]*padding-top: var\(--topbar-h/);
-    const adaptive = read('styles/adaptive.css');
-    expect(adaptive).toMatch(/\.compact-right-panel\.compact-right-panel--page\[data-open='true'\]\[data-docked='true'\]\s*\{[^}]*margin: calc\(var\(--topbar-h/);
+    // 聊天整页（2026-12-01 Hark 式重做）：不再是居中大卡片（adaptive.css 的 .compact-right-panel--page 规则已删），
+    // 由 .iris-chat-page 按 --topbar-h 让出顶部（styles/agentChatPage.css）。
+    expect(read('styles/adaptive.css')).not.toMatch(/compact-right-panel--page/);
+    expect(read('styles/agentChatPage.css')).toMatch(/\.iris-chat-page \{[^}]*padding: calc\(var\(--topbar-h/);
     expect(chrome).toMatch(/\.app-shell--floating-topbar \.cut-page\s*\{[^}]*padding-top: var\(--topbar-h/);
     expect(read('components/agent/AgentWorkspace.tsx')).toMatch(/className="agent-connections-page /);
   });

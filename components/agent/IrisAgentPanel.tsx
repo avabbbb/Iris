@@ -107,6 +107,11 @@ interface IrisAgentPanelProps {
   /** Hark 主页或主动建议卡交接过来的一条待发送提示词（消费后由 onConsumedPendingPrompt 清空）。 */
   pendingPrompt?: { id: string; text: string; projectId?: string; autoSend?: boolean } | null;
   onConsumedPendingPrompt?: () => void;
+  /**
+   * 版式：drawer = 画布右侧抽屉（默认，外观不变）；page = 顶栏「聊天」整页（Hark 式：窄消息列 + 底部胶囊输入框，
+   * 样式在 styles/agentChatPage.css）。只换 className 与占位文案，会话、消息、发送、模型逻辑完全同一份，切换不重挂载。
+   */
+  variant?: 'drawer' | 'page';
 }
 
 interface AgentReference {
@@ -215,7 +220,7 @@ function toolResultText(result: unknown, language: 'en' | 'zho') {
   return content?.filter(item => item.type === 'text').map(item => item.text).filter(Boolean).join('\n') || (language === 'en' ? 'Workflow operation completed.' : 'Workflow 操作已完成');
 }
 
-export function IrisAgentPanel({ project, onActivityChange, onOpenSettings, assetLibrary, onFocusNode, userApiKeys = [], onAddApiKey, onUpdateApiKey, composerPlaceholder, pendingPrompt, onConsumedPendingPrompt }: IrisAgentPanelProps) {
+export function IrisAgentPanel({ project, onActivityChange, onOpenSettings, assetLibrary, onFocusNode, userApiKeys = [], onAddApiKey, onUpdateApiKey, composerPlaceholder, pendingPrompt, onConsumedPendingPrompt, variant = 'drawer' }: IrisAgentPanelProps) {
   const client = useRef<ManagedIrisAgentClient | undefined>(undefined);
   const kernelRef = useRef<BrowserAgentRuntime | undefined>(undefined);
   const unsubscribeRef = useRef<(() => void) | undefined>(undefined);
@@ -2106,7 +2111,7 @@ const userApiKeysRef = useRef(userApiKeys);
     </>;
   };
   return (
-    <div ref={rootRef} className="workflow-agent is-embedded agent-conversation">
+    <div ref={rootRef} className={`workflow-agent is-embedded agent-conversation${variant === 'page' ? ' agent-conversation--page' : ''}`} data-variant={variant}>
       <header className="workflow-agent__utility agent-conversation__header">
         {headerLeading}
         <button
@@ -2199,7 +2204,7 @@ const userApiKeysRef = useRef(userApiKeys);
         <AgentScrollToLatest visible={awayFromBottom && hasMessages} language={uiLanguage} onClick={scrollToLatest} />
         </div>
         {setupBlocker && (
-          <div role="alert" data-testid="agent-setup-card" className="agent-card-on-shell mx-3 mb-2 rounded-2xl px-3.5 py-3">
+          <div role="alert" data-testid="agent-setup-card" className="agent-setup-card agent-card-on-shell mx-3 mb-2 rounded-2xl px-3.5 py-3">
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: 'var(--isl-ink-soft)' }}>{localizedAgentSetupMessage(setupBlocker, undefined, language)}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               <button type="button" onClick={onOpenSettings} className="isl-chip flex items-center gap-1 px-3 py-1.5 text-xs font-semibold" style={{ color: 'var(--isl-mint-deep)' }}><KeyRound size={13} />{t('agentPanel.addApiKey')} →</button>
@@ -2411,7 +2416,7 @@ const userApiKeysRef = useRef(userApiKeys);
                 void send('enter');
               }
             }}
-            placeholder={needsConfiguration ? t('agentPanel.composerNeedConfig') : status === 'ready' ? (sending ? t('agentPanel.inputQueueRunningHint') : composerPlaceholder || t('agentPanel.composerPlaceholder')) : t('agentPanel.composerOffline')}
+            placeholder={variant === 'page' && !sending ? (language === 'zho' ? '给 Iris 发消息' : 'Message Iris') : needsConfiguration ? t('agentPanel.composerNeedConfig') : status === 'ready' ? (sending ? t('agentPanel.inputQueueRunningHint') : composerPlaceholder || t('agentPanel.composerPlaceholder')) : t('agentPanel.composerOffline')}
             aria-label={t('agentPanel.composerAria')}
             onPaste={event => {
               const files = Array.from(event.clipboardData?.files || []);

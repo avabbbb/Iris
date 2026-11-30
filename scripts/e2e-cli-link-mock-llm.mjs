@@ -1,7 +1,9 @@
 // Iris Link 端到端用的本地假模型（OpenAI 兼容流式接口，带 CORS）。只给 mock 内容，不转发、不发任何真实付费请求。
 // 剧本按用户消息里的 [e2e:*] 标记选择，并按本轮已有的工具结果数逐步推进（与 tools/iris/link/agent-commands.js 的 E2E_SCENARIOS 对应）。
+// 「聊天」整页的演示对话也由这里回复（无标记、按内容匹配，见 scripts/e2e-chat-demo.mjs）。
 // 用法：node scripts/e2e-cli-link-mock-llm.mjs [port=5299] [chunkDelayMs=40]
 import http from 'node:http';
+import { chatDemoReply } from './e2e-chat-demo.mjs';
 
 const port = Number(process.argv[2] || 5299);
 const delay = Number(process.argv[3] || 40);
@@ -51,9 +53,11 @@ function planFor(body) {
   const messages = body.messages || [];
   const start = realUserIndex(messages);
   const marker = /\[e2e:([\w-]+)\]/.exec(textOf(messages[start]))?.[1];
-  const plan = PLANS[marker] || [{ text: '好的。（mock 回复）' }];
+  // 没有标记时先看是不是「聊天」整页的演示对话（scripts/e2e-chat-demo.mjs），截图里不出现 [e2e:*]。
+  const demo = marker ? undefined : chatDemoReply(textOf(messages[start]));
+  const plan = PLANS[marker] || (demo ? [{ reasoning: demo.reasoning, text: demo.text }] : [{ text: '好的。（mock 回复）' }]);
   const toolResults = messages.slice(start + 1).filter(message => message.role === 'tool').length;
-  return { marker: marker || 'none', step: plan[Math.min(toolResults, plan.length - 1)] };
+  return { marker: marker || (demo ? 'chat-demo' : 'none'), step: plan[Math.min(toolResults, plan.length - 1)] };
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));

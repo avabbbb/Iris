@@ -29,7 +29,7 @@
 | 视图 | 目标定位 | 现状（已实现） | 状态权威 |
 | --- | --- | --- | --- |
 | **Canvas**（空间，默认工作区） | 无限画布；Agent 作为与图片 / 视频 / 文档平级的节点嵌在画布里 | 画布、生成节点、素材 / 版本、Workflow；Agent 对话在右侧 Drawer | Browser Workflow（`components/workflow/store.ts`）；修改带 `projectId + expectedRevision + mutationId` |
-| **聊天 Chat**（执行） | **同一个** session / Run 的放大视图（规划中扩成 Workbench：计划、实时预览、工具日志、预算、审批），不重发消息、不重选 Skill | 右侧 Drawer 的 `IrisAgentPanel` 整页显示（`StudioRightDrawer` 的 `page` 模式，同一 React 实例） | 内置 Runtime 的会话（`services/browserAgentKernel.ts`）；不存第二份对话 |
+| **聊天 Chat**（执行） | **同一个** session / Run 的放大视图（规划中扩成 Workbench：计划、实时预览、工具日志、预算、审批），不重发消息、不重选 Skill | 右侧 Drawer 的 `IrisAgentPanel` 整页显示（`StudioRightDrawer` 的 `page` 模式 + `variant="page"`，同一 React 实例；Hark 式版式：左栏状态小卡片 + ≤680px 消息列 + 底部胶囊输入框，见 DESIGN.md §16.1） | 内置 Runtime 的会话（`services/browserAgentKernel.ts`）；不存第二份对话 |
 | **连接 Connections** | 外部 Harness、Runtime、宿主、Skill 的连接与状态 | `AgentConnectionsPage`（`components/agent/AgentWorkspace.tsx`） | 各连接自己的状态 |
 | ~~Cut~~（无入口） | — | 剪辑器与「故事版 · 逆向」文件保留、不挂载（2026-12-01）；`iris_cut_*` 工具仍在 | `services/cut/cutStore.ts` |
 | Right Drawer（Canvas 右侧，**不是**第四个顶栏） | 画布上某个对话的详情视图，可关闭；不是 Agent 的唯一入口 | 内置 Agent 对话、引用、工具调用、审批的唯一入口 | 同上 |

@@ -1,0 +1,331 @@
+/* ── 顶栏「聊天」整页（2026-12-01，参照 Hark 聊天页，DESIGN §16.1）──
+   同一个 IrisAgentPanel（variant="page"）+ StudioRightDrawer 的 page 版式：
+   纯 --app-bg 底（没有大卡片、没有渐变光晕、不上玻璃）；左栏 300px 一列小卡片（12px 间距，窄于 900px 隐藏）；
+   中栏最宽 680px：Agent 消息是柔和圆角卡（16px，--isl-card + 发丝线 + --isl-shadow-sm），用户消息是右对齐气泡；
+   底部居中一条胶囊输入框（+ / 模型小 chip / 语音 / 发送都在胶囊里，不另起工具条）。
+   只用 --isl-* / --space-* / --motion-* token，明暗两套自动跟随；同屏 0 层玻璃（弹出菜单沿用各自原有样式）。 */
+
+.iris-chat-page {
+  display: flex;
+  gap: var(--space-6, 24px);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: calc(var(--topbar-h, 48px) + 8px) var(--space-6, 24px) var(--space-4, 16px);
+  background: var(--app-bg);
+  color: var(--isl-ink);
+}
+
+/* ── 左栏：一列可扫一眼的小卡片 ── */
+.iris-chat-page__aside {
+  flex: 0 0 300px;
+  width: 300px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.iris-chat-page__aside::-webkit-scrollbar { display: none; }
+.iris-chat-page__aside:empty { display: none; }
+
+.iris-chat-page__main {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.iris-chat-page__main > * { flex: 1 1 auto; min-width: 0; }
+
+.chat-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chat-side__card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--isl-border) 80%, transparent);
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow-sm);
+}
+.chat-side__card > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--isl-ink-soft);
+  font-size: 12px;
+  line-height: 18px;
+}
+.chat-side__card > header strong { color: var(--isl-ink); font-weight: 600; }
+.chat-side__card > header .chat-side__dot { margin-left: auto; }
+
+.chat-side__dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--isl-ink-ghost);
+}
+.chat-side__dot.is-on { background: var(--isl-mint); }
+
+.chat-side__value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--isl-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chat-side__value small {
+  flex: none;
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  font-weight: 400;
+}
+.chat-side__hint,
+.chat-side__meta {
+  margin: 0;
+  color: var(--isl-ink-soft);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.chat-side__meta { font-size: 11px; }
+
+.chat-side__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.chat-side__facts dt { color: var(--isl-ink-soft); }
+.chat-side__facts dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--isl-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chat-side__action {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--isl-ink);
+  background: color-mix(in srgb, var(--isl-ink) 7%, var(--isl-card));
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+  transition: background-color var(--motion-fast, 120ms) ease;
+}
+.chat-side__action:hover { background: color-mix(in srgb, var(--isl-ink) 12%, var(--isl-card)); }
+.chat-side__action.is-primary { background: var(--isl-mint-bg); border-color: color-mix(in srgb, var(--isl-mint) 35%, transparent); }
+.chat-side__action.is-primary:hover { background: color-mix(in srgb, var(--isl-mint) 22%, var(--isl-card)); }
+.chat-side__action:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
+
+/* ── 中栏：窄消息列 ── */
+.iris-chat-page .agent-conversation.agent-conversation--page {
+  --agent-panel: var(--isl-card);
+  width: 100%;
+  max-width: 680px;
+  height: 100%;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.iris-chat-page .agent-conversation--page,
+.iris-chat-page .agent-conversation--page .workflow-agent__body,
+.iris-chat-page .agent-conversation--page .agent-conversation__viewport { background: transparent !important; }
+.iris-chat-page .agent-conversation--page > header.agent-conversation__header {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.iris-chat-page .agent-conversation--page .agent-conversation__viewport { margin-right: 0; }
+.iris-chat-page .agent-conversation--page .workflow-agent__messages { padding: var(--space-2, 8px) 2px var(--space-4, 16px); }
+.iris-chat-page .agent-conversation--page .workflow-agent__message { margin-bottom: 12px; }
+/* 角色小字（你 / Agent）在整页里不显示：版式本身已区分左右。 */
+.iris-chat-page .agent-conversation--page .workflow-agent__message > span:first-child { display: none; }
+
+.iris-chat-page .agent-conversation--page .workflow-agent__message--assistant {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--isl-border) 80%, transparent);
+  border-radius: 16px;
+  padding: 12px 16px;
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow-sm);
+  color: var(--isl-ink);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.iris-chat-page .agent-conversation--page .workflow-agent__message--user { position: relative; align-items: flex-end; }
+.iris-chat-page .agent-conversation--page .workflow-agent__message--user > .workflow-agent__message-actions { position: absolute; right: 4px; bottom: -20px; margin: 0; }
+.iris-chat-page .agent-conversation--page .workflow-agent__message--user > p {
+  max-width: 80%;
+  border: 0;
+  border-radius: 18px 18px 6px 18px;
+  padding: 9px 14px;
+  color: var(--isl-ink);
+  background: var(--isl-surface-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+:root[data-theme='dark'] .iris-chat-page .agent-conversation--page .workflow-agent__message--user > p {
+  background: color-mix(in srgb, var(--isl-ink) 10%, var(--isl-card));
+}
+/* 消息操作（复制 / 引用 / 钉到画布 / 分支）悬停或键盘聚焦时才出现；Agent 卡片上浮在右下角，不占卡片高度。 */
+.iris-chat-page .agent-conversation--page .workflow-agent__message-actions { opacity: 0; transition: opacity var(--motion-fast, 120ms) ease; }
+.iris-chat-page .agent-conversation--page .workflow-agent__message--assistant > .workflow-agent__message-actions {
+  position: absolute;
+  right: 12px;
+  bottom: -12px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--isl-border) 80%, transparent);
+  border-radius: 999px;
+  padding: 2px 4px;
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow-sm);
+}
+.iris-chat-page .agent-conversation--page .workflow-agent__message--assistant > :last-child:not(.workflow-agent__message-actions),
+.iris-chat-page .agent-conversation--page .workflow-agent__message--assistant > :nth-last-child(2) { margin-bottom: 0; }
+.iris-chat-page .agent-conversation--page .workflow-agent__message:hover .workflow-agent__message-actions,
+.iris-chat-page .agent-conversation--page .workflow-agent__message:focus-within .workflow-agent__message-actions { opacity: 1; }
+@media (hover: none) {
+  .iris-chat-page .agent-conversation--page .workflow-agent__message-actions { opacity: 1; }
+}
+
+/* ── 底部胶囊输入框：+ ｜ 输入 ｜ 模型 chip · 审批 · 语音 ｜ 发送，一行 ── */
+.iris-chat-page .agent-conversation--page .agent-input-queue-tray,
+.iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer { margin-inline: 0; }
+:root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  margin-bottom: 0;
+  border: 1px solid color-mix(in srgb, var(--isl-border) 85%, transparent) !important;
+  border-radius: 24px !important;
+  padding: 6px 6px 6px 8px !important;
+  background: var(--isl-card) !important;
+  box-shadow: var(--isl-shadow) !important;
+}
+:root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer::before { display: none; }
+:root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer:focus-within {
+  border-color: color-mix(in srgb, var(--isl-mint) 60%, var(--isl-border)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--isl-mint) 14%, transparent), var(--isl-shadow) !important;
+}
+.iris-chat-page .agent-conversation--page .agent-composer > * { flex-basis: 100%; }
+.iris-chat-page .agent-conversation--page .agent-composer > .agent-composer__controls,
+.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__tools,
+.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__running { display: contents; }
+:root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer > textarea {
+  order: 2;
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  min-height: 34px !important;
+  max-height: 160px;
+  field-sizing: content;
+  padding: 6px 4px !important;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  line-height: 22px;
+  resize: none;
+}
+.iris-chat-page .agent-conversation--page .agent-composer .agent-attachment-control { order: 1; flex: none; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-skill-control { order: 3; flex: none; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-model-control { order: 3; flex: none; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-approval-control { order: 4; flex: none; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__tools > :not(.agent-attachment-control, .agent-model-control, .agent-approval-control, .hark-voice-btn) { order: 5; flex: none; }
+/* Skill 也是胶囊里的小 chip（与模型 chip 同高），不再单独占一行。 */
+.iris-chat-page .agent-conversation--page .agent-composer > .agent-skill-control,
+.iris-chat-page .agent-conversation--page .agent-composer > :has(> .agent-skill-control) { order: 3; flex: none; flex-basis: auto; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-skill-control .agent-composer-tool,
+.iris-chat-page .agent-conversation--page .agent-composer .agent-skill-chip {
+  height: 28px;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.iris-chat-page .agent-conversation--page .agent-composer .hark-voice-btn { order: 6; flex: none; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send,
+.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__stop { order: 7; flex: none; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-attachment-control > button,
+.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send { width: 34px; height: 34px; border-radius: 999px; }
+/* 模型是胶囊里的一个小 chip：名字过长省略，窄屏只留图标。 */
+.iris-chat-page .agent-conversation--page .agent-composer .agent-model-trigger {
+  max-width: 132px;
+  height: 28px;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.iris-chat-page .agent-conversation--page .agent-composer .agent-model-trigger__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.iris-chat-page .agent-conversation--page .agent-composer .agent-approval-trigger { width: 28px; height: 28px; border-radius: 999px; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-context-meter { display: none; }
+/* 弹出菜单从胶囊上沿往上开，宽度不被胶囊裁掉。 */
+.iris-chat-page .agent-conversation--page .agent-composer .agent-attachment-menu { bottom: calc(100% + 12px); left: -8px; }
+
+/* 左栏已经显示 AI 服务卡（含「添加 API Key」）时，对话里的设置提示卡不重复出现。 */
+@media (min-width: 900px) {
+  .iris-chat-page .agent-setup-card { display: none; }
+}
+
+@media (max-width: 899px) {
+  .iris-chat-page { padding-inline: var(--space-3, 12px); padding-bottom: var(--space-3, 12px); }
+  .iris-chat-page__aside { display: none; }
+}
+
+@media (max-width: 560px) {
+  .iris-chat-page { padding-inline: var(--space-2, 8px); }
+  /* 窄屏：模型、Skill 只留图标，输入区至少留出一半宽度。 */
+  :root .iris-chat-page .agent-conversation--page .agent-composer .agent-composer__tools .agent-model-trigger { width: 28px; padding: 0; justify-content: center; }
+  :root .iris-chat-page .agent-conversation--page .agent-composer .agent-composer__tools .agent-model-trigger > :not(svg:first-child),
+  :root .iris-chat-page .agent-conversation--page .agent-composer .agent-skill-control .agent-composer-tool > :not(svg:first-child) { display: none; }
+  .iris-chat-page .agent-conversation--page .agent-composer .agent-skill-control .agent-composer-tool { width: 28px; padding: 0; justify-content: center; }
+  .iris-chat-page .agent-conversation--page .agent-composer .agent-skill-chip > span { max-width: 64px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  :root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer { gap: 2px; padding-left: 6px !important; }
+  .iris-chat-page .agent-conversation--page .workflow-agent__message--user > p { max-width: 88%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-side__action,
+  .iris-chat-page .agent-conversation--page .workflow-agent__message-actions,
+  .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer { transition: none !important; }
+}

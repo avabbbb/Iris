@@ -29,10 +29,13 @@ export interface StudioRightDrawerProps {
   // 这些标签页由子级顶栏渲染标签与收起按钮（DrawerChromeContext），抽屉不再单独占一行。
   inlineChromeTabs?: string[];
   /**
-   * 整页模式（顶栏「聊天」视图）：同一个抽屉铺满工作区，子树不变（对话不重挂载）；
-   * 不能拖宽、没有收起按钮（离开整页走顶栏），版式见 styles/adaptive.css 的 .compact-right-panel--page。
+   * 整页模式（顶栏「聊天」视图）：同一个 aside 铺满工作区，子树不变（对话不重挂载）；
+   * 换成 .iris-chat-page 版式（不带抽屉的卡片外壳 / 磨砂），不能拖宽、没有收起按钮（离开整页走顶栏），
+   * 版式见 styles/agentChatPage.css。
    */
   page?: boolean;
+  /** 整页模式左栏（一列小卡片）；只在 page 时渲染，占固定位置，不影响 children 的挂载。 */
+  pageAside?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -74,6 +77,7 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
   docked = false,
   inlineChromeTabs,
   page = false,
+  pageAside,
   children,
 }) => {
   const [resizing, setResizing] = useState(false);
@@ -146,11 +150,13 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
 
       <aside
         ref={asideRef}
-        className={`isl-panel compact-right-panel theme-aware ${docked ? 'relative' : 'absolute'} z-[78] flex min-h-0 flex-col overflow-hidden ${resizing ? 'is-resizing select-none' : 'transition-[transform,opacity] duration-200'} ${flush ? 'compact-right-panel--flush' : ''} ${page ? 'compact-right-panel--page' : ''}`}
+        className={page
+          ? 'iris-chat-page theme-aware relative flex min-h-0 min-w-0 flex-1'
+          : `isl-panel compact-right-panel theme-aware ${docked ? 'relative' : 'absolute'} z-[78] flex min-h-0 flex-col overflow-hidden ${resizing ? 'is-resizing select-none' : 'transition-[transform,opacity] duration-200'} ${flush ? 'compact-right-panel--flush' : ''}`}
         data-open={open ? 'true' : 'false'}
         data-page={page ? 'true' : undefined}
         data-docked={docked ? 'true' : 'false'}
-        style={drawerStyle}
+        style={page ? { display: open ? undefined : 'none' } : drawerStyle}
       >
         {!page && <div
           role="separator"
@@ -185,7 +191,8 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
           </button>
         </div>
         )}
-        <div className="min-h-0 flex-1 overflow-hidden"><DrawerChromeContext.Provider value={chrome}>{children}</DrawerChromeContext.Provider></div>
+        {page ? <div className="iris-chat-page__aside">{pageAside}</div> : null}
+        <div className={page ? 'iris-chat-page__main' : 'min-h-0 flex-1 overflow-hidden'}><DrawerChromeContext.Provider value={chrome}>{children}</DrawerChromeContext.Provider></div>
       </aside>
     </>
   );

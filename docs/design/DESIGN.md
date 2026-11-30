@@ -366,7 +366,12 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 
 - **项目首页**（`#/home`，`components/home/ProjectHome.tsx`、`styles/projectHome.css`，2026-12-01）：无深链打开 Iris 的落点；顶栏左侧 logo（「返回首页」）从项目里回到这里，并恢复上次选中项（`iris.home.selection.v1`）。首页**不显示**顶栏。布局（TapNow 式、Iris 皮肤）：左侧 264px 侧栏（§9.2 玻璃外壳、可收起；≤1023px 变覆盖式抽屉，默认收起）——新建 / 搜索（筛选项目）/ 资产（`StudioHub` 素材库）/ Skill（`StudioHub` Skills），项目列表（Workflow store，重命名 / 删除走现有 action），底部设置 + 亮暗切换；中间一张 16:10 预览卡（项目最新的图片 / 视频输出，或安静的点阵占位；`+` 时变成拖放上传区），卡片中点向下一条 1px `--isl-border-strong` 连接线指向选择带；选择带 = 最近项目（旧 → 新）· `+` 空白画布 · 示例（`buildSampleCanvasSeed`，标「示例」），点击或 ←/→ 切换，卡片交叉淡化 420ms、选择带平移（`--ease-soft-out`），减弱动效时都不动；其下「N 分钟前改过 · 名称」、标题「开始 <名称>」（22px / 600）、一行 composer（左「从空白画布开始 →」、预填提示词、`.isl-go` 主按钮：接着做 → / 打开示例 → / 上传图片或视频）。背景是一张全视口点阵 `<canvas>`（`HomeDotFloor`）：亮色暖纸底 + 墨 / 薄荷点，暗色近黑底 + 暖白点，亮带在选择带附近，~15fps 微光、标签页隐藏时暂停、减弱动效时静止；标题下用 `--app-bg` 径向渐隐把点阵擦开，不加文字阴影。
 - 顶栏 `StudioTopMenu`（`components/studio/StudioTopMenu.tsx`，只在项目里 `#/app` 显示）：左侧奶蛙 logo（`public/favicon.png`，28px、8px 圆角；点击「返回首页」）+ 项目名；居中 `role="tablist"` 的三个视图切换 **聊天 / 画布 / 连接**（英文 Chat / Canvas / Connections；内部视图 id `chat` / `spatial` / `connections`，2026-12-01 取代 画布 / Cut / Agent）；标签未选中为 `--isl-ink-soft`，选中是 `--isl-card` 实底小胶囊 + `--isl-shadow-sm`（`styles/studio.css`）。右侧账号、AI 服务状态、语言、主题 / 显示、设置。三个视图下顶栏都浮在页面之上：同一条「`--app-bg` 52% → 0% 渐变 + `blur(6px) saturate(130%)`」规则（`styles/chrome.css`；画布靠 `:has(.workflow-workspace)`，聊天 / 连接靠 App 给壳子加的 `.app-shell--floating-topbar`），连接页与聊天卡按 `--topbar-h` 让出顶部；减弱透明度时去掉模糊。
-- **聊天**视图：右侧抽屉整页显示（`StudioRightDrawer` 的 `page`，`.compact-right-panel--page`）——同一个 `IrisAgentPanel` 实例，居中一张卡（宽度上限 880px、两侧至少 8px），外观与停靠态相同（§9.4 环境光磨砂，同屏只这一层），没有拖宽手柄与收起按钮。
+- **聊天**视图（2026-12-01 改为 Hark 式，参照 Hark 聊天页）：右侧抽屉整页显示（`StudioRightDrawer` 的 `page` 模式 → `.iris-chat-page`，样式 `styles/agentChatPage.css`）——同一个 `IrisAgentPanel` 实例（`variant="page"`），没有拖宽手柄与收起按钮。
+  - 底：纯 `--app-bg`，没有大卡片外壳、渐变光晕或 §9.4 环境光磨砂；同屏 0 层玻璃（弹出菜单沿用各自样式），顶部按 `--topbar-h` 让出浮动顶栏。
+  - 左栏 300px（`AgentChatPageSidebar`）：一列 16px 圆角小卡片（`--isl-card` + 发丝线 + `--isl-shadow-sm`），间距 12px——AI 服务（无文本模型时给「添加 API Key」）、当前项目（「打开画布」）、Agent 资产（暂无数据源，空态）、连接（扩展 / 本机 Bridge，「打开连接」）。只显示真实状态。视口窄于 900px 时隐藏。
+  - 中栏最宽 680px：Agent 消息是 16px 圆角卡（`--isl-card`、发丝线、`--isl-shadow-sm`），用户消息右对齐气泡（`--isl-surface-2`，18/18/6/18 圆角）；角色小字不显示，消息操作悬停 / 聚焦时浮出。
+  - 输入框：底部居中一条胶囊（24px 圆角，「给 Iris 发消息」），+、Skill / 模型小 chip、审批、语音、发送都在胶囊内，不另起工具条；≤560px 时 Skill / 模型只留图标。
+  - 左栏可见（≥900px）时对话里的设置提示卡隐藏（左栏 AI 服务卡已给出「添加 API Key」）。减弱动效时关掉过渡。头像只用奶蛙（§16.4）。
 - 主工作区按容器（`app-shell`、`workflow-space`）排版，不用 viewport inset 补丁。
 
 ### 16.2 Canvas

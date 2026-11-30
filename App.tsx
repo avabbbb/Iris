@@ -24,6 +24,7 @@ import { requestWorkflowAgentDrawer } from './components/workflow/agentDrawerReq
 import { StudioMediaBrowser } from './components/studio/StudioMediaBrowser';
 import { IrisAgentPanel } from './components/agent/IrisAgentPanel';
 import { AgentConnectionsPage, AgentDrawerEmptyState } from './components/agent/AgentWorkspace';
+import { AgentChatPageSidebar } from './components/agent/AgentChatPageSidebar';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { useWorkspaceStore } from './stores/useWorkspaceStore';
 import { flushWorkflowPersistence, useWorkflowStore } from './components/workflow/store';
@@ -791,6 +792,16 @@ const App: React.FC = () => {
             <StudioRightDrawer
                 open={!onHome && ((canvasView === 'spatial' && rightOpen) || canvasView === 'chat')}
                 page={canvasView === 'chat'}
+                pageAside={canvasView === 'chat' ? (
+                    <AgentChatPageSidebar
+                        language={language}
+                        project={activeWorkflowProject}
+                        userApiKeys={userApiKeys}
+                        onOpenSettings={() => setIsSettingsPanelOpen(true)}
+                        onOpenCanvas={() => setCanvasView('spatial')}
+                        onOpenConnections={() => setCanvasView('connections')}
+                    />
+                ) : null}
                 onOpenChange={setRightOpen}
                 outerGap={0}
                 width={rightWidth}
@@ -818,6 +829,7 @@ const App: React.FC = () => {
                         onFocusNode={handleFocusNodeFromDrawer}
                         pendingPrompt={homePrompt && homePrompt.projectId === activeWorkflowProject.id ? homePrompt : null}
                         onConsumedPendingPrompt={() => setHomePrompt(null)}
+                        variant={canvasView === 'chat' ? 'page' : 'drawer'}
                     />
                 ) : (
                     // Project-less onboarding folded into the drawer's empty state:
