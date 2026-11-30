@@ -1315,7 +1315,9 @@
 .workflow-agent-coordinator__head strong { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .workflow-agent-coordinator__pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
 .workflow-agent-coordinator__pill.is-running { color: var(--isl-mint-deep); background: color-mix(in srgb, var(--isl-mint) 16%, transparent); }
-.workflow-agent-coordinator__pill.is-approval { color: #9a5b00; background: color-mix(in srgb, var(--isl-sun) 26%, transparent); }
+.workflow-agent-coordinator__pill.is-approval { color: #9a5b00; background: color-mix(in srgb, var(--isl-sun) 26%, transparent); border: 0; font: inherit; font-size: 10.5px; font-weight: 600; }
+.workflow-agent-coordinator__pill.is-clickable { cursor: pointer; transition: filter 120ms ease; }
+.workflow-agent-coordinator__pill.is-clickable:hover { filter: brightness(0.94); }
 .workflow-agent-coordinator__pill.is-done { color: var(--isl-mint-deep); background: color-mix(in srgb, var(--isl-mint) 14%, transparent); }
 .workflow-agent-coordinator__threads { display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; }
 .workflow-agent-coordinator__chip { display: inline-flex; align-items: center; gap: 5px; max-width: 220px; height: 24px; padding: 0 8px; border: 1px solid var(--isl-border); border-radius: 999px; background: var(--isl-surface); color: var(--isl-ink); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }

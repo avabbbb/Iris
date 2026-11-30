@@ -5,6 +5,7 @@ import {
   createInMemoryMemoryBackend,
   createMemoryTool,
   formatMemorySummary,
+  inferMemoryCategoryTags,
   MEMORY_MAX_ENTRIES,
   redactMemorySecrets,
   REDACTED,
@@ -96,6 +97,17 @@ describe('iris_memory tool', () => {
     expect((await backend.list('p1'))).toHaveLength(0);
     expect((await run(tool, { action: 'delete', id: 'missing' })).details.isError).toBe(true);
     expect((await run(tool, { action: 'add', text: '' })).details.isError).toBe(true);
+  });
+
+  it('auto-infers semantic category tags for Agent-learned preferences when tags are omitted', async () => {
+    expect(inferMemoryCategoryTags('写分镜脚本时先写一句 15 字核心钩子')).toContain('流程');
+    expect(inferMemoryCategoryTags('全片暖米白琥珀金色调，严禁冷蓝，16:9 横屏')).toEqual(['色调与风格', '画幅与构图']);
+
+    const backend = createInMemoryMemoryBackend();
+    const tool = createMemoryTool({ projectId: 'p-tags', backend });
+    await tool.execute('c-tag', { action: 'add', text: '分镜脚本开头先写 15 字核心钩子' } as never, undefined as never);
+    const saved = await backend.list('p-tags');
+    expect(saved[0].tags).toContain('流程');
   });
 });
 

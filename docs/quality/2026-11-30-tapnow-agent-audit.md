@@ -90,17 +90,28 @@
 | **D8** | 将规范与偏好分离做成 **6 级上下文编译 + `USER_NORM_PROTECTED` 写保护 Harness**，而非纯前端设置面板 | 直接解决信任与冲突裁决核心问题；已通过 CreativeBench `H8` 与 Vitest 单元测试验证 |
 | **D9** | 复用既有 `ReferenceRegionPopover` 打通 **圈选 → `[iris:region]` → `iris_localized_repair_qa` 零漂移回贴** 闭环，拒绝只做表面画笔标注 | 避免画布膨胀，让圈画直接服务局部零漂移真实创作；已通过 `H9` Eval 与真实 Chromium E2E 验证 |
 | **D10** | 首次体验采用**真实本地像素/哈希/沙箱代码运算**（3 项免 Key 任务 + `[Tab]` 速选），拒绝预制虚假演示动画 | 符合黄金 3 秒 / 黄金 1 分钟与诚实产品原则；已通过 `H10` Eval 与真实 Chromium 生产包 E2E 视觉验收 |
-| **D11** | 延后像素精灵、提示音等 P2 情感装饰；对 TapNow / LibTV 的**付费积分实测保持显式阻塞**（待额度授权），不越权消费也不阻断其他 RSI 迭代 | 集中工程资源在可测量的生产力与控制权护城河上，同时严守费用授权红线 |
+| **D11** | 延后像素精灵、提示音等 P2 情感装饰；免费 200 Tapies 仅用于专项 **TapNow Agent 架构压测**（0 次批准生图/生视频），不盲目横向比拼云端生图模型 | 集中工程资源在可测量的 Agent 架构、生产力与控制权护城河上 |
+| **D12** | **Cycles #15–#17 吸收与超越**：基于 TapNow Agent 实测（总台智能合并调度、可推翻假设透明化、`手动` 硬闸与 15 分钟云端 Python 循环静默耗 48 Tapies 的反面教训），落地 `plugin:code-project` 浏览器内 WebCodecs H.264 MP4 导出（3.6s/$0 直达 Cut）、交互式前后卷帘对比、Iris 内置 Agent 创作工艺 Harness + 确定性工具优先路由、`Agent 记下的` 自动分类标签与总台 `1 等你 · 去确认` 一键跳审批 | 兼具 TapNow 的工艺纪律与透明控制，同时以 48ms–3.6s 本地零费用确定性引擎彻底规避云端长循环耗时与静默扣费 |
 
 ---
 
-## 5. 复现与验证命令
+## 5. TapNow Agent 架构专项免费额度实测纪要（2026-11-30）
+
+使用新注册账号自带的 **200 免费 Tapies**（`available: 200`，未发现每日自动刷新接口）在 `app.tapnow.tv`（`v2.33.2`）实测 Agent 底层行为（0 次点击生图确认）：
+
+1. **混合 Harness + Python 沙箱降级**：展开 `修复领带破损污渍` 子 Agent 思考链可见视觉看图、按需 `ToolSearch` 模型能力卡与工艺原则（*"where a region must not move at all, composite back onto original"*）；切至 `手动` 阻断付费生图后，子 Agent `Pumpkin` 自动退回云端 Python（Pillow）沙箱手写周期条纹重建，但连续调试 **15 分钟以上仍未收敛**，期间钱包从 `200 → 189 → 152`（静默扣除 **48 Tapies** 用于长思考/沙箱循环，无单轮熔断提醒）。同类任务 Iris 本地引擎实测 **48ms · $0 · 0 漂移**。
+2. **总台调度与可推翻假设透明化**：派发 3 路紧密耦合的 15s 短片筹备任务时，总台合并派 1 名子 Agent `Ruby` 产出带分组框的 4 张卡，单列「我替你定的（都可改）」且拒绝编造品牌名/口号/价格；角色卡含「不可变特征 / 可变 / 背面与侧面补齐」；审批停在 `生成这张图？[先不] [生成 · 18 Tapies]` + 画布底部 `Ruby 在等你 [打开]`。
+3. **规范冲突裁决与记忆所有权隔离**：刻意构造 `我的做法`（冷蓝 9:16）vs `项目说明`（暖米白 16:9，严禁冷蓝）冲突，Agent 主动 `查看画布 1 次` 后按 4 级栈裁决（当前指令 > 项目硬规范 > 个人默认 > Agent 假设）；要求记住「分镜先写 15 字核心钩子」后复查设置页证实：**`我的做法` 100% 未动**，**`Agent 记下的`** 自动写入带 `流程` 标签的条目，且 Agent 主动指出原草稿缺钩子但征得同意再改（不静默覆写）。
+
+---
+
+## 6. 复现与验证命令
 
 ```bash
 npx tsc --noEmit                                                    # 0 类型错误
 npm run docs:check                                                  # 文档契约与 Skill 投影 100% 通过
-npx vitest run tests/creativeWorkbenchTools.test.ts tests/agentProjectMemory.test.ts tests/harkPlusEngine.test.ts tests/harkAgentWorkspace.test.tsx
-npm run eval:creative                                               # CreativeBench v2（H1-H10 共 9 项全绿）
+npx vitest run tests/creativeWorkbenchTools.test.ts tests/agentProjectMemory.test.ts tests/agentToolRegistryParity.test.ts tests/harkPlusEngine.test.ts tests/harkAgentWorkspace.test.tsx
+npm run eval:creative                                               # CreativeBench v3（H1-H11 共 10 项全绿）
 node eval/hark-plus-eval.mjs                                        # 分层记忆与 Vault 基准
 npm run build                                                       # Vite 生产构建
 ```

@@ -24,6 +24,7 @@ import {
   renderCodeProjectToMp4,
   resolveCodeProjectExportSize,
 } from '../services/codeProjectExport';
+import { BROWSER_DEFAULT_SYSTEM_PROMPT } from '../services/browserAgentKernel';
 import {
   assertSafeSandboxAttr,
   buildEditableMotionHtml,
@@ -634,5 +635,48 @@ describe('Creative Workbench H1-H7 deterministic engines', () => {
     expect(slider.getAttribute('aria-valuenow')).toBe('50');
     fireEvent.keyDown(slider, { key: 'ArrowRight' });
     expect(slider.getAttribute('aria-valuenow')).toBe('54');
+  });
+
+  it('Cycle #17: Agent Harness documents local deterministic-first tools & craft rules and Coordinator jumps directly to waiting approval', () => {
+    expect(BROWSER_DEFAULT_SYSTEM_PROMPT).toContain('iris_localized_repair_qa');
+    expect(BROWSER_DEFAULT_SYSTEM_PROMPT).toContain('iris_local_cutout_composite');
+    expect(BROWSER_DEFAULT_SYSTEM_PROMPT).toContain('iris_code_project');
+    expect(BROWSER_DEFAULT_SYSTEM_PROMPT).toContain('我替你定的（说一句我就换）');
+    expect(BROWSER_DEFAULT_SYSTEM_PROMPT).toContain('composite_back');
+
+    const waitNode = {
+      ...createWorkflowNode('agent-wait-1', 'plugin:agent-session', { x: 100, y: 100 }, {
+        agentSession: {
+          schemaVersion: 1,
+          sessionId: 's-wait',
+          host: 'iris',
+          origin: 'discuss',
+          references: [],
+          createdAt: new Date().toISOString(),
+        },
+      }),
+      title: '主视觉确认',
+    };
+    useCanvasAgentStore.getState().setLive('agent-wait-1', {
+      phase: 'running',
+      preview: '主视觉提示词已就绪，等你确认',
+      approval: { id: 'appr-1', title: '确认生成主视觉（18 积分）' },
+    });
+    const onFocusNode = vi.fn();
+    render(
+      createElement(CanvasAgentCoordinatorBar, {
+        projectId: 'p-wait',
+        nodes: [waitNode],
+        language: 'zho',
+        onFocusNode,
+      }),
+    );
+    const jumpBtn = screen.getByTestId('coordinator-jump-approval');
+    expect(jumpBtn.textContent).toContain('1 等你 · 去确认');
+    fireEvent.click(jumpBtn);
+    expect(onFocusNode).toHaveBeenCalledWith('agent-wait-1');
+    act(() => {
+      useCanvasAgentStore.getState().setLive('agent-wait-1', null);
+    });
   });
 });

@@ -39,12 +39,19 @@ export function CanvasAgentCoordinatorBar({
       completedKey: live?.completedKey,
       seenKey: seenMap[node.id],
     });
-    const receipt = live?.trace ? traceSummaryLine(live.trace) : meta?.lastTurn?.excerpt?.slice(0, 36) || '';
+    const liveThought = live?.trace?.thinking?.active && live.trace.thinking.summary
+      ? live.trace.thinking.summary
+      : live?.preview || '';
+    const receipt = liveThought
+      || (live?.trace ? traceSummaryLine(live.trace) : '')
+      || meta?.lastTurn?.excerpt?.slice(0, 36)
+      || '';
     return { node, live, status, receipt };
   });
 
   const runningCount = entries.filter(e => e.status === 'running').length;
-  const approvalCount = entries.filter(e => e.status === 'approval').length;
+  const approvalEntries = entries.filter(e => e.status === 'approval');
+  const approvalCount = approvalEntries.length;
   const unreadCount = entries.filter(e => e.status === 'unread').length;
 
   return (
@@ -65,10 +72,21 @@ export function CanvasAgentCoordinatorBar({
           </span>
         )}
         {approvalCount > 0 && (
-          <span className="workflow-agent-coordinator__pill is-approval">
+          <button
+            type="button"
+            className="workflow-agent-coordinator__pill is-approval is-clickable"
+            data-testid="coordinator-jump-approval"
+            title={en ? 'Jump to pending approval' : '跳转到待确认的 Agent 审批'}
+            onClick={() => {
+              const target = approvalEntries[0];
+              if (!target) return;
+              onFocusNode?.(target.node.id);
+              openAgentSessionInDrawer(projectId, target.node.id);
+            }}
+          >
             <ShieldAlert size={11} aria-hidden="true" />
-            {en ? `${approvalCount} approval` : `${approvalCount} 待审批`}
-          </span>
+            {en ? `${approvalCount} waiting · Review` : `${approvalCount} 等你 · 去确认`}
+          </button>
         )}
         {runningCount === 0 && approvalCount === 0 && unreadCount > 0 && (
           <span className="workflow-agent-coordinator__pill is-done">

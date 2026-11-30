@@ -506,6 +506,18 @@ function findById(entries: readonly AgentMemoryEntry[], id: string): AgentMemory
   return entries.find(entry => entry.id === wanted) || (wanted.length >= 6 ? entries.find(entry => entry.id.startsWith(wanted)) : undefined);
 }
 
+/** 为 Agent 自动提炼的记忆补充语义分类标签（流程 / 色调与风格 / 画幅与构图 / 角色与资产 / 禁忌与约束）。 */
+export function inferMemoryCategoryTags(text: string): string[] {
+  const s = String(text || '');
+  const tags: string[] = [];
+  if (/分镜|脚本|钩子|先出|流程|步骤|审批|草稿|三视图|回滚|质检|storyboard|workflow|hook/i.test(s)) tags.push('流程');
+  if (/色调|冷色|暖色|赛博|电影感|胶片|风格|质感|光影|米白|琥珀|color|tone|style|film/i.test(s)) tags.push('色调与风格');
+  if (/16:9|9:16|1:1|4:3|2\.35|横屏|竖屏|画幅|构图|景别|运镜|aspect|ratio|framing/i.test(s)) tags.push('画幅与构图');
+  if (/角色|人物|主角|服装|围裙|伤疤|产品|品牌|锚点|character|anchor|brand/i.test(s)) tags.push('角色与资产');
+  if (/禁止|严禁|不要|不许|禁忌|绝不|watermark|水印|forbid|never/i.test(s)) tags.push('禁忌与约束');
+  return tags.length ? tags.slice(0, 2) : ['习惯'];
+}
+
 export function createMemoryTool(options: { projectId: string; backend: AgentMemoryBackend; onChange?: () => void }): AgentTool {
   const { projectId, backend } = options;
   const format = (entries: AgentMemoryEntry[]) => entries.map(entry => `- [${entry.id.slice(0, 8)}]${resolveMemoryAuthor(entry) === 'agent' ? '（Agent学习）' : '（手写规范）'}${entry.status === 'pending' ? '（待确认）' : ''}${entry.scope === 'personal' ? '（个人）' : ''} ${entry.text}${entry.tags?.length ? `（${entry.tags.join('、')}）` : ''}`).join('\n');
@@ -529,9 +541,10 @@ export function createMemoryTool(options: { projectId: string; backend: AgentMem
       const isPersonal = input.scope === 'personal' && Boolean(backend.listPersonal && backend.addPersonal && backend.removePersonal);
       const reply = (text: string, details: Record<string, unknown>) => ({ content: [{ type: 'text' as const, text }], details });
       if (input.action === 'add') {
+        const autoTags = input.tags && input.tags.length > 0 ? input.tags : inferMemoryCategoryTags(input.text || '');
         const payload = {
           text: input.text || '',
-          tags: input.tags,
+          tags: autoTags,
           scope: isPersonal ? 'personal' as const : 'project' as const,
           status: input.status === 'pending' ? 'pending' as const : (isPersonal && !input.status ? 'pending' as const : 'active' as const),
           author: 'agent' as const,
