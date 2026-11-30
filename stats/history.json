@@ -1099,7 +1099,7 @@
       "forks": 37,
       "watchers": 0,
       "releases": 12,
-      "downloads": 85
+      "downloads": 87
     }
   ],
   "releaseAssets": [
@@ -1144,6 +1144,12 @@
       "name": "Iris_0.1.1_amd64.deb.sig",
       "downloads": 4,
       "updatedAt": "2026-11-22T16:58:24Z"
+    },
+    {
+      "release": "v0.1.1",
+      "name": "Iris_0.1.1_x64-setup.exe.sig",
+      "downloads": 4,
+      "updatedAt": "2026-11-22T17:00:47Z"
     },
     {
       "release": "v0.1.1",
@@ -1195,12 +1201,6 @@
     },
     {
       "release": "v0.1.1",
-      "name": "Iris_0.1.1_x64-setup.exe.sig",
-      "downloads": 3,
-      "updatedAt": "2026-11-22T17:00:47Z"
-    },
-    {
-      "release": "v0.1.1",
       "name": "Iris_0.1.1_x64.dmg",
       "downloads": 3,
       "updatedAt": "2026-11-22T17:12:21Z"
@@ -1210,6 +1210,12 @@
       "name": "Iris_x64.app.tar.gz.sig",
       "downloads": 3,
       "updatedAt": "2026-11-22T17:12:27Z"
+    },
+    {
+      "release": "v0.1.1",
+      "name": "SHA256SUMS-aarch64-apple-darwin.txt",
+      "downloads": 3,
+      "updatedAt": "2026-11-22T17:00:44Z"
     },
     {
       "release": "v0.1.1",
@@ -1234,12 +1240,6 @@
       "name": "iris-ubuntu-22.04-sbom.spdx.json",
       "downloads": 2,
       "updatedAt": "2026-11-22T16:58:44Z"
-    },
-    {
-      "release": "v0.1.1",
-      "name": "SHA256SUMS-aarch64-apple-darwin.txt",
-      "downloads": 2,
-      "updatedAt": "2026-11-22T17:00:44Z"
     },
     {
       "release": "nightly-317-f182b1d",
@@ -1614,7 +1614,7 @@
       "updatedAt": "2026-11-20T02:10:39Z"
     }
   ],
-  "updatedAt": "2026-11-30T06:38:37.841Z",
+  "updatedAt": "2026-11-30T08:39:02.214Z",
   "window14": {
     "views": {
       "count": 186,
