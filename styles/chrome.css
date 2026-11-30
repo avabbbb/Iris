@@ -2,20 +2,20 @@
    浮动顶栏 · DESIGN.md §9.4
    画布视图下，画布一直铺到窗口顶端，顶栏浮在上面：顶部较实，往下渐变到全透明，
    同一段渐变也作为模糊的遮罩，所以看不到硬边。两侧停靠面板从顶栏下沿开始。
-   其他视图（表格、Agent、逆向）顶栏保持实底占位。
+   Agent 与 Cut 视图通过壳子上的 .app-shell--floating-topbar 复用同一条规则；没有这个类、也没挂画布的视图顶栏保持实底占位。
    ─────────────────────────────────────────────────────────────── */
 .studio-top-menu { background: var(--app-bg); }
 
-.app-shell:has(.workflow-workspace) { position: relative; }
-.app-shell:has(.workflow-workspace) .app-shell__topbar {
+.app-shell:is(:has(.workflow-workspace), .app-shell--floating-topbar) { position: relative; }
+.app-shell:is(:has(.workflow-workspace), .app-shell--floating-topbar) .app-shell__topbar {
   position: absolute;
   inset: 0 0 auto 0;
   z-index: 60;
   pointer-events: none;
 }
-.app-shell:has(.workflow-workspace) .studio-top-menu { background: transparent; isolation: isolate; }
-.app-shell:has(.workflow-workspace) .studio-top-menu > * { pointer-events: auto; }
-.app-shell:has(.workflow-workspace) .studio-top-menu::before {
+.app-shell:is(:has(.workflow-workspace), .app-shell--floating-topbar) .studio-top-menu { background: transparent; isolation: isolate; }
+.app-shell:is(:has(.workflow-workspace), .app-shell--floating-topbar) .studio-top-menu > * { pointer-events: auto; }
+.app-shell:is(:has(.workflow-workspace), .app-shell--floating-topbar) .studio-top-menu::before {
   content: '';
   position: absolute;
   inset: 0 0 -20px 0;
@@ -31,8 +31,13 @@
   mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.6) 40%, transparent 100%);
 }
 @media (prefers-reduced-transparency: reduce) {
-  .app-shell:has(.workflow-workspace) .studio-top-menu::before { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(to bottom, var(--app-bg) 60%, transparent); }
+  .app-shell:is(:has(.workflow-workspace), .app-shell--floating-topbar) .studio-top-menu::before { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(to bottom, var(--app-bg) 60%, transparent); }
 }
+
+/* Agent / Cut 视图（App 给壳子加 .app-shell--floating-topbar，2026-12-01 用户批准）：沿用上面同一条渐变 + 模糊，
+   页面背景铺到窗口顶端，内容按顶栏实际高度（--topbar-h）让出，不被顶栏挡住。 */
+.app-shell--floating-topbar .agent-connections-page { padding-top: var(--topbar-h, 48px); }
+.app-shell--floating-topbar .cut-page { padding-top: var(--topbar-h, 48px); }
 
 /* 两侧停靠面板从顶栏下沿开始（--topbar-h 由 AppShell 量出），画布本身仍铺到顶端 */
 .app-shell:has(.workflow-workspace) .workflow-sidebar[data-docked] { margin-top: calc(var(--topbar-h, 48px) + 2px); }

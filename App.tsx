@@ -836,6 +836,7 @@ const App: React.FC = () => {
 
     return <AppShell
         themeBackground={themePalette.appBackground}
+        floatingTopbar={canvasView === 'agent' || canvasView === 'reverse'}
         topBar={<StudioTopMenu model={studioMenuModel} />}
         main={(
             <StudioNavigationFrame

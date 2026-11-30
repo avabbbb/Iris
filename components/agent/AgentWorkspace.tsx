@@ -167,7 +167,7 @@ Constraints:
 
 For DSH: run npm run dsh:profile:install, then switch to the Iris tab in the DSH main conversation and use the same natural-language instructions. Other agents should use the CLI setup above.`);
   return (
-    <div className="h-full min-h-0 overflow-y-auto" data-testid="agent-connections-page" style={{ color: 'var(--isl-ink)' }}>
+    <div className="agent-connections-page h-full min-h-0 overflow-y-auto" data-testid="agent-connections-page" style={{ color: 'var(--isl-ink)' }}>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
         <LiveCreativeHostsPanel language={language} />
         <section className={'agent-connections-page_' + '_surface'} data-testid="agent-connections-surface" aria-labelledby="agent-connections-title">

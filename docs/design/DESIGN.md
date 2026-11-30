@@ -364,7 +364,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 
 ### 16.1 外壳与顶栏
 
-- 顶栏 `StudioTopMenu`（`components/studio/StudioTopMenu.tsx`）：左侧奶蛙 logo（`public/favicon.png`，28px、8px 圆角）+ 项目名；居中 `role="tablist"` 的三个视图切换 **画布 / Cut / Agent**（英文 Canvas / Cut / Agent；内部视图 id `spatial` / `reverse` / `agent`）；右侧账号、AI 服务状态、语言、主题 / 显示、设置。在 Canvas 视图下顶栏背景透明、浮在画布之上（`styles/chrome.css`）。
+- 顶栏 `StudioTopMenu`（`components/studio/StudioTopMenu.tsx`）：左侧奶蛙 logo（`public/favicon.png`，28px、8px 圆角）+ 项目名；居中 `role="tablist"` 的三个视图切换 **画布 / Cut / Agent**（英文 Canvas / Cut / Agent；内部视图 id `spatial` / `reverse` / `agent`）；右侧账号、AI 服务状态、语言、主题 / 显示、设置。在 Canvas、Cut、Agent 三个视图下顶栏都浮在页面之上：同一条「`--app-bg` 52% → 0% 渐变 + `blur(6px) saturate(130%)`」规则（`styles/chrome.css`；Canvas 靠 `:has(.workflow-workspace)`，Cut / Agent 靠 App 给壳子加的 `.app-shell--floating-topbar`，2026-12-01 用户批准），Cut / Agent 页内容按 `--topbar-h` 让出顶部；减弱透明度时去掉模糊。
 - 主工作区按容器（`app-shell`、`workflow-space`）排版，不用 viewport inset 补丁。
 
 ### 16.2 Canvas

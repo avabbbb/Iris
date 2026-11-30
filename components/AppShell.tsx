@@ -9,6 +9,8 @@ interface AppShellProps {
   main: React.ReactNode;
   rightSidebar?: React.ReactNode;
   themeBackground: string;
+  /** 顶栏浮在页面上（与画布视图同一条渐变 + 模糊，styles/chrome.css）。画布视图靠 :has(.workflow-workspace) 自动生效。 */
+  floatingTopbar?: boolean;
   overlays?: React.ReactNode;
   onDragOver?: (e: React.DragEvent) => void;
   onDrop?: (e: React.DragEvent) => void;
@@ -21,6 +23,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   main,
   rightSidebar,
   themeBackground,
+  floatingTopbar = false,
   overlays,
   onDragOver,
   onDrop,
@@ -41,7 +44,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
   <div
     ref={rootRef}
-    className="app-shell theme-aware relative flex w-full min-h-0 flex-col overflow-hidden font-sans"
+    className={`app-shell${floatingTopbar ? ' app-shell--floating-topbar' : ''} theme-aware relative flex w-full min-h-0 flex-col overflow-hidden font-sans`}
     style={{ backgroundColor: themeBackground }}
     onDragOver={onDragOver}
     onDrop={onDrop}
