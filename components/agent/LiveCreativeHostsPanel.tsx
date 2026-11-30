@@ -280,8 +280,8 @@ export function LiveCreativeHostsPanel({ language = 'zho' }: { language?: 'en' |
         </div>
         <p className="mt-1 text-xs" style={{ color: 'var(--isl-ink-soft)' }}>
           {zh
-            ? '网页版 Canvas 与内置 Cut 独立可用；需要与本机 DaVinci Resolve / After Effects 实时互通上下文时，只需连接轻量 Iris Connect Bridge，无需安装完整桌面客户端。'
-            : 'Iris Web Canvas & Cut work standalone. Connect lightweight Iris Connect Bridge only when you need live context with local DaVinci Resolve / After Effects.'}
+            ? '网页版 Canvas 独立可用；需要与本机 DaVinci Resolve / After Effects 实时互通上下文时，只需连接轻量 Iris Connect Bridge，无需安装完整桌面客户端。'
+            : 'The Iris web Canvas works standalone. Connect lightweight Iris Connect Bridge only when you need live context with local DaVinci Resolve / After Effects.'}
         </p>
       </header>
 
@@ -356,8 +356,8 @@ export function LiveCreativeHostsPanel({ language = 'zho' }: { language?: 'en' |
                     ? '本机 Iris Bridge 已就绪，当前尚无活跃宿主心跳。打开 DaVinci Resolve / After Effects 插件后会自动上报工程与时间线。'
                     : 'Local Iris Bridge is ready, no active host heartbeat yet. Open the Resolve or After Effects plugin to publish live context.')
                 : (bridgeReason || (zh
-                    ? '当前未连接本机 Iris Bridge；你仍可直接在网页版使用 Canvas 与内置 Cut 剪辑器。'
-                    : 'Not connected to local Iris Bridge. You can continue working in Canvas and built-in Cut directly.'))}
+                    ? '当前未连接本机 Iris Bridge；你仍可直接在网页版使用 Canvas。'
+                    : 'Not connected to local Iris Bridge. You can keep working in the web Canvas.'))}
             </p>
           )}
         </div>
