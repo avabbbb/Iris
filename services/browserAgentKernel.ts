@@ -32,9 +32,16 @@ import { formatStudioHostContextSummary } from '../components/workflow/hostLink'
 import { resolveNodeOrAlternate } from '../components/workflow/batchAlternates';
 import { loadAgentNodeMedia, type AgentVideoFrame, type AgentVideoLayout } from './agentMediaView';
 import { TURN_CONTEXT_ENTRY, TURN_CONTEXT_SCHEMA_VERSION, isTurnContextRecord, turnContextsByMessage, type TurnContextDraft, type TurnContextRecord } from './turnContext';
-import { createCutAgentTools, CUT_TOOL_DOCS } from './cut/agentTools';
+import { createCutAgentTools } from './cut/agentTools';
 import { createCreativeWorkbenchTools, CREATIVE_WORKBENCH_TOOL_DOCS } from './creativeAgentTools';
 import { AgentLoopGuard } from './agentHarnessEngine';
+import {
+  fastHash64,
+  formatTurnDeltaEnvelope,
+  globalPromptCache,
+  supportsAnthropicCacheControl,
+  supportsOpenAiPromptCacheKey,
+} from './promptCacheEngine';
 import { gateCommandSurfaceTool, gateReadOnlyTool, gateTool, type GatedAgentTool } from './agentToolGate';
 import { buildAgentAskForm, type AgentAskForm, type AgentAskSpec } from '../components/agent/agentAskForm';
 import { formatSearchSources, searchAgentWeb, WEB_SEARCH_TOOL_NAME, type AgentSearchCredential, type SearchRecency } from './agentWebSearch';
@@ -514,7 +521,7 @@ export function buildBrowserAgentRequestBody(
   route: Pick<BrowserAgentTextRoute, 'provider' | 'model' | 'baseUrl' | 'modelInfo'>,
   context: { systemPrompt?: string; messages: AgentMessage[]; tools?: Array<{ name: string; description: string; parameters: unknown }> },
   thinkingLevel: AgentThinkingLevel = 'off',
-  options: { textOnly?: boolean; maxTokens?: number; deepseek?: DeepSeekExtensionPlan } = {},
+  options: { textOnly?: boolean; maxTokens?: number; deepseek?: DeepSeekExtensionPlan; promptCacheKey?: string } = {},
 ): Record<string, unknown> {
   const reasoning = buildReasoningParams(thinkingLevel, route, availableThinkingLevels(route.modelInfo ?? route.model));
   const messages = toOpenAIMessages(context.messages, {
@@ -522,18 +529,20 @@ export function buildBrowserAgentRequestBody(
     emptyReasoningContent: requiresEmptyReasoningContent(route),
     serverToolCalls: isDeepSeekOfficialRoute(route),
   });
+  const anthropicCache = supportsAnthropicCacheControl(route);
+  const canonicalTools = context.tools?.length
+    ? globalPromptCache.getCanonicalTools(context.tools, { anthropicCacheControl: anthropicCache }).tools
+    : undefined;
+  const systemMsgs = globalPromptCache.buildSystemMessages(context.systemPrompt, route);
+  const finalMessages = options.textOnly ? stripImageParts(messages) : messages;
   const body = {
     model: route.model,
     // DeepSeek / Kimi 的工具循环要求原样回传 reasoning_content，其它服务不回传。
-    // 系统提示词固定在最前（稳定前缀，见 withSystemPrompt）。
+    // 系统提示词固定在最前（严格不可变前缀 L0+L1，Anthropic/OpenRouter-Claude 自动附 cache_control）。
     // 纯文本模型：图片内容换成一句说明，不再整轮 400。
-    messages: withSystemPrompt(options.textOnly ? stripImageParts(messages) : messages, context.systemPrompt),
-    ...(context.tools?.length ? {
-      tools: context.tools.map(tool => ({
-        type: 'function',
-        function: { name: tool.name, description: tool.description, parameters: tool.parameters },
-      })),
-    } : {}),
+    messages: [...systemMsgs, ...finalMessages],
+    ...(canonicalTools?.length ? { tools: canonicalTools } : {}),
+    ...(supportsOpenAiPromptCacheKey(route) && options.promptCacheKey ? { prompt_cache_key: options.promptCacheKey } : {}),
     stream: true,
     // 工具选择与参数需要可复现，与 aiGateway 的 STABLE_TEXT_TEMPERATURE 保持一致；Anthropic 开启思考时不允许改 temperature。
     ...(reasoning.dropTemperature ? {} : { temperature: 0.2 }),
@@ -1187,10 +1196,11 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
   extraTools.push(gateTool(createLocalGrepTool(), guard));
   if (dependencies.ask) extraTools.push(gateReadOnlyTool(createAskTool(dependencies.ask)));
   if (dependencies.getNodes) extraTools.push(gateReadOnlyTool(createMediaViewTool(dependencies.getNodes)));
-  // Cut 视频剪辑页：读写时间线 / 字幕 / 代理 / 导出（实现懒加载，见 services/cut/agentTools.ts）。
-  // 与命令面同一个审批层：读放行，写按模式，删除逐次确认，委派回合受 maxTier 限制。
-  extraTools.push(...createCutAgentTools({ projectId: dependencies.projectId }).map(tool => gateTool(tool, guard)));
-  // 确定性创作与质检工具（H1 分镜拆解、H2 本地抠图合成、H3 零漂移局部修复、H4/H7 素材分诊、H5/H6 沙箱代码动画与版本回滚）。
+  // Cut 剪辑页已从主入口退役：仅在显式 includeCutTools=true 时才挂载，避免默认每轮携带 11 个冗余工具与 Prompt。
+  if ((dependencies as { includeCutTools?: boolean }).includeCutTools === true) {
+    extraTools.push(...createCutAgentTools({ projectId: dependencies.projectId }).map(tool => gateTool(tool, guard)));
+  }
+  // 确定性创作、兼容转码与质检工具（$0 毫秒级：分镜拆解、抠图质检、零漂移局部修复、素材分诊、兼容转码/白模、画布血缘记忆、宿主上下文）。
   extraTools.push(...createCreativeWorkbenchTools({ projectId: dependencies.projectId }).map(tool => gateTool(tool, guard)));
   return [...commandTools, ...extraTools];
 }
@@ -1401,7 +1411,8 @@ const BROWSER_DEFAULT_SYSTEM_PROMPT = `你是 Iris Agent，Iris 生成式 AI 图
   - iris_video_shot_breakdown：视频硬切点检测、避开黑场/转场模糊的稳定关键帧提取与联系表落盘（$0）。
   - iris_asset_triage：杂乱素材包魔数嗅探（识别伪装 MP4 / 空文件 / 截断文件）、SHA-256 去重、非破坏性隔离与坏 JSON / 奇数 H.264 尺寸预检（$0）。
   - iris_code_project：创建/修订严格沙箱（sandbox="allow-scripts"，禁用 allow-same-origin）的 HTML/JS 动效工程（plugin:code-project），支持 seekToFrame 逐帧预览、版本无损回滚与浏览器内 WebCodecs H.264 MP4 导出（$0）。
-${CUT_TOOL_DOCS}
+  - iris_media_compatibility：检测 10-bit / 4:2:2 视频并输出 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 压缩计划、以及零扣费试跑用户/Agent 编写的 BYOK 模型适配脚本（iris.adapter/1）。
+  - iris_canvas_lineage：导出画布节点历史提示词/版本血缘与操作回退记忆（供 Codex/Muse/Antigravity 互通），或对画布圈选坐标做 O(1) 命中检测（圈在空白处时自动返回结构化多选澄清选项）。
 command.list/schema 属于 CLI discovery/debug，不是你的工具；不得访问 Shell、任意文件或 Provider Secret。
 
 ## 画布能力地图
@@ -1779,32 +1790,66 @@ export class BrowserAgentKernel {
     return this.snapshot();
   }
 
-  /** 系统提示词 = 基础提示词 + 技能索引（含强制技能与已读列表）+ 6 级优先级治理记忆摘要。每轮发送前重算。 */
-  private async composeSystemPrompt(currentTask?: string): Promise<string> {
+  /**
+   * 严格前缀稳定系统提示词（L0 全局不可变 + L1 项目稳定记忆/规范，经 globalPromptCache O(1) 缓存）。
+   * 刻意不把 currentTask / hostContext / readSkillIds / memoryNudge 塞进系统提示词前缀，
+   * 保证同一项目下跨轮次、以及 100 个并发 Agent 共享 100% 字节一致的 Prompt Cache 前缀。
+   */
+  private async composeSystemPrompt(): Promise<string> {
     const entries = this.skillCatalog.list();
-    const forced = this.boundProductionSkill
-      ? (resolveSkillEntry(entries, this.boundProductionSkill.id)?.id || this.boundProductionSkill.displayName)
-      : null;
-    const skills = formatSkillIndexPrompt(buildSkillIndex(entries), { read: this.skillLedger.skillIds(), forced });
-    let memory = '';
+    // 静态技能目录（不含动态 read/forced 列表，避免读一个技能就击穿整条前缀缓存）
+    const staticSkills = formatSkillIndexPrompt(buildSkillIndex(entries), { read: [], forced: null });
+    let stableMemory = '';
+    let memVersion = 'none';
     if (this.memory) {
       try {
         const [projectEntries, personalEntries] = await Promise.all([
           this.memory.list(this.projectId),
           this.memory.listPersonal ? this.memory.listPersonal().catch(() => []) : Promise.resolve([]),
         ]);
-        memory = formatHierarchicalMemorySummary({ personal: personalEntries, project: projectEntries, currentTask });
+        memVersion = fastHash64(JSON.stringify([
+          personalEntries.map(e => `${e.id}:${e.updatedAt || e.createdAt}:${e.status || ''}:${e.text}`),
+          projectEntries.map(e => `${e.id}:${e.updatedAt || e.createdAt}:${e.status || ''}:${e.text}`),
+        ]));
+        // 不传 currentTask -> 记忆前缀保持跨轮次与跨并发 Agent 100% 稳定！
+        stableMemory = formatHierarchicalMemorySummary({ personal: personalEntries, project: projectEntries });
       } catch {
-        memory = '';
+        stableMemory = '';
       }
     }
-    // 我的 Skill 只存在浏览器里、不在技能目录中，无法走 iris_skill_read：绑定时把指令直接拼进系统提示词。
     const bound = this.boundProductionSkill;
     const userSkill = bound && isUserSkillAttachment(bound) && !resolveSkillEntry(entries, bound.id) ? skillSystemContext(bound) : '';
+    const compiled = globalPromptCache.compile(
+      {
+        baseSystemPrompt: this.systemPrompt,
+        staticToolDocs: CREATIVE_WORKBENCH_TOOL_DOCS,
+        staticSkillCatalog: staticSkills,
+      },
+      {
+        projectId: this.projectId,
+        versionKey: `${memVersion}:${fastHash64(userSkill)}`,
+        stableMemoriesSummary: stableMemory,
+        boundUserSkill: userSkill,
+      },
+    );
+    return compiled.stableSystemPrompt;
+  }
+
+  /** 易变单轮上下文（宿主状态、已读技能、记忆提醒）严格放在当轮消息尾部，永不击穿 L0/L1 缓存前缀。 */
+  private composeVolatileTurnDelta(): string {
+    const entries = this.skillCatalog.list();
+    const forced = this.boundProductionSkill
+      ? (resolveSkillEntry(entries, this.boundProductionSkill.id)?.id || this.boundProductionSkill.displayName)
+      : null;
     const activeProject = useWorkflowStore.getState().projects.find(p => p.id === this.projectId);
     const hostContext = activeProject ? formatStudioHostContextSummary(activeProject) : '';
     const nudge = this.memory ? formatMemoryNudge(this.memoryNudge) : '';
-    return [this.systemPrompt, CREATIVE_WORKBENCH_TOOL_DOCS, hostContext, skills, userSkill, memory, nudge].filter(Boolean).join('\n\n');
+    return formatTurnDeltaEnvelope({
+      hostContext,
+      readSkillIds: this.skillLedger.skillIds(),
+      forcedSkillId: forced,
+      memoryNudge: nudge,
+    });
   }
 
   /** 用当前 session + route 构建 PI Agent 实例；会话切换后复用。 */
@@ -2401,22 +2446,23 @@ export class BrowserAgentKernel {
       confirmation: looksLikeDecisionConfirmation(prompt),
       nearCompaction: this.compactionSettings.enabled && pendingTokens > compactionThresholdTokens(this.contextWindow, this.compactionSettings) * 0.8,
     };
-    agent.state.systemPrompt = await this.composeSystemPrompt(prompt);
+    agent.state.systemPrompt = await this.composeSystemPrompt();
     const cancelEpoch = this.cancelEpoch;
     const epochBefore = this.compactionEpoch;
     await this.compactIfNeeded({ text: prompt, images: images.length });
     if (this.compactionEpoch !== epochBefore) {
       // 刚压缩完：记忆已随系统提示词重新注入，提醒以它为准并补齐摘要里的已确认事实。
       this.memoryNudge = { ...this.memoryNudge, nearCompaction: false, justCompacted: true };
-      agent.state.systemPrompt = await this.composeSystemPrompt(prompt);
+      agent.state.systemPrompt = await this.composeSystemPrompt();
     }
     // 压缩期间用户点了停止：这一轮不再发送（用户消息也不写入会话）。
     if (this.cancelEpoch !== cancelEpoch) throw new Error(AGENT_ABORTED_MESSAGE);
     const forced = await this.forcedSkillMessages();
-    if (forced.length) agent.state.systemPrompt = await this.composeSystemPrompt(prompt);
+    const volatileDelta = this.composeVolatileTurnDelta();
+    const turnText = volatileDelta ? `${volatileDelta}\n\n${prompt}` : prompt;
     const userMessage = {
       role: 'user',
-      content: [{ type: 'text', text: prompt }, ...images],
+      content: [{ type: 'text', text: turnText }, ...images],
       timestamp: Date.now(),
     } as AgentMessage;
     if (turnContext) this.pendingTurnContexts.set(userMessage, turnContext);

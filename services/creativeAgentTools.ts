@@ -58,6 +58,18 @@ import {
   type RgbaImage,
 } from './localImageProcessing';
 import { extractVideoFramesAt } from './videoFrameExtractor';
+import {
+  auditImageCompatibility,
+  auditVideoCompatibility,
+} from './mediaCompatibility';
+import {
+  analyzeCanvasBrushRegion,
+  exportCanvasLineageMemory,
+} from './agentAssetLineage';
+import {
+  dryRunModelAdapter,
+  type ScriptableModelAdapterSpec,
+} from './scriptableModelAdapter';
 import { analyzeVideoSceneCuts } from './videoSceneSplit';
 import { buildVideoShotBreakdownManifest } from './videoShotBreakdown';
 
@@ -69,10 +81,14 @@ export const CREATIVE_WORKBENCH_TOOL_NAMES = [
   'iris_code_project',
   'iris_workflow_history',
   'iris_studio_host_context',
+  'iris_media_compatibility',
+  'iris_canvas_lineage',
 ] as const;
 
 export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作、宿主上下文与质检工具（免费本地算力，不触发付费生成）
-- iris_studio_host_context（宿主/时间线上下文）：inspect 读取当前画布关联的 DaVinci Resolve / After Effects / Premiere / Photoshop 片段、回传队列及 Cut 时间线摘要；analyze_exposure 对多镜头关键帧做客观 Rec.709 亮度(IRE)/EV 偏差与色温一致性分析；queue_send_to_host 将达标产物安全登记为回传宿主 Media Pool / 合成的候选。
+- iris_studio_host_context（宿主/时间线上下文）：inspect 读取当前画布关联的 DaVinci Resolve / After Effects / Premiere / Photoshop 片段、回传队列及实时在线宿主；analyze_exposure 对多镜头关键帧做客观 Rec.709 亮度(IRE)/EV 偏差与色温一致性分析；queue_send_to_host 将达标产物安全登记为回传宿主 Media Pool / 合成的候选。
+- iris_media_compatibility（兼容转码与脚本校验）：audit_video 检测 10-bit/4:2:2 视频并输出 8-bit 4:2:0 H.264 FFmpeg 转码计划；audit_image 检测超大 RAW/JPEG 并给出等比缩放与压缩方案；dry_run_model_adapter 免扣费干跑校验用户/Agent 编写的 BYOK 模型适配脚本（iris.adapter/1）。
+- iris_canvas_lineage（血缘记忆与圈选区分析）：export_lineage 导出节点历史提示词/版本与操作快照（供 Codex/Muse/Antigravity 互通）；analyze_brush_region 对画布圈选坐标做 O(1) 命中检测，圈在空白画布时返回结构化多选澄清选项。
 - iris_video_shot_breakdown（H1）：对画布视频节点自动检测镜头硬切点，批量提取代表帧图片节点，并生成带时间码标注的分镜联系表（Contact Sheet）与结构化清单。
 - iris_local_cutout_composite（H2）：纯本地像素保真抠图与合成——支持均匀棚拍背景洪泛抠图 + 前景去溢色（产出透明前景节点与黑白 Mask 节点），或将透明前景按方向窗光合成到背景节点并附黑/白/红三底边缘质检图。
 - iris_localized_repair_qa（H3）：支持按归一化 box/polygon 生成羽化蒙版 PNG 节点（create_mask），或对修复候选图执行蒙版外像素 0 改写锁死回贴（composite_back），自动产出零漂移成品与红色像素变化热力图。
@@ -908,6 +924,94 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     },
   };
 
+  const mediaCompatibilityTool: AgentTool = {
+    name: 'iris_media_compatibility',
+    label: '媒体兼容转码与模型脚本校验',
+    description: '检测 10-bit/4:2:2 视频并生成 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 缩尺寸与压缩方案，或免扣费干跑校验用户/Agent 编写的 BYOK 模型适配脚本（iris.adapter/1）。',
+    parameters: Type.Object({
+      action: Type.Union([
+        Type.Literal('audit_video'),
+        Type.Literal('audit_image'),
+        Type.Literal('dry_run_model_adapter'),
+      ]),
+      video: Type.Optional(Type.Object({
+        filename: Type.String(),
+        codec: Type.Optional(Type.String()),
+        pixelFormat: Type.Optional(Type.String()),
+        bitDepth: Type.Optional(Type.Number()),
+        chromaSubsampling: Type.Optional(Type.String()),
+        width: Type.Number(),
+        height: Type.Number(),
+        bytes: Type.Optional(Type.Number()),
+      })),
+      image: Type.Optional(Type.Object({
+        filename: Type.String(),
+        mimeType: Type.Optional(Type.String()),
+        width: Type.Number(),
+        height: Type.Number(),
+        bytes: Type.Number(),
+        maxEdgePx: Type.Optional(Type.Number()),
+        maxBytes: Type.Optional(Type.Number()),
+      })),
+      adapterSpec: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+      samplePrompt: Type.Optional(Type.String()),
+      sampleResponseJson: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+    }),
+    execute: async (_id, raw) => {
+      const params = (raw || {}) as Record<string, unknown>;
+      const action = String(params.action || '');
+      if (action === 'audit_video') {
+        const video = params.video as Parameters<typeof auditVideoCompatibility>[0] | undefined;
+        if (!video) throw new Error('audit_video 需要提供 video 元数据');
+        return jsonText({ ok: true, report: auditVideoCompatibility(video) });
+      }
+      if (action === 'audit_image') {
+        const image = params.image as Parameters<typeof auditImageCompatibility>[0] | undefined;
+        if (!image) throw new Error('audit_image 需要提供 image 元数据');
+        return jsonText({ ok: true, report: auditImageCompatibility(image) });
+      }
+      if (action === 'dry_run_model_adapter') {
+        const spec = params.adapterSpec as unknown as ScriptableModelAdapterSpec;
+        const result = dryRunModelAdapter(
+          spec,
+          { prompt: String(params.samplePrompt || 'studio portrait test') },
+          params.sampleResponseJson,
+        );
+        return jsonText(result);
+      }
+      throw new Error(`未知 action: ${action}`);
+    },
+  };
+
+  const canvasLineageTool: AgentTool = {
+    name: 'iris_canvas_lineage',
+    label: '画布血缘记忆与圈选区分析',
+    description: '导出当前画布全部节点的历史提示词、版本血缘与操作快照（供外部 Personal Agent 互通），或对画布圈选坐标做 O(1) 节点命中检测（圈中空白区时自动生成结构化多选澄清选项）。',
+    parameters: Type.Object({
+      action: Type.Union([
+        Type.Literal('export_lineage'),
+        Type.Literal('analyze_brush_region'),
+      ]),
+      brushRect: Type.Optional(Type.Object({
+        x: Type.Number(),
+        y: Type.Number(),
+        width: Type.Number(),
+        height: Type.Number(),
+      })),
+    }),
+    execute: async (_id, raw) => {
+      const params = (raw || {}) as Record<string, unknown>;
+      const project = requireProject(projectId);
+      const action = String(params.action || 'export_lineage');
+      if (action === 'analyze_brush_region') {
+        const rect = params.brushRect as { x: number; y: number; width: number; height: number } | undefined;
+        if (!rect) throw new Error('analyze_brush_region 需要提供 brushRect { x, y, width, height }');
+        return jsonText({ ok: true, analysis: analyzeCanvasBrushRegion(project, rect) });
+      }
+      return jsonText({ ok: true, lineage: exportCanvasLineageMemory(project) });
+    },
+  };
+
   return [
     shotBreakdownTool,
     localCutoutCompositeTool,
@@ -916,6 +1020,8 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     codeProjectTool,
     workflowHistoryTool,
     studioHostContextTool,
+    mediaCompatibilityTool,
+    canvasLineageTool,
   ];
 }
 

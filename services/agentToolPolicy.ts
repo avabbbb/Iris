@@ -252,6 +252,8 @@ function cutToolApproval(tool: string, args: Record<string, unknown>): ToolAppro
 function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknown>): ToolApprovalObject | undefined {
   switch (tool) {
     case 'iris_asset_triage':
+    case 'iris_media_compatibility':
+    case 'iris_canvas_lineage':
       return { tier: 'read' };
     case 'iris_code_project':
       return String(args.action || '') === 'diff' ? { tier: 'read' } : { tier: 'write' };

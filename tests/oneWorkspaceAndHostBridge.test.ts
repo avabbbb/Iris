@@ -343,4 +343,48 @@ describe('Web-first, Local-enhanced: Live Host Bridge & One Workspace E2E', () =
     expect(toolApprovalFor('iris_studio_host_context', { action: 'dispatch_host_action', hostAction: 'import_media_pool_candidate' }).tier).toBe('write');
     expect(mergeWorkspaceRevisions(mergedSave.workspace, mergedSave.workspace).conflicts).toHaveLength(0);
   });
+
+  it('ingests external Personal Agent assets (Codex/Muse/Antigravity) into Agent partition with SHA-256 dedup over live bridge', async () => {
+    const first = await fetch(`${connection.url}/agent-inbox/ingest`, {
+      method: 'POST',
+      headers: { 'x-flovart-agent-token': connection.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId: 'proj-web',
+        origin: 'codex',
+        kind: 'image',
+        filename: 'codex_concept_01.png',
+        sha256: 'ccdd1122334455667788',
+        bytes: 420_000,
+        lineage: { prompt: '雪夜修理铺概念图', model: 'gpt-image-1', parentNodeIds: ['n1'] },
+      }),
+    });
+    expect(first.status).toBe(200);
+    const firstBody = (await first.json()) as { ok: boolean; deduplicated: boolean; asset: { partition: string; assetId: string } };
+    expect(firstBody.ok).toBe(true);
+    expect(firstBody.deduplicated).toBe(false);
+    expect(firstBody.asset.partition).toBe('agent');
+
+    // Duplicate SHA-256 push must deduplicate idempotently
+    const dup = await fetch(`${connection.url}/agent-inbox/ingest`, {
+      method: 'POST',
+      headers: { 'x-flovart-agent-token': connection.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId: 'proj-web',
+        origin: 'codex',
+        kind: 'image',
+        filename: 'codex_concept_01_retry.png',
+        sha256: 'ccdd1122334455667788',
+      }),
+    });
+    const dupBody = (await dup.json()) as { deduplicated: boolean; asset: { assetId: string } };
+    expect(dupBody.deduplicated).toBe(true);
+    expect(dupBody.asset.assetId).toBe(firstBody.asset.assetId);
+
+    const listed = await fetch(`${connection.url}/agent-inbox?projectId=proj-web`, {
+      headers: { 'x-flovart-agent-token': connection.token },
+    });
+    const listBody = (await listed.json()) as { items: Array<{ origin: string; filename: string }> };
+    expect(listBody.items).toHaveLength(1);
+    expect(listBody.items[0].origin).toBe('codex');
+  });
 });

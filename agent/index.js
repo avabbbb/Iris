@@ -205,6 +205,9 @@ export function startHttpServer() {
     },
   });
   const workspaceStore = new OneWorkspaceDiskStore();
+  // 外部 Personal Agent（Codex / Muse / Antigravity）与本地 Drop-Folder 的 Agent 资产收件箱（按 sha256/key 去重）。
+  const agentAssetInbox = new Map();
+  const MAX_AGENT_INBOX_ITEMS = 500;
   // /crew/protocol 仍是对外 readiness 握手（local-agent.js inspectLocalAgent
   // 与 CLI bootstrap/status 路径依赖）。Crew/Director 业务面已移除，这里只保留
   // 协议版本与 Registry Hash 的自报能力。
@@ -530,6 +533,55 @@ export function startHttpServer() {
           }
           throw error;
         }
+      }
+      // ── External Personal Agent -> Iris "Agent 资产" Auto-Inbox (Codex / Muse / Antigravity / Companion) ──
+      if (url.pathname === '/agent-inbox' || url.pathname === '/agent-inbox/ingest') {
+        if (request.method === 'GET' && url.pathname === '/agent-inbox') {
+          const projectId = url.searchParams.get('projectId') || '';
+          const items = [...agentAssetInbox.values()].filter(item => !projectId || item.projectId === projectId);
+          return json(response, 200, { ok: true, items });
+        }
+        if (request.method === 'POST' && url.pathname === '/agent-inbox/ingest') {
+          const body = await readBody(request);
+          const filename = String(body.filename || '').trim();
+          const kind = String(body.kind || 'image');
+          if (!filename || !['image', 'video', 'audio', 'document'].includes(kind)) {
+            return json(response, 400, { ok: false, error: { code: 'INVALID_ASSET', message: '需要有效的 filename 与 kind (image/video/audio/document)。' } });
+          }
+          const projectId = String(body.projectId || 'default');
+          const sha256 = typeof body.sha256 === 'string' ? body.sha256.trim().toLowerCase() : '';
+          const dedupKey = sha256 ? `sha:${sha256}` : `meta:${projectId}:${filename}:${Number(body.bytes) || 0}`;
+          const existing = agentAssetInbox.get(dedupKey);
+          if (existing) {
+            return json(response, 200, { ok: true, deduplicated: true, asset: existing });
+          }
+          const asset = {
+            assetId: sha256.length >= 12 ? `asset_${sha256.slice(0, 16)}` : `asset_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            partition: 'agent',
+            origin: String(body.origin || 'external-cli'),
+            projectId,
+            kind,
+            filename,
+            mimeType: typeof body.mimeType === 'string' ? body.mimeType : undefined,
+            bytes: Number(body.bytes) || undefined,
+            sha256: sha256 || undefined,
+            lineage: body.lineage && typeof body.lineage === 'object' ? {
+              prompt: typeof body.lineage.prompt === 'string' ? body.lineage.prompt.slice(0, 2000) : undefined,
+              model: typeof body.lineage.model === 'string' ? body.lineage.model.slice(0, 120) : undefined,
+              parentNodeIds: Array.isArray(body.lineage.parentNodeIds) ? body.lineage.parentNodeIds.map(String).slice(0, 20) : [],
+              agentId: typeof body.lineage.agentId === 'string' ? body.lineage.agentId.slice(0, 80) : undefined,
+            } : undefined,
+            createdAt: new Date().toISOString(),
+          };
+          agentAssetInbox.set(dedupKey, asset);
+          if (agentAssetInbox.size > MAX_AGENT_INBOX_ITEMS) {
+            const oldest = agentAssetInbox.keys().next().value;
+            if (oldest !== undefined) agentAssetInbox.delete(oldest);
+          }
+          session.emit('agent_inbox_ingested', { asset });
+          return json(response, 200, { ok: true, deduplicated: false, asset });
+        }
+        return json(response, 405, { ok: false, error: 'method not allowed' });
       }
       if (request.method === 'GET' && url.pathname === '/crew/protocol') {
         return json(response, 200, { ok: true, ...protocolDescriptor() });

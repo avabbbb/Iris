@@ -61,6 +61,7 @@
 | 浏览器扩展 | 桌面权威的受限导入桥，分块 + 内容寻址 | ADR 0060 |
 | 薄 Harness（Less is More） | 保留极薄 `pi-agent-core` 内核与最小安全/质检守卫（防空转熔断、Skill 安全扫描、客观 DoD），不自研重型多框架 Runtime、硬编码意图路由或浏览器 OS 沙箱；RSI 同步做加法与消融减法，避免束缚更强模型 | 用户 2026-11-30 |
 | 线上版为主 + One Workspace | `https://iris.avabbbb.com`（Canvas + 内置 `Cut`）+ 轻量 Iris Connect Bridge 覆盖 ~99% 能力，无需为连达芬奇/AE 强装完整桌面 EXE；以 `iris.workspace/1`（`services/oneWorkspace.ts` + `agent/workspace-store.js`、Hybrid Asset ID、乐观锁冲突合并与 Chrome/Edge 本地目录直写，**本机 Bridge / 目录路径已实现**；云端元数据同步仍属**设计目标**）作为统一工作区单一数据源消灭跨端同步冲突 | 用户 2026-11-30 |
+| TapNow 体验底座 + Hark 执行力（2026-12-01 确认方向） | 规划方向：极简 Landing → 项目内 **`对话（Chat · Hark 能力）｜画布（Canvas · TapNow 极简工业美）｜连接（Connect · 轻插件/外部 Agent/专业宿主）`**，退役独立 Cut 页与冗余仪表盘；线上网页 + 轻浏览器扩展（`externally_connectable + nativeMessaging`）取代重型桌面壳；BYOK 支持用户/Agent 编写 `iris.adapter/1` 适配脚本（`secretRef` 隔离）；资产分「个人 / Agent」双分区并与 Codex / Muse / Antigravity 自动互通血缘记忆；Blender 3D 预演 + Seedance 白模渲染列为未来 Plan（当前前端待用户主导重构，后端引擎已先行落地） | 用户 2026-12-01 |
 | 平台 | Windows 优先；macOS 后续单独验证 | 用户确认 |
 
 旧 ADR 原文见 [archive/2026-10-07/adr](../archive/2026-10-07/adr/)。
