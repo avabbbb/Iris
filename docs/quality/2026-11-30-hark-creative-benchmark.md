@@ -114,10 +114,11 @@
 | **D6** | `plugin:code-project` 严格强制 `sandbox="allow-scripts"` 并开放画布双击 3 秒零 Key 创建 | 满足 `AGENTS.md §1.4 / §5` 安全红线，同时把超级个体探索出的代码动画能力转化为零门槛黄金 3 秒体验 |
 | **D7** | 暂不将 `HarkAgentWorkspace.tsx` 做破坏性 6-Tab 重拆，保留其现有测试契约与二级连接入口，优先把真实 Creative Workbench 工具接进主流程 | 避免为外观重构破坏 `tests/harkAgentWorkspace.test.tsx` 与已有功能；待更多真实任务使用数据后再决定是否做极简左抽屉瘦身 |
 | **D8** | **Less is More 架构收口与主动减法（2026-11-30）**：保留极薄 `pi-agent-core` 内核与现有外接 Coding Agent CLI/MCP，主动删除刚写重的 10 状态机/硬编码正则路由器/投机多 Agent 调度器（`agentHarnessEngine.ts` 从 940 行瘦身至 382 行，-59%）；聚焦高升值护城河（Resolve/AE 宿主上下文、多镜头 Rec.709 曝光分析、Skill 安全扫描与防空转熔断） | 防止重脚手架随模型升级沦为死重并反过来束缚强模型；`H1`–`H14` 13/13 全绿，冷启动 DaVinci Resolve 交接 Bug 在真机 Chrome 中定位修复 |
+| **D9** | **Web-First、One Workspace 与本机认证宿主双向桥（Wave #22，2026-11-30）**：明确「一个产品、一个工作区、多个执行环境」，在 `agent/index.js` 上挂载 `CreativeHostBridge`（有界 4 动作白名单、`expectedDocumentId` 工程锁、OS 路径脱敏、TTL 诚实离线）与 `OneWorkspaceDiskStore`（`iris.workspace/1` 乐观锁合并 + Hybrid Asset ID + API Key 禁入守卫），放行 `canvas-url.js` 至 `https://iris.avabbbb.com`，并接入 Agent 实时宿主面板与 Canvas 底部 Live Host Strip | 真实子进程 E2E + `H15` 全绿；真实 Chrome 实测顺带捕获并修复 `x-iris-agent-token` CORS 遗留缺陷与 `.workflow-host-strip` 50% 宽度裁切 Bug（0 console/HTTP error）；真实 Resolve/AE 商业软件实机认证仍诚实标注 `NOT_RUN locally` |
 
 ---
 
-## 7. CreativeBench v4 公平性声明与新增盲测（H12–H14，2026-11-30）
+## 7. CreativeBench v4 公平性声明与新增盲测（H12–H15，2026-11-30）
 
 > [!IMPORTANT]
 > **公平评测披露（Fairness Disclosure）**：`npm run eval:creative` 中的 `algoOrHarnessMs` 仅度量 **离线确定性本地算法与薄守卫逻辑的纯执行耗时（无外部付费 API、不含 LLM 推理时间）**；完整用户到 Agent 对话回合仍包含 BYOK LLM 推理延迟与 Token 消耗。**不得**将单工具本地算法耗时直接等同或对比 Hark Pro / TapNow 的云端全链路端到端耗时。
@@ -127,6 +128,7 @@
 | **H12（未见纹理盲测 + 防作弊验收）** | 3 组全新非领带纹理盲测（水平橡木纹烧痕、2D 蓝米棋盘格紫红墨渍、暮色平滑渐变黑划痕）+ 独立 DoD 拦截「原图 0 改动」伪通过 | 木纹 MAE `55.96 → 1.93`（100% 去污）、棋盘格 `36.98 → 7.09`、天空渐变 `13.85 → 0.01`，蒙版外严格 `0px` 漂移；0 改动图被 `ANTI_CHEATER_NO_EDIT` 拒绝 | **PASS（已验证）** |
 | **H13（薄安全守卫）** | `AgentLoopGuard` 重复/同错/零进展熔断（且连续报错时允许自主切换替代工具）+ Skill 导入安全扫描（拦截注入/绕过付费闸门/沙箱逃逸）+ 记忆整合护栏 + 压缩保目标提示 | 3 类空转均熔断且替代工具策略切换放行；恶意 Skill 拦截 3 项高危规则、Iris 官方 Skill 零误报；用户硬规范 100% 保护 | **PASS（已验证）** |
 | **H14（DaVinci Resolve / AE 宿主上下文与多镜头曝光一致性）** | 无宿主项目零提示词膨胀；有关联 Resolve/AE 片段时自动注入精简上下文；`iris_studio_host_context` Rec.709 多镜头 EV/IRE/色温偏离检出 + 安全登记 `Media Pool` 候选（不覆写原时间线） | 4 镜头自动检出 `-1.11 EV` 欠曝与冷偏色 2 个异常镜头；`inspect`/`analyze_exposure` 归 `read`、`queue_send_to_host` 归 `write` | **PASS（已验证）** |
+| **H15（Web-First 宿主双向桥 + One Workspace 统一持久化）** | `CreativeHostBridge` 路径脱敏 / 动作白名单 / `expectedDocumentId` 工程锁 / 断连诚实降级 + `OneWorkspace` 409 乐观锁合并 / Hybrid Asset ID 离线边界 + `canvas-url.js` 线上白名单 | 全部安全边界、跨端合并与 `https://iris.avabbbb.com` 放行通过；真实 Resolve/AE 宿主软件本身仍标为 `NOT_RUN locally` | **PASS（已验证）** |
 
 ---
 
@@ -136,7 +138,7 @@
 npx tsc --noEmit                      # 0 类型错误
 npm run docs:check                    # 文档契约与 Skill 投影校验
 npm test                              # 全量 Vitest 单元与组件测试
-npm run eval:creative                 # 确定性 H1-H14 自包含基准（加 --assets-dir 跑真实媒体）
+npm run eval:creative                 # 确定性 H1-H15 自包含基准（加 --assets-dir 跑真实媒体）
 npm run studio:build                  # 构建 Resolve / After Effects / Premiere / Photoshop 宿主包
 npm run build                         # Vite 生产构建
 npm run test:browser:chrome           # 真实 Chrome for Testing 端到端冒烟

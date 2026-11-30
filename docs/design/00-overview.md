@@ -60,7 +60,7 @@
 | 本地文件夹 | 显式授权目录用引用语义，不复制字节 | ADR 0071 |
 | 浏览器扩展 | 桌面权威的受限导入桥，分块 + 内容寻址 | ADR 0060 |
 | 薄 Harness（Less is More） | 保留极薄 `pi-agent-core` 内核与最小安全/质检守卫（防空转熔断、Skill 安全扫描、客观 DoD），不自研重型多框架 Runtime、硬编码意图路由或浏览器 OS 沙箱；RSI 同步做加法与消融减法，避免束缚更强模型 | 用户 2026-11-30 |
-| 线上版为主 + 单一数据源 | `https://iris.avabbbb.com`（Canvas + 内置 `Cut`）+ 轻扩展/本机 Bridge 覆盖 99% 能力；仅在浏览器物理上限引导本地版；以本机项目文件夹（File System Access API / Bridge，**设计目标**）作为单一数据源消灭跨端同步冲突 | 用户 2026-11-30 |
+| 线上版为主 + One Workspace | `https://iris.avabbbb.com`（Canvas + 内置 `Cut`）+ 轻量 Iris Connect Bridge 覆盖 ~99% 能力，无需为连达芬奇/AE 强装完整桌面 EXE；以 `iris.workspace/1`（`services/oneWorkspace.ts` + `agent/workspace-store.js`、Hybrid Asset ID、乐观锁冲突合并与 Chrome/Edge 本地目录直写，**本机 Bridge / 目录路径已实现**；云端元数据同步仍属**设计目标**）作为统一工作区单一数据源消灭跨端同步冲突 | 用户 2026-11-30 |
 | 平台 | Windows 优先；macOS 后续单独验证 | 用户确认 |
 
 旧 ADR 原文见 [archive/2026-10-07/adr](../archive/2026-10-07/adr/)。

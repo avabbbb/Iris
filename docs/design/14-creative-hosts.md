@@ -64,13 +64,14 @@ Agent 活动条（仅 Agent 工作时）→ Connection → Current Clip → Tool
 
 | 位置 | 内容 |
 | --- | --- |
-| `integrations/studio/resolve/` | Inspector 面板（中英文）、候选导入状态、Electron userData 内容寻址存储、只读时间线快照 IPC（`flovart:timeline-context`）与 `Open in Iris` 白名单 locator 交接（`canvas-url.js`） |
-| `integrations/studio/shared/`、`services/studio/` | 共享 adapter、`StudioWorkflowController`，以及画布宿主上下文摘要（`components/workflow/hostLink.ts`）与内置 Agent `iris_studio_host_context` 工具 |
+| `integrations/studio/resolve/` | Inspector 面板（中英文）、候选导入状态、Electron userData 内容寻址存储、只读时间线快照 IPC（`flovart:timeline-context`）与 `Open in Iris` 白名单 locator 交接（`canvas-url.js` 现放行 loopback 与 `https://iris.avabbbb.com`，拦截非受信域名） |
+| `agent/creative-host-bridge.js`、`services/studio/liveHostBridgeClient.ts`、`components/agent/LiveCreativeHostsPanel.tsx` | 认证双向本机宿主桥（heartbeat TTL、OS 路径脱敏、4 项有界动作白名单、`expectedDocumentId` 工程锁、幂等去重、SSE 事件）+ Agent 实时宿主面板 + Canvas 底部 Live Host Strip |
+| `integrations/studio/shared/`、`services/studio/` | 共享 adapter、`StudioWorkflowController`，以及画布宿主上下文摘要（`components/workflow/hostLink.ts`）与内置 Agent `iris_studio_host_context` 工具（含 `dispatch_host_action`） |
 | `integrations/studio/after-effects/` | CEP 面板、只读合成/图层/色域上下文（`getCompContext()`）与 C++ 效果源码 |
 
-已补齐（2026-11-30）：`Open in Iris` 现已传递白名单 opaque clip locator（`host/label/kind/loc.*`）并在冷启动空画布自动建工程挂载节点与底部 Host Strip；Pi Agent 可通过 `iris_studio_host_context` 读取宿主上下文、执行 Rec.709 多镜头曝光一致性分析并安全登记 `Media Pool` 回传候选。
+已补齐（2026-11-30）：`Open in Iris` 现已传递白名单 opaque clip locator（`host/label/kind/loc.*`）、放行官方线上站 `https://iris.avabbbb.com` 并在冷启动空画布自动建工程挂载节点与底部 Host Strip；新增本机认证双向 `CreativeHostBridge`（`agent/creative-host-bridge.js`）与网页端实时面板/Canvas 状态徽章（已在真实 Node 子进程 + 真实 Chrome + Bootstrap Session Token 端到端验证通过，0 console error）；Pi Agent 可通过 `iris_studio_host_context` 读取画布与实时宿主上下文、执行 Rec.709 多镜头曝光一致性分析、安全派发有界动作并登记 `Media Pool` 回传候选。
 
-剩余缺口：面板生产 controller 注入未验证（`installStudioBrowserLink()` 只有测试调用）；`canvas-url.js` 尚未开放 `https://iris.avabbbb.com` 线上版白名单；Resolve 导入后是否复制媒体与真实 Resolve Studio 21.1 硬件实机认证尚未完成。
+剩余缺口（当前开发机未安装 Resolve / AE，商业宿主真机认证为 `NOT_RUN locally`）：面板生产 controller 注入未验证（`installStudioBrowserLink()` 只有测试调用）；Resolve/AE 插件入口尚未接入实际心跳上报与轮询循环；Resolve 导入后是否复制媒体与真实 Resolve Studio 21.1 硬件实机认证尚未完成。
 
 ## 6. 验证
 

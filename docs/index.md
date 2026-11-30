@@ -2,7 +2,7 @@
 
 四类：**current truth**（当前产品与系统的唯一依据）→ **提案 / 计划**（未接受或进行中）→ **指南与记录**（使用、进度、质量记录）→ **归档**（只读历史）。支持等级只看 [SUPPORT_MATRIX](../SUPPORT_MATRIX.md)；AI / 自动化开发约束见 [AGENTS.md](../AGENTS.md)。
 
-产品地图：**Iris** 是开源、本地优先的无限画布 AgentOS（2026-11-20 由 Flovart 更名）。顶栏三个入口 **画布 Canvas｜Cut｜Agent**：Canvas 是无限画布、生成节点与 Workflow；Cut 是已实现的浏览器内视频剪辑器（内部视图 id 仍为 `reverse`）；Agent 是 Runtime / Provider / 外部 Harness / Skill 的连接与状态中心。内置 Agent 对话在 Canvas 右侧的 Assistant Drawer，不是第四个顶栏。详见 [00](design/00-overview.md) §3。
+产品地图：**Iris** 是 Web-first、Local-enhanced 的开源无限画布创作工作台与 Personal Creative Agent（2026-11-20 由 Flovart 更名）。顶栏三个入口 **画布 Canvas｜Cut｜Agent**：Canvas 是无限画布、生成节点与 Workflow；Cut 是已实现的浏览器内视频剪辑器（内部视图 id 仍为 `reverse`）；Agent 是 Runtime / Provider / 专业宿主连接（Iris Connect）/ One Workspace / 外部 Harness / Skill 的连接与状态中心。内置 Agent 对话在 Canvas 右侧的 Assistant Drawer，不是第四个顶栏。详见 [00](design/00-overview.md) §3。
 
 ## 1. Current truth（`docs/design/`，上限 12 份，见 AGENTS.md §9）
 
@@ -49,9 +49,10 @@
 - [待测试确认](content/docs/progress/pending-test.mdx)
 
 评测与质量记录：
-- **工程与产品技术博客（`docs/blog/`）**：
+- **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-11-30 为什么 Iris 拒绝“网页版 + 桌面版双产品”：Web-First、One Workspace 与本机专业宿主双向桥接的工程取舍](blog/2026-11-30-web-first-one-workspace-and-live-host-bridge.md)：记录 Web-First + Iris Connect 认证双向宿主桥、One Workspace（`iris.workspace/1` + Hybrid Asset ID + 乐观锁冲突合并）、真实 Chrome 实测抓出的 CORS 鉴权头断裂与布局裁切修复
   - [2026-11-30 为什么我们删掉了自己 59% 的 Agent Harness 代码：打造「薄内核 + 厚创作上下文」的 Personal Creative Agent](blog/2026-11-30-building-a-thin-creative-agent-harness.md)：记录 Less-is-More 架构收口、Harness 减法、公平盲测（H12–H14）与 Web-First + Resolve/AE 单一数据源取舍
-- [评测体系总说明 eval.md](../eval/eval.md)：五层评测对象、规则 / LLM-as-a-Judge / 实验三层方法、Rubric、归因、上线治理；规则层跑法见 [eval/README](../eval/README.md)；H1–H10 真实创作与治理基准评测见 `eval/creative-benchmark.mjs`
+- [评测体系总说明 eval.md](../eval/eval.md)：五层评测对象、规则 / LLM-as-a-Judge / 实验三层方法、Rubric、归因、上线治理；规则层跑法见 [eval/README](../eval/README.md)；H1–H15 真实创作、宿主桥与治理基准评测见 `eval/creative-benchmark.mjs`
 - [2026-11-30 Hark 实测审计、H1–H7 四方基准与 RSI 决策记录](quality/2026-11-30-hark-creative-benchmark.md)：Hark Pro 四层能力实测、H1–H7（Hark vs 当前 Iris vs Codex CLI vs 优化后 Iris）真实产物对比、失败归因与自主研发 Decision Log（D1–D7）
 - [2026-11-30 TapNow 实测审计、假设转化与 Iris P0 落地报告](quality/2026-11-30-tapnow-agent-audit.md)：TapNow `v2.33.2` 零积分实测、6 级上下文治理（H8）、圈选零漂移闭环（H9）、真实零 Key 首体验（H10）与 Decision Log（D8–D11）
 - [真实 API 验收步骤](quality/real-api-acceptance.md)：导入 → 计划卡 → 提交 → 查询 → 保存 → 播放 → 导出 → 刷新重读

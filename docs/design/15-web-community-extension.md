@@ -21,8 +21,10 @@
 
 ## 4. 浏览器导入扩展与 Web-First 轻桥接
 
-- 产品主线（2026-11-30 确认）：**线上版 `https://iris.avabbbb.com`（Canvas + 内置 `Cut`）+ 浏览器扩展 / 轻量本机 Bridge 覆盖 99% 日常创作能力**；仅在浏览器物理硬上限（超大 RAW/ProRes 离线硬解、无浏览器后台常驻长任务等）才引导使用本地桌面版。
-- 数据管理方向（**设计目标**，基于已实现的 `services/localFolderSource.ts`）：以用户硬盘上的单个项目目录作为单一数据源（Chrome/Edge 经 File System Access API 直读直写，专业用户经本机 Bridge 共享同一目录），让线上版、本地版、Resolve / AE 面板与外接 Coding Agent 读写同一份文件，避免双 IndexedDB 同步冲突；大体积原始媒体按内容哈希留在本地目录，不重复拷贝。
+- 产品主线（2026-11-30 确认）：**线上版 `https://iris.avabbbb.com`（Canvas + 内置 `Cut`）+ 轻量 Iris Connect Bridge / 浏览器扩展覆盖 ~99% 日常创作能力**；仅在浏览器物理硬上限（超大 RAW/ProRes 离线硬解、无浏览器后台常驻长任务等）才引导使用本地桌面版。
+- One Workspace 统一数据管理：
+  - **已实现 & 已验证（本机 Bridge + 浏览器目录直写）**：`services/oneWorkspace.ts` 与 `agent/workspace-store.js` 落地 `iris.workspace/1` 统一工作区契约、内容寻址 Hybrid Asset ID 与离线诚实边界（`online | proxy_only | offline_other_device | missing`）、`expectedRevision` 乐观锁与逐项目确定性冲突合并（`409 REVISION_CONFLICT` 自动合入）、API Key 禁入守卫（`400 SECRET_IN_WORKSPACE`），并在 Agent「外部连接」页提供本机共享工作区双向同步与 Chrome/Edge 本地目录直写（`workspace.v1.json`，零安装可用）。大体积本地 4K 原素材按引用留在硬盘，不强迫上云或重复拷贝。
+  - **仍属规划中**：账号级云端项目元数据同步与跨设备 Proxy 上传（当前线上保持纯静态 + 无状态 Worker，无服务端业务数据库）。
 - 浏览器扩展定位：线上版与本机伴随桥的薄通道（已声明 `nativeMessaging` 与 `externally_connectable: ["https://iris.avabbbb.com/*"]`，可规避 Chrome Local Network Access 拦截），不是第二套 WebUI、Provider 客户端或项目数据库。
 - 首个切片：网页右键单图 → Desktop 配对 → 分块传输 → 内容寻址 Artifact Store → 活动 Workflow 的 `image` 节点或 Import Inbox → 成功回执。
 - Native Messaging Host 只接受官方扩展 ID；首次连接需在 Desktop 确认可撤销的配对授权。

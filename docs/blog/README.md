@@ -1,0 +1,10 @@
+# Iris 产品与工程架构博客索引
+
+本目录收录 Iris 每次重要架构演进、产品策略取舍与真实工程实测复盘。写作原则：站在产品负责人与系统架构师高度讲清 **为什么这么做、为什么刻意不那么做、核心取舍与真实证据（含失败案例与线上抓出的 Bug）**，严格区分 **已实现 / 已验证 / NOT_RUN locally / 规划中**。
+
+| 日期 | 标题 | 核心主题 |
+| --- | --- | --- |
+| 2026-11-30 | [为什么 Iris 拒绝“网页版 + 桌面版双产品”：Web-First、One Workspace 与本机专业宿主双向桥接的工程取舍](2026-11-30-web-first-one-workspace-and-live-host-bridge.md) | Web-First + Iris Connect 轻量桥接、One Workspace（`iris.workspace/1` + Hybrid Asset ID + 乐观锁合并）、实测抓出的 CORS 鉴权头断裂与 CSS 裁切 Bug |
+| 2026-11-30 | [为什么我们删掉了自己 59% 的 Agent Harness 代码：打造「薄内核 + 厚创作上下文」的 Personal Creative Agent](2026-11-30-building-a-thin-creative-agent-harness.md) | Less-is-More 架构减法、防空转熔断与 Skill 安全扫描、盲测公平性（H12–H14）与 Resolve/AE 护城河定位 |
+
+返回总文档地图：[docs/index.md](../index.md)。
