@@ -1,7 +1,8 @@
 // RouterHost — 顶层路由容器
 // HashRouter 兼容 Tauri / Cloudflare Pages 子路径 / GitHub Pages / Vercel
-// /      → 重定向到 /app
-// /app   → Workflow 主应用 (App.tsx)
+// /      → 重定向到 /home（项目首页）
+// /home  → 项目首页（App.tsx 渲染 ProjectHome，顶栏隐藏）
+// /app   → 项目内：聊天 · 画布 · 连接 (App.tsx)
 import React, { lazy, Suspense, useEffect } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { HashRouter, Routes, Route, Navigate } from 'react-router';
@@ -45,8 +46,12 @@ export function RouterHost() {
       <>
         <HashRouter>
           <Routes>
-            <Route path="/" element={<Navigate to="/app" replace />} />
-            <Route path="/app" element={<App />} />
+            {/* 无深链打开 Iris → 项目首页；#/home 与 #/app 共用同一个 App 实例（布局路由），切换不重挂载、Agent 会话不断线。 */}
+            <Route path="/" element={<Navigate to="/home" replace />} />
+            <Route element={<App />}>
+              <Route path="/home" />
+              <Route path="/app" />
+            </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </HashRouter>

@@ -17,6 +17,10 @@ import { StudioTopMenu, type StudioMenuModel } from './components/studio/StudioT
 import { StudioNavigationFrame } from './components/studio/StudioNavigationFrame';
 import { runCanvasSwitch, type CanvasSwitchOrigin } from './components/studio/canvasSwitchTransition';
 import { StudioRightDrawer } from './components/studio/StudioRightDrawer';
+import { useLocation, useNavigate } from 'react-router';
+import { ProjectHome } from './components/home/ProjectHome';
+import { homeProjectKey, writeHomeSelection } from './components/home/homeModel';
+import { requestWorkflowAgentDrawer } from './components/workflow/agentDrawerRequest';
 import { StudioMediaBrowser } from './components/studio/StudioMediaBrowser';
 import { IrisAgentPanel } from './components/agent/IrisAgentPanel';
 import { AgentConnectionsPage, AgentDrawerEmptyState } from './components/agent/AgentWorkspace';
@@ -116,6 +120,12 @@ const App: React.FC = () => {
 
 
     const toast = useToast();
+    // 项目首页：#/home（无深链打开 Iris 时的落点，logo 也回到这里）；#/app 是项目内（画布 / 聊天 / 连接）。
+    const location = useLocation();
+    const navigate = useNavigate();
+    const onHome = location.pathname === '/home';
+    // 首页输入的一句话：打开项目后交给该项目已有的 Agent 会话发送（IrisAgentPanel 的 pendingPrompt，不另起管线）。
+    const [homePrompt, setHomePrompt] = useState<{ id: string; text: string; projectId: string; autoSend: true } | null>(null);
 
     const language = useWorkspaceStore(s => s.language);
     const setLanguage = useWorkspaceStore(s => s.setLanguage);
@@ -661,6 +671,22 @@ const App: React.FC = () => {
     }, [handleWorkflowNodeTool]);
 
     const activeWorkflowProject = workflowProjects.find(project => project.id === activeWorkflowProjectId) || null;
+    // 在项目里切换过工程：回到首页时选中最后待过的那个（首页的「上次选中」）。
+    useEffect(() => {
+        if (!onHome && activeWorkflowProjectId) writeHomeSelection(homeProjectKey(activeWorkflowProjectId));
+    }, [onHome, activeWorkflowProjectId]);
+    const openProjectFromHome = useCallback((projectId: string, prompt?: string) => {
+        workflowSetActiveProject(projectId);
+        writeHomeSelection(homeProjectKey(projectId));
+        setActiveView('workflow');
+        setCanvasView('spatial');
+        const text = prompt?.trim();
+        if (text) {
+            setHomePrompt({ id: generateId(), text, projectId, autoSend: true });
+            requestWorkflowAgentDrawer();
+        }
+        navigate('/app');
+    }, [navigate, setActiveView, setCanvasView, workflowSetActiveProject]);
     const activeWorkflowTitle = activeWorkflowProject?.title || 'Workflow';
     const handleWorkflowReversePrompt = useCallback(async (imageHref: string, mimeType: string, imgWidth?: number, imgHeight?: number): Promise<string> => {
         const route = await resolveRouteMappingForSubmit(
@@ -721,7 +747,7 @@ const App: React.FC = () => {
         >
             <div className="studio-layout__surface relative flex h-full min-h-0 min-w-0 flex-1 flex-col" style={canvasView === 'chat' ? { display: 'none' } : undefined}>
                 {/* 聊天视图的内容就是下面铺满的抽屉，这里不渲染；连接 = 本地 Agent 连接页；画布 = Workflow。 */}
-                {canvasView === 'chat' ? null : canvasView === 'connections' ? (
+                {onHome || canvasView === 'chat' ? null : canvasView === 'connections' ? (
                     <AgentConnectionsPage project={activeWorkflowProject} language={language} />
                 ) : (
                     <Suspense fallback={<div className="grid h-full place-content-center text-sm opacity-40">{language === 'zho' ? '正在加载 Workflow...' : 'Loading Workflow...'}</div>}>
@@ -763,7 +789,7 @@ const App: React.FC = () => {
             </div>
 
             <StudioRightDrawer
-                open={(canvasView === 'spatial' && rightOpen) || canvasView === 'chat'}
+                open={!onHome && ((canvasView === 'spatial' && rightOpen) || canvasView === 'chat')}
                 page={canvasView === 'chat'}
                 onOpenChange={setRightOpen}
                 outerGap={0}
@@ -790,6 +816,8 @@ const App: React.FC = () => {
                         onAddApiKey={handleAddApiKey}
                         onUpdateApiKey={handleUpdateApiKey}
                         onFocusNode={handleFocusNodeFromDrawer}
+                        pendingPrompt={homePrompt && homePrompt.projectId === activeWorkflowProject.id ? homePrompt : null}
+                        onConsumedPendingPrompt={() => setHomePrompt(null)}
                     />
                 ) : (
                     // Project-less onboarding folded into the drawer's empty state:
@@ -805,9 +833,22 @@ const App: React.FC = () => {
 
     return <AppShell
         themeBackground={themePalette.appBackground}
-        floatingTopbar={canvasView === 'chat' || canvasView === 'connections'}
-        topBar={<StudioTopMenu model={studioMenuModel} />}
-        main={(
+        floatingTopbar={!onHome && (canvasView === 'chat' || canvasView === 'connections')}
+        // 首页不显示顶栏（聊天 · 画布 · 连接只在项目里出现）。
+        topBar={onHome ? undefined : <StudioTopMenu model={studioMenuModel} />}
+        main={(<>
+            {onHome && (
+                <ProjectHome
+                    language={language}
+                    theme={resolvedTheme}
+                    themeMode={themeMode}
+                    onSetThemeMode={setThemeMode}
+                    onOpenSettings={() => setIsSettingsPanelOpen(true)}
+                    onOpenProject={openProjectFromHome}
+                />
+            )}
+            {/* 首页时项目外壳保持挂载但隐藏（右侧 Agent 会话不断线、不打断正在跑的回复）；画布本身不挂载，避免它的全局快捷键在首页生效。 */}
+            <div className="app-project-surface" hidden={onHome} style={{ display: onHome ? 'none' : 'contents' }}>
             <StudioNavigationFrame
                 language={language}
                 canvasView={canvasView}
@@ -816,7 +857,8 @@ const App: React.FC = () => {
             >
                 {main}
             </StudioNavigationFrame>
-        )}
+            </div>
+        </>)}
         overlays={<>
             <Suspense fallback={null}>
                 <SettingsPanel

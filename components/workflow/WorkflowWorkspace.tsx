@@ -1,5 +1,6 @@
 import { WorkflowStartScreen } from './WorkflowStartScreen';
-import { buildSampleCanvasSeed, workflowFitOnOpen } from './templates';
+import { workflowFitOnOpen } from './templates';
+import { createSampleCanvasProject } from './sampleProject';
 import { runZeroKeyOnboardingTask } from '../../services/zeroKeyOnboardingRunner';
 import { nanoid } from 'nanoid';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -634,10 +635,7 @@ assetLibrary={assetLibrary}
               language={language}
               onStart={seed => { workflowFitOnOpen.add(createProject(seed.title, { nodes: seed.nodes, connections: seed.connections })); }}
               onBlank={() => createProject()}
-              onSample={() => {
-                const sample = buildSampleCanvasSeed(language);
-                workflowFitOnOpen.add(createProject(sample.title, { nodes: sample.nodes, connections: sample.connections }));
-              }}
+              onSample={() => { createSampleCanvasProject(language); }}
               onRunZeroKey={async taskId => {
                 try {
                   const run = await runZeroKeyOnboardingTask(taskId, language);

@@ -105,7 +105,7 @@ interface IrisAgentPanelProps {
   /** 就绪且空闲时输入框的占位文案（Iris 故事版用「开始你的创作，或者 @ 引用…」）；缺省为抽屉文案。 */
   composerPlaceholder?: string;
   /** Hark 主页或主动建议卡交接过来的一条待发送提示词（消费后由 onConsumedPendingPrompt 清空）。 */
-  pendingPrompt?: { id: string; text: string } | null;
+  pendingPrompt?: { id: string; text: string; projectId?: string; autoSend?: boolean } | null;
   onConsumedPendingPrompt?: () => void;
 }
 
@@ -284,12 +284,18 @@ const userApiKeysRef = useRef(userApiKeys);
   userTurnCountRef.current = messages.filter(message => message.role === 'user').length;
   const [prompt, setPrompt] = useState('');
   const consumedPendingIdRef = useRef<string | null>(null);
+  // 项目首页交过来的一句话（autoSend）：等这个项目的会话连好再按正常发送路径发出（同一套审批 / 预算闸门）；
+  // 缺文本模型等阻断时只留在输入框，不自动发。
+  const autoSendRef = useRef<{ projectId: string; text: string } | null>(null);
+  const sendRef = useRef<() => Promise<void>>(async () => undefined);
   useEffect(() => {
     if (!pendingPrompt?.text || pendingPrompt.id === consumedPendingIdRef.current) return;
+    if (pendingPrompt.projectId && pendingPrompt.projectId !== project.id) return;
     consumedPendingIdRef.current = pendingPrompt.id;
     setPrompt(pendingPrompt.text);
+    autoSendRef.current = pendingPrompt.autoSend ? { projectId: project.id, text: pendingPrompt.text } : null;
     onConsumedPendingPrompt?.();
-  }, [pendingPrompt, onConsumedPendingPrompt]);
+  }, [pendingPrompt, onConsumedPendingPrompt, project.id]);
   const [skillAttachment, setSkillAttachment] = useState<ProductionSkillAttachment>();
   const [status, setStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
   const [workspaceStatus, setWorkspaceStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
@@ -838,6 +844,18 @@ const userApiKeysRef = useRef(userApiKeys);
       kernelRef.current = undefined;
     };
   }, [project.id, kernelRouteSignature]);
+  // 首页 autoSend：声明在连接 effect 之后——换项目的那次提交里它已把 kernel / client 清空，这里不会拿旧会话发送。
+  useEffect(() => {
+    const pending = autoSendRef.current;
+    if (!pending) return;
+    if (pending.projectId !== project.id) { autoSendRef.current = null; return; }
+    if (status !== 'ready') return;
+    if (setupBlocker) { autoSendRef.current = null; return; }
+    if (!kernelRef.current && !client.current) return;
+    if (turn.phase !== 'idle' || prompt.trim() !== pending.text.trim()) { if (prompt.trim() !== pending.text.trim()) autoSendRef.current = null; return; }
+    autoSendRef.current = null;
+    void sendRef.current();
+  }, [status, setupBlocker, prompt, project.id, turn.phase]);
 
   useEffect(() => {
     if (workspaceBridge.current) void workspaceBridge.current.pushSnapshot(project).catch(() => setWorkspaceStatus('error'));
@@ -1470,6 +1488,7 @@ const userApiKeysRef = useRef(userApiKeys);
     }
     await dispatchOutgoing(buildOutgoing(draft));
   };
+  sendRef.current = () => send();
 
   /** 空闲时发出一轮：显示用户消息并开跑。不碰输入框。 */
   const dispatchOutgoing = async (outgoing: OutgoingTurn) => {

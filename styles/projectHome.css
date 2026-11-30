@@ -1,0 +1,551 @@
+/* 项目首页（logo → 首页）。TapNow 式布局，Iris 自己的皮肤：暖纸 / 近黑底 + 点阵地面、薄荷只给主操作与选中。
+   只用现有 token（--isl-* / --glass-* / --motion-* / --ease-*）；玻璃只给侧栏外壳与菜单（同屏 ≤ 3 层）。 */
+
+.iris-home {
+  --home-sidebar-w: 264px;
+  --home-crossfade: 420ms;
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--app-bg);
+  color: var(--isl-ink);
+  font-family: var(--isl-font);
+  container: iris-home / inline-size;
+}
+
+.iris-home__floor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ── 侧栏 ─────────────────────────────────────────── */
+.iris-home__sidebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 var(--home-sidebar-w);
+  flex-direction: column;
+  gap: var(--space-xs, 4px);
+  width: var(--home-sidebar-w);
+  min-width: 0;
+  margin: 8px 0 8px 8px;
+  padding: 10px 8px 8px;
+  border: 1px solid var(--glass-stroke);
+  border-radius: 16px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+.iris-home__sidebar[hidden] { display: none; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .iris-home__sidebar { background: var(--isl-card); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .iris-home__sidebar { background: var(--isl-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+.iris-home[data-narrow='true'] .iris-home__sidebar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 6;
+  max-width: calc(100% - 48px);
+  background: var(--isl-card);
+}
+.iris-home__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 0;
+  background: var(--flv-scrim);
+}
+
+.iris-home__brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 6px;
+}
+.iris-home__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--isl-r);
+  background: transparent;
+  color: var(--isl-ink);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.iris-home__logo img,
+.iris-home__reopen img {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--isl-r);
+}
+
+.iris-home__icon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--isl-r-sm);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+.iris-home__icon:hover { background: var(--isl-surface-2); color: var(--isl-ink); }
+
+.iris-home__nav { display: grid; gap: 2px; }
+.iris-home__nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--isl-r-sm);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+.iris-home__nav-item:hover { background: var(--isl-surface-2); color: var(--isl-ink); }
+.iris-home__nav-item.is-active { background: var(--isl-surface-2); color: var(--isl-ink); font-weight: 600; }
+
+.iris-home__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin: 2px 0;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-sm);
+  background: var(--isl-surface);
+  color: var(--isl-ink-soft);
+}
+.iris-home__search:focus-within { border-color: var(--isl-mint); }
+.iris-home__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--isl-ink);
+  font-size: 12px;
+}
+.iris-home__search .iris-home__icon { width: 22px; height: 22px; }
+
+.iris-home__section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding: 0 8px 4px;
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+.iris-home__count { font-variant-numeric: tabular-nums; font-weight: 500; }
+
+.iris-home__projects {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.iris-home__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--isl-r-sm);
+}
+.iris-home__row:hover { background: var(--isl-surface-2); }
+.iris-home__row.is-selected { background: var(--isl-mint-bg); }
+.iris-home__row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--isl-ink);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.iris-home__row-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--isl-ink-ghost);
+}
+.iris-home__row.is-selected .iris-home__row-dot { background: var(--isl-mint); }
+.iris-home__row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iris-home__row.is-selected .iris-home__row-title { color: var(--isl-mint-deep); font-weight: 600; }
+.iris-home__row-time {
+  flex: 0 0 auto;
+  color: var(--isl-ink-soft);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.iris-home__row-more { width: 24px; height: 24px; opacity: 0; }
+.iris-home__row:hover .iris-home__row-more,
+.iris-home__row-more:focus-visible,
+.iris-home__row-more[aria-expanded='true'] { opacity: 1; }
+@media (hover: none) { .iris-home__row-more { opacity: 1; } }
+.iris-home__rename {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--isl-mint);
+  border-radius: var(--isl-r-sm);
+  outline: none;
+  background: var(--isl-surface);
+  color: var(--isl-ink);
+  font-size: 12px;
+}
+.iris-home__menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 8;
+  display: grid;
+  min-width: 140px;
+  padding: 4px;
+}
+.iris-home__menu .isl-opt { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 12px; }
+.iris-home__danger { color: var(--isl-coral-deep); }
+.iris-home__empty { padding: 6px 8px; color: var(--isl-ink-soft); font-size: 11px; }
+
+.iris-home__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--isl-border);
+}
+.iris-home__foot .iris-home__nav-item { flex: 1; }
+
+/* ── 中央舞台 ─────────────────────────────────────── */
+.iris-home__stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  container: iris-home-stage / inline-size;
+}
+.iris-home__reopen {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 2px;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-lg);
+  background: var(--isl-card);
+  color: var(--isl-ink-soft);
+  cursor: pointer;
+}
+.iris-home__reopen:hover { color: var(--isl-ink); }
+
+.iris-home__center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 920px;
+  margin: auto;
+  padding: 56px 24px 32px;
+}
+
+.iris-home__card {
+  position: relative;
+  width: clamp(260px, 52cqw, 560px);
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-lg);
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow-lg);
+}
+.iris-home__card.is-drop { border-style: dashed; border-color: var(--isl-border-strong); }
+.iris-home__card.is-dragover { border-color: var(--isl-mint); background: var(--isl-mint-bg); }
+.iris-home__layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  animation: iris-home-fade-in var(--home-crossfade) var(--ease-soft-out) both;
+}
+.iris-home__layer.is-leaving {
+  animation: iris-home-fade-out var(--home-crossfade) var(--ease-soft-out) both;
+  pointer-events: none;
+}
+@keyframes iris-home-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes iris-home-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+.iris-home__media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--isl-surface-sunk);
+}
+.iris-home__media.is-empty { display: block; }
+
+.iris-home__placeholder {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  color: var(--isl-ink-soft);
+  background-color: var(--isl-surface-sunk);
+  background-image: radial-gradient(color-mix(in srgb, var(--isl-ink) 16%, transparent) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+.iris-home__placeholder-note { font-size: 11px; text-align: center; }
+.iris-home__badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--isl-border-strong);
+  border-radius: 999px;
+  background: var(--isl-card);
+  color: var(--isl-ink-soft);
+  font-size: 10px;
+  font-weight: 600;
+}
+.iris-home__sample-nodes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: min(86%, 420px);
+}
+.iris-home__sample-nodes span {
+  min-width: 0;
+  overflow: hidden;
+  padding: 18px 6px;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r);
+  background: var(--isl-card);
+  color: var(--isl-ink-soft);
+  font-size: 10px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iris-home__sample-nodes span.is-text { border-left: 2px solid var(--isl-mint); }
+
+.iris-home__drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  cursor: pointer;
+}
+.iris-home__drop strong { color: var(--isl-ink); font-size: 13px; font-weight: 600; }
+.iris-home__drop:hover strong { color: var(--isl-mint-deep); }
+
+.iris-home__connector {
+  width: 1px;
+  height: 28px;
+  background: var(--isl-border-strong);
+}
+
+.iris-home__strip {
+  position: relative;
+  width: 100%;
+  padding: 6px 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 18%, black 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 18%, black 82%, transparent);
+}
+.iris-home__edge {
+  position: absolute;
+  top: -1px;
+  z-index: 1;
+  color: var(--isl-ink-soft);
+  font-size: 10px;
+  font-weight: 500;
+}
+.iris-home__edge.is-left { left: 20%; }
+.iris-home__edge.is-right { right: 20%; }
+.iris-home__track {
+  display: flex;
+  gap: 10px;
+  width: max-content;
+  padding-top: 12px;
+  outline: none;
+  transition: transform var(--home-crossfade) var(--ease-soft-out);
+}
+.iris-home__track:focus-visible .iris-home__tile.is-selected { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
+.iris-home__tile {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 76px;
+  height: 48px;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-sm);
+  background: var(--isl-card);
+  color: var(--isl-ink-soft);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+}
+.iris-home__tile:hover { border-color: var(--isl-border-strong); }
+.iris-home__tile.is-selected { border-color: var(--isl-mint); box-shadow: 0 0 0 2px var(--isl-mint-bg); }
+.iris-home__tile[data-kind='blank'] { border-style: dashed; }
+.iris-home__tile-media { width: 100%; height: 100%; object-fit: cover; }
+.iris-home__tile-glyph { font-size: 11px; font-weight: 600; }
+
+.iris-home__heading {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  isolation: isolate;
+}
+/* 文字下面把点阵地面「擦」出一块：底色同 --app-bg 的径向渐隐，不加文字阴影。 */
+.iris-home__heading::before {
+  position: absolute;
+  inset: 4px -48px -6px;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--app-bg) 62%, transparent);
+  content: '';
+}
+.iris-home__hint { position: relative; }
+.iris-home__meta {
+  margin: 18px 0 0;
+  color: var(--isl-ink-soft);
+  font-size: 12px;
+  text-align: center;
+}
+.iris-home__title {
+  max-width: 100%;
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--isl-ink);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iris-home__composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 720px);
+  margin-top: 16px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-lg);
+  background: var(--isl-surface);
+}
+.iris-home__composer:focus-within { border-color: var(--isl-mint); }
+.iris-home__blank {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.iris-home__blank:hover { color: var(--isl-mint-deep); }
+.iris-home__prompt {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--isl-ink);
+  font-size: 13px;
+}
+.iris-home__prompt.is-suggested { color: var(--isl-ink-soft); }
+.iris-home__prompt::placeholder { color: var(--isl-ink-ghost); }
+.iris-home__primary {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+:root[data-theme='dark'] .iris-home__primary:not(:disabled) { color: var(--app-bg); }
+
+.iris-home__hint {
+  min-height: 16px;
+  margin: 10px 0 0;
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  text-align: center;
+}
+
+/* 窄宽度：输入框单独一行，左链接 + 主按钮在下一行；边角标签隐藏。 */
+@container iris-home-stage (width <= 560px) {
+  .iris-home__center { padding: 60px 14px 24px; }
+  .iris-home__card { width: 100%; }
+  .iris-home__composer { flex-wrap: wrap; padding: 8px; }
+  .iris-home__prompt { flex: 1 0 100%; order: -1; padding: 0 4px; }
+  .iris-home__blank { margin-right: auto; padding-left: 4px; }
+  .iris-home__title { font-size: 18px; line-height: 26px; }
+  .iris-home__edge { display: none; }
+  .iris-home__tile { width: 60px; height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-home__layer,
+  .iris-home__layer.is-leaving { animation: none; }
+  .iris-home__layer.is-leaving { opacity: 0; }
+  .iris-home__track { transition: none; }
+}

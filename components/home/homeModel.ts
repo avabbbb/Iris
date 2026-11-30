@@ -1,0 +1,129 @@
+// 项目首页（logo → 首页）的纯数据层：一条选择带 = 最近项目 · 「+」空白画布 · 示例。
+// 不存第二份项目：项目全部来自 Workflow store（components/workflow/store.ts），这里只排序、选默认、找封面。
+import type { WorkflowArtifactRef, WorkflowNode, WorkflowProject } from '../workflow/types';
+
+export type HomeItemKind = 'project' | 'blank' | 'sample';
+
+export interface HomeStripItem {
+  key: string;
+  kind: HomeItemKind;
+  project?: WorkflowProject;
+}
+
+export const HOME_BLANK_KEY = 'blank';
+export const HOME_SAMPLE_KEY = 'sample';
+/** 首页「上次选中」只是极小的界面配置，放 localStorage（业务数据仍在 IndexedDB）。 */
+export const HOME_SELECTION_STORAGE_KEY = 'iris.home.selection.v1';
+export const HOME_SIDEBAR_STORAGE_KEY = 'iris.home.sidebarOpen.v1';
+/** 选择带里最多放几个最近项目；完整列表在左侧栏。 */
+export const HOME_RECENT_LIMIT = 12;
+
+export const homeProjectKey = (id: string) => `project:${id}`;
+
+function updatedAtOf(project: WorkflowProject) {
+  const time = Date.parse(project.updatedAt || project.createdAt || '');
+  return Number.isFinite(time) ? time : 0;
+}
+
+/** 项目按最近修改排序（新的在前），供侧栏列表用。 */
+export function sortProjectsByRecent(projects: WorkflowProject[]): WorkflowProject[] {
+  return [...projects].sort((a, b) => updatedAtOf(b) - updatedAtOf(a));
+}
+
+/**
+ * 选择带的顺序（同 TapNow）：最近项目从旧到新排在左边（最新的紧挨「+」），然后「+」，最后示例。
+ */
+export function buildHomeStrip(projects: WorkflowProject[]): HomeStripItem[] {
+  const recent = sortProjectsByRecent(projects).slice(0, HOME_RECENT_LIMIT).reverse();
+  return [
+    ...recent.map(project => ({ key: homeProjectKey(project.id), kind: 'project' as const, project })),
+    { key: HOME_BLANK_KEY, kind: 'blank' },
+    { key: HOME_SAMPLE_KEY, kind: 'sample' },
+  ];
+}
+
+/**
+ * 选中哪一项：上次的选择仍存在就恢复；否则选当前活动项目；再否则选最近的项目；没有项目时选「+」。
+ * 上次选中的项目已不在选择带里（被删除或挤出最近 12 个）时，同样回落。
+ */
+export function resolveHomeSelection(items: HomeStripItem[], saved: string | null | undefined, activeProjectId: string | null | undefined): string {
+  if (saved && items.some(item => item.key === saved)) return saved;
+  if (activeProjectId) {
+    const key = homeProjectKey(activeProjectId);
+    if (items.some(item => item.key === key)) return key;
+  }
+  const projects = items.filter(item => item.kind === 'project');
+  return projects.at(-1)?.key || HOME_BLANK_KEY;
+}
+
+/** ←/→：在选择带里移动，到两端停住（不循环）。 */
+export function stepHomeSelection(items: HomeStripItem[], current: string, delta: -1 | 1): string {
+  const index = items.findIndex(item => item.key === current);
+  if (index < 0) return items[0]?.key || HOME_BLANK_KEY;
+  const next = Math.min(items.length - 1, Math.max(0, index + delta));
+  return items[next].key;
+}
+
+export interface HomeProjectMedia {
+  type: 'image' | 'video';
+  storageKey?: string;
+  href?: string;
+  artifactRef?: WorkflowArtifactRef;
+  posterStorageKey?: string;
+  poster?: string;
+  name?: string;
+}
+
+function hasMedia(node: WorkflowNode) {
+  const meta = node.metadata || {};
+  return Boolean(meta.storageKey || meta.href || meta.artifactRef);
+}
+
+/**
+ * 项目的「最新输出」：最后一个有媒体、未失败、未在导入 / 生成中的图片或视频节点（节点按落盘顺序追加）。
+ * 没有就返回 null，首页显示安静的占位。
+ */
+export function latestProjectMedia(project: Pick<WorkflowProject, 'nodes'> | null | undefined): HomeProjectMedia | null {
+  const nodes = project?.nodes || [];
+  for (let index = nodes.length - 1; index >= 0; index -= 1) {
+    const node = nodes[index];
+    if (node.type !== 'image' && node.type !== 'video') continue;
+    const meta = node.metadata || {};
+    if (meta.status === 'error' || meta.status === 'loading' || meta.uploading) continue;
+    if (!hasMedia(node)) continue;
+    return {
+      type: node.type === 'video' ? 'video' : 'image',
+      storageKey: meta.storageKey,
+      href: meta.href,
+      artifactRef: meta.artifactRef,
+      posterStorageKey: meta.posterStorageKey,
+      poster: meta.poster,
+      name: meta.name || node.title,
+    };
+  }
+  return null;
+}
+
+/** 项目里最近一条写过的提示词，用作首页输入框的预填建议（没有就留空，只显示占位）。 */
+export function latestProjectPrompt(project: Pick<WorkflowProject, 'nodes'> | null | undefined): string {
+  const nodes = project?.nodes || [];
+  for (let index = nodes.length - 1; index >= 0; index -= 1) {
+    const prompt = nodes[index].metadata?.prompt;
+    if (typeof prompt === 'string' && prompt.trim()) return prompt.trim();
+  }
+  return '';
+}
+
+export function homePrimaryLabel(kind: HomeItemKind, zh: boolean): string {
+  if (kind === 'project') return zh ? '接着做 →' : 'Continue →';
+  if (kind === 'sample') return zh ? '打开示例 →' : 'Open sample →';
+  return zh ? '上传图片或视频' : 'Upload image or video';
+}
+
+export function readHomeSelection(): string | null {
+  try { return localStorage.getItem(HOME_SELECTION_STORAGE_KEY); } catch { return null; }
+}
+
+export function writeHomeSelection(key: string) {
+  try { localStorage.setItem(HOME_SELECTION_STORAGE_KEY, key); } catch { /* storage may be unavailable */ }
+}

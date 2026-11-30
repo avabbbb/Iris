@@ -24,7 +24,8 @@ describe('floating top bar', () => {
   });
 
   it('App marks the shell floating for the Chat and Connections views', () => {
-    expect(read('App.tsx')).toMatch(/floatingTopbar=\{canvasView === 'chat' \|\| canvasView === 'connections'\}/);
+    // 首页（#/home）没有顶栏，所以条件前多一个 !onHome。
+    expect(read('App.tsx')).toMatch(/floatingTopbar=\{!onHome && \(canvasView === 'chat' \|\| canvasView === 'connections'\)\}/);
   });
 
   it('Connections and Chat content sits below the floating bar', () => {

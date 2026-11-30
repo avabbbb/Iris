@@ -47,7 +47,8 @@ describe('top view switch: 聊天 · 画布 · 连接', () => {
 
   it('App mounts one IrisAgentPanel, shared by the drawer and the chat page', () => {
     expect(app.match(/<IrisAgentPanel\b/g)).toHaveLength(1);
-    expect(app).toMatch(/open=\{\(canvasView === 'spatial' && rightOpen\) \|\| canvasView === 'chat'\}/);
+    // 首页（#/home）上抽屉收起但不卸载（会话不断线）。
+    expect(app).toMatch(/open=\{!onHome && \(\(canvasView === 'spatial' && rightOpen\) \|\| canvasView === 'chat'\)\}/);
     expect(app).toMatch(/page=\{canvasView === 'chat'\}/);
     expect(app).toMatch(/\{\(rightTab === 'agent' \|\| canvasView === 'chat'\) && \(<AgentDrawerSections/);
   });

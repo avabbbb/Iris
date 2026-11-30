@@ -186,14 +186,10 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
         <button
           type='button'
           className='flex shrink-0 items-center gap-2 rounded-lg p-0.5 transition hover:bg-black/5'
-          aria-label={isChinese ? '回到画布' : 'Back to canvas'}
-          title={isChinese ? '回到画布' : 'Back to canvas'}
-          onClick={() => {
-            const workspace = useWorkspaceStore.getState();
-            workspace.setActiveView('workflow');
-            workspace.setCanvasView('spatial');
-            navigate('/app');
-          }}
+          aria-label={isChinese ? '返回首页' : 'Back to home'}
+          title={isChinese ? '返回首页' : 'Back to home'}
+          // 项目首页（#/home）：恢复上次的选中项；当前的视图 / 项目都保留，从首页再进来回到原处。
+          onClick={() => navigate('/home')}
         >
           <img src={import.meta.env.BASE_URL + 'favicon.png'} alt='' className='h-7 w-7 rounded-lg' />
           <span className='hidden text-sm font-black tracking-[-0.03em] sm:inline' style={{ color: 'var(--isl-ink)' }}>Iris</span>
