@@ -5,8 +5,9 @@ import { resolveTestTempRoot } from '../scripts/test-temp-root.mjs';
 const testTempRoot = resolveTestTempRoot(process.cwd(), 'vitest');
 
 describe('Resolve canvas URL discovery', () => {
-  it('normalizes an explicit loopback URL to the Workflow route', () => {
+  it('normalizes an explicit loopback or trusted web URL to the Workflow route', () => {
     expect(normalizeCanvasUrl('http://localhost:49210/old?token=secret')).toBe('http://localhost:49210/#/app');
+    expect(normalizeCanvasUrl('https://iris.avabbbb.com/old?token=secret')).toBe('https://iris.avabbbb.com/#/app');
   });
 
   it('reads the launcher discovery file when no explicit URL is configured', () => {

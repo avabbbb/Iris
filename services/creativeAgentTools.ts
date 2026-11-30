@@ -25,6 +25,12 @@ import {
   listWorkflowHostSendRequests,
   workflowHostSendEligibility,
 } from '../components/workflow/hostLink';
+import {
+  dispatchLiveHostAction,
+  fetchLiveCreativeHosts,
+  type AllowedLiveHostAction,
+  type LiveCreativeHostId,
+} from './studio/liveHostBridgeClient';
 import { useWorkflowStore } from '../components/workflow/store';
 import type { WorkflowNode, WorkflowProject } from '../components/workflow/types';
 import { cutStore } from './cut/cutStore';
@@ -741,31 +747,51 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
   const studioHostContextTool: AgentTool = {
     name: 'iris_studio_host_context',
     label: 'studio.host_context',
-    description: '读取画布关联的 DaVinci Resolve / After Effects / Premiere / Photoshop 宿主上下文与 Cut 时间线，分析多镜头曝光/色温一致性（Rec.709 EV/IRE），或将画布结果安全登记为待回传宿主 Media Pool 的候选。',
+    description: '读取画布关联及本机实时在线的 DaVinci Resolve / After Effects / Premiere / Photoshop 宿主上下文与 Cut 时间线，分析多镜头曝光/色温一致性（Rec.709 EV/IRE），将画布结果登记回传，或经已配对本机 Bridge 下发受控双向宿主操作（仅白名单动作，离线时如实汇报不伪造）。',
     parameters: Type.Object({
       action: Type.Union([
         Type.Literal('inspect'),
         Type.Literal('analyze_exposure'),
         Type.Literal('queue_send_to_host'),
+        Type.Literal('dispatch_host_action'),
       ]),
       nodeIds: Type.Optional(Type.Array(Type.String(), { description: 'analyze_exposure 要对比的镜头关键帧/图片节点 id 列表（省略时自动取画布内所有图片镜头节点）' })),
       sourceNodeId: Type.Optional(Type.String({ description: 'analyze_exposure 时可选的源视频/Resolve 片段节点 id（自动收集其下游关键帧）' })),
       resultNodeId: Type.Optional(Type.String({ description: 'queue_send_to_host 时要登记回传到宿主的下游产物节点 id' })),
       evTolerance: Type.Optional(Type.Number({ description: '曝光异常阈值（EV 偏差，默认 0.4）' })),
+      host: Type.Optional(Type.Union([
+        Type.Literal('resolve'),
+        Type.Literal('after-effects'),
+        Type.Literal('premiere'),
+        Type.Literal('photoshop'),
+      ])),
+      hostAction: Type.Optional(Type.Union([
+        Type.Literal('refresh_context'),
+        Type.Literal('export_current_frame'),
+        Type.Literal('import_media_pool_candidate'),
+        Type.Literal('apply_native_effect'),
+      ])),
+      expectedDocumentId: Type.Optional(Type.String({ description: '冻结的宿主工程/合成 ID，防止宿主切工程后误写' })),
+      payload: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
     }),
     execute: async (_id, rawParams) => {
       const params = rawParams as {
-        action: 'inspect' | 'analyze_exposure' | 'queue_send_to_host';
+        action: 'inspect' | 'analyze_exposure' | 'queue_send_to_host' | 'dispatch_host_action';
         nodeIds?: string[];
         sourceNodeId?: string;
         resultNodeId?: string;
         evTolerance?: number;
+        host?: LiveCreativeHostId;
+        hostAction?: AllowedLiveHostAction;
+        expectedDocumentId?: string;
+        payload?: Record<string, unknown>;
       };
       const project = requireProject(projectId);
 
       if (params.action === 'inspect') {
         const hostClips = listWorkflowHostClips(project);
         const sendRequests = listWorkflowHostSendRequests(project);
+        const liveBridge = await fetchLiveCreativeHosts();
         const cutState = cutStore.getState();
         const cutDoc = cutState.projectId === project.id ? cutState.doc.present : null;
         const cutSummary = cutDoc ? {
@@ -781,9 +807,36 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
           ok: true,
           projectId: project.id,
           projectTitle: project.title,
+          bridgeOnline: liveBridge.bridgeOnline,
+          ...(liveBridge.reason ? { bridgeNote: liveBridge.reason } : {}),
+          liveHosts: liveBridge.hosts,
           hostClips,
           sendRequests,
           cutTimeline: cutSummary,
+        });
+      }
+
+      if (params.action === 'dispatch_host_action') {
+        if (!params.host || !params.hostAction) {
+          return jsonText({ ok: false, isError: true, message: 'dispatch_host_action 需要提供 host 与 hostAction。' });
+        }
+        const dispatched = await dispatchLiveHostAction({
+          host: params.host,
+          action: params.hostAction,
+          expectedDocumentId: params.expectedDocumentId,
+          idempotencyKey: `${project.id}:${params.host}:${params.hostAction}:${nanoid(6)}`,
+          payload: params.payload,
+          wait: true,
+        });
+        if (!dispatched.ok) {
+          return jsonText({ ok: false, isError: true, error: dispatched.error });
+        }
+        return jsonText({
+          ok: true,
+          applied: dispatched.action?.status === 'confirmed',
+          replayed: dispatched.replayed,
+          action: dispatched.action,
+          updatedHost: dispatched.host,
         });
       }
 

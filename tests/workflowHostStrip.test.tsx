@@ -16,8 +16,25 @@ describe('WorkflowHostStrip', () => {
     expect(onFocusClip).toHaveBeenCalledWith('b');
   });
 
-  it('renders nothing without host clips', () => {
+  it('renders nothing without host clips or live hosts', () => {
     const { container } = render(<WorkflowHostStrip clips={[]} onFocusClip={vi.fn()} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('surfaces online live connected hosts and hides stale/offline ones', () => {
+    render(
+      <WorkflowHostStrip
+        language="en"
+        clips={[]}
+        liveHosts={[
+          { host: 'resolve', status: 'online', stale: false, documentName: 'Brand Film V3' },
+          { host: 'after-effects', status: 'stale', stale: true, documentName: 'Old Comp' },
+        ]}
+        onFocusClip={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('workflow-host-strip-live-resolve')).toHaveTextContent('Resolve');
+    expect(screen.getByTestId('workflow-host-strip-live-resolve')).toHaveTextContent('Brand Film V3');
+    expect(screen.queryByTestId('workflow-host-strip-live-after-effects')).not.toBeInTheDocument();
   });
 });

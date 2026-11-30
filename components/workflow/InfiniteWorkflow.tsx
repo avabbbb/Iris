@@ -88,6 +88,7 @@ import { deriveWorkflowRunStates, planWorkflowStaleRerun } from './runState';
 import { deriveWorkflowPresence } from './presence';
 import { buildWorkflowHostSendPatch, listWorkflowHostClips, workflowHostSendEligibility } from './hostLink';
 import { WorkflowHostStrip } from './WorkflowHostStrip';
+import { fetchLiveCreativeHosts, type LiveCreativeHostSnapshot } from '../../services/studio/liveHostBridgeClient';
 import { selectWorkflowOperationTake } from './operations';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { useReverseStore } from '../../stores/useReverseStore';
@@ -3014,6 +3015,17 @@ export function InfiniteWorkflow({
   const stalePlan = useMemo(() => planWorkflowStaleRerun({ nodes: project.nodes, connections: project.connections }, runStates), [project.nodes, project.connections, runStates]);
   const presenceByNode = useMemo(() => deriveWorkflowPresence({ nodes: project.nodes, draftChangeSets: project.draftChangeSets }), [project.nodes, project.draftChangeSets]);
   const hostClips = useMemo(() => listWorkflowHostClips({ nodes: project.nodes, connections: project.connections }), [project.nodes, project.connections]);
+  const [liveCreativeHosts, setLiveCreativeHosts] = useState<LiveCreativeHostSnapshot[]>([]);
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      const discovery = await fetchLiveCreativeHosts().catch(() => null);
+      if (active && discovery) setLiveCreativeHosts(discovery.bridgeOnline ? discovery.hosts : []);
+    };
+    void poll();
+    const timer = window.setInterval(() => { void poll(); }, 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
   const selectedHostSend = useMemo(() => {
     if (selectedNodeIds.length !== 1) return undefined;
     const node = project.nodes.find(item => item.id === selectedNodeIds[0]);
@@ -3956,7 +3968,7 @@ export function InfiniteWorkflow({
         language={language}
         onFocusNode={focusNode}
       />
-      <WorkflowHostStrip clips={hostClips} language={language} onFocusClip={focusNode} />
+      <WorkflowHostStrip clips={hostClips} liveHosts={liveCreativeHosts} language={language} onFocusClip={focusNode} />
       <WorkflowQuickToggles
         language={language}
         minimapOpen={minimapOpen}

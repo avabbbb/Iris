@@ -5,8 +5,9 @@
 //   H1-H7: Core local media preparation, QA, asset triage, CodeProject sandbox & trap recovery
 //   H8-H11: 6-tier Context Governance, Canvas Region-to-Agent zero-drift loop, Zero-Key First Experience, Policy/Harness fault gates
 //   H12: Unseen Holdout Texture Generalization (horizontal wood grain, checkerboard cloth, smooth sky gradient) + Anti-Cheater DoD Evaluator
-//   H13: Long-Horizon Goal State Machine, Refresh Checkpoint Recovery, Mid-Run Goal Pivot, Anti-Spin Circuit Breaker & QwenPaw Skill Scanner
-//   H14: Adaptive 3-Tier Capability Router, oh-my-pi Minimal Isolated Subagent Context, Anthropic Dreaming Consolidation & Preservation-Safe Compaction
+//   H13: Thin Agent Safety Guards (anti-spin + strategy pivot, Skill Scanner, memory consolidation & preservation compaction)
+//   H14: DaVinci Resolve / After Effects Host Context Injection, Rec.709 Multi-Shot Exposure/WB Audit & Safe Media Pool Handoff
+//   H15: Web-first Live Host Bridge (heartbeat, allowlist, project-switch guard, bidirectional confirm) & One Workspace Hybrid Asset Availability
 //
 // FAIRNESS DISCLOSURE:
 //   Offline eval timings measure deterministic algorithm & harness execution (`algoOrHarnessMs`) ONLY.
@@ -22,6 +23,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(process.cwd());
 const require = createRequire(path.resolve(root, 'package.json'));
@@ -82,6 +84,8 @@ async function main() {
   const harnessMod = await importTs('services/agentHarnessEngine.ts');
   const compactionMod = await importTs('services/agentCompaction.ts');
   const hostLinkMod = await importTs('components/workflow/hostLink.ts');
+  const oneWorkspaceMod = await importTs('services/oneWorkspace.ts');
+  const { CreativeHostBridge } = await import(pathToFileURL(path.resolve(root, 'agent/creative-host-bridge.js')).href);
 
   const report = {
     schemaVersion: 'iris.creative-benchmark/4',
@@ -915,6 +919,73 @@ async function main() {
       outliersDetected: exposureReport.outlierCount,
       underexposedEv: exposureReport.shots.find(s => s.id === 's3')?.evDelta,
       coldShotStatus: exposureReport.shots.find(s => s.id === 's4')?.status,
+    };
+  });
+
+  // --- H15: Web-first, Local-enhanced Live Host Bridge & One Workspace Hybrid Asset Boundary ---
+  await runCase('H15', 'Web-first live host bridge (heartbeat, allowlist, project-switch guard, bidirectional confirm) & One Workspace hybrid asset availability', async () => {
+    let now = 50_000;
+    const bridge = new CreativeHostBridge({ staleAfterMs: 10_000, nowFn: () => now });
+    const hb = bridge.heartbeat({
+      host: 'resolve',
+      documentId: 'res-doc-1',
+      documentName: 'Promo V3',
+      timeline: { name: 'Main Cut', clipCount: 3, rawPath: 'C:\\Users\\demo\\secret.mov' },
+    });
+    assert.equal(hb.status, 'online');
+    assert.ok(!JSON.stringify(hb).includes('C:\\Users\\demo'), 'Raw OS path must be redacted from web snapshot');
+
+    // Disallowed action rejected
+    assert.throws(() => bridge.dispatchAction({ host: 'resolve', action: 'run_arbitrary_shell' }), /不在安全白名单/);
+    // Project switch mismatch rejected
+    assert.throws(() => bridge.dispatchAction({ host: 'resolve', action: 'import_media_pool_candidate', expectedDocumentId: 'res-doc-OLD' }), /工程已切换/);
+
+    // Bidirectional action dispatch -> poll -> confirm with refreshed timeline context
+    const { action } = bridge.dispatchAction({
+      host: 'resolve',
+      action: 'import_media_pool_candidate',
+      expectedDocumentId: 'res-doc-1',
+      idempotencyKey: 'k-h15',
+    });
+    const polled = bridge.pollActions('resolve');
+    assert.equal(polled.length, 1);
+    const done = bridge.completeAction(action.actionId, {
+      status: 'confirmed',
+      result: { mediaPoolBin: 'Iris Candidates' },
+      updatedContext: { documentId: 'res-doc-1', timeline: { name: 'Main Cut', clipCount: 4 } },
+    });
+    assert.equal(done.action.status, 'confirmed');
+    assert.equal(done.updatedHost.timeline.clipCount, 4);
+
+    // Heartbeat expiry accurately transitions to stale (never fakes live host)
+    now += 15_000;
+    assert.equal(bridge.getHost('resolve').status, 'stale');
+
+    // Unified Hybrid Asset ID & honest availability across workstation vs remote laptop
+    const assetId = oneWorkspaceMod.buildUnifiedAssetId({ sha256: 'deadbeef00112233445566778899aabb' });
+    const hybridAsset = {
+      assetId,
+      name: 'shot_07.mp4',
+      kind: 'video',
+      tier: 'local_original',
+      original: { storage: 'local', deviceId: 'win-studio', relativePath: 'raw/shot_07.mp4' },
+      proxy: { storage: 'cloud', storageKey: 'proxy/shot_07.mp4' },
+      references: { canvasNodeIds: ['n7'], cutSourceIds: ['s7'], hostLocators: [{ host: 'resolve', locator: { clipId: 'c7' } }] },
+      updatedAt: '2026-11-30T08:30:00Z',
+    };
+    const onStudio = oneWorkspaceMod.resolveAssetAvailability(hybridAsset, { currentDeviceId: 'win-studio', bridgeOnline: true });
+    const onLaptop = oneWorkspaceMod.resolveAssetAvailability(hybridAsset, { currentDeviceId: 'mac-air', bridgeOnline: false, cloudAvailable: true });
+    assert.equal(onStudio.status, 'online');
+    assert.equal(onLaptop.status, 'proxy_only');
+    assert.equal(onLaptop.canExportFullRes, false);
+
+    return {
+      hostPathRedacted: true,
+      bidirectionalConfirmed: done.action.status === 'confirmed',
+      postActionClipCount: done.updatedHost.timeline.clipCount,
+      staleDetected: bridge.getHost('resolve').status === 'stale',
+      assetId,
+      availabilityMatrix: { studio: onStudio.status, remoteLaptop: onLaptop.status },
     };
   });
 

@@ -3,11 +3,14 @@ const os = require('node:os');
 const path = require('node:path');
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+const TRUSTED_WEB_HOSTS = new Set(['iris.avabbbb.com', 'flovart.avabbbb.com']);
 
 function normalizeCanvasUrl(value) {
   let url;
   try { url = new URL(String(value || '')); } catch { return null; }
-  if (url.protocol !== 'http:' || !LOOPBACK_HOSTS.has(url.hostname)) return null;
+  const isLoopback = url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
+  const isTrustedWeb = url.protocol === 'https:' && !url.port && TRUSTED_WEB_HOSTS.has(url.hostname.toLowerCase());
+  if (!isLoopback && !isTrustedWeb) return null;
   url.pathname = '/';
   url.search = '';
   url.hash = '/app';

@@ -257,8 +257,14 @@ function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknow
       return String(args.action || '') === 'diff' ? { tier: 'read' } : { tier: 'write' };
     case 'iris_workflow_history':
       return String(args.action || '') === 'list_snapshots' ? { tier: 'read' } : { tier: 'write' };
-    case 'iris_studio_host_context':
-      return String(args.action || '') === 'queue_send_to_host' ? { tier: 'write' } : { tier: 'read' };
+    case 'iris_studio_host_context': {
+      const act = String(args.action || '');
+      if (act === 'queue_send_to_host') return { tier: 'write' };
+      if (act === 'dispatch_host_action') {
+        return String(args.hostAction || '') === 'refresh_context' ? { tier: 'read' } : { tier: 'write' };
+      }
+      return { tier: 'read' };
+    }
     case 'iris_video_shot_breakdown':
     case 'iris_local_cutout_composite':
     case 'iris_localized_repair_qa':

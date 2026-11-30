@@ -15,6 +15,8 @@ import { importIrisModule, importIrisPipelineModule } from './iris-modules.js';
 import { ReceiptError, ReceiptStore } from './receipts.js';
 import { createFileTaskStore } from './task-store.js';
 import { AgentCredentialStore, CredentialError } from './credentials.js';
+import { CreativeHostBridge, CreativeHostBridgeError } from './creative-host-bridge.js';
+import { OneWorkspaceDiskStore, WorkspaceStoreError } from './workspace-store.js';
 
 const { discoverAgentHosts } = await importIrisModule('host-discovery');
 const { getAgentIdentity } = await importIrisModule('host-registry');
@@ -67,7 +69,7 @@ const readBody = request => new Promise((resolve, reject) => {
   request.on('error', reject);
 });
 
-const requestToken = request => String(request.headers['x-flovart-agent-token'] || '');
+const requestToken = request => String(request.headers['x-flovart-agent-token'] || request.headers['x-iris-agent-token'] || '');
 // 持久 token 只接受 header 通道，避免长期凭证经 URL query 泄漏到日志/历史；
 // 短期一次性 session token 保留 query 通道（EventSource 无法自定义 header）。
 const validPersistentToken = (request, token) => Boolean(token) && requestToken(request) === token;
@@ -148,7 +150,7 @@ function setCors(request, response, url, config, credentials) {
   response.setHeader('Vary', 'Origin');
   const applyCorsHeaders = () => {
     response.setHeader('Access-Control-Allow-Origin', origin);
-    response.setHeader('Access-Control-Allow-Headers', 'content-type,x-flovart-agent-token,x-flovart-bootstrap-token');
+    response.setHeader('Access-Control-Allow-Headers', 'content-type,x-flovart-agent-token,x-flovart-bootstrap-token,x-iris-agent-token,x-iris-bootstrap-token');
     response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
     response.setHeader('Access-Control-Allow-Private-Network', 'true');
   };
@@ -197,6 +199,12 @@ export function startHttpServer() {
   // 让会话内的复合命令（如 workflow.batch.pick）能写 decision 回执。
   session.receiptStore = receiptStore;
   const credentialStore = new AgentCredentialStore();
+  const creativeHostBridge = new CreativeHostBridge({
+    onEvent: (eventType, payload) => {
+      try { session.emit(eventType, payload); } catch { /* ignore */ }
+    },
+  });
+  const workspaceStore = new OneWorkspaceDiskStore();
   // /crew/protocol 仍是对外 readiness 握手（local-agent.js inspectLocalAgent
   // 与 CLI bootstrap/status 路径依赖）。Crew/Director 业务面已移除，这里只保留
   // 协议版本与 Registry Hash 的自报能力。
@@ -253,7 +261,7 @@ export function startHttpServer() {
       }
       if (request.method === 'POST' && url.pathname === '/bootstrap/exchange') {
         try {
-          const exchanged = bootstrapCredentials.exchange(request.headers['x-flovart-bootstrap-token']);
+          const exchanged = bootstrapCredentials.exchange(request.headers['x-flovart-bootstrap-token'] || request.headers['x-iris-bootstrap-token']);
           return json(response, 200, { ok: true, ...exchanged });
         } catch (error) {
           const known = error instanceof BootstrapCredentialError ? error : new BootstrapCredentialError('BOOTSTRAP_INVALID', 'Browser bootstrap credential 无效。');
@@ -447,6 +455,81 @@ export function startHttpServer() {
       if (request.method === 'POST' && url.pathname === '/workflow/result') {
         session.resolveResult(await readBody(request));
         return json(response, 200, { ok: true });
+      }
+      // ── Web-first, Local-enhanced Live Creative Host Bridge (Resolve / AE / PR / PS) ──
+      if (url.pathname === '/studio-hosts' || url.pathname.startsWith('/studio-hosts/')) {
+        try {
+          if (request.method === 'GET' && url.pathname === '/studio-hosts') {
+            return json(response, 200, { ok: true, hosts: creativeHostBridge.listHosts(), serverTime: new Date().toISOString() });
+          }
+          if (request.method === 'POST' && url.pathname === '/studio-hosts/heartbeat') {
+            const host = creativeHostBridge.heartbeat(await readBody(request));
+            return json(response, 200, { ok: true, host });
+          }
+          if (request.method === 'POST' && url.pathname === '/studio-hosts/disconnect') {
+            const body = await readBody(request);
+            return json(response, 200, { ok: true, ...creativeHostBridge.disconnect(body.host) });
+          }
+          if (request.method === 'GET' && url.pathname === '/studio-hosts/actions/poll') {
+            const host = url.searchParams.get('host') || '';
+            return json(response, 200, { ok: true, actions: creativeHostBridge.pollActions(host) });
+          }
+          if (request.method === 'POST' && url.pathname === '/studio-hosts/actions') {
+            const body = await readBody(request);
+            const dispatched = creativeHostBridge.dispatchAction(body);
+            if (body.wait === true) {
+              const settled = await creativeHostBridge.waitForAction(
+                dispatched.action.actionId,
+                Number(body.timeoutMs) || undefined,
+              );
+              return json(response, 200, {
+                ok: true,
+                replayed: dispatched.replayed,
+                action: settled,
+                host: creativeHostBridge.getHost(settled.host),
+              });
+            }
+            return json(response, 200, { ok: true, ...dispatched });
+          }
+          const completeMatch = /^\/studio-hosts\/actions\/(hact_[A-Za-z0-9]+)\/complete$/.exec(url.pathname);
+          if (request.method === 'POST' && completeMatch) {
+            const result = creativeHostBridge.completeAction(completeMatch[1], await readBody(request));
+            return json(response, 200, { ok: true, ...result });
+          }
+          const actionMatch = /^\/studio-hosts\/actions\/(hact_[A-Za-z0-9]+)$/.exec(url.pathname);
+          if (request.method === 'GET' && actionMatch) {
+            return json(response, 200, { ok: true, action: creativeHostBridge.getAction(actionMatch[1]) });
+          }
+          return json(response, 404, { ok: false, error: 'not found' });
+        } catch (error) {
+          if (error instanceof CreativeHostBridgeError) {
+            return json(response, error.status, { ok: false, error: error.toJSON() });
+          }
+          throw error;
+        }
+      }
+      // ── One Workspace Single-Source-of-Truth Document (Web + Desktop + Host Plugins) ──
+      if (url.pathname === '/workspace/document') {
+        try {
+          if (request.method === 'GET') {
+            return json(response, 200, { ok: true, workspace: workspaceStore.read() });
+          }
+          if (request.method === 'POST') {
+            const saved = workspaceStore.save(await readBody(request));
+            session.emit('workspace_document_updated', {
+              workspaceId: saved.workspaceId,
+              revision: saved.revision,
+              updatedAt: saved.updatedAt,
+              updatedByDeviceId: saved.updatedByDeviceId,
+            });
+            return json(response, 200, { ok: true, workspace: saved });
+          }
+        } catch (error) {
+          if (error instanceof WorkspaceStoreError) {
+            return json(response, error.status, { ok: false, error: error.toJSON() });
+          }
+          throw error;
+        }
       }
       if (request.method === 'GET' && url.pathname === '/crew/protocol') {
         return json(response, 200, { ok: true, ...protocolDescriptor() });
