@@ -378,18 +378,23 @@ export function WorkflowWorkspace({
     if (activeProjectId) updateProject(activeProjectId, patch);
   }, [activeProjectId, updateProject]);
   // Open in Iris：读取 URL hash 中的宿主交接参数，处理后从地址栏移除，避免刷新重复执行。
+  // 首次冷启动无工程时自动创建以宿主片段命名的工程并落盘节点，避免 Resolve / AE 交接落空停在欢迎页。
   useEffect(() => {
-    if (!activeProjectId || typeof window === 'undefined') return;
+    if (!hydrated || typeof window === 'undefined') return;
     const consume = () => {
       const handoff = parseWorkflowHostHandoff(window.location.hash);
       if (!handoff) return;
-      applyWorkflowHostHandoff(activeProjectId, handoff, { width: window.innerWidth, height: window.innerHeight });
+      const targetProjectId = activeProjectId
+        || useWorkflowStore.getState().projects[0]?.id
+        || createProject(`${handoff.host === 'resolve' ? 'DaVinci Resolve' : handoff.host} · ${handoff.label}`);
+      if (!activeProjectId) setActiveProject(targetProjectId);
+      applyWorkflowHostHandoff(targetProjectId, handoff, { width: window.innerWidth, height: window.innerHeight });
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${stripWorkflowHostHandoff(window.location.hash)}`);
     };
     consume();
     window.addEventListener('hashchange', consume);
     return () => window.removeEventListener('hashchange', consume);
-  }, [activeProjectId]);
+  }, [activeProjectId, createProject, hydrated, setActiveProject]);
   // These queries only switch interaction mode (inline sidebar vs hidden). CSS
   // and container queries own the actual geometry and wrapping.
   const mediumViewport = useMediaQuery('(max-width: 1023px)');

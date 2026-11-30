@@ -28,11 +28,13 @@ import { createLegacyTodoTool, LEGACY_TODO_TOOL_NAME } from '../agent/todo.js';
 import type { ImageContent } from '@earendil-works/pi-ai';
 import type { WorkflowNode } from '../components/workflow/types';
 import { useWorkflowStore } from '../components/workflow/store';
+import { formatStudioHostContextSummary } from '../components/workflow/hostLink';
 import { resolveNodeOrAlternate } from '../components/workflow/batchAlternates';
 import { loadAgentNodeMedia, type AgentVideoFrame, type AgentVideoLayout } from './agentMediaView';
 import { TURN_CONTEXT_ENTRY, TURN_CONTEXT_SCHEMA_VERSION, isTurnContextRecord, turnContextsByMessage, type TurnContextDraft, type TurnContextRecord } from './turnContext';
 import { createCutAgentTools, CUT_TOOL_DOCS } from './cut/agentTools';
 import { createCreativeWorkbenchTools, CREATIVE_WORKBENCH_TOOL_DOCS } from './creativeAgentTools';
+import { AgentLoopGuard } from './agentHarnessEngine';
 import { gateCommandSurfaceTool, gateReadOnlyTool, gateTool, type GatedAgentTool } from './agentToolGate';
 import { buildAgentAskForm, type AgentAskForm, type AgentAskSpec } from '../components/agent/agentAskForm';
 import { formatSearchSources, searchAgentWeb, WEB_SEARCH_TOOL_NAME, type AgentSearchCredential, type SearchRecency } from './agentWebSearch';
@@ -1665,6 +1667,8 @@ export class BrowserAgentKernel {
   private memoryNudge: MemoryNudgeInput = {};
   /** 本轮回合中途压缩已无效（压不动或压完仍超阈值），send() 开始时重置。 */
   private midTurnExhausted = false;
+  /** 单轮防空转熔断器（重复调用 / 连续报错 / 零进展停滞 / 步数与耗时上限，send 开始时重置）。 */
+  private readonly loopGuard = new AgentLoopGuard();
   /** DeepSeek 服务端会话标题（只对 api.deepseek.com 生效，见 deepseekExtensions）。 */
   private readonly titler: DeepSeekSessionTitler;
 
@@ -1797,8 +1801,10 @@ export class BrowserAgentKernel {
     // 我的 Skill 只存在浏览器里、不在技能目录中，无法走 iris_skill_read：绑定时把指令直接拼进系统提示词。
     const bound = this.boundProductionSkill;
     const userSkill = bound && isUserSkillAttachment(bound) && !resolveSkillEntry(entries, bound.id) ? skillSystemContext(bound) : '';
+    const activeProject = useWorkflowStore.getState().projects.find(p => p.id === this.projectId);
+    const hostContext = activeProject ? formatStudioHostContextSummary(activeProject) : '';
     const nudge = this.memory ? formatMemoryNudge(this.memoryNudge) : '';
-    return [this.systemPrompt, CREATIVE_WORKBENCH_TOOL_DOCS, skills, userSkill, memory, nudge].filter(Boolean).join('\n\n');
+    return [this.systemPrompt, CREATIVE_WORKBENCH_TOOL_DOCS, hostContext, skills, userSkill, memory, nudge].filter(Boolean).join('\n\n');
   }
 
   /** 用当前 session + route 构建 PI Agent 实例；会话切换后复用。 */
@@ -1841,11 +1847,23 @@ export class BrowserAgentKernel {
       // 压缩摘要（compactionSummary）等扩展消息由 pi 的 convertToLlm 转成 user 消息。
       convertToLlm,
       streamFn: this.streamFn,
-      beforeToolCall: async ({ toolCall }) => (
-        this.tools.some(tool => tool.name === toolCall.name)
-          ? undefined
-          : { block: true, reason: `未注册的 Iris 工具：${toolCall.name}` }
-      ),
+      beforeToolCall: async ({ toolCall }) => {
+        if (!this.tools.some(tool => tool.name === toolCall.name)) {
+          return { block: true, reason: `未注册的 Iris 工具：${toolCall.name}` };
+        }
+        const guardVerdict = this.loopGuard.beforeToolCall(toolCall.name, toolCall.arguments);
+        if (!guardVerdict.allowed) {
+          this.emit({
+            type: 'harness_circuit_breaker',
+            reason: guardVerdict.reason,
+            toolName: toolCall.name,
+            stepCount: guardVerdict.stepCount,
+            message: guardVerdict.message,
+          });
+          return { block: true, reason: guardVerdict.message || 'HARNESS_CIRCUIT_BREAKER' };
+        }
+        return undefined;
+      },
       // 边界处一次送达全部插话（Codex 同样一次注入），不是一轮只取一条。
       steeringMode: 'all',
       // 步骤边界（工具结果写回后、下一次调用模型前）：先把插话交给 steering 队列，再看要不要回合中途压缩。
@@ -1854,8 +1872,20 @@ export class BrowserAgentKernel {
         this.flushSteers();
         return (await this.compactMidTurn(context as unknown as MidTurnContext)) as never;
       },
-      // 预期内失败由工具以 details.isError 标记，这里统一翻成 isError。
-      afterToolCall: async ({ result }) => ((result as { details?: { isError?: boolean } } | undefined)?.details?.isError ? { isError: true } : undefined),
+      // 预期内失败由工具以 details.isError 标记，这里统一翻成 isError 并回报给防空转熔断器。
+      afterToolCall: async ({ result }) => {
+        const details = (result as { details?: Record<string, unknown> } | undefined)?.details;
+        const isError = Boolean(details?.isError);
+        const contentText = Array.isArray((result as { content?: unknown[] } | undefined)?.content)
+          ? (result as { content: Array<{ text?: string }> }).content.map(c => c.text || '').join(' ')
+          : '';
+        const producedArtifact = Boolean(
+          details?.nodeId || details?.affectedNodeIds || details?.createdNodeIds || details?.repairedNodeId || details?.taskId,
+        );
+        const mutatedState = Boolean(details?.draftVersion || details?.action === 'add' || details?.applied);
+        this.loopGuard.afterToolResult({ isError, errorText: contentText, producedArtifact, mutatedState });
+        return isError ? { isError: true } : undefined;
+      },
     });
 
     this.unsubscribe = this.agent.subscribe(async event => {
@@ -2363,6 +2393,7 @@ export class BrowserAgentKernel {
     if (!this.agent) throw new Error('Iris Agent session is not open');
     this.syncThinkingLevel();
     this.midTurnExhausted = false;
+    this.loopGuard.reset();
     const agent = this.agent;
     // 记忆提醒：用户在确认决定、或上下文已过压缩阈值的 80%（下一两轮就会压缩）时，提醒先写项目记忆。
     const pendingTokens = this.estimateContextTokens({ text: prompt, images: images.length });
@@ -2411,6 +2442,14 @@ export class BrowserAgentKernel {
     }
     // DeepSeek：本轮没拿到服务端标题时补发一次无工具短请求（不阻塞返回）。
     if (this.agent === agent) void this.titler.afterTurn(agent.state.messages);
+    const usedTokens = this.estimateContextTokens();
+    const maxTokens = Math.max(1, this.contextWindow);
+    this.emit({
+      type: 'context_usage',
+      usedTokens,
+      maxTokens,
+      ratio: Number(Math.min(1, usedTokens / maxTokens).toFixed(4)),
+    });
     return this.snapshot();
   }
 
@@ -2421,11 +2460,14 @@ export class BrowserAgentKernel {
     productionSkillBindingError: string | null;
     messages: Array<ReturnType<typeof snapshotMessage> & { compaction?: CompactionNoticeInfo; turnContext?: TurnContextRecord }>;
     running: boolean;
+    contextUsage: { usedTokens: number; maxTokens: number; ratio: number };
   }> {
     if (!this.session) throw new Error('Iris Agent session is not open');
     const metadata = await this.session.getMetadata();
     const entries = await allEntries(this.session);
     const turnContexts = turnContextsByMessage(entries as ReadonlyArray<{ type: string; customType?: string; data?: unknown }>);
+    const usedTokens = this.estimateContextTokens();
+    const maxTokens = Math.max(1, this.contextWindow);
     return {
       sessionId: metadata.id,
       projectId: this.projectId,
@@ -2436,6 +2478,11 @@ export class BrowserAgentKernel {
         .map(entry => (entry.type === 'compaction' ? compactionNotice(entry as { id: string; tokensBefore?: number; timestamp?: string; details?: unknown }) : withTurnContext(snapshotMessage(entry), turnContexts)))
         .filter(keepSnapshotMessage()),
       running: Boolean(this.agent?.state.isStreaming),
+      contextUsage: {
+        usedTokens,
+        maxTokens,
+        ratio: Number(Math.min(1, usedTokens / maxTokens).toFixed(4)),
+      },
     };
   }
 

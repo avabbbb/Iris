@@ -1432,3 +1432,182 @@ export function compositeForegroundRgba(
     edgeCheck,
   };
 }
+
+export interface ShotExposureMetrics {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  meanLuma: number;
+  medianLuma: number;
+  meanIre: number;
+  highlightClipPct: number;
+  shadowCrushPct: number;
+  rgbMean: [number, number, number];
+  warmthIndex: number;
+  evDelta: number;
+  warmthDelta: number;
+  status: 'ok' | 'underexposed' | 'overexposed' | 'color_cast' | 'exposure_and_color';
+  recommendation: string;
+}
+
+export interface MultiShotExposureReport {
+  shotCount: number;
+  referenceLuma: number;
+  referenceIre: number;
+  referenceWarmth: number;
+  outlierCount: number;
+  shots: ShotExposureMetrics[];
+  summary: string;
+}
+
+/**
+ * Deterministic Rec.709 Multi-Shot Exposure & White-Balance Consistency Analyzer.
+ * Computes exact per-shot luminance (IRE), highlight/shadow clipping, EV delta against the
+ * timeline median reference, and warm/cool white-balance drift so Iris Agent can pinpoint
+ * inconsistent Resolve / Cut / Canvas shots without guessing.
+ */
+export function analyzeShotsExposureRgba(
+  shots: ReadonlyArray<{ id: string; label: string; image: RgbaImage }>,
+  options: { evTolerance?: number; warmthTolerance?: number } = {},
+): MultiShotExposureReport {
+  const evTol = Math.max(0.15, options.evTolerance ?? 0.4);
+  const warmthTol = Math.max(0.05, options.warmthTolerance ?? 0.14);
+
+  if (shots.length === 0) {
+    return {
+      shotCount: 0,
+      referenceLuma: 0,
+      referenceIre: 0,
+      referenceWarmth: 0,
+      outlierCount: 0,
+      shots: [],
+      summary: '未提供可分析的镜头画面。',
+    };
+  }
+
+  const raw = shots.map(({ id, label, image }) => {
+    const { width, height, data } = image;
+    const total = Math.max(1, width * height);
+    const step = Math.max(1, Math.floor(total / 25_000));
+    const hist = new Uint32Array(256);
+    let sampled = 0;
+    let lumaSum = 0;
+    let rSum = 0;
+    let gSum = 0;
+    let bSum = 0;
+    let hiClip = 0;
+    let shCrush = 0;
+
+    for (let i = 0; i < total; i += step) {
+      const o = i * 4;
+      const a = data[o + 3];
+      if (a < 16) continue;
+      const r = data[o];
+      const g = data[o + 1];
+      const b = data[o + 2];
+      const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const bucket = clampByte(luma);
+      hist[bucket] += 1;
+      lumaSum += luma;
+      rSum += r;
+      gSum += g;
+      bSum += b;
+      if (luma >= 242) hiClip += 1;
+      if (luma <= 14) shCrush += 1;
+      sampled += 1;
+    }
+
+    const denom = Math.max(1, sampled);
+    const meanLuma = lumaSum / denom;
+    const rMean = rSum / denom;
+    const gMean = gSum / denom;
+    const bMean = bSum / denom;
+    const warmthIndex = (rMean - bMean) / Math.max(24, gMean);
+
+    let acc = 0;
+    let medianLuma = meanLuma;
+    const half = denom * 0.5;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (acc >= half) {
+        medianLuma = v;
+        break;
+      }
+    }
+
+    return {
+      id,
+      label,
+      width,
+      height,
+      meanLuma,
+      medianLuma,
+      highlightClipPct: (hiClip / denom) * 100,
+      shadowCrushPct: (shCrush / denom) * 100,
+      rgbMean: [Math.round(rMean), Math.round(gMean), Math.round(bMean)] as [number, number, number],
+      warmthIndex,
+    };
+  });
+
+  const sortedLuma = [...raw].map(s => s.meanLuma).sort((a, b) => a - b);
+  const sortedWarmth = [...raw].map(s => s.warmthIndex).sort((a, b) => a - b);
+  const mid = Math.floor(raw.length / 2);
+  const refLuma = raw.length % 2 === 1 ? sortedLuma[mid] : (sortedLuma[mid - 1] + sortedLuma[mid]) * 0.5;
+  const refWarmth = raw.length % 2 === 1 ? sortedWarmth[mid] : (sortedWarmth[mid - 1] + sortedWarmth[mid]) * 0.5;
+
+  const metrics: ShotExposureMetrics[] = raw.map(s => {
+    const evDelta = Math.log2(Math.max(8, s.meanLuma) / Math.max(8, refLuma));
+    const warmthDelta = s.warmthIndex - refWarmth;
+    const under = evDelta <= -evTol;
+    const over = evDelta >= evTol;
+    const expBad = under || over;
+    const colorBad = Math.abs(warmthDelta) >= warmthTol;
+
+    let status: ShotExposureMetrics['status'] = 'ok';
+    if (expBad && colorBad) status = 'exposure_and_color';
+    else if (under) status = 'underexposed';
+    else if (over) status = 'overexposed';
+    else if (colorBad) status = 'color_cast';
+
+    const tips: string[] = [];
+    if (under) tips.push(`欠曝 ${evDelta.toFixed(2)} EV，建议 Gain/Exposure 提亮约 +${(-evDelta).toFixed(2)} EV`);
+    else if (over) tips.push(`过曝 +${evDelta.toFixed(2)} EV，建议压暗约 -${evDelta.toFixed(2)} EV`);
+    if (colorBad) tips.push(warmthDelta > 0 ? '色温偏暖，建议微降色温/红通道' : '色温偏冷，建议微升色温/压蓝通道');
+    if (s.highlightClipPct >= 8) tips.push(`高光裁切 ${s.highlightClipPct.toFixed(1)}%`);
+    if (s.shadowCrushPct >= 18) tips.push(`暗部死黑 ${s.shadowCrushPct.toFixed(1)}%`);
+
+    return {
+      id: s.id,
+      label: s.label,
+      width: s.width,
+      height: s.height,
+      meanLuma: Number(s.meanLuma.toFixed(1)),
+      medianLuma: Number(s.medianLuma.toFixed(1)),
+      meanIre: Number(((s.meanLuma / 255) * 100).toFixed(1)),
+      highlightClipPct: Number(s.highlightClipPct.toFixed(1)),
+      shadowCrushPct: Number(s.shadowCrushPct.toFixed(1)),
+      rgbMean: s.rgbMean,
+      warmthIndex: Number(s.warmthIndex.toFixed(3)),
+      evDelta: Number(evDelta.toFixed(2)),
+      warmthDelta: Number(warmthDelta.toFixed(3)),
+      status,
+      recommendation: tips.length ? tips.join('；') : '曝光与色温与基准一致',
+    };
+  });
+
+  const outliers = metrics.filter(m => m.status !== 'ok');
+  const summary = outliers.length === 0
+    ? `共分析 ${metrics.length} 个镜头（基准亮度 ${((refLuma / 255) * 100).toFixed(1)} IRE），所有镜头曝光与色温一致。`
+    : `共分析 ${metrics.length} 个镜头（基准 ${((refLuma / 255) * 100).toFixed(1)} IRE），检出 ${outliers.length} 个异常镜头：${outliers.map(o => `${o.label}(${o.evDelta >= 0 ? '+' : ''}${o.evDelta} EV)`).join('、')}。`;
+
+  return {
+    shotCount: metrics.length,
+    referenceLuma: Number(refLuma.toFixed(1)),
+    referenceIre: Number(((refLuma / 255) * 100).toFixed(1)),
+    referenceWarmth: Number(refWarmth.toFixed(3)),
+    outlierCount: outliers.length,
+    shots: metrics,
+    summary,
+  };
+}

@@ -228,3 +228,32 @@ export function createWorkflowHostSourceNode(id: string, handoff: WorkflowHostHa
   node.title = handoff.label;
   return node;
 }
+
+const HOST_DISPLAY_NAME: Record<string, string> = {
+  resolve: 'DaVinci Resolve',
+  'after-effects': 'After Effects',
+  premiere: 'Premiere Pro',
+  photoshop: 'Photoshop',
+};
+
+/**
+ * Concise read-only host context block injected into the built-in Pi Agent system prompt
+ * ONLY when the active Canvas project actually contains linked Resolve / AE / Premiere / PS nodes.
+ * Zero bloat when unused (Less-is-More).
+ */
+export function formatStudioHostContextSummary(project: Pick<WorkflowProject, 'nodes' | 'connections'>): string {
+  const clips = listWorkflowHostClips(project);
+  if (clips.length === 0) return '';
+  const pendingSends = listWorkflowHostSendRequests(project).filter(item => item.request.status === 'requested');
+  const hosts = [...new Set(clips.map(c => HOST_DISPLAY_NAME[c.host] || c.host))];
+  const lines = [
+    `## 关联创作软件上下文（${hosts.join(' / ')}）`,
+    `当前画布已挂载 ${clips.length} 个宿主片段（待回传宿主 ${pendingSends.length} 项）：`,
+    ...clips.slice(0, 8).map(c => {
+      const locParts = Object.entries(c.locator).slice(0, 4).map(([k, v]) => `${k}=${v}`).join(', ');
+      return `- [${HOST_DISPLAY_NAME[c.host] || c.host}] ${c.label} (nodeId=${c.nodeId}; ${locParts}; 下游结果 ${c.resultCount} / 已登记回传 ${c.sentCount})`;
+    }),
+    '需要查看完整时间线/宿主回传状态、检测多镜头曝光/色温一致性，或把画布结果安全登记回传到 Resolve Media Pool / AE 合成时，直接调用 iris_studio_host_context。',
+  ];
+  return lines.join('\n');
+}

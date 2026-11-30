@@ -19,8 +19,16 @@ import {
   createWorkflowSnapshot,
   workflowSnapshotFrame,
 } from '../components/workflow/snapshots';
+import {
+  buildWorkflowHostSendPatch,
+  listWorkflowHostClips,
+  listWorkflowHostSendRequests,
+  workflowHostSendEligibility,
+} from '../components/workflow/hostLink';
 import { useWorkflowStore } from '../components/workflow/store';
 import type { WorkflowNode, WorkflowProject } from '../components/workflow/types';
+import { cutStore } from './cut/cutStore';
+import { projectDuration } from './cut/timeline';
 import { triageAssetBatch, type TriageInputFile } from './assetTriage';
 import {
   buildEditableMotionHtml,
@@ -33,6 +41,7 @@ import {
   verifySeekToFrameContract,
 } from './codeProject';
 import {
+  analyzeShotsExposureRgba,
   applyMaskedCompositeBackAndDiff,
   buildEdgeCheckStripRgba,
   buildFeatheredMaskRgba,
@@ -53,9 +62,11 @@ export const CREATIVE_WORKBENCH_TOOL_NAMES = [
   'iris_asset_triage',
   'iris_code_project',
   'iris_workflow_history',
+  'iris_studio_host_context',
 ] as const;
 
-export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作与质检工具（免费本地算力，不触发付费生成）
+export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作、宿主上下文与质检工具（免费本地算力，不触发付费生成）
+- iris_studio_host_context（宿主/时间线上下文）：inspect 读取当前画布关联的 DaVinci Resolve / After Effects / Premiere / Photoshop 片段、回传队列及 Cut 时间线摘要；analyze_exposure 对多镜头关键帧做客观 Rec.709 亮度(IRE)/EV 偏差与色温一致性分析；queue_send_to_host 将达标产物安全登记为回传宿主 Media Pool / 合成的候选。
 - iris_video_shot_breakdown（H1）：对画布视频节点自动检测镜头硬切点，批量提取代表帧图片节点，并生成带时间码标注的分镜联系表（Contact Sheet）与结构化清单。
 - iris_local_cutout_composite（H2）：纯本地像素保真抠图与合成——支持均匀棚拍背景洪泛抠图 + 前景去溢色（产出透明前景节点与黑白 Mask 节点），或将透明前景按方向窗光合成到背景节点并附黑/白/红三底边缘质检图。
 - iris_localized_repair_qa（H3）：支持按归一化 box/polygon 生成羽化蒙版 PNG 节点（create_mask），或对修复候选图执行蒙版外像素 0 改写锁死回贴（composite_back），自动产出零漂移成品与红色像素变化热力图。
@@ -727,6 +738,123 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     },
   };
 
+  const studioHostContextTool: AgentTool = {
+    name: 'iris_studio_host_context',
+    label: 'studio.host_context',
+    description: '读取画布关联的 DaVinci Resolve / After Effects / Premiere / Photoshop 宿主上下文与 Cut 时间线，分析多镜头曝光/色温一致性（Rec.709 EV/IRE），或将画布结果安全登记为待回传宿主 Media Pool 的候选。',
+    parameters: Type.Object({
+      action: Type.Union([
+        Type.Literal('inspect'),
+        Type.Literal('analyze_exposure'),
+        Type.Literal('queue_send_to_host'),
+      ]),
+      nodeIds: Type.Optional(Type.Array(Type.String(), { description: 'analyze_exposure 要对比的镜头关键帧/图片节点 id 列表（省略时自动取画布内所有图片镜头节点）' })),
+      sourceNodeId: Type.Optional(Type.String({ description: 'analyze_exposure 时可选的源视频/Resolve 片段节点 id（自动收集其下游关键帧）' })),
+      resultNodeId: Type.Optional(Type.String({ description: 'queue_send_to_host 时要登记回传到宿主的下游产物节点 id' })),
+      evTolerance: Type.Optional(Type.Number({ description: '曝光异常阈值（EV 偏差，默认 0.4）' })),
+    }),
+    execute: async (_id, rawParams) => {
+      const params = rawParams as {
+        action: 'inspect' | 'analyze_exposure' | 'queue_send_to_host';
+        nodeIds?: string[];
+        sourceNodeId?: string;
+        resultNodeId?: string;
+        evTolerance?: number;
+      };
+      const project = requireProject(projectId);
+
+      if (params.action === 'inspect') {
+        const hostClips = listWorkflowHostClips(project);
+        const sendRequests = listWorkflowHostSendRequests(project);
+        const cutState = cutStore.getState();
+        const cutDoc = cutState.projectId === project.id ? cutState.doc.present : null;
+        const cutSummary = cutDoc ? {
+          durationSec: Number(projectDuration(cutDoc).toFixed(2)),
+          trackCount: cutDoc.tracks.length,
+          clipCount: cutDoc.clips.length,
+          subtitleCount: cutDoc.clips.filter(c => c.kind === 'subtitle').length,
+          fps: cutDoc.fps,
+          resolution: `${cutDoc.width}x${cutDoc.height}`,
+        } : null;
+
+        return jsonText({
+          ok: true,
+          projectId: project.id,
+          projectTitle: project.title,
+          hostClips,
+          sendRequests,
+          cutTimeline: cutSummary,
+        });
+      }
+
+      if (params.action === 'analyze_exposure') {
+        let targetNodes: WorkflowNode[] = [];
+        if (params.nodeIds?.length) {
+          const wanted = new Set(params.nodeIds);
+          targetNodes = project.nodes.filter(n => wanted.has(n.id) && n.type === 'image');
+        } else if (params.sourceNodeId) {
+          const connectedIds = new Set(
+            project.connections
+              .filter(c => c.fromNodeId === params.sourceNodeId)
+              .map(c => c.toNodeId),
+          );
+          targetNodes = project.nodes.filter(n => connectedIds.has(n.id) && n.type === 'image' && !/联系表|热力图|蒙版|mask|edgecheck/i.test(n.title || ''));
+        } else {
+          targetNodes = project.nodes.filter(n => n.type === 'image' && n.isVisible !== false && !/联系表|热力图|蒙版|mask|edgecheck/i.test(n.title || '')).slice(0, 16);
+        }
+
+        if (targetNodes.length < 2) {
+          return jsonText({
+            ok: false,
+            isError: true,
+            message: `需要至少 2 个镜头图片/关键帧节点才能对比曝光一致性（当前找到 ${targetNodes.length} 个）。请先运行 iris_video_shot_breakdown 抽帧或指定 nodeIds。`,
+          });
+        }
+
+        const shots: Array<{ id: string; label: string; image: RgbaImage }> = [];
+        for (const node of targetNodes) {
+          try {
+            const blob = await loadWorkflowMediaBlob(node.metadata.storageKey, node.metadata.href, node.metadata.artifactRef);
+            const image = await decodeBlobToRgba(blob);
+            shots.push({ id: node.id, label: node.title || node.id, image });
+          } catch {
+            // Skip unreadable nodes without crashing the whole timeline audit
+          }
+        }
+        const report = analyzeShotsExposureRgba(shots, { evTolerance: params.evTolerance });
+        return jsonText({ ok: true, report });
+      }
+
+      // queue_send_to_host: strictly uses official hostLink Media Pool candidate request (never overwrites host timeline directly!)
+      const resultNodeId = String(params.resultNodeId || '').trim();
+      if (!resultNodeId) throw new Error('queue_send_to_host 需要提供 resultNodeId');
+      const eligibility = workflowHostSendEligibility(project, resultNodeId);
+      if (eligibility.ok === false) {
+        return jsonText({ ok: false, isError: true, reason: eligibility.reason, message: `节点 ${resultNodeId} 当前无法回传宿主：${eligibility.reason}` });
+      }
+      const patch = buildWorkflowHostSendPatch(project, resultNodeId, {
+        requestId: `host-send-${nanoid(8)}`,
+        now: new Date().toISOString(),
+      });
+      if (!patch) throw new Error('无法构造宿主回传请求');
+      const applied = applyWorkflowDraftChangeSet(project, {
+        actor: 'agent',
+        intent: `登记将产物 ${resultNodeId} 安全回传至 ${eligibility.source.host} Media Pool`,
+        ops: [{ type: 'update_node', id: resultNodeId, metadata: patch }],
+      });
+      if (applied.ok === false) throw new Error(applied.error.message);
+      useWorkflowStore.getState().updateProject(projectId, applied.project);
+      return jsonText({
+        ok: true,
+        applied: true,
+        resultNodeId,
+        hostSend: patch.hostSend,
+        draftVersion: applied.project.draftVersion,
+        note: `已安全登记到 ${eligibility.source.host} 候选队列（默认导入 Media Pool，不覆盖原时间线，需在宿主面板确认）。`,
+      });
+    },
+  };
+
   return [
     shotBreakdownTool,
     localCutoutCompositeTool,
@@ -734,6 +862,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     assetTriageTool,
     codeProjectTool,
     workflowHistoryTool,
+    studioHostContextTool,
   ];
 }
 

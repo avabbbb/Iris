@@ -171,6 +171,62 @@ async function selection() {
   catch { throw new Error(SAFE_SELECTION_ERROR); }
 }
 
+/**
+ * Read-only snapshot of the active DaVinci Resolve timeline using strictly official
+ * Resolve Workflow Integration APIs (never reads .drp/.drx/Project.db or exposes raw file paths).
+ */
+async function timelineContext() {
+  try {
+    const project = await getProject();
+    if (!project) return { available: false, message: bridgeError || '请打开一个 Resolve Studio 项目。' };
+    const projectId = await getId(project);
+    const projectName = await getName(project, 'Resolve 项目');
+    const timeline = await project.GetCurrentTimeline?.();
+    if (!timeline) {
+      return { available: true, projectId, projectName, timeline: null };
+    }
+    const timelineId = await getId(timeline);
+    const timelineName = await getName(timeline, 'Timeline');
+    const fpsRaw = Number(await timeline.GetSetting?.('timelineFrameRate'));
+    const fps = Number.isFinite(fpsRaw) && fpsRaw > 0 ? fpsRaw : undefined;
+    const videoTrackCount = Math.max(0, Math.min(8, Number(await timeline.GetTrackCount?.('video')) || 0));
+    const clips = [];
+    for (let track = 1; track <= videoTrackCount; track++) {
+      const items = (await timeline.GetItemListInTrack?.('video', track)) || [];
+      for (const item of items) {
+        if (clips.length >= 60) break;
+        const itemId = await getId(item);
+        const startFrame = Number(await item.GetStart?.());
+        const endFrame = Number(await item.GetEnd?.());
+        const durationFrames = Number(await item.GetDuration?.());
+        clips.push({
+          itemId,
+          track,
+          name: await getName(item, 'Clip ' + itemId),
+          ...(Number.isFinite(startFrame) ? { startFrame } : {}),
+          ...(Number.isFinite(endFrame) ? { endFrame } : {}),
+          ...(Number.isFinite(durationFrames) ? { durationFrames } : {}),
+        });
+      }
+    }
+    return {
+      available: true,
+      projectId,
+      projectName,
+      timeline: {
+        timelineId,
+        name: timelineName,
+        ...(fps ? { fps } : {}),
+        videoTrackCount,
+        clipCount: clips.length,
+        clips,
+      },
+    };
+  } catch {
+    return { available: false, message: SAFE_CONTEXT_ERROR };
+  }
+}
+
 async function materializeClip({ selection: expected }) {
   const expectedProjectId = typeof expected?.locator?.projectId === 'string' ? expected.locator.projectId.trim() : '';
   if (!expectedProjectId || !expected?.selectionId) throw new Error('Resolve 参考素材缺少冻结的项目或素材身份。');
@@ -344,6 +400,7 @@ async function importArtifact({ artifact, persistence, target }) {
 function registerIpc() {
   ipcMain.handle('flovart:context', context);
   ipcMain.handle('flovart:selection', selection);
+  ipcMain.handle('flovart:timeline-context', timelineContext);
   ipcMain.handle('flovart:materialize-clip', materializeClip);
   ipcMain.handle('flovart:persist-artifact', persistArtifact);
   ipcMain.handle('flovart:import-artifact', importArtifact);

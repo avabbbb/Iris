@@ -475,8 +475,42 @@ var IrisAE = (function () {
       app.endUndoGroup();
     }
   }
+  function getCompContext() {
+    var comp = activeComp();
+    if (!comp || typeof comp.id !== "number") {
+      return result({ available: false, title: "请打开一个 After Effects 合成。" });
+    }
+    var layers = [];
+    var limit = Math.min(comp.numLayers, 40);
+    for (var i = 1; i <= limit; i++) {
+      var layer = comp.layer(i);
+      layers.push({
+        id: String(layer.id),
+        index: layer.index,
+        name: String(layer.name || ""),
+        enabled: Boolean(layer.enabled),
+        selected: Boolean(layer.selected),
+        inPoint: finiteValue(layer, "inPoint", -100000),
+        outPoint: finiteValue(layer, "outPoint", -100000),
+        hasVideo: Boolean(layer.hasVideo)
+      });
+    }
+    return result({
+      available: true,
+      documentId: String(comp.id),
+      name: comp.name,
+      width: comp.width,
+      height: comp.height,
+      frameRate: comp.frameRate,
+      duration: comp.duration,
+      numLayers: comp.numLayers,
+      projectColorContext: captureProjectColorContext(app.project),
+      layers: layers
+    });
+  }
   return {
     getContext: getContext,
+    getCompContext: getCompContext,
     getSelection: getSelection,
     materializeLayer: materializeLayer,
     importArtifact: importArtifact,

@@ -257,6 +257,8 @@ function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknow
       return String(args.action || '') === 'diff' ? { tier: 'read' } : { tier: 'write' };
     case 'iris_workflow_history':
       return String(args.action || '') === 'list_snapshots' ? { tier: 'read' } : { tier: 'write' };
+    case 'iris_studio_host_context':
+      return String(args.action || '') === 'queue_send_to_host' ? { tier: 'write' } : { tier: 'read' };
     case 'iris_video_shot_breakdown':
     case 'iris_local_cutout_composite':
     case 'iris_localized_repair_qa':
