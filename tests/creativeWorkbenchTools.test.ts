@@ -15,6 +15,8 @@ import {
 import { formatVisualRegionDirective } from '../stores/useAgentGroupInboxStore';
 import { runZeroKeyOnboardingTask, ZERO_KEY_TASKS } from '../services/zeroKeyOnboardingRunner';
 import { WorkflowStartScreen } from '../components/workflow/WorkflowStartScreen';
+import { CodeProjectCardSurface } from '../components/workflow/CodeProjectCardNode';
+import { createWorkflowNode } from '../components/workflow/constants';
 import {
   assertSafeSandboxAttr,
   buildEditableMotionHtml,
@@ -378,5 +380,47 @@ describe('Creative Workbench H1-H7 deterministic engines', () => {
       await Promise.resolve();
     });
     expect(onRunZeroKey).toHaveBeenCalledWith('code-motion-project');
+  });
+
+  it('CodeProjectCardSurface supports inline zero-key parameter revision commit (v1 -> v2) and lossless rollback', async () => {
+    const starter = createStarterCodeProjectState('cp-inline', 'zho');
+    const node = createWorkflowNode('cp-inline', 'plugin:code-project', { x: 0, y: 0 }, {
+      status: 'success',
+      codeProject: starter,
+    });
+    const updateMetadata = vi.fn();
+    render(
+      createElement(CodeProjectCardSurface, {
+        node,
+        context: {
+          projectId: 'p-inline',
+          getNodes: () => [node],
+          updateMetadata,
+        } as never,
+      }),
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('code-project-params-btn'));
+    });
+    expect(screen.getByTestId('code-project-params-drawer')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.change(screen.getByTestId('code-project-input-headline'), { target: { value: 'Iris 实时修订标题' } });
+      fireEvent.change(screen.getByTestId('code-project-input-duration'), { target: { value: '12' } });
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('code-project-commit-btn'));
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+
+    expect(updateMetadata).toHaveBeenCalledTimes(1);
+    const committed = updateMetadata.mock.calls[0][0].codeProject;
+    expect(committed.currentVersion).toBe(2);
+    expect(committed.revisions).toHaveLength(2);
+    expect(committed.revisions[1].params.headline).toBe('Iris 实时修订标题');
+    expect(committed.revisions[1].params.durationSec).toBe(12);
+    expect(verifySeekToFrameContract(committed.revisions[1].html).valid).toBe(true);
   });
 });

@@ -107,3 +107,106 @@
   font-size: 11px;
   white-space: nowrap;
 }
+
+.code-project-card__drawer {
+  position: absolute;
+  inset: 8px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--isl-border, rgba(127, 127, 127, 0.25));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--isl-card, #ffffff) 94%, transparent);
+  backdrop-filter: blur(12px);
+  color: var(--isl-ink, var(--isl-text-primary));
+  overflow: auto;
+  box-shadow: var(--isl-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.16));
+}
+
+.code-project-card__drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.code-project-card__field {
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--isl-ink-soft, var(--isl-text-secondary));
+}
+
+.code-project-card__field input,
+.code-project-card__dur input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--isl-border, rgba(127, 127, 127, 0.3));
+  border-radius: 6px;
+  background: var(--isl-surface, transparent);
+  color: var(--isl-ink, var(--isl-text-primary));
+  font: inherit;
+  font-size: 12px;
+}
+
+.code-project-card__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.code-project-card__presets {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.code-project-card__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(127, 127, 127, 0.4);
+}
+
+.code-project-card__dur {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--isl-ink-soft, var(--isl-text-secondary));
+}
+
+.code-project-card__dur input {
+  width: 58px;
+}
+
+.code-project-card__drawer-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.code-project-card__hint {
+  font-size: 10.5px;
+  color: var(--isl-ink-soft, var(--isl-text-tertiary));
+}
+
+.code-project-card__btn--primary {
+  border-color: transparent;
+  background: var(--isl-mint-deep, #1a7a6a);
+  color: #fff;
+}
+
+.code-project-card__btn--primary:hover:not(:disabled) {
+  background: var(--isl-mint, #38bda6);
+}
