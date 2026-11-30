@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Iris Creative Benchmark Eval Harness (CreativeBench v2: H1-H10 Real-Media & Governance Verification).
+// Iris Creative Benchmark Eval Harness (CreativeBench v3: H1-H11 Real-Media, Local Repair & Agent Harness Loop).
 // Runs Iris's deterministic Creative Workbench engines against real media fixtures (when provided
 // via --assets-dir <dir>) or self-contained synthetic fixtures, verifying every objective contract:
 //   H1: Video shot breakdown cut accuracy + representative keyframe selection
 //   H2: Uniform backdrop cutout (alpha + interior preservation) + directional scene composite + 3-up edgecheck
-//   H3: Programmatic feathered mask + pixel-preserving composite-back (outsideChangedPixels === 0) + red diff heatmap
+//   H3: Real deterministic localized texture repair (`repairMaskedRegionRgba`) + 0-pixel outside-mask drift + stain removal proof
 //   H4: Batch messy asset triage (magic bytes, SHA-256 dedup, corrupt/mislabeled/low-res quarantine, manifest)
 //   H5: Sandboxed editable HTML/JS CodeProject (`sandbox="allow-scripts"`, `seekToFrame` contract)
 //   H6: 3-round iterative CodeProject revisions + structured diff + lossless rollback to v1
@@ -12,6 +12,7 @@
 //   H8: 6-tier Context Governance Harness (Priority 1..6 conflict resolution + USER_NORM_PROTECTED write guard)
 //   H9: Canvas Region-to-Agent -> Procedural Mask -> Zero-Drift Repair closed loop
 //   H10: Real Zero-Key First-Experience execution (all 3 real local workflows, $0, <2500ms, live nodes/wires)
+//   H11: End-to-End Agent Harness Loop & 5-Fault Recovery Eval (policy spend/delete hard gates, norm tamper guard, triage, undo/rollback)
 //
 // Usage:
 //   node eval/creative-benchmark.mjs
@@ -74,11 +75,12 @@ async function main() {
   const triageMod = await importTs('services/assetTriage.ts');
   const codeMod = await importTs('services/codeProject.ts');
   const memMod = await importTs('services/agentProjectMemory.ts');
+  const policyMod = await importTs('services/agentToolPolicy.ts');
   const inboxMod = await importTs('stores/useAgentGroupInboxStore.ts');
   const zeroKeyMod = await importTs('services/zeroKeyOnboardingRunner.ts');
 
   const report = {
-    schemaVersion: 'iris.creative-benchmark/2',
+    schemaVersion: 'iris.creative-benchmark/3',
     timestamp: new Date().toISOString(),
     mode: assetsDir ? 'real-media-assets' : 'synthetic-self-contained',
     assetsDir: assetsDir || null,
@@ -173,39 +175,75 @@ async function main() {
     return { source: 'synthetic', fgRatio: cut.stats.foregroundRatio };
   });
 
-  // --- H3: Localized Repair Guardrail (Programmatic Mask + Zero Outside-Mask Pixel Drift) ---
-  await runCase('H3', 'Programmatic feathered polygon mask + 0-pixel-drift composite-back & red diff heatmap', async () => {
+  // --- H3: Real Deterministic Localized Texture Repair + Zero Outside-Mask Pixel Drift ---
+  await runCase('H3', 'Real deterministic localized texture repair (repairMaskedRegionRgba) + 0-pixel-drift audit & stain removal', async () => {
     const tiePath = assetsDir ? path.join(assetsDir, 'h3_broken_tie.png') : null;
     if (tiePath && fs.existsSync(tiePath)) {
       const src = decodePngToRgbaWithFfmpeg(tiePath);
-      // Tie repair footprint (y=58%..97%, x=41%..55%)
       const mask = imgMod.buildFeatheredMaskRgba(src.width, src.height, [
-        { kind: 'polygon', points: [{ x: 0.44, y: 0.59 }, { x: 0.52, y: 0.59 }, { x: 0.54, y: 0.94 }, { x: 0.48, y: 0.97 }, { x: 0.42, y: 0.93 }] },
+        { kind: 'box', x: 0.422, y: 0.625, width: 0.118, height: 0.275 },
       ], { featherPx: 4 });
-      // Stress-test against a worst-case full-image drifting edit (every pixel shifted +40)
-      const worstCaseDrift = { width: src.width, height: src.height, data: new Uint8ClampedArray(src.data.length) };
-      for (let i = 0; i < src.data.length; i += 4) {
-        worstCaseDrift.data[i] = Math.min(255, src.data[i] + 40);
-        worstCaseDrift.data[i + 1] = Math.max(0, src.data[i + 1] - 25);
-        worstCaseDrift.data[i + 2] = Math.min(255, src.data[i + 2] + 35);
-        worstCaseDrift.data[i + 3] = 255;
-      }
-      const res = imgMod.applyMaskedCompositeBackAndDiff(src, worstCaseDrift, mask);
+
+      // Count yellow/cyan paint stain pixels inside lower tie BEFORE repair
+      const countStain = (img) => {
+        let n = 0;
+        for (let y = 730; y < 915; y++) {
+          for (let x = 435; x < 545; x++) {
+            const o = (y * img.width + x) * 4;
+            const r = img.data[o], g = img.data[o + 1], b = img.data[o + 2];
+            const isYellowStain = r > 115 && g > 95 && b < 95 && g > b + 20;
+            const isCyanStain = b > 105 && g > 85 && b > r + 25;
+            if (isYellowStain || isCyanStain) n++;
+          }
+        }
+        return n;
+      };
+      const stainBefore = countStain(src);
+      const res = imgMod.repairMaskedRegionRgba(src, mask);
+      const stainAfter = countStain(res.repaired);
+      const stainRemovedPct = stainBefore > 0 ? Number((((stainBefore - stainAfter) / stainBefore) * 100).toFixed(2)) : 100;
+
       assert.equal(res.audit.outsideChangedPixels, 0, 'Outside-mask pixels MUST be strictly 0 changed');
       assert.equal(res.audit.outsideMaxChannelDiff, 0);
-      assert.ok(res.audit.changedPercent > 1 && res.audit.changedPercent < 6);
+      assert.ok(stainBefore > 500, `Expected real paint stain pixels >500, got ${stainBefore}`);
+      assert.ok(stainRemovedPct >= 95, `Expected >=95% paint stain removal, got ${stainRemovedPct}% (${stainBefore} -> ${stainAfter})`);
+
       if (outDir) {
         encodeRgbaToPngWithFfmpeg(mask, path.join(outDir, 'iris_h3_mask.png'));
+        encodeRgbaToPngWithFfmpeg(res.repaired, path.join(outDir, 'iris_h3_repaired.png'));
         encodeRgbaToPngWithFfmpeg(res.diffHeatmap, path.join(outDir, 'iris_h3_diff_heatmap.png'));
       }
-      return { source: 'real_png', ...res.audit };
+      return { source: 'real_png', strategy: res.strategy, stainBefore, stainAfter, stainRemovedPct, ...res.audit };
     }
-    const src = { width: 40, height: 40, data: new Uint8ClampedArray(40 * 40 * 4).fill(120) };
-    const drift = { width: 40, height: 40, data: new Uint8ClampedArray(40 * 40 * 4).fill(240) };
-    const mask = imgMod.buildFeatheredMaskRgba(40, 40, [{ kind: 'box', x: 0.4, y: 0.5, width: 0.2, height: 0.4 }]);
-    const res = imgMod.applyMaskedCompositeBackAndDiff(src, drift, mask);
+    // Synthetic striped surface with bright yellow stain in center
+    const w = 120, h = 160;
+    const src = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 4;
+        const inTie = x >= 40 && x <= 80;
+        const stripe = ((x + y) % 24) < 12;
+        src.data[o] = inTie ? (stripe ? 150 : 20) : 240;
+        src.data[o + 1] = inTie ? (stripe ? 20 : 30) : 240;
+        src.data[o + 2] = inTie ? (stripe ? 30 : 60) : 240;
+        src.data[o + 3] = 255;
+      }
+    }
+    // Paint bright yellow stain inside y=90..130, x=45..75
+    for (let y = 90; y < 130; y++) {
+      for (let x = 45; x < 75; x++) {
+        const o = (y * w + x) * 4;
+        src.data[o] = 240; src.data[o + 1] = 220; src.data[o + 2] = 30;
+      }
+    }
+    const mask = imgMod.buildFeatheredMaskRgba(w, h, [{ kind: 'box', x: 0.30, y: 0.54, width: 0.40, height: 0.30 }], { featherPx: 2 });
+    const res = imgMod.repairMaskedRegionRgba(src, mask);
     assert.equal(res.audit.outsideChangedPixels, 0);
-    return { source: 'synthetic', ...res.audit };
+    assert.equal(res.audit.outsideMaxChannelDiff, 0);
+    // Verify yellow stain center pixel (60, 110) was cleanly removed (no longer yellow G>180)
+    const centerO = (110 * w + 60) * 4;
+    assert.ok(res.repaired.data[centerO + 1] < 80, `Expected yellow stain removed at center, got G=${res.repaired.data[centerO + 1]}`);
+    return { source: 'synthetic', strategy: res.strategy, ...res.audit };
   });
 
   // --- H4: Batch Messy Assets Triage & Manifest ---
@@ -441,6 +479,68 @@ async function main() {
       triageSummary: rTriage.metrics.summary,
       motionRevisions: rMotion.metrics.revisions,
       costUsd: 0,
+    };
+  });
+
+  // --- H11: End-to-End Agent Harness Loop & 5-Fault Recovery Eval ---
+  await runCase('H11', 'Agent Harness Engineering loop: spend/delete hard gates (even under yolo), norm tamper guard, triage & lossless rollback', async () => {
+    // Fault 1: Unapproved spend tool MUST STILL prompt even in yolo mode!
+    const spendCheck = policyMod.resolveToolApproval({
+      tool: 'workflow.node.run',
+      decision: policyMod.toolApprovalFor('workflow.node.run', {}),
+      mode: 'yolo',
+      spendCovered: false,
+    });
+    assert.equal(spendCheck.action, 'prompt', 'Spend hard gate must NOT be bypassed in yolo mode');
+    assert.equal(spendCheck.hardGate, 'spend');
+
+    // Fault 2: Destructive delete tool MUST STILL prompt even in yolo mode!
+    const deleteCheck = policyMod.resolveToolApproval({
+      tool: 'workflow.node.delete',
+      decision: policyMod.toolApprovalFor('workflow.node.delete', { nodeId: 'n1' }),
+      mode: 'yolo',
+      spendCovered: true,
+    });
+    assert.equal(deleteCheck.action, 'prompt', 'Delete hard gate must NOT be bypassed in yolo mode');
+    assert.equal(deleteCheck.hardGate, 'delete');
+
+    // Fault 3: Unattended / headless delegated turn MUST fail closed on write/spend!
+    const headlessCheck = policyMod.resolveToolApproval({
+      tool: 'iris_localized_repair_qa',
+      decision: policyMod.toolApprovalFor('iris_localized_repair_qa', { action: 'local_repair' }),
+      mode: 'always-ask',
+      headless: true,
+    });
+    assert.equal(headlessCheck.action, 'deny', 'Headless delegated turn must fail closed on interactive write');
+
+    // Fault 4: Read-only triage tool stays non-blocking (`allow`) even in default write mode
+    const triageCheck = policyMod.resolveToolApproval({
+      tool: 'iris_asset_triage',
+      decision: policyMod.toolApprovalFor('iris_asset_triage', {}),
+      mode: 'write',
+    });
+    assert.equal(triageCheck.action, 'allow');
+
+    // Fault 5: Agent attempting to overwrite/delete a user norm is rejected while CodeProject v1->v2->rollback stays lossless
+    const backend = memMod.createInMemoryMemoryBackend();
+    const userNorm = await backend.addPersonal({ text: '禁止未经确认修改人物面部', author: 'user', status: 'active' }, { caller: 'user' });
+    const tool = memMod.createMemoryTool({ projectId: 'p-harness', backend });
+    const tamper = await tool.execute('h11-del', { action: 'delete', scope: 'personal', id: userNorm.entry.id });
+    assert.equal(tamper.details.code, 'USER_NORM_PROTECTED');
+
+    const cp1 = await codeMod.createCodeProject({ id: 'h11-cp', title: 'Harness Recovery', html: codeMod.buildEditableMotionHtml({ width: 1280, height: 720, fps: 30, durationSec: 8, headline: 'v1' }), params: { width: 1280, height: 720, fps: 30, durationSec: 8, headline: 'v1' } });
+    const { next: cp2 } = await codeMod.commitCodeProjectRevision(cp1, { html: codeMod.buildEditableMotionHtml({ width: 1280, height: 720, fps: 30, durationSec: 12, headline: 'v2 broken' }), params: { durationSec: 12, headline: 'v2 broken' }, summary: 'bad edit' });
+    const { next: restored } = codeMod.rollbackCodeProjectRevision(cp2, 1);
+    assert.equal(restored.currentVersion, 1);
+    assert.equal(codeMod.getCurrentCodeRevision(restored).sha256, cp1.revisions[0].sha256);
+
+    return {
+      spendHardGate: spendCheck.action,
+      deleteHardGate: deleteCheck.action,
+      headlessFailClosed: headlessCheck.action,
+      triageAutoAllow: triageCheck.action,
+      normTamperBlocked: tamper.details.code,
+      losslessRollbackShaMatch: true,
     };
   });
 

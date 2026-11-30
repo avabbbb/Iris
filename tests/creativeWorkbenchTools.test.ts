@@ -31,11 +31,16 @@ import {
 } from '../services/codeProject';
 import {
   applyMaskedCompositeBackAndDiff,
+  buildEdgeCheckStripRgba,
   buildFeatheredMaskRgba,
   compositeForegroundRgba,
   cutoutUniformBackdropRgba,
+  repairMaskedRegionRgba,
   type RgbaImage,
 } from '../services/localImageProcessing';
+import { CanvasAgentCoordinatorBar } from '../components/workflow/CanvasAgentCoordinatorBar';
+import { WorkflowQuickToggles } from '../components/workflow/WorkflowQuickToggles';
+import { useCanvasAgentStore } from '../stores/useCanvasAgentStore';
 import {
   buildVideoShotBreakdownManifest,
   formatShotKeyframeFileName,
@@ -422,5 +427,93 @@ describe('Creative Workbench H1-H7 deterministic engines', () => {
     expect(committed.revisions[1].params.headline).toBe('Iris 实时修订标题');
     expect(committed.revisions[1].params.durationSec).toBe(12);
     expect(verifySeekToFrameContract(committed.revisions[1].html).valid).toBe(true);
+  });
+
+  it('H3 local texture repair removes stains with zero outside-mask pixel drift and builds 3-backdrop edgecheck', () => {
+    const w = 100, h = 140;
+    const src: RgbaImage = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 4;
+        const inObj = x >= 32 && x <= 68;
+        const stripe = ((x + y) % 24) < 12;
+        src.data[o] = inObj ? (stripe ? 155 : 22) : 238;
+        src.data[o + 1] = inObj ? (stripe ? 22 : 30) : 238;
+        src.data[o + 2] = inObj ? (stripe ? 30 : 58) : 238;
+        src.data[o + 3] = 255;
+      }
+    }
+    // Paint yellow stain in center of striped object
+    for (let y = 80; y < 115; y++) {
+      for (let x = 38; x < 62; x++) {
+        const o = (y * w + x) * 4;
+        src.data[o] = 240; src.data[o + 1] = 220; src.data[o + 2] = 20;
+      }
+    }
+    const mask = buildFeatheredMaskRgba(w, h, [{ kind: 'box', x: 0.25, y: 0.54, width: 0.50, height: 0.30 }], { featherPx: 2 });
+    const res = repairMaskedRegionRgba(src, mask);
+    expect(res.audit.outsideChangedPixels).toBe(0);
+    expect(res.audit.outsideMaxChannelDiff).toBe(0);
+    // Yellow stain center (50, 98) is cleanly restored (green channel drops below 80)
+    expect(res.repaired.data[(98 * w + 50) * 4 + 1]).toBeLessThan(80);
+
+    const edgeStrip = buildEdgeCheckStripRgba(makeSolidImage(32, 32, [40, 50, 60, 255]), 32);
+    expect(edgeStrip.width).toBe(96);
+    expect(edgeStrip.height).toBe(32);
+  });
+
+  it('P1 CanvasAgentCoordinatorBar aggregates live sessions and WorkflowQuickToggles exposes selected-only edges mode', () => {
+    const sessNode = {
+      ...createWorkflowNode('agent-card-1', 'plugin:agent-session', { x: 100, y: 100 }, {
+        agentSession: {
+          schemaVersion: 1,
+          sessionId: 's1',
+          host: 'iris',
+          origin: 'discuss',
+          references: [],
+          createdAt: new Date().toISOString(),
+          lastTurn: { entryId: 'e1', prompt: '质检素材', excerpt: '完成素材质检', status: 'done', at: new Date().toISOString() },
+        },
+      }),
+      title: '质检子 Agent',
+    };
+    useCanvasAgentStore.getState().setLive('agent-card-1', {
+      phase: 'running',
+      preview: '正在执行三底边缘质检…',
+    });
+    const onFocusNode = vi.fn();
+    render(
+      createElement(CanvasAgentCoordinatorBar, {
+        projectId: 'p-coord',
+        nodes: [sessNode],
+        language: 'zho',
+        onFocusNode,
+      }),
+    );
+    expect(screen.getByTestId('canvas-agent-coordinator').textContent).toContain('总台 · 1 个会话');
+    expect(screen.getByTestId('canvas-agent-coordinator').textContent).toContain('1 运行中');
+    fireEvent.click(screen.getByTestId('coordinator-thread-agent-card-1'));
+    expect(onFocusNode).toHaveBeenCalledWith('agent-card-1');
+    useCanvasAgentStore.getState().setLive('agent-card-1', null);
+
+    const onToggleEdges = vi.fn();
+    render(
+      createElement(WorkflowQuickToggles, {
+        language: 'zho',
+        minimapOpen: false,
+        onToggleMinimap: () => undefined,
+        snapEnabled: true,
+        onToggleSnap: () => undefined,
+        edgesVisible: true,
+        edgesMode: 'selected',
+        onToggleEdges,
+        gridOn: true,
+        onToggleGrid: () => undefined,
+      }),
+    );
+    const edgeBtn = screen.getByTestId('workflow-quick-toggle-edges');
+    expect(edgeBtn.getAttribute('aria-label')).toContain('仅选中时显示');
+    fireEvent.click(edgeBtn);
+    expect(onToggleEdges).toHaveBeenCalledTimes(1);
   });
 });

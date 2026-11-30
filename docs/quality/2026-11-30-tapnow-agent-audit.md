@@ -62,6 +62,25 @@
   3. **`code-motion-project`（可逐帧预览与回滚产品动效）**：现场跑 `createCodeProject`（v1 深炭）→ `commitCodeProjectRevision`（v2 暖米白）→ `diffCodeProjectRevisions` → 落盘可拖拽帧滑块、可秒切 `v1/v2` 的 `plugin:code-project` 沙箱节点（严格 `sandbox="allow-scripts"`）与 Diff 校验节点。
 - **启动页入口（`WorkflowStartScreen.tsx` + `WorkflowWorkspace.tsx`）**：清晰标注「`真实本地运算 · 免 Key · $0` — 非预制动画：现场执行本地算法并落盘可编辑画布节点」，同时支持空输入按 **`[Tab]`** 键盘切换并用 **`[Enter]`** 启动，降低无障碍与高频键盘用户的操作门槛。
 
+### 3.4 Cycles #10–#14 真实创作任务闭环升级（**已实现 · 已验证**）
+
+在完成上述 3 项 P0 底座后，针对“用户为什么愿意把下一次真实创作任务交给 Iris 而不是 Hark”的终极标准，我们直接用真实 1024×1024 测试素材（`h2_subject_studio.png` 与 `h3_broken_tie.png`）推进了 5 轮实测驱动 RSI：
+
+1. **H3 真像素级本地零漂移修复引擎（`repairMaskedRegionRgba`，10 轮视觉 RSI 迭代）**：
+   - 从初始 Criminisi（西装入侵）、无约束 PatchMatch（背景墙入侵）、1/8 金字塔模糊、L2 失衡、斜向周期错位，一路通过逐图肉眼质检与像素测量迭代至 **`v10`（前景内精确 `dx=0` 周期 + 等照度线无拉伸纹理采样 + 参考周期亮度均衡 + 分侧衬衫背景补全）**。
+   - 在真实 1024×1024 撕裂污渍领带图 `h3_broken_tie.png` 上实测耗时 **41ms**（对比 Hark Pro 云端沙箱 423.6s）、**$0**、颜料污渍清除率 **≥ 95%**、蒙版外 **1,014,454 像素严格 0 变化**。
+   - 同步以 `action="local_repair"` 接入 `iris_localized_repair_qa`，并在画布 `ReferenceRegionPopover` 直接露出 **`本地零漂移修复 ($0)`**，与 **`交由 Agent 处理`** 并列，支持一键执行与 `Ctrl+Z` 撤销。
+2. **画布单图 1 键免 Key `本地抠图质检 ($0)`**：
+   - 将 `cutoutUniformBackdropRgba` + `buildEdgeCheckStripRgba`（黑白红三底边缘质检条）作为统一业务实现（`runCanvasLocalCutoutQa`）挂载到 `WorkflowNodeToolbar`（`group: 'local'`），用户拖入任意棚拍原图无需配 Key 即可 1 键落盘透明前景 + Alpha 蒙版 + 三底边缘质检节点。
+3. **`plugin:code-project` 原地 `$0` 实时参数修订面板**：
+   - 在 `CodeProjectCardNode.tsx` 底部新增 **`参数`** 面板，支持不调 LLM 直接修改主/副标题、主题预设（深炭 / 暖米白 / 暮蓝）与时长并秒级提交 `v3` 新版本，保留 `v1 / v2 / v3` 一键无损回滚。
+4. **P1 画布多 Agent 总台状态栏与连线降噪**：
+   - 新增 `CanvasAgentCoordinatorBar.tsx`（仅在画布存在 `plugin:agent-session` 时浮现，复用 `useCanvasAgentStore`，零额外状态库），聚合展示 `运行中 / 待审批 / 好了 N 件` 与单行折叠工具回执，点击直达对应会话卡与 Drawer。
+   - 升级左下角连线开关支持 **`全部显示 → 仅选中时显示 → 隐藏`** 三态切换。
+5. **CreativeBench v3（`H1`–`H11`）与真实 1024px 文件 Chromium E2E**：
+   - `H3` 升级为真实污渍清除率客观度量；新增 **`H11`（Agent Harness Engineering 5 项故障注入与恢复评测）**，覆盖 `yolo` 下 `spend` / `delete` 硬闸不可绕过、`headless` 委派 fail-closed、`USER_NORM_PROTECTED` 防篡改、只读分诊自动放行与 `CodeProject` 无损回滚 SHA-256 一致性。
+   - 在 Playwright Chromium 生产包中直接拖入真实 1024×1024 `h3_broken_tie.png` 与 `h2_subject_studio.png`，完成框选本地零漂移修复、本地抠图三底质检、仅选中连线切换与总台状态栏全链路实机视觉验收（0 页面/控制台报错）。
+
 ---
 
 ## 4. 持久化决策日志续编（D8–D11）

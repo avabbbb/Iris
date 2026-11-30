@@ -42,8 +42,8 @@ Transport 只做参数解码、权限上下文与结果编码；不做 MCP → C
 - **项目记忆与 6 级上下文治理**：内核自带工具 `iris_memory`（add / list / search / delete），按 Iris 项目与跨项目个人维度隔离、存本机 localforage、写入前脱敏密钥 / Token / 密码；`services/agentProjectMemory.ts` 强制区分**人写规范（`author: 'user'`，Agent 只读、越权修改/删除返回 `USER_NORM_PROTECTED`）**与**Agent 学习偏好（`author: 'agent'`，新增个人偏好默认 `pending` 待用户确认）**，并在每轮 `browserAgentKernel.ts` 中按 **1 安全边界 > 2 当前任务 > 3 当前项目规范 > 4 个人手写规范 > 5 Agent 学习偏好 > 6 默认策略** 确定性编译且自动输出冲突裁决。
 - **本地确定性创作工作台工具与零 Key 首体验**（2026-11-30 新增，`services/creativeAgentTools.ts` + `services/videoShotBreakdown.ts` + `services/localImageProcessing.ts` + `services/assetTriage.ts` + `services/codeProject.ts` + `services/zeroKeyOnboardingRunner.ts`，均经 `gateTool` 与 `agentToolPolicy` 审批）：
   - `iris_video_shot_breakdown`（`write`）：视频切镜、非黑稳定代表帧挑选、联系表与节点回写；
-  - `iris_local_cutout_composite`（`write`）：纯本地 Alpha 抠图、背景景深合成、方向光调色与三底色边缘质检条；
-  - `iris_localized_repair_qa`（`write`）：支持直连画布工具条「圈选区域给 Agent」传入的归一化 `region: { x, y, w, h }`，自动合成羽化蒙版并回贴、数学锁死蒙版外零像素漂移（`outsideChangedPixels === 0`）+ 像素差异热力图；
+  - `iris_local_cutout_composite`（`write`）：纯本地 Alpha 抠图、背景景深合成、方向光调色与三底色边缘质检条（同步以「本地抠图质检 ($0)」复用为画布单图 1 键工具）；
+  - `iris_localized_repair_qa`（`write`）：支持直连画布工具条「圈选区域给 Agent」传入的归一化 `region: { x, y, w, h }`，新增 `action="local_repair"` 直接执行本地确定性零漂移纹理修复（`repairMaskedRegionRgba`，蒙版外 `outsideChangedPixels === 0`）+ 红色差异热力图，并在画布框选弹层提供 1 键「本地零漂移修复 ($0)」入口；
   - `iris_asset_triage`（`read`）：基于魔数嗅探、MP4 截断检测、WebCrypto SHA-256 精确去重、JSON 尾逗号修复与偶数尺寸补齐建议的非破坏性素材体检；
   - `iris_code_project`（`diff` 为 `read`，`create/revise/rollback` 为 `write`）：在画布创建/迭代/回滚沙箱 HTML 动画工程节点（`plugin:code-project`，强制 `sandbox="allow-scripts"`，禁用 `allow-same-origin`）；
   - `iris_workflow_history`（`list_snapshots` 为 `read`，`create_snapshot/restore_snapshot/undo/redo` 为 `write`）：把 `draftAuthority` 与 `snapshots` 的无损版本历史暴露给 Agent；

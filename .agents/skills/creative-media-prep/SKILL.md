@@ -16,8 +16,8 @@ Prefer fast, zero-cost, pixel-accurate local tools before paid generative models
    - Always produce and visually inspect the **3-backdrop edgecheck** strip (black / white / crimson) to verify collar, hairline, and arm-torso gaps before declaring done.
 3. **Localized detail repair & Canvas region targeting (`iris_localized_repair_qa`)**
    - Never deliver an unconstrained full-image generative edit when only a small region (tie, logo, wardrobe blemish) should change.
-   - When the user circles/boxes a region on Canvas (`圈选区域给 Agent`), parse the injected `[iris:region nodeId="..." title="..." x=.. y=.. w=.. h=.. featherPx=..]` coordinates and pass `region: { x, y, w, h }` directly to `iris_localized_repair_qa` (`create_mask` or `composite_back`) so Iris synthesizes the feathered mask automatically.
-   - Run masked composite-back so pixels outside the mask stay mathematically byte-identical (`outsideChangedPixels === 0`, `outsideMaxChannelDiff === 0`), and always output the red-overlay pixel-diff heatmap alongside the repaired image as visual proof.
+   - When the user circles/boxes a region on Canvas (`圈选区域给 Agent`), parse the injected `[iris:region nodeId="..." title="..." x=.. y=.. w=.. h=.. featherPx=..]` coordinates and prefer `action="local_repair"` with `region: { x, y, w, h }` for deterministic $0 texture restoration (stripes, fabrics, stains, tears) with `outsideChangedPixels === 0` before calling a paid generative redraw.
+   - For generative candidates, use `action="composite_back"` so pixels outside the mask stay mathematically byte-identical (`outsideChangedPixels === 0`, `outsideMaxChannelDiff === 0`), and always output the red-overlay pixel-diff heatmap alongside the repaired image as visual proof.
 4. **Messy asset folder triage & error recovery (`iris_asset_triage`)**
    - Never delete or overwrite source files in place; keep triage non-destructive and `read`-tiered.
    - Classify by **magic bytes** (not file extension) to catch PNG/JPEG disguised as `.mp4`, 0-byte or truncated ISO-BMFF containers, exact SHA-256 duplicates, and ultra-low-res thumbnails.
