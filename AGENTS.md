@@ -215,6 +215,7 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
 | 用户指南 | `docs/overview/`（中文为主，`quick-start.en.md` 是英文版） |
 | 对外进度 | `docs/content/docs/`：`features(.en).mdx` 已有功能、`progress/todo.mdx` 只放未完成、`progress/pending-test.mdx` 已实现待验证 |
 | 单轮评测 / 排障记录 | `docs/quality/<日期>-*.md`，写“trace 现象 → 根因 → 修复 → 测试”，并在 docs/index.md 留指针；问题修完或转入 todo 后归档 |
+| 工程与产品技术博客 | `docs/blog/<日期>-<主题>.md`（并在 `docs/index.md` 留指针）：**每次 push 到 `main` 前必写一篇**，Anthropic / OpenAI 工程博客风格，以产品负责人高度阐明为什么这么做、为什么不那么做、真实取舍与实测证据，严格区分已实现 / 已验证 / 规划中 |
 | 评测方法 | `eval/eval.md` 与 `eval/judge/rubrics/`，不另起方法文档 |
 | 支持等级 | `SUPPORT_MATRIX.md`（唯一能升级支持状态的地方） |
 | 历史 | `docs/archive/<日期>-<主题>/`，用 `git mv` 移入，在 [docs/archive/README.md](docs/archive/README.md) 写一行“是什么 / 为什么归档 / 被谁取代”，并修好所有入链（含代码注释） |
