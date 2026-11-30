@@ -1,74 +1,173 @@
-// 内置 Agent 的项目记忆存储：每个 Iris 项目一份列表，localforage 持久化（浏览器业务数据不放 localStorage）。
-// 读写规则（脱敏、去重、100 条上限淘汰最旧）在 services/agentProjectMemory.ts。
+// 内置 Agent 的分层记忆存储（个人跨项目记忆 + 项目记忆），localforage 持久化。
+// 支持完整的 Hark / OfferU 记忆治理闭环：
+//   pending（候选待确认，不注入提示词）→ confirm（一键生效）→ remove（忘记）→ undoForget（可撤销恢复）。
 import { create } from 'zustand';
 import localforage from 'localforage';
 import {
   addMemoryEntry,
+  confirmMemoryEntry,
+  PERSONAL_MEMORY_SCOPE,
   removeMemoryEntry,
+  restoreMemoryEntry,
   type AddMemoryResult,
   type AgentMemoryBackend,
   type AgentMemoryEntry,
+  type AgentMemoryEvidence,
+  type AgentMemoryScope,
+  type AgentMemoryStatus,
 } from '../services/agentProjectMemory';
 
 const memoryStore = localforage.createInstance({ name: 'iris', storeName: 'agent-memory' });
-const memoryKey = (projectId: string) => `project.${projectId}`;
+const memoryKey = (scopeId: string) => (scopeId === PERSONAL_MEMORY_SCOPE ? 'personal.global' : `project.${scopeId}`);
+
+export interface MemoryChangeRecord {
+  id: string;
+  scopeId: string;
+  action: 'add' | 'confirm' | 'forget' | 'restore';
+  entry: AgentMemoryEntry;
+  at: number;
+}
 
 interface AgentMemoryState {
   byProject: Record<string, AgentMemoryEntry[]>;
-  load: (projectId: string) => Promise<AgentMemoryEntry[]>;
-  add: (projectId: string, input: { text: string; tags?: string[] }) => Promise<AddMemoryResult>;
-  remove: (projectId: string, id: string) => Promise<AgentMemoryEntry | null>;
-  clear: (projectId: string) => Promise<void>;
+  /** 最近被忘记/变更的记录（供 UI 显示「撤销忘记」条，最多保留 20 条）。 */
+  recentChanges: MemoryChangeRecord[];
+  load: (scopeId: string) => Promise<AgentMemoryEntry[]>;
+  loadPersonal: () => Promise<AgentMemoryEntry[]>;
+  add: (scopeId: string, input: {
+    text: string;
+    tags?: string[];
+    scope?: AgentMemoryScope;
+    status?: AgentMemoryStatus;
+    evidence?: AgentMemoryEvidence;
+  }) => Promise<AddMemoryResult>;
+  addPersonal: (input: {
+    text: string;
+    tags?: string[];
+    status?: AgentMemoryStatus;
+    evidence?: AgentMemoryEvidence;
+  }) => Promise<AddMemoryResult>;
+  confirm: (scopeId: string, id: string) => Promise<AgentMemoryEntry | null>;
+  remove: (scopeId: string, id: string) => Promise<AgentMemoryEntry | null>;
+  undoForget: (changeId: string) => Promise<AgentMemoryEntry | null>;
+  clear: (scopeId: string) => Promise<void>;
 }
 
 const loaded = new Set<string>();
-// 同一项目的写入串行，避免两次 add 读到同一份旧列表互相覆盖。
 const queues = new Map<string, Promise<unknown>>();
-function serial<T>(projectId: string, task: () => Promise<T>): Promise<T> {
-  const previous = queues.get(projectId) || Promise.resolve();
+function serial<T>(scopeId: string, task: () => Promise<T>): Promise<T> {
+  const previous = queues.get(scopeId) || Promise.resolve();
   const next = previous.catch(() => undefined).then(task);
-  queues.set(projectId, next);
+  queues.set(scopeId, next);
   return next;
+}
+
+function recordChange(
+  changes: MemoryChangeRecord[],
+  scopeId: string,
+  action: MemoryChangeRecord['action'],
+  entry: AgentMemoryEntry,
+): MemoryChangeRecord[] {
+  const item: MemoryChangeRecord = {
+    id: `${action}_${entry.id}_${Date.now()}`,
+    scopeId,
+    action,
+    entry,
+    at: Date.now(),
+  };
+  return [item, ...changes].slice(0, 20);
 }
 
 export const useAgentMemoryStore = create<AgentMemoryState>((set, get) => ({
   byProject: {},
+  recentChanges: [],
 
-  load: async (projectId) => {
-    if (loaded.has(projectId)) return get().byProject[projectId] || [];
-    const stored = await memoryStore.getItem<AgentMemoryEntry[]>(memoryKey(projectId)).catch(() => null);
+  load: async (scopeId) => {
+    if (loaded.has(scopeId)) return get().byProject[scopeId] || [];
+    const stored = await memoryStore.getItem<AgentMemoryEntry[]>(memoryKey(scopeId)).catch(() => null);
     const entries = Array.isArray(stored) ? stored : [];
-    loaded.add(projectId);
-    set(state => ({ byProject: { ...state.byProject, [projectId]: entries } }));
+    loaded.add(scopeId);
+    set(state => ({ byProject: { ...state.byProject, [scopeId]: entries } }));
     return entries;
   },
 
-  add: (projectId, input) => serial(projectId, async () => {
-    const current = await get().load(projectId);
-    const result = addMemoryEntry(current, input);
+  loadPersonal: () => get().load(PERSONAL_MEMORY_SCOPE),
+
+  add: (scopeId, input) => serial(scopeId, async () => {
+    const current = await get().load(scopeId);
+    const scope = scopeId === PERSONAL_MEMORY_SCOPE ? 'personal' : (input.scope ?? 'project');
+    const result = addMemoryEntry(current, { ...input, scope });
     if (!result.ok) return result;
-    set(state => ({ byProject: { ...state.byProject, [projectId]: result.entries } }));
-    await memoryStore.setItem(memoryKey(projectId), result.entries);
+    set(state => ({
+      byProject: { ...state.byProject, [scopeId]: result.entries },
+      recentChanges: recordChange(state.recentChanges, scopeId, 'add', result.entry),
+    }));
+    await memoryStore.setItem(memoryKey(scopeId), result.entries);
     return result;
   }),
 
-  remove: (projectId, id) => serial(projectId, async () => {
-    const current = await get().load(projectId);
+  addPersonal: (input) => get().add(PERSONAL_MEMORY_SCOPE, { ...input, scope: 'personal' }),
+
+  confirm: (scopeId, id) => serial(scopeId, async () => {
+    const current = await get().load(scopeId);
+    const { entries, confirmed } = confirmMemoryEntry(current, id);
+    if (!confirmed) return null;
+    set(state => ({
+      byProject: { ...state.byProject, [scopeId]: entries },
+      recentChanges: recordChange(state.recentChanges, scopeId, 'confirm', confirmed),
+    }));
+    await memoryStore.setItem(memoryKey(scopeId), entries);
+    return confirmed;
+  }),
+
+  remove: (scopeId, id) => serial(scopeId, async () => {
+    const current = await get().load(scopeId);
     const { entries, removed } = removeMemoryEntry(current, id);
-    set(state => ({ byProject: { ...state.byProject, [projectId]: entries } }));
-    await memoryStore.setItem(memoryKey(projectId), entries);
+    set(state => ({
+      byProject: { ...state.byProject, [scopeId]: entries },
+      ...(removed ? { recentChanges: recordChange(state.recentChanges, scopeId, 'forget', removed) } : {}),
+    }));
+    await memoryStore.setItem(memoryKey(scopeId), entries);
     return removed;
   }),
 
-  clear: (projectId) => serial(projectId, async () => {
-    set(state => ({ byProject: { ...state.byProject, [projectId]: [] } }));
-    await memoryStore.removeItem(memoryKey(projectId));
+  undoForget: (changeId) => {
+    const target = get().recentChanges.find(item => item.id === changeId && item.action === 'forget');
+    if (!target) return Promise.resolve(null);
+    return serial(target.scopeId, async () => {
+      const current = await get().load(target.scopeId);
+      const entries = restoreMemoryEntry(current, target.entry);
+      set(state => ({
+        byProject: { ...state.byProject, [target.scopeId]: entries },
+        recentChanges: recordChange(
+          state.recentChanges.filter(item => item.id !== changeId),
+          target.scopeId,
+          'restore',
+          target.entry,
+        ),
+      }));
+      await memoryStore.setItem(memoryKey(target.scopeId), entries);
+      return target.entry;
+    });
+  },
+
+  clear: (scopeId) => serial(scopeId, async () => {
+    set(state => ({ byProject: { ...state.byProject, [scopeId]: [] } }));
+    await memoryStore.removeItem(memoryKey(scopeId));
   }),
 }));
 
-/** 内核用的记忆读写接口（与面板共用同一个 store，面板里删掉的条目下一轮提示词就不再出现）。 */
+/** 测试用：重置内存缓存标记（不清空其他项目，除非显式 clear）。 */
+export function resetAgentMemoryLoadedCache(): void {
+  loaded.clear();
+}
+
+/** 内核用的分层记忆读写接口（与面板共用同一个 store）。 */
 export const agentMemoryStoreBackend: AgentMemoryBackend = {
   list: projectId => useAgentMemoryStore.getState().load(projectId),
   add: (projectId, input) => useAgentMemoryStore.getState().add(projectId, input),
   remove: (projectId, id) => useAgentMemoryStore.getState().remove(projectId, id),
+  listPersonal: () => useAgentMemoryStore.getState().loadPersonal(),
+  addPersonal: input => useAgentMemoryStore.getState().addPersonal(input),
+  removePersonal: id => useAgentMemoryStore.getState().remove(PERSONAL_MEMORY_SCOPE, id),
 };

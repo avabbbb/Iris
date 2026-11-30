@@ -10,16 +10,32 @@ import { Type } from 'typebox';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 
 export const MEMORY_TOOL_NAME = 'iris_memory';
+export const PERSONAL_MEMORY_SCOPE = '__personal__';
 export const MEMORY_MAX_ENTRIES = 100;
 export const MEMORY_MAX_TEXT = 500;
 /** 注入系统提示词的记忆摘要上限（字符）。 */
 export const MEMORY_SUMMARY_MAX_CHARS = 1_500;
 export const REDACTED = '[已脱敏]';
 
+export type AgentMemoryScope = 'personal' | 'project';
+export type AgentMemoryStatus = 'active' | 'pending';
+
+export interface AgentMemoryEvidence {
+  kind: 'user' | 'turn' | 'receipt' | 'run' | 'distill';
+  refId?: string;
+  note?: string;
+}
+
 export interface AgentMemoryEntry {
   id: string;
   text: string;
   tags?: string[];
+  /** 'personal' = 跨项目创作者个人偏好；缺省 / 'project' = 当前项目记忆。 */
+  scope?: AgentMemoryScope;
+  /** 'pending' = 候选待确认（不注入提示词，待用户确认生效）；缺省 / 'active' = 已生效。 */
+  status?: AgentMemoryStatus;
+  /** 来源证据追溯。 */
+  evidence?: AgentMemoryEvidence;
   createdAt: number;
   updatedAt: number;
 }
@@ -79,7 +95,13 @@ export type AddMemoryResult =
 /** 新增一条记忆：脱敏 → 去重（相同文本只刷新时间）→ 超过上限淘汰最旧。 */
 export function addMemoryEntry(
   entries: readonly AgentMemoryEntry[],
-  input: { text: string; tags?: string[] },
+  input: {
+    text: string;
+    tags?: string[];
+    scope?: AgentMemoryScope;
+    status?: AgentMemoryStatus;
+    evidence?: AgentMemoryEvidence;
+  },
   options: { now?: number; id?: string; max?: number } = {},
 ): AddMemoryResult {
   const raw = normalizeText(input.text);
@@ -89,16 +111,61 @@ export function addMemoryEntry(
   if (!normalizeText(text.split(REDACTED).join(''))) return { ok: false, error: '内容只有密钥 / Token 一类的秘密，不能写入记忆。' };
   const now = options.now ?? Date.now();
   const tags = (input.tags || []).map(tag => normalizeText(tag)).filter(Boolean).slice(0, 8);
+  const scope: AgentMemoryScope = input.scope === 'personal' ? 'personal' : 'project';
+  const status: AgentMemoryStatus = input.status === 'pending' ? 'pending' : 'active';
   const existing = entries.find(entry => entry.text === text);
   if (existing) {
-    const entry = { ...existing, ...(tags.length ? { tags } : {}), updatedAt: now };
+    // 若用户显式写入 active，可以把同文本的 pending 升级为 active。
+    const nextStatus = existing.status === 'active' || status === 'active' ? 'active' : 'pending';
+    const entry: AgentMemoryEntry = {
+      ...existing,
+      ...(tags.length ? { tags } : {}),
+      scope: existing.scope ?? scope,
+      status: nextStatus,
+      ...(input.evidence ? { evidence: input.evidence } : {}),
+      updatedAt: now,
+    };
     return { ok: true, entries: [entry, ...entries.filter(item => item.id !== existing.id)], entry, evicted: [], redacted, duplicate: true };
   }
-  const entry: AgentMemoryEntry = { id: options.id ?? crypto.randomUUID(), text, ...(tags.length ? { tags } : {}), createdAt: now, updatedAt: now };
+  const entry: AgentMemoryEntry = {
+    id: options.id ?? crypto.randomUUID(),
+    text,
+    ...(tags.length ? { tags } : {}),
+    scope,
+    status,
+    ...(input.evidence ? { evidence: input.evidence } : {}),
+    createdAt: now,
+    updatedAt: now,
+  };
   const max = Math.max(1, options.max ?? MEMORY_MAX_ENTRIES);
   // 新的在前；超出上限按 updatedAt 淘汰最旧的。
   const sorted = [entry, ...entries].sort((left, right) => right.updatedAt - left.updatedAt);
   return { ok: true, entries: sorted.slice(0, max), entry, evicted: sorted.slice(max), redacted, duplicate: false };
+}
+
+/** 确认一条待确认记忆（pending → active），使其开始注入 Agent 上下文。 */
+export function confirmMemoryEntry(
+  entries: readonly AgentMemoryEntry[],
+  id: string,
+  now: number = Date.now(),
+): { entries: AgentMemoryEntry[]; confirmed: AgentMemoryEntry | null } {
+  const target = entries.find(entry => entry.id === id);
+  if (!target) return { entries: [...entries], confirmed: null };
+  const confirmed: AgentMemoryEntry = { ...target, status: 'active', updatedAt: now };
+  return {
+    entries: [confirmed, ...entries.filter(item => item.id !== id)],
+    confirmed,
+  };
+}
+
+/** 恢复一条刚被忘记的记忆（可撤销忘记）。 */
+export function restoreMemoryEntry(
+  entries: readonly AgentMemoryEntry[],
+  entry: AgentMemoryEntry,
+  max: number = MEMORY_MAX_ENTRIES,
+): AgentMemoryEntry[] {
+  const deduped = [entry, ...entries.filter(item => item.id !== entry.id)];
+  return deduped.sort((left, right) => right.updatedAt - left.updatedAt).slice(0, max);
 }
 
 export function removeMemoryEntry(entries: readonly AgentMemoryEntry[], id: string): { entries: AgentMemoryEntry[]; removed: AgentMemoryEntry | null } {
@@ -121,10 +188,15 @@ export function searchMemoryEntries(entries: readonly AgentMemoryEntry[], query:
     .map(item => item.entry);
 }
 
-/** 系统提示词里的记忆段：最新的在前，超出字符上限截断并注明还有多少条。 */
-export function formatMemorySummary(entries: readonly AgentMemoryEntry[], maxChars = MEMORY_SUMMARY_MAX_CHARS): string {
-  if (!entries.length) return '';
-  const sorted = [...entries].sort((left, right) => right.updatedAt - left.updatedAt);
+/** 系统提示词里的记忆段：只注入已生效（active）的记忆，pending 待确认记忆绝不自动注入。 */
+export function formatMemorySummary(
+  entries: readonly AgentMemoryEntry[],
+  maxChars = MEMORY_SUMMARY_MAX_CHARS,
+  options: { heading?: string; intro?: string } = {},
+): string {
+  const active = entries.filter(entry => entry.status !== 'pending');
+  if (!active.length) return '';
+  const sorted = [...active].sort((left, right) => right.updatedAt - left.updatedAt);
   const lines: string[] = [];
   let used = 0;
   for (const entry of sorted) {
@@ -134,11 +206,25 @@ export function formatMemorySummary(entries: readonly AgentMemoryEntry[], maxCha
     used += line.length + 1;
   }
   const rest = sorted.length - lines.length;
-  return [
-    '## 项目记忆',
-    `以下是本项目此前保存的事实（共 ${sorted.length} 条${rest ? `，另有 ${rest} 条未列出，可用 ${MEMORY_TOOL_NAME} search 查找` : ''}）。与用户当前要求冲突时以用户为准；发现过时的条目用 ${MEMORY_TOOL_NAME} delete 删掉。`,
-    ...lines,
-  ].join('\n');
+  const heading = options.heading || '## 项目记忆';
+  const intro = options.intro
+    || `以下是本项目此前保存的事实（共 ${sorted.length} 条${rest ? `，另有 ${rest} 条未列出，可用 ${MEMORY_TOOL_NAME} search 查找` : ''}）。与用户当前要求冲突时以用户为准；发现过时的条目用 ${MEMORY_TOOL_NAME} delete 删掉。`;
+  return [heading, intro, ...lines].join('\n');
+}
+
+/** 分层记忆汇总：跨项目创作者个人记忆 + 当前项目记忆（均只注入 active 条目）。 */
+export function formatHierarchicalMemorySummary(input: {
+  personal?: readonly AgentMemoryEntry[];
+  project?: readonly AgentMemoryEntry[];
+  maxChars?: number;
+}): string {
+  const budget = input.maxChars ?? MEMORY_SUMMARY_MAX_CHARS;
+  const personalBlock = formatMemorySummary(input.personal || [], Math.round(budget * 0.45), {
+    heading: '## 创作者个人记忆（跨项目继承）',
+    intro: '以下是用户跨项目通用的审美、摄影习惯与工作流偏好（均已生效）。若与当前项目或本轮明确指示冲突，以当前要求为准。',
+  });
+  const projectBlock = formatMemorySummary(input.project || [], Math.round(budget * 0.55));
+  return [personalBlock, projectBlock].filter(Boolean).join('\n\n');
 }
 
 // ---------------------------------------------------------------------------
@@ -148,8 +234,22 @@ export function formatMemorySummary(entries: readonly AgentMemoryEntry[], maxCha
 /** 记忆的读写接口；内核默认用 useAgentMemoryStore，测试可注入内存实现。 */
 export interface AgentMemoryBackend {
   list(projectId: string): Promise<AgentMemoryEntry[]>;
-  add(projectId: string, input: { text: string; tags?: string[] }): Promise<AddMemoryResult>;
+  add(projectId: string, input: {
+    text: string;
+    tags?: string[];
+    scope?: AgentMemoryScope;
+    status?: AgentMemoryStatus;
+    evidence?: AgentMemoryEvidence;
+  }): Promise<AddMemoryResult>;
   remove(projectId: string, id: string): Promise<AgentMemoryEntry | null>;
+  listPersonal?(): Promise<AgentMemoryEntry[]>;
+  addPersonal?(input: {
+    text: string;
+    tags?: string[];
+    status?: AgentMemoryStatus;
+    evidence?: AgentMemoryEvidence;
+  }): Promise<AddMemoryResult>;
+  removePersonal?(id: string): Promise<AgentMemoryEntry | null>;
 }
 
 /** 内存实现：测试与没有持久化时用。 */
@@ -158,13 +258,24 @@ export function createInMemoryMemoryBackend(seed: Record<string, AgentMemoryEntr
   return {
     list: async projectId => [...(byProject.get(projectId) || [])],
     add: async (projectId, input) => {
-      const result = addMemoryEntry(byProject.get(projectId) || [], input);
+      const result = addMemoryEntry(byProject.get(projectId) || [], { ...input, scope: input.scope ?? 'project' });
       if (result.ok) byProject.set(projectId, result.entries);
       return result;
     },
     remove: async (projectId, id) => {
       const { entries, removed } = removeMemoryEntry(byProject.get(projectId) || [], id);
       byProject.set(projectId, entries);
+      return removed;
+    },
+    listPersonal: async () => [...(byProject.get(PERSONAL_MEMORY_SCOPE) || [])],
+    addPersonal: async input => {
+      const result = addMemoryEntry(byProject.get(PERSONAL_MEMORY_SCOPE) || [], { ...input, scope: 'personal' });
+      if (result.ok) byProject.set(PERSONAL_MEMORY_SCOPE, result.entries);
+      return result;
+    },
+    removePersonal: async id => {
+      const { entries, removed } = removeMemoryEntry(byProject.get(PERSONAL_MEMORY_SCOPE) || [], id);
+      byProject.set(PERSONAL_MEMORY_SCOPE, entries);
       return removed;
     },
   };
@@ -179,45 +290,56 @@ function findById(entries: readonly AgentMemoryEntry[], id: string): AgentMemory
 
 export function createMemoryTool(options: { projectId: string; backend: AgentMemoryBackend; onChange?: () => void }): AgentTool {
   const { projectId, backend } = options;
-  const format = (entries: AgentMemoryEntry[]) => entries.map(entry => `- [${entry.id.slice(0, 8)}] ${entry.text}${entry.tags?.length ? `（${entry.tags.join('、')}）` : ''}`).join('\n');
+  const format = (entries: AgentMemoryEntry[]) => entries.map(entry => `- [${entry.id.slice(0, 8)}]${entry.status === 'pending' ? '（待确认）' : ''}${entry.scope === 'personal' ? '（个人）' : ''} ${entry.text}${entry.tags?.length ? `（${entry.tags.join('、')}）` : ''}`).join('\n');
   return {
     name: MEMORY_TOOL_NAME,
     label: 'memory',
-    description: '项目记忆（只属于当前 Iris 项目，保存在本机）。action=add 写入一句以后还用得上的事实（用户偏好、确认过的风格 / 角色设定、命名约定），'
-      + 'list 列出，search 按关键词查，delete 按 id 删除过时条目。'
-      + `每个项目最多 ${MEMORY_MAX_ENTRIES} 条，满了自动淘汰最旧的；密钥、Token、密码会被自动脱敏，不要写入秘密，也不要记一次性的过程信息。`,
+    description: '分层长期记忆（保存在本机）。scope="project" 仅属于当前项目，scope="personal" 为跨项目创作者个人审美/工作流习惯。'
+      + 'action=add 写入事实（推测或归纳的习惯可用 status="pending" 交由用户在记忆库确认后再注入）；'
+      + 'list 列出，search 按关键词查，delete 按 id 删除过时条目。密钥、Token、密码会被自动脱敏，不要写入秘密。',
     parameters: Type.Object({
       action: Type.Union([Type.Literal('add'), Type.Literal('list'), Type.Literal('search'), Type.Literal('delete')]),
+      scope: Type.Optional(Type.Union([Type.Literal('project'), Type.Literal('personal')], { description: 'project=当前项目（默认），personal=跨项目创作者个人偏好' })),
+      status: Type.Optional(Type.Union([Type.Literal('active'), Type.Literal('pending')], { description: 'active=直接生效（用户明确确认），pending=待用户确认（Agent 归纳建议）' })),
       text: Type.Optional(Type.String({ description: 'add：要记住的一句事实（≤500 字）' })),
-      tags: Type.Optional(Type.Array(Type.String(), { description: 'add：可选标签，如 风格、角色' })),
+      tags: Type.Optional(Type.Array(Type.String(), { description: 'add：可选标签，如 风格、角色、习惯' })),
       query: Type.Optional(Type.String({ description: 'search：关键词，空格分隔' })),
       id: Type.Optional(Type.String({ description: 'delete：条目 id（可用列表里的 8 位前缀）' })),
     }),
     execute: async (_toolCallId, params) => {
-      const input = params as { action: string; text?: string; tags?: string[]; query?: string; id?: string };
+      const input = params as { action: string; scope?: AgentMemoryScope; status?: AgentMemoryStatus; text?: string; tags?: string[]; query?: string; id?: string };
+      const isPersonal = input.scope === 'personal' && Boolean(backend.listPersonal && backend.addPersonal && backend.removePersonal);
       const reply = (text: string, details: Record<string, unknown>) => ({ content: [{ type: 'text' as const, text }], details });
       if (input.action === 'add') {
-        const result = await backend.add(projectId, { text: input.text || '', tags: input.tags });
+        const payload = {
+          text: input.text || '',
+          tags: input.tags,
+          scope: isPersonal ? 'personal' as const : 'project' as const,
+          status: input.status === 'pending' ? 'pending' as const : 'active' as const,
+          evidence: { kind: 'turn' as const },
+        };
+        const result = isPersonal ? await backend.addPersonal!(payload) : await backend.add(projectId, payload);
         if (result.ok === false) return reply((result as { error: string }).error, { action: 'add', isError: true });
         options.onChange?.();
         const notes = [
-          result.duplicate ? '已存在相同记忆，已刷新时间。' : `已记住：${result.entry.text}`,
+          result.duplicate ? '已存在相同记忆，已刷新时间。' : result.entry.status === 'pending' ? `已提议待确认记忆：${result.entry.text}` : `已记住${isPersonal ? '（个人跨项目）' : ''}：${result.entry.text}`,
           result.redacted ? '（内容里像密钥 / Token / 密码的部分已脱敏）' : '',
           result.evicted.length ? `（已达 ${MEMORY_MAX_ENTRIES} 条上限，淘汰了最旧的 ${result.evicted.length} 条）` : '',
         ].filter(Boolean);
-        return reply(notes.join(''), { action: 'add', id: result.entry.id, redacted: result.redacted, evicted: result.evicted.length, count: result.entries.length });
+        return reply(notes.join(''), { action: 'add', scope: payload.scope, status: result.entry.status, id: result.entry.id, redacted: result.redacted, evicted: result.evicted.length, count: result.entries.length });
       }
       if (input.action === 'list' || input.action === 'search') {
-        const entries = await backend.list(projectId);
+        const entries = isPersonal ? await backend.listPersonal!() : await backend.list(projectId);
         const found = input.action === 'search' ? searchMemoryEntries(entries, input.query || '') : searchMemoryEntries(entries, '', MEMORY_MAX_ENTRIES);
-        if (!found.length) return reply(input.action === 'search' ? `没有找到与「${input.query || ''}」相关的记忆。` : '本项目还没有记忆。', { action: input.action, count: 0 });
+        if (!found.length) return reply(input.action === 'search' ? `没有找到与「${input.query || ''}」相关的记忆。` : (isPersonal ? '还没有个人跨项目记忆。' : '本项目还没有记忆。'), { action: input.action, count: 0 });
         return reply(format(found), { action: input.action, count: found.length, total: entries.length });
       }
       if (input.action === 'delete') {
-        const entries = await backend.list(projectId);
+        const entries = isPersonal ? await backend.listPersonal!() : await backend.list(projectId);
         const target = findById(entries, input.id || '');
         if (!target) return reply(`没有找到 id 为 ${input.id || '（空）'} 的记忆。`, { action: 'delete', isError: true });
-        await backend.remove(projectId, target.id);
+        if (isPersonal) await backend.removePersonal!(target.id);
+        else await backend.remove(projectId, target.id);
         options.onChange?.();
         return reply(`已删除记忆：${target.text}`, { action: 'delete', id: target.id });
       }
