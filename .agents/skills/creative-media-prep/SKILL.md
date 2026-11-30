@@ -14,10 +14,10 @@ Prefer fast, zero-cost, pixel-accurate local tools before paid generative models
 2. **Subject cutout & scene compositing (`iris_local_cutout_composite`)**
    - For clean or studio-lit backdrops, run deterministic border-seeded flood + chromaticity/gradient barrier + enclosed-gap detection + foreground decontamination + directional relighting rather than asking an image generator to redraw the person (which causes face/dimension drift).
    - Always produce and visually inspect the **3-backdrop edgecheck** strip (black / white / crimson) to verify collar, hairline, and arm-torso gaps before declaring done.
-3. **Localized detail repair (`iris_localized_repair_qa`)**
+3. **Localized detail repair & Canvas region targeting (`iris_localized_repair_qa`)**
    - Never deliver an unconstrained full-image generative edit when only a small region (tie, logo, wardrobe blemish) should change.
-   - Generate an explicit interior-feathered mask (`buildFeatheredMaskRgba`) and run masked composite-back so pixels outside the mask stay mathematically byte-identical (`outsideChangedPixels === 0`, `outsideMaxChannelDiff === 0`).
-   - Always output the red-overlay pixel-diff heatmap alongside the repaired image as visual proof.
+   - When the user circles/boxes a region on Canvas (`圈选区域给 Agent`), parse the injected `[iris:region nodeId="..." title="..." x=.. y=.. w=.. h=.. featherPx=..]` coordinates and pass `region: { x, y, w, h }` directly to `iris_localized_repair_qa` (`create_mask` or `composite_back`) so Iris synthesizes the feathered mask automatically.
+   - Run masked composite-back so pixels outside the mask stay mathematically byte-identical (`outsideChangedPixels === 0`, `outsideMaxChannelDiff === 0`), and always output the red-overlay pixel-diff heatmap alongside the repaired image as visual proof.
 4. **Messy asset folder triage & error recovery (`iris_asset_triage`)**
    - Never delete or overwrite source files in place; keep triage non-destructive and `read`-tiered.
    - Classify by **magic bytes** (not file extension) to catch PNG/JPEG disguised as `.mp4`, 0-byte or truncated ISO-BMFF containers, exact SHA-256 duplicates, and ultra-low-res thumbnails.
@@ -27,8 +27,9 @@ Prefer fast, zero-cost, pixel-accurate local tools before paid generative models
    - Expose top-level `CONFIG` parameters and `window.seekToFrame(frame)` so Canvas users can scrub any frame deterministically.
    - Preserve every revision (`v1`, `v2`, `v3`) for lossless diff and one-click rollback. Take a canvas snapshot via `iris_workflow_history` before large multi-node edits.
 
-## Boundaries
+## Context Precedence & Boundaries
 
+- Follow Iris's 6-tier context precedence strictly: **1 Security & Approval Gates > 2 Current Task > 3 Project Norms > 4 User Personal Norms (read-only to Agent) > 5 Agent-Learned Preferences > 6 Default Skill/Tool Policy**. Never attempt to overwrite or delete user-authored norms via `iris_memory` (the harness rejects it with `USER_NORM_PROTECTED`).
 - Never bypass `spend` or `delete` approval gates in `agentToolPolicy`.
 - Never claim a visual defect is fixed without inspecting the rendered artifact (edgecheck strip, diff heatmap, or scrubbed motion frame).
 - Report exact counts, hashes, pixel-diff metrics, and quarantined files instead of vague summaries.

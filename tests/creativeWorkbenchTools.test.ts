@@ -1,10 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
   buildEvenDimensionFix,
   repairTrailingCommasJson,
   sniffFileFormat,
   triageAssetBatch,
 } from '../services/assetTriage';
+import {
+  buildGovernedContextPrompt,
+  createInMemoryMemoryBackend,
+  createMemoryTool,
+} from '../services/agentProjectMemory';
+import { formatVisualRegionDirective } from '../stores/useAgentGroupInboxStore';
+import { runZeroKeyOnboardingTask, ZERO_KEY_TASKS } from '../services/zeroKeyOnboardingRunner';
+import { WorkflowStartScreen } from '../components/workflow/WorkflowStartScreen';
 import {
   assertSafeSandboxAttr,
   buildEditableMotionHtml,
@@ -257,5 +267,116 @@ describe('Creative Workbench H1-H7 deterministic engines', () => {
     const afterUndo = useWorkflowStore.getState().projects.find(p => p.id === projectId)!;
     const nodeAfterUndo = afterUndo.nodes.find(n => n.id === createdData.nodeId);
     expect(nodeAfterUndo?.metadata.codeProject?.currentVersion).toBe(1);
+  });
+
+  it('H8: enforces 6-tier Context Governance conflict resolution and USER_NORM_PROTECTED write boundary', async () => {
+    const backend = createInMemoryMemoryBackend();
+    const userNorm = await backend.addPersonal({
+      text: '平时偏爱冷色调电影感，默认深色主题',
+      author: 'user',
+      status: 'active',
+    }, { caller: 'user' });
+    expect(userNorm.ok).toBe(true);
+    if (!userNorm.ok) return;
+
+    await backend.addPersonal({
+      text: 'Agent 自动学到的习惯：16:9 横屏输出',
+      author: 'agent',
+      status: 'active',
+    }, { caller: 'agent' });
+    await backend.addPersonal({
+      text: '待确认偏好：绝不提前泄露到上下文',
+      author: 'agent',
+      status: 'pending',
+    }, { caller: 'agent' });
+    await backend.add('p-client', {
+      text: '本项目客户明确要求暖色调与浅色亮底',
+      author: 'user',
+      status: 'active',
+    }, { caller: 'user' });
+
+    const compiled = buildGovernedContextPrompt({
+      currentTask: '这一条竖屏短视频改为 9:16 比例',
+      project: await backend.list('p-client'),
+      personal: await backend.listPersonal!(),
+    });
+
+    expect(compiled.counts.pendingExcluded).toBe(1);
+    expect(compiled.prompt).not.toContain('绝不提前泄露到上下文');
+    expect(compiled.prompt.indexOf('Priority 3')).toBeLessThan(compiled.prompt.indexOf('Priority 4'));
+    expect(compiled.prompt.indexOf('Priority 4')).toBeLessThan(compiled.prompt.indexOf('Priority 5'));
+    expect(compiled.conflicts.some(c => c.axis === 'color_tone' && c.winnerTier === 3 && c.overriddenTier === 4)).toBe(true);
+    expect(compiled.conflicts.some(c => c.axis === 'aspect_ratio' && c.winnerTier === 2)).toBe(true);
+
+    // Agent tool cannot overwrite or delete user-authored norm; agent-added personal defaults to pending
+    const tool = createMemoryTool({ projectId: 'p-client', backend });
+    const ow = await tool.execute('c-ow', { action: 'add', scope: 'personal', text: '平时偏爱冷色调电影感，默认深色主题' } as never, undefined as never);
+    expect((ow.details as { code?: string }).code).toBe('USER_NORM_PROTECTED');
+    const del = await tool.execute('c-del', { action: 'delete', scope: 'personal', id: userNorm.entry.id } as never, undefined as never);
+    expect((del.details as { code?: string }).code).toBe('USER_NORM_PROTECTED');
+
+    const proposal = await tool.execute('c-prop', { action: 'add', scope: 'personal', text: 'Agent 观察到喜欢 480p 预演' } as never, undefined as never);
+    expect((proposal.details as { status?: string; author?: string }).status).toBe('pending');
+    expect((proposal.details as { author?: string }).author).toBe('agent');
+  });
+
+  it('H9: formats exact Canvas visual region directives for Agent handoff and validates zero-drift mask region', () => {
+    const directive = formatVisualRegionDirective({
+      nodeId: 'img-99',
+      nodeTitle: '领带特写',
+      region: { x: 0.41, y: 0.58, w: 0.14, h: 0.36 },
+    });
+    expect(directive).toContain('[iris:region nodeId="img-99" title="领带特写" x=0.410 y=0.580 w=0.140 h=0.360 featherPx=4]');
+    expect(directive).toContain('iris_localized_repair_qa');
+
+    const src = makeSolidImage(50, 50, [90, 95, 100, 255]);
+    const drift = makeSolidImage(50, 50, [250, 20, 20, 255]);
+    const mask = buildFeatheredMaskRgba(50, 50, [{ kind: 'box', x: 0.41, y: 0.58, width: 0.14, height: 0.36 }], { featherPx: 2 });
+    const out = applyMaskedCompositeBackAndDiff(src, drift, mask);
+    expect(out.audit.outsideChangedPixels).toBe(0);
+    expect(out.audit.outsideMaxChannelDiff).toBe(0);
+    expect(out.audit.changedPixels).toBeGreaterThan(0);
+  });
+
+  it('H10: runs all 3 real zero-key onboarding workflows and supports Tab/Click on WorkflowStartScreen', async () => {
+    expect(ZERO_KEY_TASKS).toHaveLength(3);
+    const [cutout, triage, motion] = await Promise.all([
+      runZeroKeyOnboardingTask('prepare-subject-composite', 'zho'),
+      runZeroKeyOnboardingTask('triage-messy-assets', 'zho'),
+      runZeroKeyOnboardingTask('code-motion-project', 'zho'),
+    ]);
+    expect(cutout.nodes).toHaveLength(5);
+    expect(cutout.connections).toHaveLength(4);
+    expect(triage.nodes).toHaveLength(3);
+    expect(triage.metrics.repairedJson).toBe(true);
+    expect(motion.nodes[0].type).toBe('plugin:code-project');
+    expect(motion.metrics.canRollbackLosslessly).toBe(true);
+
+    const onRunZeroKey = vi.fn();
+    render(
+      createElement(WorkflowStartScreen, {
+        language: 'zho',
+        onStart: () => undefined,
+        onBlank: () => undefined,
+        onRunZeroKey,
+      }),
+    );
+    expect(screen.getByTestId('workflow-zero-key-section')).toBeTruthy();
+    const textarea = screen.getByLabelText('一句话描述你想做的内容');
+    // Press Tab while empty to select the first zero-key task, then Enter to run it
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: 'Tab' });
+    });
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: 'Enter' });
+      await Promise.resolve();
+    });
+    expect(onRunZeroKey).toHaveBeenCalledWith('prepare-subject-composite');
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('workflow-zero-key-code-motion-project'));
+      await Promise.resolve();
+    });
+    expect(onRunZeroKey).toHaveBeenCalledWith('code-motion-project');
   });
 });

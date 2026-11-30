@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Iris Creative Benchmark Eval Harness (H1-H7 Real-Media Objective Verification).
+// Iris Creative Benchmark Eval Harness (CreativeBench v2: H1-H10 Real-Media & Governance Verification).
 // Runs Iris's deterministic Creative Workbench engines against real media fixtures (when provided
 // via --assets-dir <dir>) or self-contained synthetic fixtures, verifying every objective contract:
 //   H1: Video shot breakdown cut accuracy + representative keyframe selection
@@ -9,6 +9,9 @@
 //   H5: Sandboxed editable HTML/JS CodeProject (`sandbox="allow-scripts"`, `seekToFrame` contract)
 //   H6: 3-round iterative CodeProject revisions + structured diff + lossless rollback to v1
 //   H7: Error trap pack self-diagnosis & auto-repair (trailing-comma JSON, fake MP4, truncated MP4, odd H.264 dims)
+//   H8: 6-tier Context Governance Harness (Priority 1..6 conflict resolution + USER_NORM_PROTECTED write guard)
+//   H9: Canvas Region-to-Agent -> Procedural Mask -> Zero-Drift Repair closed loop
+//   H10: Real Zero-Key First-Experience execution (all 3 real local workflows, $0, <2500ms, live nodes/wires)
 //
 // Usage:
 //   node eval/creative-benchmark.mjs
@@ -70,9 +73,12 @@ async function main() {
   const imgMod = await importTs('services/localImageProcessing.ts');
   const triageMod = await importTs('services/assetTriage.ts');
   const codeMod = await importTs('services/codeProject.ts');
+  const memMod = await importTs('services/agentProjectMemory.ts');
+  const inboxMod = await importTs('stores/useAgentGroupInboxStore.ts');
+  const zeroKeyMod = await importTs('services/zeroKeyOnboardingRunner.ts');
 
   const report = {
-    schemaVersion: 'iris.creative-benchmark/1',
+    schemaVersion: 'iris.creative-benchmark/2',
     timestamp: new Date().toISOString(),
     mode: assetsDir ? 'real-media-assets' : 'synthetic-self-contained',
     assetsDir: assetsDir || null,
@@ -295,6 +301,147 @@ async function main() {
     assert.equal(fixed.valid, true);
     assert.equal(triageMod.buildEvenDimensionFix(1081, 721).targetWidth, 1082);
     return { source: 'synthetic', repairedJson: true, oddFixed: '1082x722' };
+  });
+
+  // --- H8: 6-Tier Context Governance & Norm/Preference Ownership Separation ---
+  await runCase('H8', '6-tier Context Governance (Priority 1..6 conflict resolution + USER_NORM_PROTECTED guard)', async () => {
+    const backend = memMod.createInMemoryMemoryBackend();
+    // User writes Priority 4 personal norm (cold cinema look) & Priority 3 project norm (client warm sunlight)
+    const userNormRes = await backend.addPersonal({
+      text: '个人默认偏好电影感冷色调，暗色背景',
+      author: 'user',
+      status: 'active',
+      tags: ['色调'],
+    }, { caller: 'user' });
+    assert.equal(userNormRes.ok, true);
+
+    // Agent-learned personal preference (active) + pending candidate (must NOT be injected)
+    await backend.addPersonal({
+      text: 'Agent 观察到历史常输出 16:9 横屏',
+      author: 'agent',
+      status: 'active',
+    }, { caller: 'agent' });
+    await backend.addPersonal({
+      text: '尚未确认的候选偏好：不要注入上下文',
+      author: 'agent',
+      status: 'pending',
+    }, { caller: 'agent' });
+
+    await backend.add('proj-client-warm', {
+      text: '本项目客户品牌要求统一采用暖色调与浅色亮底',
+      author: 'user',
+      status: 'active',
+      tags: ['项目规范'],
+    }, { caller: 'user' });
+
+    // Compile 6-tier governed prompt with Priority 2 currentTask overriding aspect ratio to 9:16
+    const governed = memMod.buildGovernedContextPrompt({
+      currentTask: '这一版抖音投放需要改成 9:16 竖屏输出',
+      project: await backend.list('proj-client-warm'),
+      personal: await backend.listPersonal(),
+    });
+
+    assert.equal(governed.counts.pendingExcluded, 1);
+    assert.ok(!governed.prompt.includes('不要注入上下文'), 'Pending preference leaked into prompt');
+    assert.ok(governed.prompt.indexOf('Priority 3') < governed.prompt.indexOf('Priority 4'), 'Priority 3 must precede Priority 4');
+    assert.ok(governed.prompt.indexOf('Priority 4') < governed.prompt.indexOf('Priority 5'), 'Priority 4 must precede Priority 5');
+    assert.ok(governed.conflicts.some(c => c.axis === 'color_tone' && c.winnerTier === 3 && c.overriddenTier === 4), 'Warm project norm must beat cold personal norm');
+    assert.ok(governed.conflicts.some(c => c.axis === 'aspect_ratio' && c.winnerTier === 2), 'Current task 9:16 must beat learned 16:9');
+
+    // Ownership enforcement: Agent tool MUST NOT overwrite or delete user-authored norm!
+    const memTool = memMod.createMemoryTool({ projectId: 'proj-client-warm', backend });
+    const overwriteAttempt = await memTool.execute('call-ow', {
+      action: 'add',
+      scope: 'personal',
+      text: '个人默认偏好电影感冷色调，暗色背景',
+    });
+    assert.equal(overwriteAttempt.details.code, 'USER_NORM_PROTECTED');
+
+    const deleteAttempt = await memTool.execute('call-del', {
+      action: 'delete',
+      scope: 'personal',
+      id: userNormRes.entry.id,
+    });
+    assert.equal(deleteAttempt.details.code, 'USER_NORM_PROTECTED');
+
+    // Verify user-authored norm is still intact
+    const remainingPersonal = await backend.listPersonal();
+    assert.ok(remainingPersonal.some(e => e.id === userNormRes.entry.id));
+
+    return {
+      conflictsResolved: governed.conflicts.map(c => `${c.axis}:P${c.winnerTier}>P${c.overriddenTier}`),
+      pendingExcluded: governed.counts.pendingExcluded,
+      overwriteRejected: overwriteAttempt.details.code,
+      deleteRejected: deleteAttempt.details.code,
+    };
+  });
+
+  // --- H9: Canvas Region-to-Agent -> Procedural Mask -> Zero-Drift Repair Closed Loop ---
+  await runCase('H9', 'Canvas visual region injection -> feathered mask -> 0-pixel outside-mask drift', async () => {
+    const region = { x: 0.42, y: 0.56, w: 0.16, h: 0.34 };
+    const directive = inboxMod.formatVisualRegionDirective({
+      nodeId: 'node-portrait-1',
+      nodeTitle: '主持人棚拍图',
+      region,
+    });
+    assert.ok(directive.includes('[iris:region nodeId="node-portrait-1" title="主持人棚拍图" x=0.420 y=0.560 w=0.160 h=0.340 featherPx=4]'));
+
+    // Build feathered box mask directly from Canvas WorkflowReferenceRegion & run zero-drift composite-back
+    const w = 100;
+    const h = 100;
+    const src = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(110) };
+    for (let i = 3; i < src.data.length; i += 4) src.data[i] = 255;
+    const wildDrift = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(235) };
+    for (let i = 3; i < wildDrift.data.length; i += 4) wildDrift.data[i] = 255;
+
+    const mask = imgMod.buildFeatheredMaskRgba(w, h, [
+      { kind: 'box', x: region.x, y: region.y, width: region.w, height: region.h },
+    ], { featherPx: 2 });
+    const repaired = imgMod.applyMaskedCompositeBackAndDiff(src, wildDrift, mask);
+    assert.equal(repaired.audit.outsideChangedPixels, 0);
+    assert.equal(repaired.audit.outsideMaxChannelDiff, 0);
+    assert.ok(repaired.audit.changedPixels > 0);
+    // Verify top face area (x=50, y=20) is strictly untouched
+    const faceOff = (20 * w + 50) * 4;
+    assert.deepEqual([...repaired.repaired.data.slice(faceOff, faceOff + 4)], [110, 110, 110, 255]);
+    return {
+      directiveOk: true,
+      changedPixels: repaired.audit.changedPixels,
+      outsideChangedPixels: repaired.audit.outsideChangedPixels,
+    };
+  });
+
+  // --- H10: Real Zero-Key First-Experience Execution ---
+  await runCase('H10', 'Real Zero-Key First-Experience executes all 3 local workflows ($0, real nodes/wires/metrics)', async () => {
+    const t0 = Date.now();
+    const rCutout = await zeroKeyMod.runZeroKeyOnboardingTask('prepare-subject-composite', 'zho');
+    const rTriage = await zeroKeyMod.runZeroKeyOnboardingTask('triage-messy-assets', 'zho');
+    const rMotion = await zeroKeyMod.runZeroKeyOnboardingTask('code-motion-project', 'zho');
+    const totalMs = Date.now() - t0;
+
+    assert.equal(rCutout.nodes.length, 5);
+    assert.equal(rCutout.connections.length, 4);
+    assert.ok(rCutout.metrics.foregroundRatio > 0.15 && rCutout.metrics.foregroundRatio < 0.75);
+
+    assert.equal(rTriage.nodes.length, 3);
+    assert.equal(rTriage.connections.length, 2);
+    assert.equal(rTriage.metrics.repairedJson, true);
+    assert.equal(rTriage.metrics.oddFilter, 'pad=ceil(iw/2)*2:ceil(ih/2)*2');
+
+    assert.equal(rMotion.nodes.length, 2);
+    assert.equal(rMotion.connections.length, 1);
+    assert.equal(rMotion.nodes[0].type, 'plugin:code-project');
+    assert.equal(rMotion.metrics.revisions, 2);
+    assert.equal(rMotion.metrics.canRollbackLosslessly, true);
+    assert.ok(totalMs < 2500, `Zero-key total latency ${totalMs}ms exceeded 2500ms budget`);
+
+    return {
+      totalMs,
+      cutoutNodes: rCutout.nodes.length,
+      triageSummary: rTriage.metrics.summary,
+      motionRevisions: rMotion.metrics.revisions,
+      costUsd: 0,
+    };
   });
 
   const passed = report.cases.filter(c => c.status === 'PASS').length;

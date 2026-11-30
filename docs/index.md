@@ -49,8 +49,9 @@
 - [待测试确认](content/docs/progress/pending-test.mdx)
 
 评测与质量记录：
-- [评测体系总说明 eval.md](../eval/eval.md)：五层评测对象、规则 / LLM-as-a-Judge / 实验三层方法、Rubric、归因、上线治理；规则层跑法见 [eval/README](../eval/README.md)；H1–H7 真实创作基准评测见 `eval/creative-benchmark.mjs`
-- [2026-11-30 Hark 实测审计、H1–H7 四方基准与 RSI 决策记录](quality/2026-11-30-hark-creative-benchmark.md)：Hark Pro 四层能力实测、H1–H7（Hark vs 当前 Iris vs Codex CLI vs 优化后 Iris）真实产物对比、失败归因与自主研发 Decision Log
+- [评测体系总说明 eval.md](../eval/eval.md)：五层评测对象、规则 / LLM-as-a-Judge / 实验三层方法、Rubric、归因、上线治理；规则层跑法见 [eval/README](../eval/README.md)；H1–H10 真实创作与治理基准评测见 `eval/creative-benchmark.mjs`
+- [2026-11-30 Hark 实测审计、H1–H7 四方基准与 RSI 决策记录](quality/2026-11-30-hark-creative-benchmark.md)：Hark Pro 四层能力实测、H1–H7（Hark vs 当前 Iris vs Codex CLI vs 优化后 Iris）真实产物对比、失败归因与自主研发 Decision Log（D1–D7）
+- [2026-11-30 TapNow 实测审计、假设转化与 Iris P0 落地报告](quality/2026-11-30-tapnow-agent-audit.md)：TapNow `v2.33.2` 零积分实测、6 级上下文治理（H8）、圈选零漂移闭环（H9）、真实零 Key 首体验（H10）与 Decision Log（D8–D11）
 - [真实 API 验收步骤](quality/real-api-acceptance.md)：导入 → 计划卡 → 提交 → 查询 → 保存 → 播放 → 导出 → 刷新重读
 - 仍含未分诊问题的现场记录（问题进 todo 后归档）：
   - [2026-11-16 Agent 可靠性](quality/2026-11-16-agent-reliability.md)：流式、重试、插话、中止、按节点 rebase；“未完成 / 后续”一节

@@ -1,0 +1,87 @@
+# TapNow Creative OS (`v2.33.2`) 实测审计、产品假设转化与 Iris RSI 实现报告（2026-11-30）
+
+> **状态**：**已验证（实测观察 + Iris 落地实现）**，明确区分 **已实现 / 已验证 / 设计目标 / 待授权阻塞项**。  
+> **研究边界**：对 `https://app.tapnow.tv`（实测版本 `v2.33.2`）的全部巡检均为**零积分消耗**的界面、互动新手引导与设置面实测，严格脱敏零个人隐私信息（不含手机号、密码或私有项目数据）。因 TapNow / LibTV 付费积分额度尚未单独授权，**仅付费生成类竞品对比保持阻塞（`BLOCKED: awaiting explicit credit budget`）**，其余研究分析、假设转化、Iris 工程落地、自动化 Eval 与真实浏览器 E2E 均已自主闭环完成。
+
+---
+
+## 1. TapNow `v2.33.2` 实测观察（可验证事实）
+
+| 模块 | 实测观察到的页面与交互机制 | 背后的真实产品价值 |
+| --- | --- | --- |
+| **4 阶段剧情式互动新手引导** | 进入即进 4 步短片协创（`角色 3 → 剧本 1 → 开场 1 → 结局`）；双并行像素 Agent（`Skye` 美术 + `Sunny` 编剧）在节点旁同步落图；提供「按住 `[空格]` 说话 · 不方便说话？按 `[Tab]` 帮你填好」的无障碍兜底；中段插入导演二选一分支（`左边 / 右边`）并汇总 `好了 2 件` 卡片，全程未弹“请先充值/配 Key”拦截墙 | **黄金三秒与黄金一分钟**：不是用弹窗或文档解释“产品怎么用”，而是让用户立刻亲身指挥一次 Agent 协作，零摩擦感知生产力 |
+| **人写规范 vs AI 学习偏好分离** | `我的偏好 (P)` 提供各模态模型偏好与「从我的生成里学」开关，并明确所有权：**Agent 自动记住的偏好带特殊标记，用户可编辑/删除；用户手写的规范 Agent 绝不私自改动**；同时提供 `项目说明（Project Brief）`，明文规定项目说明优先于全局规范 | **长期记忆的信任与控制权**：解决“AI 擅自篡改用户规则”与“历史偏好绑架当前客户项目”两大痛点 |
+| **画布圈画给 Agent** | 底部输入胶囊集成 `附件` + `按住空格说话 / 按 / 打字` + **`圈画给 Agent`** + `添加节点` | **降低视觉创作沟通成本**：局部修复、光线压暗、主体微调等空间意图，用框选/圈画比纯文字描述准确一个数量级 |
+| **总台（Coordinator）与子 Agent 线程** | 右侧抽屉拆分为 `总台` 与按任务派生的子 Agent 线程；工具调用默认折叠成单行回执（如 `修改画布 1 次，查看画布 1 次，完成了 2 个操作`） | **可感知的自动化 + 低认知噪音**：让并行推进可见，同时不把原始 JSON / 终端日志倾倒到主视图 |
+| **技能生态与 Apps** | `+ → 技能` 收纳 17 个内置技能 + 上传/创建/管理入口；`Apps 和模板` 覆盖动效工作室、3D/HTML 模板与外部连接器 | 可复用 Skill 沉淀降低普通创作者上手门槛 |
+| **细节打磨（低优先级）** | 精灵形象（`像素 / 手绘`）、3 种提示音、批次叠放（`堆叠 / 多变体 / 铺开`）、`仅选中时显示连线`、`悬停剪刀剪断连线` | 情绪反馈与画布降噪（属于体验润色，而非核心生产力护城河） |
+
+---
+
+## 2. 从调研到可验证的产品假设（不机械复刻 UI）
+
+我们拒绝照搬 TapNow 的像素精灵、提示音或预设假动画，而是将上述观察提炼为 **3 条可被自动化 Eval 证伪的 P0 产品假设**，并直接转化为 Iris 的架构升级：
+
+| 假设 ID | 产品假设 | 为什么不照搬表面 UI | 客观验证指标（CreativeBench v2） |
+| --- | --- | --- | --- |
+| **H-A（上下文治理）** | 若将「个人手写规范」与「Agent 学习偏好」的边界下沉为 **6 级确定性上下文编译与写保护 Harness**，而非仅做两个前端设置页，则 Agent 既不会擅自覆盖人写规范，也能在项目要求与个人习惯冲突时稳定服从更高优先级 | 纯 UI 开关无法阻止工具调用覆盖用户规则，也无法在每次对话中自动裁决“平时爱冷色调 vs 当前客户要暖色调”冲突 | **`H8` Eval**：6 级编译顺序正确、冲突裁决精准、待确认记忆不注入、Agent 尝试覆写/删除 `user` 规范被 `USER_NORM_PROTECTED` 硬拒绝 |
+| **H-B（空间圈画闭环）** | 若将画布单图工具条的 **`圈选区域给 Agent`** 与现有 `ReferenceRegionPopover` → `IrisAgentPanel` → `iris_localized_repair_qa` 端到端打通，直接接受归一化区域 `{ x, y, w, h }` 自动合成羽化蒙版并锁死蒙版外像素，则“圈画”从玩具标注升级为真正的**零漂移局部修改工作流** | 只画框不落到确定性蒙版回贴，依然会被生成式编辑破坏人脸、背景与整图色调 | **`H9` Eval + 真实 Chromium E2E**：框选区域注入 `[iris:region ...]` 指令、`iris_localized_repair_qa` 实测 `outsideChangedPixels === 0` 且 `outsideMaxChannelDiff === 0` |
+| **H-C（真实零 Key 首体验）** | 若在空白启动页提供**真实本地像素/哈希/沙箱 HTML 运算**的 3 个免 Key 任务（含空输入 `[Tab]` 速选与回车即跑），明确区分“真实本地运算（$0）”与“预制教学演示”，则用户无需配置 API Key 就能在 3–10 秒内拿到真实可编辑的画布产物 | 预制虚假进度条与假成品会透支创作者信任；Iris 已具备纯浏览器毫秒级本地引擎，理应交付真实产物 | **`H10` Eval + 真实 Chromium E2E**：3 项本地任务全部真算、产出合法节点/连线/SHA-256/Diff/沙箱 `plugin:code-project`、耗时 `< 2.5s`、费用 `$0`、浏览器 0 报错 |
+
+---
+
+## 3. Iris 自主 RSI 实现落地（Cycles #6–#8）
+
+### 3.1 P0-A：6 级上下文治理与规范/偏好所有权隔离 Harness（**已实现 · 已验证**）
+
+- **核心模块**：`services/agentProjectMemory.ts`、`stores/useAgentMemoryStore.ts`、`services/browserAgentKernel.ts`、`components/agent/HarkAgentWorkspace.tsx`。
+- **硬性治理优先级（`buildGovernedContextPrompt`）**：
+  1. **Priority 1 · 安全与权限边界**：凭据、费用审批（`spend`）、删除确认（`delete`）、路径权限，Agent 不可突破；
+  2. **Priority 2 · 当前任务明确意图**：用户当前回合输入 `currentTask` 最高优先；
+  3. **Priority 3 · 当前项目规范**：当前画布/客户项目事实与要求，自动压过个人习惯；
+  4. **Priority 4 · 个人手写规范（`author: 'user'`）**：**Agent 只读不可篡改**；当 `caller === 'agent'` 试图通过 `iris_memory` 覆写、追加同名或删除用户手写规范时，引擎强制返回 `USER_NORM_PROTECTED` 拒绝；
+  5. **Priority 5 · Agent 学习偏好（`author: 'agent'`）**：内置工具新增的个人偏好默认进入 `status: 'pending'` 队列，经用户确认才注入上下文，随时可改可删；
+  6. **Priority 6 · 默认 Skill 与工具策略**：无更高层指令时生效。
+- **确定性冲突裁决（`detectContextConflicts`）**：自动识别 `color_tone`（暖色 vs 冷色）、`theme_brightness`（浅色 vs 深色）、`aspect_ratio`、`language`、`execution_mode` 极性冲突，在编译入 System Prompt 时输出明确的 `⚠️ 自动冲突裁决` 条目。
+- **可视化透明度**：在 `HarkAgentWorkspace.tsx` 记忆治理视图中为每条记忆展示「`手写规范 · Agent 只读`」与「`Agent 学习 · 可改删`」来源徽标与 6 级优先级说明。
+
+### 3.2 P0-B：画布圈选区域 → Agent → 羽化蒙版 → 零漂移局部修复闭环（**已实现 · 已验证**）
+
+- **复用零重复**：复用现有 `ReferenceRegionPopover.tsx` 与 `useAgentGroupInboxStore.ts`，未新建任何并行标注系统。
+- **完整链路**：
+  1. `components/workflow/WorkflowNodeToolbar.tsx`：单图节点悬浮工具条主操作新增 **`圈选区域给 Agent`**（`focus-region-agent`）；
+  2. `components/workflow/InfiniteWorkflow.tsx`：打开 `ReferenceRegionPopover`，用户框选局部区域后经 `pushAgentGroup({ visualRegion })` 推入收件箱并自动唤起右侧 Agent Drawer；
+  3. `components/agent/IrisAgentPanel.tsx`：自动将 `formatVisualRegionDirective(visualRegion)`（含节点 ID 与精确归一化 `[iris:region ...]` 坐标）注入输入框并聚焦；
+  4. `services/creativeAgentTools.ts`：升级 `iris_localized_repair_qa` 的 `create_mask` 与 `composite_back` 动作，直接接受 `region: { x, y, w, h }`，可在省略 `maskNodeId` 时现场合成羽化蒙版、强制执行 `outsideChangedPixels === 0` 字节级零漂移回贴，并在画布输出修复图与红色差异热力图节点。
+
+### 3.3 P0-C：真实零 Key 本地首次体验工作台（**已实现 · 已验证**）
+
+- **真实运算引擎（`services/zeroKeyOnboardingRunner.ts`）**：零假延迟、零假产物，直接调用 Iris 本地确定性引擎现场计算：
+  1. **`prepare-subject-composite`（人物替换与三底质检）**：生成合法测试棚拍人像 + 阳光办公室背景 → 现场跑 `cutoutUniformBackdropRgba` + `compositeForegroundRgba` → 落盘 5 个真实连线节点（含三底边缘质检图与毫秒级执行回执）；
+  2. **`triage-messy-assets`（杂乱素材分诊与修复）**：载入 6 文件混合陷阱包 → 现场跑 `triageAssetBatch`（魔数嗅探 + WebCrypto SHA-256 去重 + 尾逗号 JSON 修复 + H.264 偶数尺寸滤镜）→ 落盘 3 个真实分诊与修复节点；
+  3. **`code-motion-project`（可逐帧预览与回滚产品动效）**：现场跑 `createCodeProject`（v1 深炭）→ `commitCodeProjectRevision`（v2 暖米白）→ `diffCodeProjectRevisions` → 落盘可拖拽帧滑块、可秒切 `v1/v2` 的 `plugin:code-project` 沙箱节点（严格 `sandbox="allow-scripts"`）与 Diff 校验节点。
+- **启动页入口（`WorkflowStartScreen.tsx` + `WorkflowWorkspace.tsx`）**：清晰标注「`真实本地运算 · 免 Key · $0` — 非预制动画：现场执行本地算法并落盘可编辑画布节点」，同时支持空输入按 **`[Tab]`** 键盘切换并用 **`[Enter]`** 启动，降低无障碍与高频键盘用户的操作门槛。
+
+---
+
+## 4. 持久化决策日志续编（D8–D11）
+
+| ID | 决策 | 依据与验证状态 |
+| --- | --- | --- |
+| **D8** | 将规范与偏好分离做成 **6 级上下文编译 + `USER_NORM_PROTECTED` 写保护 Harness**，而非纯前端设置面板 | 直接解决信任与冲突裁决核心问题；已通过 CreativeBench `H8` 与 Vitest 单元测试验证 |
+| **D9** | 复用既有 `ReferenceRegionPopover` 打通 **圈选 → `[iris:region]` → `iris_localized_repair_qa` 零漂移回贴** 闭环，拒绝只做表面画笔标注 | 避免画布膨胀，让圈画直接服务局部零漂移真实创作；已通过 `H9` Eval 与真实 Chromium E2E 验证 |
+| **D10** | 首次体验采用**真实本地像素/哈希/沙箱代码运算**（3 项免 Key 任务 + `[Tab]` 速选），拒绝预制虚假演示动画 | 符合黄金 3 秒 / 黄金 1 分钟与诚实产品原则；已通过 `H10` Eval 与真实 Chromium 生产包 E2E 视觉验收 |
+| **D11** | 延后像素精灵、提示音等 P2 情感装饰；对 TapNow / LibTV 的**付费积分实测保持显式阻塞**（待额度授权），不越权消费也不阻断其他 RSI 迭代 | 集中工程资源在可测量的生产力与控制权护城河上，同时严守费用授权红线 |
+
+---
+
+## 5. 复现与验证命令
+
+```bash
+npx tsc --noEmit                                                    # 0 类型错误
+npm run docs:check                                                  # 文档契约与 Skill 投影 100% 通过
+npx vitest run tests/creativeWorkbenchTools.test.ts tests/agentProjectMemory.test.ts tests/harkPlusEngine.test.ts tests/harkAgentWorkspace.test.tsx
+npm run eval:creative                                               # CreativeBench v2（H1-H10 共 9 项全绿）
+node eval/hark-plus-eval.mjs                                        # 分层记忆与 Vault 基准
+npm run build                                                       # Vite 生产构建
+```
