@@ -4,6 +4,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-01 | [把 Prompt Cache 从 0% 拉到 100%，让 100 个 Agent 在同一张画布上零活锁并发：Iris 纯后端高并发引擎复盘](2026-12-01-prompt-cache-and-100-agent-canvas-concurrency.md) | L0–L3 单调前缀 Prompt Cache（0%→100% 前缀稳定、本地 97.6× 提速）、100-Agent 不相交写集自动 Rebase + 微批合并（100× 写放大削减 / 104.4× 提速）、10-bit 4:2:2 兼容引擎、Agent 资产血缘与 `iris.adapter/1` |
 | 2026-12-01 | [顶栏改成「聊天 · 画布 · 连接」：为什么聊天页不是第二个聊天，而是同一个面板换了位置](2026-12-01-chat-canvas-connections-one-panel.md) | 同一个 `IrisAgentPanel` 实例在抽屉 / 整页间切换（不重连、不打断回复）、旧视图值迁移、顶栏标签对比度 |
 | 2026-11-30 | [为什么 Iris 拒绝“网页版 + 桌面版双产品”：Web-First、One Workspace 与本机专业宿主双向桥接的工程取舍](2026-11-30-web-first-one-workspace-and-live-host-bridge.md) | Web-First + Iris Connect 轻量桥接、One Workspace（`iris.workspace/1` + Hybrid Asset ID + 乐观锁合并）、实测抓出的 CORS 鉴权头断裂与 CSS 裁切 Bug |
 | 2026-11-30 | [为什么我们删掉了自己 59% 的 Agent Harness 代码：打造「薄内核 + 厚创作上下文」的 Personal Creative Agent](2026-11-30-building-a-thin-creative-agent-harness.md) | Less-is-More 架构减法、防空转熔断与 Skill 安全扫描、盲测公平性（H12–H14）与 Resolve/AE 护城河定位 |

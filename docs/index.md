@@ -50,6 +50,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-01 把 Prompt Cache 从 0% 拉到 100%，让 100 个 Agent 在同一张画布上零活锁并发：Iris 纯后端高并发引擎复盘](blog/2026-12-01-prompt-cache-and-100-agent-canvas-concurrency.md)：记录 L0–L3 单调前缀 Prompt Cache、100-Agent 微批合并与不相交自动 Rebase、10-bit/RAW 兼容引擎、Agent 资产血缘收件箱与脚本化 BYOK 适配器（`eval/perf-benchmark.mjs` 实测证据）
   - [2026-12-01 顶栏改成「聊天 · 画布 · 连接」：为什么聊天页不是第二个聊天，而是同一个面板换了位置](blog/2026-12-01-chat-canvas-connections-one-panel.md)：同一个 `IrisAgentPanel` 实例在抽屉 / 整页间切换、旧视图值迁移、Cut 与故事版去掉入口
   - [2026-11-30 为什么 Iris 拒绝“网页版 + 桌面版双产品”：Web-First、One Workspace 与本机专业宿主双向桥接的工程取舍](blog/2026-11-30-web-first-one-workspace-and-live-host-bridge.md)：记录 Web-First + Iris Connect 认证双向宿主桥、One Workspace（`iris.workspace/1` + Hybrid Asset ID + 乐观锁冲突合并）、真实 Chrome 实测抓出的 CORS 鉴权头断裂与布局裁切修复
   - [2026-11-30 为什么我们删掉了自己 59% 的 Agent Harness 代码：打造「薄内核 + 厚创作上下文」的 Personal Creative Agent](blog/2026-11-30-building-a-thin-creative-agent-harness.md)：记录 Less-is-More 架构收口、Harness 减法、公平盲测（H12–H14）与 Web-First + Resolve/AE 单一数据源取舍
