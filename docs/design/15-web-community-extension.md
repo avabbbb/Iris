@@ -19,9 +19,11 @@
 - 可选 Remix Bundle：不可变 Skill 版本 + 参考 Workflow 快照（节点、连线、提示词、模型、参数、明确公开的参考素材），不含 Provider Secret 与路由。
 - 个人项目与素材不宣传已云同步。
 
-## 4. 浏览器导入扩展
+## 4. 浏览器导入扩展与 Web-First 轻桥接
 
-- 定位：Desktop 版的薄伴侣，不是第二套 WebUI、Provider 客户端或项目数据库。
+- 产品主线（2026-11-30 确认）：**线上版 `https://iris.avabbbb.com`（Canvas + 内置 `Cut`）+ 浏览器扩展 / 轻量本机 Bridge 覆盖 99% 日常创作能力**；仅在浏览器物理硬上限（超大 RAW/ProRes 离线硬解、无浏览器后台常驻长任务等）才引导使用本地桌面版。
+- 数据管理方向（**设计目标**，基于已实现的 `services/localFolderSource.ts`）：以用户硬盘上的单个项目目录作为单一数据源（Chrome/Edge 经 File System Access API 直读直写，专业用户经本机 Bridge 共享同一目录），让线上版、本地版、Resolve / AE 面板与外接 Coding Agent 读写同一份文件，避免双 IndexedDB 同步冲突；大体积原始媒体按内容哈希留在本地目录，不重复拷贝。
+- 浏览器扩展定位：线上版与本机伴随桥的薄通道（已声明 `nativeMessaging` 与 `externally_connectable: ["https://iris.avabbbb.com/*"]`，可规避 Chrome Local Network Access 拦截），不是第二套 WebUI、Provider 客户端或项目数据库。
 - 首个切片：网页右键单图 → Desktop 配对 → 分块传输 → 内容寻址 Artifact Store → 活动 Workflow 的 `image` 节点或 Import Inbox → 成功回执。
 - Native Messaging Host 只接受官方扩展 ID；首次连接需在 Desktop 确认可撤销的配对授权。
 - 传输：版本化控制信封 + 有界分块 + 稳定请求 ID + 内容哈希；来源 URL / 标题 / 时间只作 provenance。

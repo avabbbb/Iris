@@ -12,7 +12,7 @@ title: 后续待办
 - [ ] 完成并记录 Resolve native MCP → Agent → Iris Skill/legacy `iris` CLI → durable artifact → Media Pool 的真实编排。当前 CLI 尚无已验证的 Runtime artifact 本地落盘/移交路径；先沿用现有业务能力补齐最窄可行交接，不伪造素材路径、不新增 MCP Server。
 - [ ] 接通 Resolve panel 的生产 controller wiring：当前 `installStudioBrowserLink()` 只有测试调用，`resolve/index.js` 读取的 `__FLOVART_STUDIO_CONTROLLER__` 没有已验证的生产注入路径；不能把未挂载 controller 当成面板功能。
 - [ ] 为 Agent CLI → Resolve durable artifact 建立同机 binary handoff：当前 Workspace Adapter 是 JSON/SSE、请求体整体缓冲 36 MiB，base64 可承载素材约 27 MiB，不能运输 64 MiB 候选。使用受限的 artifact identity / frozen target / 内容校验 / userData 落盘合同；拒绝任意路径、Runtime 私有 `storeRelpath`、第二个 Resolve MCP 与 base64 大对象。
-- [ ] `Open in Iris` 目前仅调用无参数 `onOpenCanvas()`，未传 workflow/project/task/artifact/target；定义带目标绑定与最小披露的显式 handoff contract，并由目标 Iris surface 消费，不能静默丢 context。
+- [ ] `Open in Iris` 已实现白名单 clip locator 交接（`host/label/kind/loc.*`）与冷启动空画布自动建工程；后续需在 `canvas-url.js` 放行受信线上版 `https://iris.avabbbb.com` 并在真实 Resolve 21.1 宿主中端到端实测完整交接。
 - [ ] 先做只读 tracer：Agent 读取真实 project / timeline / selection，并与 Resolve UI 核对 project 与 item identity；后续切换选择不得改变已冻结任务目标。
 - [ ] 第一条写入 Golden Task 不依赖付费 Provider：当前选择 → deterministic fixture artifact → Iris durable file → **Add to Media Pool**；原 Timeline 保持不变。
 - [ ] 在真实宿主中验证当前面板源码：`Output: Media Pool`、所选目标、冻结 task target、候选预览与 Add 状态；确认 unknown import 不会盲重试。

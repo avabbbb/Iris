@@ -64,11 +64,13 @@ Agent 活动条（仅 Agent 工作时）→ Connection → Current Clip → Tool
 
 | 位置 | 内容 |
 | --- | --- |
-| `integrations/studio/resolve/` | Inspector 面板（中英文）、候选导入状态、Electron userData 内容寻址存储 |
-| `integrations/studio/shared/`、`services/studio/` | 共享 adapter 与 `StudioWorkflowController` |
-| `integrations/studio/after-effects/` | CEP 面板与 C++ 效果源码 |
+| `integrations/studio/resolve/` | Inspector 面板（中英文）、候选导入状态、Electron userData 内容寻址存储、只读时间线快照 IPC（`flovart:timeline-context`）与 `Open in Iris` 白名单 locator 交接（`canvas-url.js`） |
+| `integrations/studio/shared/`、`services/studio/` | 共享 adapter、`StudioWorkflowController`，以及画布宿主上下文摘要（`components/workflow/hostLink.ts`）与内置 Agent `iris_studio_host_context` 工具 |
+| `integrations/studio/after-effects/` | CEP 面板、只读合成/图层/色域上下文（`getCompContext()`）与 C++ 效果源码 |
 
-缺口：面板生产 controller 注入未验证（`installStudioBrowserLink()` 只有测试调用）；`Open in Iris` 未传 workflow / task / artifact / target；Resolve 导入后是否复制媒体未验证；本机 Resolve 版本为 21.0，非目标 21.1。
+已补齐（2026-11-30）：`Open in Iris` 现已传递白名单 opaque clip locator（`host/label/kind/loc.*`）并在冷启动空画布自动建工程挂载节点与底部 Host Strip；Pi Agent 可通过 `iris_studio_host_context` 读取宿主上下文、执行 Rec.709 多镜头曝光一致性分析并安全登记 `Media Pool` 回传候选。
+
+剩余缺口：面板生产 controller 注入未验证（`installStudioBrowserLink()` 只有测试调用）；`canvas-url.js` 尚未开放 `https://iris.avabbbb.com` 线上版白名单；Resolve 导入后是否复制媒体与真实 Resolve Studio 21.1 硬件实机认证尚未完成。
 
 ## 6. 验证
 

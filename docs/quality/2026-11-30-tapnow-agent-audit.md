@@ -68,7 +68,7 @@
 
 1. **H3 真像素级本地零漂移修复引擎（`repairMaskedRegionRgba`，10 轮视觉 RSI 迭代）**：
    - 从初始 Criminisi（西装入侵）、无约束 PatchMatch（背景墙入侵）、1/8 金字塔模糊、L2 失衡、斜向周期错位，一路通过逐图肉眼质检与像素测量迭代至 **`v10`（前景内精确 `dx=0` 周期 + 等照度线无拉伸纹理采样 + 参考周期亮度均衡 + 分侧衬衫背景补全）**。
-   - 在真实 1024×1024 撕裂污渍领带图 `h3_broken_tie.png` 上实测耗时 **41ms**（对比 Hark Pro 云端沙箱 423.6s）、**$0**、颜料污渍清除率 **≥ 95%**、蒙版外 **1,014,454 像素严格 0 变化**。
+   - 在真实 1024×1024 撕裂污渍领带图 `h3_broken_tie.png` 上实测纯本地算法耗时 **41ms**（**公平性说明**：仅度量本地确定性算法执行时间，不含 LLM 推理时间，不可直接等同对比 Hark Pro 云端沙箱 423.6s 全链路端到端耗时）、无额外第三方付费 API、颜料污渍清除率 **≥ 95%**（CreativeBench v4 实测 **98.87%**）、蒙版外 **1,014,454 像素严格 0 变化**。
    - 同步以 `action="local_repair"` 接入 `iris_localized_repair_qa`，并在画布 `ReferenceRegionPopover` 直接露出 **`本地零漂移修复 ($0)`**，与 **`交由 Agent 处理`** 并列，支持一键执行与 `Ctrl+Z` 撤销。
 2. **画布单图 1 键免 Key `本地抠图质检 ($0)`**：
    - 将 `cutoutUniformBackdropRgba` + `buildEdgeCheckStripRgba`（黑白红三底边缘质检条）作为统一业务实现（`runCanvasLocalCutoutQa`）挂载到 `WorkflowNodeToolbar`（`group: 'local'`），用户拖入任意棚拍原图无需配 Key 即可 1 键落盘透明前景 + Alpha 蒙版 + 三底边缘质检节点。
@@ -99,7 +99,7 @@
 
 使用新注册账号自带的 **200 免费 Tapies**（`available: 200`，未发现每日自动刷新接口）在 `app.tapnow.tv`（`v2.33.2`）实测 Agent 底层行为（0 次点击生图确认）：
 
-1. **混合 Harness + Python 沙箱降级**：展开 `修复领带破损污渍` 子 Agent 思考链可见视觉看图、按需 `ToolSearch` 模型能力卡与工艺原则（*"where a region must not move at all, composite back onto original"*）；切至 `手动` 阻断付费生图后，子 Agent `Pumpkin` 自动退回云端 Python（Pillow）沙箱手写周期条纹重建，但连续调试 **15 分钟以上仍未收敛**，期间钱包从 `200 → 189 → 152`（静默扣除 **48 Tapies** 用于长思考/沙箱循环，无单轮熔断提醒）。同类任务 Iris 本地引擎实测 **48ms · $0 · 0 漂移**。
+1. **混合 Harness + Python 沙箱降级**：展开 `修复领带破损污渍` 子 Agent 思考链可见视觉看图、按需 `ToolSearch` 模型能力卡与工艺原则（*"where a region must not move at all, composite back onto original"*）；切至 `手动` 阻断付费生图后，子 Agent `Pumpkin` 自动退回云端 Python（Pillow）沙箱手写周期条纹重建，但连续调试 **15 分钟以上仍未收敛**，期间钱包从 `200 → 189 → 152`（静默扣除 **48 Tapies** 用于长思考/沙箱循环，无单轮熔断提醒）。同类任务 Iris 纯本地修复算法耗时 **48ms**（不含 LLM 对话轮次耗时，无外部付费 API，0 像素漂移），同时 Iris 内置内核已挂 `AgentLoopGuard` 防空转熔断。
 2. **总台调度与可推翻假设透明化**：派发 3 路紧密耦合的 15s 短片筹备任务时，总台合并派 1 名子 Agent `Ruby` 产出带分组框的 4 张卡，单列「我替你定的（都可改）」且拒绝编造品牌名/口号/价格；角色卡含「不可变特征 / 可变 / 背面与侧面补齐」；审批停在 `生成这张图？[先不] [生成 · 18 Tapies]` + 画布底部 `Ruby 在等你 [打开]`。
 3. **规范冲突裁决与记忆所有权隔离**：刻意构造 `我的做法`（冷蓝 9:16）vs `项目说明`（暖米白 16:9，严禁冷蓝）冲突，Agent 主动 `查看画布 1 次` 后按 4 级栈裁决（当前指令 > 项目硬规范 > 个人默认 > Agent 假设）；要求记住「分镜先写 15 字核心钩子」后复查设置页证实：**`我的做法` 100% 未动**，**`Agent 记下的`** 自动写入带 `流程` 标签的条目，且 Agent 主动指出原草稿缺钩子但征得同意再改（不静默覆写）。
 
@@ -111,7 +111,7 @@
 npx tsc --noEmit                                                    # 0 类型错误
 npm run docs:check                                                  # 文档契约与 Skill 投影 100% 通过
 npx vitest run tests/creativeWorkbenchTools.test.ts tests/agentProjectMemory.test.ts tests/agentToolRegistryParity.test.ts tests/harkPlusEngine.test.ts tests/harkAgentWorkspace.test.tsx
-npm run eval:creative                                               # CreativeBench v3（H1-H11 共 10 项全绿）
+npm run eval:creative                                               # CreativeBench v4（H1-H14 共 13 项全绿）
 node eval/hark-plus-eval.mjs                                        # 分层记忆与 Vault 基准
 npm run build                                                       # Vite 生产构建
 ```
