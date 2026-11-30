@@ -1,3 +1,4 @@
+import { setVideoPlayhead } from './videoPlayhead';
 import { localizeWorkflowNodeTitle } from './constants';
 import { TextNodeBody } from './TextNodeBody';
 import { ArrowLeftRight, AudioLines, Bot, Camera, Check, ChevronsDown, Clapperboard, FileText, Gauge, Image as ImageIcon, Lock, Music2, Pause, Pencil, Pin, Play, Plus, RefreshCw, Scissors, Sparkles, Star, Upload, Video, Volume2, VolumeX, X } from 'lucide-react';
@@ -599,7 +600,7 @@ export function WorkflowNode({
                   }}
                   onError={() => setVideoDecodeError(videoDecodeMessage)}
                   onDurationChange={event => setVideoDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
-                  onTimeUpdate={event => setVideoCurrentTime(event.currentTarget.currentTime)}
+                  onTimeUpdate={event => { setVideoCurrentTime(event.currentTarget.currentTime); setVideoPlayhead(node.id, event.currentTarget.currentTime); }}
                   onPlay={() => setVideoPlaying(true)}
                   onPause={() => setVideoPlaying(false)}
                   onEnded={() => setVideoPlaying(false)}

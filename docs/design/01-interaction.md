@@ -317,6 +317,10 @@ Canvas 对比生成节点的真实 take / 版本，Cut 检查时间线上的目�
   - 画廊预览：大图 + 缩略条，←/→ 切换、显示 n / N、视频带原生控件、非首图可“设为首图”；单节点预览不变。
   - 旧项目里同位叠放的批次在加载时折叠成备选；连了线的成员改成普通节点（排查与迁移规则见 [quality/2026-11-16-batch-alternates](../archive/2026-11-24-docs-refresh/quality/2026-11-16-batch-alternates.md)）。分镜 / 批量命令建的分组（多个不同内容的节点，`group_nodes source: auto`）仍是可折叠的堆叠，与多结果无关。
 
+### 13.3a 节点工具条与画布 Agent（Canvas batch C，2026-12-01）
+
+- **C1 图标工具条**（已实现）：单个图片 / 视频节点的悬浮工具条只露图标（tooltip = `title`，读屏 = `aria-label`，不显示文字标签），固定顺序——图片：Pin / 收藏 / 快速切分 / 圈画 / 替换 / 下载 / 全屏查看；视频：Pin / 收藏 / 截取当前帧 / 替换 / 下载 / 全屏查看（`WORKFLOW_IMAGE_QUICK_ACTIONS` / `WORKFLOW_VIDEO_QUICK_ACTIONS`）。运行中 / 失败时追加 停止 / 重试。其余已有动作（复制、删除、与 Agent 讨论、AI 工具、分离音视频、首尾帧、对齐…）全部收进 ⋯「更多」，不删。没接线的动作不渲染（快速切分 = 现有宫格切分；圈画在 C3 接线前不出现）。「截取当前帧」读节点内 `<video>` 的播放位置（`videoPlayhead.ts`），走 `video.extract-frame@1`：`<video>` + canvas `drawImage` → PNG blob → 子图片节点放在视频**正下方**、由输入连线连接，并登记进 Artifact Registry。
+
 ### 13.4 拖放
 
 - 从素材库 / 文件系统 / 浏览器扩展拖入：画布显示落点预览（虚线框 + 吸附网格），松手后节点以 expressive 弹簧落定；导入（转码、入库）进度显示在新节点内，不另开对话框（转码路径见 [10](10-canvas-workflow.md) §3）。

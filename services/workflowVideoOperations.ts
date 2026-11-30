@@ -1,5 +1,6 @@
 import { parseWorkflowOperationParameters } from '../components/workflow/operationRegistry';
 import { extractVideoFrame, type VideoFramePosition } from './videoFrameExtractor';
+import { registerWorkflowArtifact } from './studio/artifactRegistry';
 import { enqueueFFmpegTask, mergeVideos, splitAudioVideo, trimVideo } from './videoTools';
 import { splitAudioStems } from './audioTools';
 import { orderNodesByShot } from './shotPlanning';
@@ -151,6 +152,8 @@ export async function runWorkflowVideoExtractFrameOperation(
     runtime, projectId, capabilityId: 'video.extract-frame@1',
     sources: [{ nodeId: sourceNodeId, role: 'source_video' }],
     parameters: { position, ...(position === 'current' ? { currentTimeSec: Math.max(0, currentTimeSec || 0) } : {}) },
+    // 「截取当前帧」：子图片节点放在视频正下方，输入连线即父子关系。
+    ...(position === 'current' ? { placement: 'below' as const } : {}),
   });
   return executeVideoExtractFrame(projectId, started, position, runtime, currentTimeSec);
 }
@@ -168,13 +171,19 @@ async function executeVideoExtractFrame(
     const frame = await (runtime.executeVideoFrame || extractVideoFrame)(blob, position, currentTimeSec);
     const baseName = (source.metadata.name || 'video').replace(/\.[^.]+$/, '');
     const frameLabel = position === 'first' ? '首帧' : position === 'last' ? '尾帧' : '当前帧';
-    return await commitWorkflowOperation(runtime, projectId, started, [{
+    const outcome = await commitWorkflowOperation(runtime, projectId, started, [{
       blob: frame.blob,
       title: frameLabel,
       fileName: `${position === 'first' ? 'first-frame' : position === 'last' ? 'last-frame' : 'current-frame'}-${baseName}.png`,
       mimeType: frame.blob.type || 'image/png',
       role: 'result_image',
     }]);
+    // 截下的帧登记进 Artifact Registry（会话内不透明 id），Agent / 宿主按 artifact id 取，不暴露 storageKey。
+    if (outcome.status === 'committed') {
+      const result = outcome.project.nodes.find(node => node.id === started.operationId);
+      if (result?.metadata.storageKey) registerWorkflowArtifact({ artifactId: result.id, storageKey: result.metadata.storageKey, kind: 'image', mimeType: frame.blob.type || 'image/png', name: result.metadata.name, width: frame.width, height: frame.height, byteSize: frame.blob.size });
+    }
+    return outcome;
   } catch (error) {
     await failWorkflowOperation(runtime, projectId, started, error);
     throw error;

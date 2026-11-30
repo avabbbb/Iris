@@ -1,8 +1,9 @@
-import { AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, AudioLines, ChevronsDown, ChevronsUp, Copy, CornerDownRight, Crop, Download, Eraser, Expand, FastForward, FilePenLine, Frame, Grid2x2, Group, Layers, Layers3, Library, Lock, Maximize2, MessageSquareText, Pin, Play, RefreshCw, RotateCw, ScanLine, ScanText, Scissors, SlidersHorizontal, SplitSquareHorizontal, Square, Trash2, Ungroup, Unlock, ZoomIn, Gauge, PenTool } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, AudioLines, ChevronsDown, ChevronsUp, Copy, CornerDownRight, Crop, Download, Eraser, Expand, FastForward, FilePenLine, Frame, Grid2x2, Group, Layers, Layers3, Lock, Maximize2, MessageSquareText, Pin, Play, RefreshCw, RotateCw, ScanLine, ScanText, Scissors, SlidersHorizontal, SplitSquareHorizontal, Square, Trash2, Ungroup, Unlock, ZoomIn, Gauge, PenTool } from 'lucide-react';
 import { AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Bot, Box, Camera, Focus, LayoutGrid, Mic, Mountain, Music, Sparkles, StretchHorizontal, StretchVertical, Space, UserRound } from 'lucide-react';
 import { sequencedFileNames, type WorkflowAlignment, type WorkflowArrangeLayout, type WorkflowDistributeAxis } from './arrange';
 import { useRef, useState } from 'react';
-import { MessageSquarePlus, MoreHorizontal } from 'lucide-react';
+import { MessageSquarePlus, MoreHorizontal, Star, Brush, Aperture } from 'lucide-react';
+import { getVideoPlayhead } from './videoPlayhead';
 import { saveMediaUrl } from '../../services/desktopNetwork';
 import { WorkflowToolbarActions, WorkflowToolbarMenu, WorkflowToolbarShell, type WorkflowToolbarAction } from './WorkflowToolbarPrimitives';
 import { useWorkflowMediaUrl } from './media';
@@ -63,7 +64,7 @@ const TOOL_LABELS_EN: Record<string, string> = {
   'split-grid': 'Split grid', 'video-trim': 'Trim video', 'video-merge': 'Merge videos', 'audio-trim': 'Trim audio', 'audio-speed': 'Audio speed', 'audio-stem-split': 'Split stems',
 };
 
-export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, onStop, onPromptFocus, onSaveMedia, onReversePrompt, onReplaceMedia, onToggleFreeResize, onToggleLock, onTogglePin, onAlign, onDistribute, onLayer, onGroup, onUngroup, onExecuteGroup, onArrange, onSequencedExport, onDiscussWithAgent, onAddToAgent, onFocusRegionForAgent, onGenerateAsset, onMergeNotePrompt, toolHints, onPreviewMedia, onFrameSelection, imageTools, imageToolBusy = false, videoTools, videoToolBusy = false, audioTools, audioToolBusy = false, language = 'zho' }: {
+export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, onStop, onPromptFocus, onSaveMedia, onReversePrompt, onReplaceMedia, onToggleFreeResize, onToggleLock, onTogglePin, onAlign, onDistribute, onLayer, onGroup, onUngroup, onExecuteGroup, onArrange, onSequencedExport, onDiscussWithAgent, onAddToAgent, onFocusRegionForAgent, onAnnotate, onGenerateAsset, onMergeNotePrompt, toolHints, onPreviewMedia, onFrameSelection, imageTools, imageToolBusy = false, videoTools, videoToolBusy = false, audioTools, audioToolBusy = false, language = 'zho' }: {
   nodes: WorkflowNode[];
   onCopy: (ids: string[]) => void;
   onDelete: (ids: string[]) => void;
@@ -92,6 +93,8 @@ export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, 
   onAddToAgent?: (ids: string[]) => void;
   /** 圈选局部区域给 Agent（打开 ReferenceRegionPopover → 将归一化坐标 + 节点注入 Agent 上下文）。 */
   onFocusRegionForAgent?: (id: string) => void;
+  /** 圈画：进入画笔标注模式，笔画编号 + 指令气泡发给 Agent（C3）。未接线时不显示。 */
+  onAnnotate?: (id: string) => void;
   /** 文本节点「生成资产」：派生一个连好线的图片生成节点（不自动运行）。 */
   onGenerateAsset?: (id: string, kind: WorkflowTextAssetKind) => void;
   /** 旧文本提示词节点迁移后，把备注内容一次性并入下游节点 prompt。 */
@@ -146,11 +149,13 @@ export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, 
     onLayer && { key: 'front', label: L('移到最前', 'Bring to front'), icon: <ChevronsUp size={18} />, onClick: () => onLayer('front') },
     onLayer && { key: 'back', label: L('移到最后', 'Send to back'), icon: <ChevronsDown size={18} />, onClick: () => onLayer('back') },
     node && onPromptFocus && node.type !== 'audio' && node.type !== 'script' && { key: 'prompt', label: L('编辑提示词', 'Edit prompt'), icon: <MessageSquareText size={18} />, onClick: () => onPromptFocus(node.id) },
-    media && hasMediaSource && { key: 'download', label: L('下载媒体', 'Download media'), icon: <Download size={18} />, group: 'output', disabled: !mediaUrl, onClick: () => { if (mediaUrl) void saveMediaUrl(mediaUrl, media.metadata.name || media.id).catch(error => console.warn('[Workflow] Media download failed.', error)); } },
-    media?.type === 'image' && onSaveMedia && { key: 'save', label: L('保存到素材库', 'Save to media library'), icon: <Library size={18} />, group: 'output', onClick: () => onSaveMedia(media.id) },
-    media && hasMediaSource && onPreviewMedia && { key: 'preview', label: L('放大预览', 'Preview'), icon: <Maximize2 size={18} />, group: 'output', disabled: !mediaUrl, onClick: () => onPreviewMedia(media.id) },
+    media && hasMediaSource && { key: 'download', label: L('下载', 'Download'), icon: <Download size={18} />, group: 'output', disabled: !mediaUrl, onClick: () => { if (mediaUrl) void saveMediaUrl(mediaUrl, media.metadata.name || media.id).catch(error => console.warn('[Workflow] Media download failed.', error)); } },
+    (media?.type === 'image' || media?.type === 'video') && hasMediaSource && onSaveMedia && { key: 'save', label: L('收藏', 'Favorite'), hint: L('收藏到素材库', 'Save to media library'), icon: <Star size={18} />, group: 'output', onClick: () => onSaveMedia(media.id) },
+    media?.type === 'image' && hasMediaSource && onAnnotate && { key: 'annotate', label: L('圈画', 'Annotate'), hint: L('圈画给 Agent', 'Draw for the Agent'), icon: <Brush size={18} />, disabled: !mediaUrl, onClick: () => onAnnotate(media.id) },
+    media?.type === 'video' && hasMediaSource && videoTools?.extractFrame && { key: 'video-frame-current', label: L('截取当前帧', 'Grab current frame'), icon: <Aperture size={18} />, disabled: videoToolBusy || mediaPending || media.metadata.status === 'loading', onClick: () => videoTools.extractFrame?.(media.id, 'current', getVideoPlayhead(media.id)) },
+    media && hasMediaSource && onPreviewMedia && { key: 'preview', label: L('全屏查看', 'View full screen'), icon: <Maximize2 size={18} />, group: 'output', disabled: !mediaUrl, onClick: () => onPreviewMedia(media.id) },
     (media?.type === 'image' || media?.type === 'video') && mediaUrl && onReversePrompt && { key: 'reverse-prompt', label: L('反推提示词', 'Reverse prompt'), icon: <ScanText size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.['reverse-prompt']), hint: toolHints?.['reverse-prompt'], onClick: () => onReversePrompt(media.id, mediaUrl) },
-    media && onReplaceMedia && { key: 'replace', label: L('替换媒体', 'Replace media'), icon: <FilePenLine size={18} />, group: 'output', onClick: () => inputRef.current?.click() },
+    media && onReplaceMedia && { key: 'replace', label: L('替换', 'Replace'), icon: <FilePenLine size={18} />, group: 'output', onClick: () => inputRef.current?.click() },
     node?.type === 'image' && mediaUrl && imageTools?.crop && { key: 'crop', label: toolLabel('crop'), icon: <Crop size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.crop?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.localCutoutQa && { key: 'local-cutout-qa', label: L('本地抠图', 'Local cutout'), icon: <Scissors size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.localCutoutQa?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.filter && { key: 'filter', label: L('图片滤镜', 'Filters'), icon: <SlidersHorizontal size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.filter?.(node.id) },
@@ -161,7 +166,7 @@ export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, 
     node?.type === 'image' && mediaUrl && imageTools?.splitLayers && { key: 'split', label: toolLabel('split-layers'), icon: <Layers3 size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.split), hint: toolHints?.split, onClick: () => imageTools.splitLayers?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.rotate && { key: 'rotate', label: toolLabel('rotate'), icon: <RotateCw size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.rotate?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.vectorize && { key: 'vectorize', label: L('矢量化', 'Vectorize'), icon: <PenTool size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.vectorize?.(node.id) },
-    node?.type === 'image' && mediaUrl && imageTools?.splitGrid && { key: 'splitGrid', label: toolLabel('split-grid'), icon: <Grid2x2 size={18} />, group: 'output', disabled: advancedToolBusy || Boolean(toolHints?.splitGrid), hint: toolHints?.splitGrid, onClick: () => imageTools.splitGrid?.(node.id) },
+    node?.type === 'image' && mediaUrl && imageTools?.splitGrid && { key: 'splitGrid', label: L('快速切分', 'Quick split'), icon: <Grid2x2 size={18} />, group: 'output', disabled: advancedToolBusy || Boolean(toolHints?.splitGrid), hint: toolHints?.splitGrid, onClick: () => imageTools.splitGrid?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.layer && { key: 'layer', label: L('叠加层', 'Overlay layer'), icon: <Layers size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.layer), hint: toolHints?.layer, onClick: () => imageTools.layer?.(node.id) },
     node?.type === 'text' && (node.metadata.noteMergeTargetIds?.length || 0) > 0 && onMergeNotePrompt && { key: 'merge-note-prompt', label: L('并入下游提示词', 'Merge into downstream prompt'), icon: <CornerDownRight size={18} />, onClick: () => onMergeNotePrompt(node.id) },
     selectedMedia.length > 1 && selectedMedia.every(n => n.type === 'image') && imageTools?.storyboard && { key: 'storyboard', label: L('分镜组拼接', 'Storyboard sheet'), icon: <Frame size={18} />, disabled: advancedToolBusy, onClick: () => imageTools.storyboard?.(ids) },
@@ -170,7 +175,7 @@ export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, 
     node?.type === 'video' && videoTools?.extend && { key: 'video-extend', label: L('延长镜头', 'Extend clip'), icon: <FastForward size={18} />, disabled: videoToolBusy || mediaPending || !hasMediaSource, onClick: () => videoTools.extend?.(node.id) },
     node?.type === 'video' && videoTools?.retake && { key: 'video-retake', label: L('视频重拍', 'Retake'), icon: <RefreshCw size={18} />, disabled: videoToolBusy || mediaPending || !hasMediaSource, onClick: () => videoTools.retake?.(node.id) },
     selectedMedia.length > 1 && selectedMedia.every(n => n.type === 'video') && videoTools?.merge && { key: 'video-merge', label: toolLabel('video-merge'), icon: <Frame size={18} />, disabled: videoToolBusy, onClick: () => videoTools.merge?.(ids) },
-    onTogglePin && { key: 'pin-node', label: nodes.every(item => item.metadata.pinned) ? L('取消钉选', 'Unpin') : L('钉选节点', 'Pin node'), icon: <Pin size={18} />, active: nodes.every(item => item.metadata.pinned), onClick: () => onTogglePin(ids) },
+    onTogglePin && { key: 'pin-node', label: nodes.every(item => item.metadata.pinned) ? L('取消 Pin', 'Unpin') : L('Pin', 'Pin'), icon: <Pin size={18} />, active: nodes.every(item => item.metadata.pinned), onClick: () => onTogglePin(ids) },
     onToggleLock && { key: 'lock-node', label: nodes.every(item => item.isLocked) ? L('解锁节点', 'Unlock') : L('锁定节点', 'Lock node'), icon: nodes.every(item => item.isLocked) ? <Unlock size={18} /> : <Lock size={18} />, active: nodes.every(item => item.isLocked), onClick: () => onToggleLock(ids) },
     node?.type === 'audio' && mediaUrl && audioTools?.trim && { key: 'audio-trim', label: toolLabel('audio-trim'), icon: <Scissors size={18} />, disabled: audioToolBusy, onClick: () => audioTools.trim?.(node.id) },
     node?.type === 'audio' && mediaUrl && audioTools?.speed && { key: 'audio-speed', label: toolLabel('audio-speed'), icon: <Gauge size={18} />, disabled: audioToolBusy, onClick: () => audioTools.speed?.(node.id) },
@@ -215,22 +220,31 @@ export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, 
       { key: 'distribute-vertical', label: L('垂直等距分布', 'Distribute vertically'), icon: <AlignVerticalSpaceAround size={16} />, onClick: () => onDistribute('vertical') },
     ] : []),
   ] : [];
-  // A handful of always-visible actions; everything else sits, labelled, behind "更多".
+  // 节点悬浮工具条只露图标（tooltip + aria-label），TapNow 式固定快捷顺序：
+  // 图片 = Pin / 收藏 / 快速切分 / 圈画 / 替换 / 下载 / 全屏查看；视频 = Pin / 收藏 / 截取当前帧 / 替换 / 下载 / 全屏查看。
+  // 其余已有动作一律收进 ⋯ 溢出菜单（不删除）；没接线的动作直接不渲染。
   const present = actions.filter((action): action is WorkflowToolbarAction => Boolean(action));
-  const primary = present.filter(action => PRIMARY_KEYS.has(action.key));
-  const iconOnly = present.filter(action => ICON_KEYS.has(action.key));
-  const overflow = [...present.filter(action => !PRIMARY_KEYS.has(action.key) && !ICON_KEYS.has(action.key)), ...alignActions];
+  const quickOrder = workflowNodeQuickActionKeys(node);
+  const stateKeys = new Set(['stop', 'run']);
+  const quick = quickOrder
+    ? [...quickOrder.map(key => present.find(action => action.key === key)).filter((action): action is WorkflowToolbarAction => Boolean(action)), ...present.filter(action => stateKeys.has(action.key))]
+    : present.filter(action => PRIMARY_KEYS.has(action.key) && action.key !== 'delete');
+  const quickKeys = new Set(quick.map(action => action.key));
+  const trailing = quickOrder ? [] : [...present.filter(action => ICON_KEYS.has(action.key)), ...present.filter(action => action.key === 'delete')];
+  const trailingKeys = new Set(trailing.map(action => action.key));
+  const menuGroups = quickOrder ? [...assetActions, ...avSplitActions, ...frameActions] : [];
+  const overflow = [...present.filter(action => !quickKeys.has(action.key) && !trailingKeys.has(action.key)), ...menuGroups, ...alignActions];
   return (
-    <WorkflowToolbarShell testId="workflow-node-toolbar">
+    <WorkflowToolbarShell testId="workflow-node-toolbar" className="workflow-node-toolbar--icons">
       {media && onReplaceMedia && <>
         <input ref={inputRef} hidden type="file" accept={`${media.type}/*`} onChange={event => { const file = event.target.files?.[0]; if (file) onReplaceMedia(media.id, file); event.target.value = ''; }} />
       </>}
-      {assetActions.length > 0 && <WorkflowToolbarMenu variant="labelled" label={L('生成资产', 'Generate asset')} icon={<Sparkles size={16} />} actions={assetActions} disabled={!textAssetReady} />}
-      <WorkflowToolbarActions showLabels actions={primary.filter(action => action.key !== 'delete')} />
-      {avSplitActions.length > 0 && <WorkflowToolbarMenu variant="labelled" label={L('分离音视频', 'Split audio & video')} icon={<AudioLines size={16} />} actions={avSplitActions} disabled={videoBusy} />}
+      {!quickOrder && assetActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('生成资产', 'Generate asset')} icon={<Sparkles size={16} />} actions={assetActions} disabled={!textAssetReady} />}
+      <WorkflowToolbarActions actions={quick} />
+      {!quickOrder && avSplitActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('分离音视频', 'Split audio & video')} icon={<AudioLines size={16} />} actions={avSplitActions} disabled={videoBusy} />}
+      {!quickOrder && frameActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('视频截帧', 'Extract frame')} icon={<Camera size={16} />} actions={frameActions} />}
+      {trailing.length > 0 && <WorkflowToolbarActions actions={trailing} />}
       {overflow.length > 0 && <WorkflowToolbarMenu label={L('更多', 'More')} icon={<MoreHorizontal size={18} />} actions={overflow} />}
-      {frameActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('视频截帧', 'Extract frame')} icon={<Camera size={16} />} actions={frameActions} />}
-      <WorkflowToolbarActions actions={[...iconOnly, ...primary.filter(action => action.key === 'delete')]} />
       {namingOpen && onSequencedExport && selectedMedia.length > 0 && (
         <form
           className="workflow-group-naming flv-glass flv-glass--thick"
@@ -246,3 +260,12 @@ export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, 
     </WorkflowToolbarShell>
   );
 }
+
+/** 单个图片 / 视频节点的固定快捷图标顺序；其他选择返回 null（沿用常用动作 + 溢出菜单）。 */
+export function workflowNodeQuickActionKeys(node: WorkflowNode | null): readonly string[] | null {
+  if (node?.type === 'image') return WORKFLOW_IMAGE_QUICK_ACTIONS;
+  if (node?.type === 'video') return WORKFLOW_VIDEO_QUICK_ACTIONS;
+  return null;
+}
+export const WORKFLOW_IMAGE_QUICK_ACTIONS = ['pin-node', 'save', 'splitGrid', 'annotate', 'replace', 'download', 'preview'] as const;
+export const WORKFLOW_VIDEO_QUICK_ACTIONS = ['pin-node', 'save', 'video-frame-current', 'replace', 'download', 'preview'] as const;

@@ -13,19 +13,22 @@ describe('video node toolbar', () => {
     const extractFrameAt = vi.fn();
     render(<WorkflowNodeToolbar nodes={[video({ href: 'data:video/mp4;base64,AA==' })]} onCopy={vi.fn()} onDelete={vi.fn()} videoTools={{ trim: vi.fn(), avSplit, extractFrame, extractFrameAt }} />);
 
-    fireEvent.click(screen.getByRole('button', { name: '分离音视频' }));
+    // C1：视频节点只露图标快捷位，分离音视频 / 截帧收进 ⋯ 溢出菜单（不删除）。
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
     expect(screen.getByRole('menuitem', { name: '背景音提取' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitem', { name: '人声提取' }));
     expect(avSplit).toHaveBeenCalledWith('v1', 'vocals');
 
-    fireEvent.click(screen.getByRole('button', { name: '视频截帧' }));
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
     fireEvent.click(screen.getByRole('menuitem', { name: '截取尾帧' }));
     expect(extractFrame).toHaveBeenCalledWith('v1', 'last');
   });
 
   it('keeps video tools visible but disabled while the media is still resolving', () => {
     render(<WorkflowNodeToolbar nodes={[video({ storageKey: 'not-loaded-yet' })]} onCopy={vi.fn()} onDelete={vi.fn()} videoTools={{ trim: vi.fn(), avSplit: vi.fn(), extractFrame: vi.fn() }} />);
-    expect(screen.getByRole('button', { name: '分离音视频' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '视频剪辑' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '截取当前帧' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
+    expect(screen.getByRole('menuitem', { name: '分离音视频' })).toBeDisabled();
+    expect(screen.getByRole('menuitem', { name: '视频剪辑' })).toBeDisabled();
   });
 });

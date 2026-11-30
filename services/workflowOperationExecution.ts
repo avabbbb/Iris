@@ -179,6 +179,8 @@ export async function startWorkflowOperation(input: {
   prompt?: string;
   richTextDocument?: WorkflowRichPromptDocument;
   additionalSourceNodes?: WorkflowNode[];
+  /** 结果节点放在锚点右侧（默认）或正下方（如「截取当前帧」的子图片节点）。 */
+  placement?: 'right' | 'below';
 }): Promise<StartedWorkflowOperation> {
   const project = requireProject(input.runtime, input.projectId);
   const createId = input.runtime.createId || nanoid;
@@ -202,7 +204,9 @@ export async function startWorkflowOperation(input: {
   // 直接建结果节点（不再有 operation 中间节点）：占位尺寸取结果类型的默认节点尺寸。
   const placeholder = createWorkflowNode('__placeholder__', workflowOperationResultNodeType(input.capabilityId), { x: 0, y: 0 });
   const resultSize = { width: placeholder.width, height: placeholder.height };
-  const desiredPosition = { x: anchor.position.x + anchor.width + 64, y: anchor.position.y + Math.max(0, (anchor.height - resultSize.height) / 2) };
+  const desiredPosition = input.placement === 'below'
+    ? { x: anchor.position.x, y: anchor.position.y + anchor.height + 64 }
+    : { x: anchor.position.x + anchor.width + 64, y: anchor.position.y + Math.max(0, (anchor.height - resultSize.height) / 2) };
   const position = findFreePosition(availableNodes, desiredPosition, resultSize);
   const operation = await createWorkflowOperationNode({
     id: createId(),

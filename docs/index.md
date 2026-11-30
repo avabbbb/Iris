@@ -50,6 +50,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-01 画布 Batch C：让工具退到作品后面](blog/2026-12-01-canvas-batch-c-tools-that-get-out-of-the-way.md)：节点图标工具条 + 截取当前帧（子节点在下方、连线、Artifact Registry）、翻面提示词、圈画标注、偏好卡、多 Agent 在场
   - [2026-12-01 把 Prompt Cache 从 0% 拉到 100%，让 100 个 Agent 在同一张画布上零活锁并发：Iris 纯后端高并发引擎复盘](blog/2026-12-01-prompt-cache-and-100-agent-canvas-concurrency.md)：记录 L0–L3 单调前缀 Prompt Cache、100-Agent 微批合并与不相交自动 Rebase、10-bit/RAW 兼容引擎、Agent 资产血缘收件箱与脚本化 BYOK 适配器（`eval/perf-benchmark.mjs` 实测证据）
   - [2026-12-01 聊天页改成 Hark 式：去掉大卡片，左栏状态卡 + 窄消息列 + 胶囊输入框](blog/2026-12-01-chat-page-hark-layout.md)：同一个面板换版式而不是另做一个聊天页，左栏只放真实状态，顺带修掉气泡里漏出的 `<iris_turn_context>`
   - [2026-12-01 Logo 回到首页：为什么项目首页只有一张卡、一条带、一行字](blog/2026-12-01-project-home.md)：`#/home` 与 `#/app` 同一 App 实例、首页不挂画布、预填不发送 / 改过才交给已有 Agent 会话、点阵 canvas 的省电约束

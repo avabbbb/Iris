@@ -164,8 +164,8 @@ describe('workflow node overlays', () => {
     const onDelete = vi.fn();
     render(<WorkflowNodeToolbar nodes={[node]} onCopy={onCopy} onDelete={onDelete} onRun={vi.fn()} onReplaceMedia={vi.fn()} onToggleFreeResize={vi.fn()} />);
     expect(screen.getByTestId('workflow-node-toolbar')).toHaveClass('isl-shell');
-    fireEvent.click(screen.getByRole('button', { name: '复制' }));
-    fireEvent.click(screen.getByRole('button', { name: '删除节点' }));
+    fireEvent.click(overflowAction('复制'));
+    fireEvent.click(overflowAction('删除节点'));
     expect(onCopy).toHaveBeenCalledWith(['image']);
     expect(onDelete).toHaveBeenCalledWith(['image']);
   });
@@ -485,7 +485,7 @@ describe('workflow node overlays', () => {
     fireEvent.click(screen.getByRole('button', { name: '批量导出所选媒体' }));
     expect(onAlign.mock.calls.map(call => call[0])).toEqual(['left', 'horizontal-center', 'right', 'top', 'vertical-center', 'bottom']);
     expect(onExport).toHaveBeenCalledWith(nodes);
-    expect(screen.queryByRole('menuitem', { name: '保存到素材库' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '收藏' })).not.toBeInTheDocument();
   });
 
   it('covers a generating workflow media node with the shared frosted state', () => {
@@ -699,12 +699,12 @@ describe('workflow node overlays', () => {
     const media = { ...node, metadata: { ...node.metadata, href: 'data:image/png;base64,AA==', name: 'image.png' } };
     const { container, rerender } = render(<WorkflowNodeToolbar nodes={[media]} onCopy={vi.fn()} onDelete={vi.fn()} onRun={callbacks.run} onStop={callbacks.stop} onPromptFocus={callbacks.focus} onSaveMedia={callbacks.save} onReplaceMedia={callbacks.replace} onToggleFreeResize={callbacks.resize} />);
     fireEvent.click(overflowAction('编辑提示词'));
-    fireEvent.click(overflowAction('保存到素材库'));
+    fireEvent.click(overflowAction('收藏'));
     fireEvent.click(overflowAction('切换自由缩放'));
     // Generate lives in the prompt bar; the toolbar has no plain run button.
     expect(screen.queryByRole('button', { name: '运行节点' })).not.toBeInTheDocument();
     fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'replacement.png', { type: 'image/png' })] } });
-    fireEvent.click(screen.getByRole('button', { name: '下载媒体' }));
+    fireEvent.click(screen.getByRole('button', { name: '下载' }));
     expect(desktopNetworkMocks.saveMediaUrl).toHaveBeenCalledWith('data:image/png;base64,AA==', 'image.png');
     expect([callbacks.focus, callbacks.save, callbacks.resize, callbacks.replace].every(callback => callback.mock.calls.length === 1)).toBe(true);
     rerender(<WorkflowNodeToolbar nodes={[{ ...media, metadata: { ...media.metadata, status: 'error' } }]} onCopy={vi.fn()} onDelete={vi.fn()} onRun={callbacks.run} onStop={callbacks.stop} />);
