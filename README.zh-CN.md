@@ -36,7 +36,9 @@
 </p>
 
 <p align="center">
-  <a href="stats/README.md"><img src="https://tally.yuki.sh/hits/flovart/readme.svg?theme=rule34" alt="Iris README 访问计数" /></a>
+  <a href="https://github.com/avabbbb/Iris/blob/stats/stats/history.json"><img src="https://raw.githubusercontent.com/avabbbb/Iris/stats/stats/card.svg" alt="Iris repository stats, updated daily" /></a>
+  <br />
+  <a href="stats/README.md"><img src="https://tally.yuki.sh/counters/github/avabbbb-iris/badge?theme=rule34" alt="Iris README 访问计数" /></a>
   <br />
   <sub>README 展示次数 · 第三方计数，非独立访客</sub>
 </p>

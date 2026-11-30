@@ -1,10 +1,11 @@
-# Iris - 每日仓库数据快照
+# 每日仓库数据快照（README 数据卡）
 #
 # GitHub Traffic API 只保留最近 14 天数据，本工作流每天抓取并累积到 stats 分支的 stats/history.json。
 # main 受保护（必须 PR），Actions 不能直推，所以快照只写独立的 stats 分支；首次运行以 main 上已有的历史为种子。
 # views / clones 需要 TRAFFIC_PAT：推荐 Fine-grained PAT，仅授权本仓库的 Administration: read。
 # 未配置时降级为只记录 stars / forks / watchers / releases / release 下载量。
-# 这里不采集 Iris 应用内行为、Prompt、素材或 API Key。
+# 同时生成 stats/card.svg，README 通过 raw.githubusercontent.com/<repo>/stats/stats/card.svg 引用，每天自动刷新。
+# 这里不采集应用内行为、Prompt、素材或 API Key。
 
 name: Traffic Snapshot
 
@@ -62,6 +63,8 @@ jobs:
             for (const kind of ['views', 'clones']) {
               try {
                 const { data } = await github.request(`GET /repos/{owner}/{repo}/traffic/${kind}`, { owner, repo });
+                history.window14 ||= {};
+                history.window14[kind] = { count: data.count, uniques: data.uniques };
                 for (const day of data[kind]) {
                   history[kind][day.timestamp.slice(0, 10)] = { count: day.count, uniques: day.uniques };
                 }
@@ -99,8 +102,36 @@ jobs:
             fs.mkdirSync('stats', { recursive: true });
             fs.writeFileSync(path, JSON.stringify(history, null, 2) + '\n');
 
+
+            // README 数据卡：写到 stats 分支，README 用 raw 链接引用，main 不用改就能每天刷新。
+            const sumOf = (m, k) => Object.values(m).reduce((s, d) => s + (d[k] || 0), 0);
+            const w14 = history.window14 || {};
+            const fmt = n => n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+            const hasTraffic = Boolean(w14.clones);
+            const cells = [
+              ['Stars', fmt(info.stargazers_count), ''],
+              ['Forks', fmt(info.forks_count), ''],
+              ['Views · 14d', hasTraffic ? fmt(w14.views.count) : '—', hasTraffic ? `${fmt(w14.views.uniques)} unique` : ''],
+              ['Clones · 14d', hasTraffic ? fmt(w14.clones.count) : '—', hasTraffic ? `${fmt(w14.clones.uniques)} unique` : ''],
+              ['Clones · tracked', hasTraffic ? fmt(sumOf(history.clones, 'count')) : '—', ''],
+            ];
+            if (downloads > 0) cells.push(['Downloads', fmt(downloads), '']);
+            const W = 150, H = 96, width = W * cells.length + 24;
+            const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+            const body = cells.map(([k, v, sub], i) => {
+              const x = 12 + i * W;
+              return `<g transform="translate(${x},0)">${i ? `<line x1="0" y1="22" x2="0" y2="${H - 22}" stroke="#E8453C" stroke-opacity=".18"/>` : ''}` +
+                `<text x="${W / 2}" y="44" text-anchor="middle" font-size="24" font-weight="700" fill="#E8453C">${esc(v)}</text>` +
+                `<text x="${W / 2}" y="66" text-anchor="middle" font-size="12" fill="#888">${esc(k)}</text>` +
+                (sub ? `<text x="${W / 2}" y="82" text-anchor="middle" font-size="11" fill="#aaa">${esc(sub)}</text>` : '') + '</g>';
+            }).join('');
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${H + 18}" viewBox="0 0 ${width} ${H + 18}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">` +
+              `<rect x=".5" y=".5" width="${width - 1}" height="${H - 1}" rx="12" fill="#fff" fill-opacity=".02" stroke="#E8453C" stroke-opacity=".35"/>${body}` +
+              `<text x="${width - 8}" y="${H + 14}" text-anchor="end" font-size="10" fill="#999">${repo} · GitHub API · tracked since ${Object.keys(history.clones).sort()[0] || today} · updated ${today} UTC</text></svg>\n`;
+            fs.writeFileSync('stats/card.svg', svg);
+
             await core.summary
-              .addHeading('Iris repository snapshot')
+              .addHeading(`${repo} repository snapshot`)
               .addTable([
                 [{ data: 'Metric', header: true }, { data: 'Value', header: true }],
                 ['Stars', String(info.stargazers_count)],
@@ -116,6 +147,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add stats/history.json
+          git add stats/history.json stats/card.svg
           git diff --cached --quiet || git commit -m "chore: daily traffic snapshot"
           git push origin HEAD:stats
