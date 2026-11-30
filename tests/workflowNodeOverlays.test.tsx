@@ -164,7 +164,7 @@ describe('workflow node overlays', () => {
     const onDelete = vi.fn();
     render(<WorkflowNodeToolbar nodes={[node]} onCopy={onCopy} onDelete={onDelete} onRun={vi.fn()} onReplaceMedia={vi.fn()} onToggleFreeResize={vi.fn()} />);
     expect(screen.getByTestId('workflow-node-toolbar')).toHaveClass('isl-shell');
-    fireEvent.click(screen.getByRole('button', { name: '复制节点' }));
+    fireEvent.click(screen.getByRole('button', { name: '复制' }));
     fireEvent.click(screen.getByRole('button', { name: '删除节点' }));
     expect(onCopy).toHaveBeenCalledWith(['image']);
     expect(onDelete).toHaveBeenCalledWith(['image']);

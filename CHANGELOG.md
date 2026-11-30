@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CI 回绿：`tests/workflowNodeOverlays.test.tsx` 的节点工具条断言跟上现行文案——复制按钮在 0a53ca58（工具条主按钮直接露出文字时统一缩短标签：「复制节点」→「复制」、「加入 Agent 上下文」→「加入上下文」等）之后叫「复制」，测试仍按旧名「复制节点」查找而失败。只改测试，UI 不变。
 - 顶栏：Agent 与 Cut 视图也用画布视图那条浮动顶栏规则（`--app-bg` 52% → 0% 渐变 + 6px 模糊，亮暗主题同一条，不复制数值）——`AppShell` 新增 `floatingTopbar`（加 `.app-shell--floating-topbar`），`styles/chrome.css` 把原 `:has(.workflow-workspace)` 选择器扩成 `:is(:has(.workflow-workspace), .app-shell--floating-topbar)`，Agent 连接页与 Cut 页按 `--topbar-h` 让出顶部，内容不被挡住。顶栏此前并没有被哪个提交改掉：这条渐变自 10d3cab8 / cbb989d7（2026-11-13）起就只作用于画布视图。新增 `tests/floatingTopbar.test.tsx`。
 - 故事版（Cut 页）换回 Iris 的暖纸 + 薄荷外观：`styles/irisStoryboard.css` 去掉蓝紫渐变底、光晕与全部蓝 / 靛蓝原始色值，`--iris-*` 只映射 DESIGN.md token（`--app-bg`、§9.2 `--glass-*`、`--isl-*`），亮暗主题随 token 切换，减弱透明度 / 高对比 / 不支持 backdrop-filter 回退实底；版式不变。`IrisStoryboardPage` 自己引入 `styles/glass.css`（Cut 页不挂画布时也有玻璃 token）。新增守卫 `tests/irisStoryboardPalette.test.ts`。
 - Cut 页只保留「故事版 · 逆向」：去掉「剪辑」子页与子页切换条、剪辑器的 WebCodecs 提示，旧会话存的 `editor` 子页记录被忽略；`CutEditor` / `CutTimeline` 等文件保留但不挂载。顶栏标签仍是「Cut」。`tests/cutLazyLoad.test.tsx` 改为断言只渲染故事版、从不请求编辑器 chunk。
