@@ -53,7 +53,7 @@ export interface WorkflowAudioToolHandlers {
 }
 
 // LibTV 式：常用媒体工具直接带文字露出，其余收进「更多」。
-const PRIMARY_KEYS = new Set(['discuss-agent', 'focus-region-agent', 'local-cutout-qa', 'stop', 'run', 'copy', 'group', 'execute-group', 'ungroup', 'add-to-agent', 'export-selection', 'delete', 'upscale', 'remove-background', 'split', 'reverse-prompt', 'video-trim', 'video-merge']);
+const PRIMARY_KEYS = new Set(['discuss-agent', 'focus-region-agent', 'local-cutout-qa', 'video-smart-split', 'stop', 'run', 'copy', 'group', 'execute-group', 'ungroup', 'add-to-agent', 'export-selection', 'delete', 'upscale', 'remove-background', 'split', 'reverse-prompt', 'video-trim', 'video-merge']);
 const ARRANGE_GAPS = [0, 16, 24, 48, 96] as const;
 // LibTV 式：下载 / 放大预览放在工具条最右侧，只显示图标。
 const ICON_KEYS = new Set(['download', 'preview']);
@@ -131,13 +131,13 @@ export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, 
   const actions: Array<WorkflowToolbarAction | null | false | undefined> = [
     onFrameSelection && { key: 'frame-selection', label: L('聚焦选中 (F)', 'Frame selection (F)'), icon: <Focus size={18} />, onClick: () => onFrameSelection() },
     onDiscussWithAgent && nodes.some(item => item.type !== 'plugin:agent-session') && { key: 'discuss-agent', label: L('与 Agent 讨论', 'Discuss with Agent'), icon: <MessageSquarePlus size={18} />, onClick: () => onDiscussWithAgent(ids) },
-    { key: 'copy', label: L('复制节点', 'Copy node'), icon: <Copy size={18} />, onClick: () => onCopy(ids) },
+    { key: 'copy', label: L('复制', 'Copy'), icon: <Copy size={18} />, onClick: () => onCopy(ids) },
     nodes.length > 1 && onGroup && { key: 'group', label: L('打组 (Ctrl+G)', 'Group (Ctrl+G)'), icon: <Group size={18} />, onClick: () => onGroup(ids) },
     nodes.length > 1 && onExecuteGroup && { key: 'execute-group', label: L('整组执行', 'Run group'), icon: <Play size={18} />, onClick: () => onExecuteGroup(ids) },
     onUngroup && nodes.some(n => (nodes.length > 1 && n.batchId) || (n.type === 'subgraph' && n.metadata.groupKind === 'group')) && { key: 'ungroup', label: L('取消打组', 'Ungroup'), icon: <Ungroup size={18} />, onClick: () => onUngroup(ids) },
     nodes.length > 1 && selectedMedia.length > 0 && onExport && { key: 'export-selection', label: L('批量导出所选媒体', 'Export selected media'), icon: <Download size={18} />, onClick: () => onExport(nodes) },
-    (nodes.length > 1 || Boolean(node)) && onAddToAgent && nodes.some(item => item.type !== 'plugin:agent-session') && { key: 'add-to-agent', label: nodes.length > 1 ? L('添加到 Agent', 'Add to Agent') : L('加入 Agent 上下文', 'Add to Agent context'), icon: <Bot size={18} />, onClick: () => onAddToAgent(ids) },
-    node?.type === 'image' && hasMediaSource && onFocusRegionForAgent && { key: 'focus-region-agent', label: L('圈选区域给 Agent', 'Focus region for Agent'), icon: <ScanLine size={18} />, onClick: () => onFocusRegionForAgent(node.id) },
+    (nodes.length > 1 || Boolean(node)) && onAddToAgent && nodes.some(item => item.type !== 'plugin:agent-session') && { key: 'add-to-agent', label: nodes.length > 1 ? L('添加到 Agent', 'Add to Agent') : L('加入上下文', 'Add context'), icon: <Bot size={18} />, onClick: () => onAddToAgent(ids) },
+    node?.type === 'image' && hasMediaSource && onFocusRegionForAgent && { key: 'focus-region-agent', label: L('圈选区域', 'Focus region'), icon: <ScanLine size={18} />, onClick: () => onFocusRegionForAgent(node.id) },
     nodes.length > 1 && onArrange && { key: 'arrange-grid', label: L('网格排列', 'Arrange in grid'), icon: <LayoutGrid size={18} />, onClick: () => onArrange(ids, 'grid', arrangeGap) },
     nodes.length > 1 && onArrange && { key: 'arrange-row', label: L('横向排成一行', 'Arrange in a row'), icon: <StretchVertical size={18} />, onClick: () => onArrange(ids, 'row', arrangeGap) },
     nodes.length > 1 && onArrange && { key: 'arrange-column', label: L('纵向排成一列', 'Arrange in a column'), icon: <StretchHorizontal size={18} />, onClick: () => onArrange(ids, 'column', arrangeGap) },
@@ -152,7 +152,7 @@ export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, 
     (media?.type === 'image' || media?.type === 'video') && mediaUrl && onReversePrompt && { key: 'reverse-prompt', label: L('反推提示词', 'Reverse prompt'), icon: <ScanText size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.['reverse-prompt']), hint: toolHints?.['reverse-prompt'], onClick: () => onReversePrompt(media.id, mediaUrl) },
     media && onReplaceMedia && { key: 'replace', label: L('替换媒体', 'Replace media'), icon: <FilePenLine size={18} />, group: 'output', onClick: () => inputRef.current?.click() },
     node?.type === 'image' && mediaUrl && imageTools?.crop && { key: 'crop', label: toolLabel('crop'), icon: <Crop size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.crop?.(node.id) },
-    node?.type === 'image' && mediaUrl && imageTools?.localCutoutQa && { key: 'local-cutout-qa', label: L('本地抠图质检 ($0)', 'Local cutout QA ($0)'), icon: <Scissors size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.localCutoutQa?.(node.id) },
+    node?.type === 'image' && mediaUrl && imageTools?.localCutoutQa && { key: 'local-cutout-qa', label: L('本地抠图', 'Local cutout'), icon: <Scissors size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.localCutoutQa?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.filter && { key: 'filter', label: L('图片滤镜', 'Filters'), icon: <SlidersHorizontal size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.filter?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.upscale && { key: 'upscale', label: toolLabel('upscale'), icon: <ZoomIn size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.upscale), hint: toolHints?.upscale, onClick: () => imageTools.upscale?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.removeBackground && { key: 'remove-background', label: toolLabel('remove-background'), icon: <Eraser size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.['remove-background']), hint: toolHints?.['remove-background'], onClick: () => imageTools.removeBackground?.(node.id) },

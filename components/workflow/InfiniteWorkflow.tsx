@@ -908,6 +908,7 @@ export function InfiniteWorkflow({
       setNotice(language === 'en' ? 'Running local cutout & 3-backdrop edge QA ($0)…' : '正在本地执行抠图与三底边缘质检（$0）…');
       void runCanvasLocalCutoutQa(projectRef.current.id, id).then(res => {
         pushHistory(frame);
+        if (res.createdNodeIds[0]?.id) selectNodes([res.createdNodeIds[0].id]);
         const msg = language === 'en'
           ? `Local cutout & 3-backdrop QA ready (${res.elapsedMs}ms · $0 · Ctrl+Z to undo)`
           : `本地抠图与三底质检完成（${res.elapsedMs}ms · $0 · 前景 ${(res.foregroundRatio * 100).toFixed(1)}% · Ctrl+Z 可撤销）`;
@@ -4059,6 +4060,7 @@ export function InfiniteWorkflow({
               setNotice(language === 'en' ? 'Running local zero-drift repair ($0)…' : '正在本地执行零漂移局部修复（$0）…');
               void runCanvasLocalRegionRepair(projectRef.current.id, target.id, region, 4).then(res => {
                 pushHistory(frame);
+                if (res.repairedNodeId) selectNodes([res.repairedNodeId]);
                 const msg = language === 'en'
                   ? `Local repair done (${res.elapsedMs}ms · ${res.outsideChangedPixels}px outside drift · $0 · Ctrl+Z to undo)`
                   : `本地零漂移修复完成（${res.elapsedMs}ms · 蒙版外 ${res.outsideChangedPixels} 像素漂移 · $0 · Ctrl+Z 可撤销）`;
@@ -4227,6 +4229,14 @@ export function InfiniteWorkflow({
       })()}
       <MediaPreviewModal
         node={previewNode}
+        compareNode={(() => {
+          const active = galleryState?.items[galleryState.index] ?? previewNode;
+          if (!active || active.type !== 'image') return null;
+          const incoming = project.connections.find(c => c.toNodeId === active.id);
+          if (!incoming) return null;
+          const upstream = project.nodes.find(n => n.id === incoming.fromNodeId);
+          return upstream && upstream.type === 'image' && (upstream.metadata.storageKey || upstream.metadata.href) ? upstream : null;
+        })()}
         gallery={galleryState}
         onClose={() => { setPreviewNode(null); setGalleryPreview(null); }}
         language={language}

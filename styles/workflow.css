@@ -543,7 +543,18 @@
 
 .workflow-preview-modal { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(10,12,16,.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .workflow-preview-modal__media { position: relative; display: grid; place-items: center; max-width: 92vw; max-height: 92vh; }
-.workflow-preview-modal__close { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(255,255,255,.32); border-radius: 7px; color: #fff; background: rgba(10,12,16,.68); cursor: pointer; }
+.workflow-preview-modal__close { position: absolute; z-index: 4; top: 8px; right: 8px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(255,255,255,.32); border-radius: 7px; color: #fff; background: rgba(10,12,16,.68); cursor: pointer; }
+.workflow-preview-modal__compare-toggle { position: absolute; z-index: 4; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid rgba(255,255,255,.32); border-radius: 999px; color: #fff; background: rgba(10,12,16,.72); backdrop-filter: blur(8px); font-size: 12px; font-weight: 600; cursor: pointer; }
+.workflow-preview-modal__compare-toggle:hover { background: rgba(20,24,32,.86); }
+.workflow-preview-modal__compare-toggle.is-active { border-color: var(--isl-mint, #2dd4bf); color: var(--isl-mint, #2dd4bf); }
+.workflow-preview-compare { position: relative; display: inline-block; max-width: 92vw; max-height: 92vh; user-select: none; touch-action: none; cursor: ew-resize; border-radius: 8px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.workflow-preview-compare__img { display: block; max-width: 92vw; max-height: 92vh; width: auto; height: auto; object-fit: contain; pointer-events: none; }
+.workflow-preview-compare__before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.workflow-preview-compare__tag { position: absolute; bottom: 12px; z-index: 3; padding: 3px 9px; border-radius: 999px; background: rgba(10,12,16,.72); color: rgba(255,255,255,.92); font-size: 11px; font-weight: 600; pointer-events: none; backdrop-filter: blur(6px); }
+.workflow-preview-compare__tag.is-left { left: 12px; }
+.workflow-preview-compare__tag.is-right { right: 12px; }
+.workflow-preview-compare__divider { position: absolute; top: 0; bottom: 0; z-index: 3; width: 2px; background: rgba(255,255,255,.92); box-shadow: 0 0 12px rgba(0,0,0,.55); transform: translateX(-1px); cursor: ew-resize; }
+.workflow-preview-compare__knob { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.95); background: rgba(10,12,16,.78); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 .workflow-preview-modal__close:focus-visible,.workflow-preview-modal:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .workflow-preview-modal__media img, .workflow-preview-modal__media video { max-width: 92vw; max-height: 92vh; object-fit: contain; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
 .workflow-preview-modal__empty { color: rgba(255,255,255,.7); font-size: 14px; }

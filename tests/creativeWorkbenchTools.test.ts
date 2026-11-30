@@ -16,7 +16,14 @@ import { formatVisualRegionDirective } from '../stores/useAgentGroupInboxStore';
 import { runZeroKeyOnboardingTask, ZERO_KEY_TASKS } from '../services/zeroKeyOnboardingRunner';
 import { WorkflowStartScreen } from '../components/workflow/WorkflowStartScreen';
 import { CodeProjectCardSurface } from '../components/workflow/CodeProjectCardNode';
+import { MediaPreviewModal } from '../components/workflow/MediaPreviewModal';
 import { createWorkflowNode } from '../components/workflow/constants';
+import {
+  CodeProjectExportCancelled,
+  findNonOverlappingSlot,
+  renderCodeProjectToMp4,
+  resolveCodeProjectExportSize,
+} from '../services/codeProjectExport';
 import {
   assertSafeSandboxAttr,
   buildEditableMotionHtml,
@@ -494,7 +501,9 @@ describe('Creative Workbench H1-H7 deterministic engines', () => {
     expect(screen.getByTestId('canvas-agent-coordinator').textContent).toContain('1 运行中');
     fireEvent.click(screen.getByTestId('coordinator-thread-agent-card-1'));
     expect(onFocusNode).toHaveBeenCalledWith('agent-card-1');
-    useCanvasAgentStore.getState().setLive('agent-card-1', null);
+    act(() => {
+      useCanvasAgentStore.getState().setLive('agent-card-1', null);
+    });
 
     const onToggleEdges = vi.fn();
     render(
@@ -515,5 +524,115 @@ describe('Creative Workbench H1-H7 deterministic engines', () => {
     expect(edgeBtn.getAttribute('aria-label')).toContain('仅选中时显示');
     fireEvent.click(edgeBtn);
     expect(onToggleEdges).toHaveBeenCalledTimes(1);
+  });
+
+  it('P5 CodeProject MP4 export pipeline enforces even H.264 dimensions, collision-free slot, deterministic frame timing, and clean abort', async () => {
+    expect(resolveCodeProjectExportSize(1920, 1080)).toEqual({ width: 1280, height: 720 });
+    expect(resolveCodeProjectExportSize(1081, 1921)).toEqual({ width: 404, height: 720 });
+
+    const cpNode = createWorkflowNode('cp-src', 'plugin:code-project', { x: 100, y: 100 });
+    cpNode.width = 480;
+    cpNode.height = 360;
+    const blockingDiffNode = createWorkflowNode('diff-1', 'text', { x: 640, y: 100 });
+    blockingDiffNode.width = 320;
+    blockingDiffNode.height = 240;
+    const slot = findNonOverlappingSlot(cpNode, 360, 202, [cpNode, blockingDiffNode]);
+    expect(slot.x).toBe(652);
+    expect(slot.y).toBeGreaterThanOrEqual(388);
+
+    const starter = createStarterCodeProjectState('cp-mp4-test', 'zho');
+    const rev = starter.revisions[0];
+    expect(rev.html).toContain('<canvas id="stage"');
+    const srcdoc = buildSandboxedSrcdoc(rev.html);
+    expect(srcdoc).toContain('iris:captureFrame');
+    expect(srcdoc).toContain('iris:frameBitmap');
+    expect(CODE_PROJECT_IFRAME_SANDBOX).toBe('allow-scripts');
+
+    const recordedFrames: Array<{ t: number; dur: number }> = [];
+    let cancelled = false;
+    const fakeCanvas = {
+      width: 64,
+      height: 36,
+      getContext: () => ({ putImageData: () => undefined }),
+    } as unknown as HTMLCanvasElement;
+    const makeFakeEncoder = async () => ({
+      canvas: fakeCanvas,
+      sampleRate: 48000,
+      hasAudio: false,
+      info: { videoCodec: 'avc' },
+      start: async () => undefined,
+      addVideoFrame: async (t: number, dur: number) => { recordedFrames.push({ t, dur }); },
+      addAudio: async () => undefined,
+      finalize: async () => new Blob([new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70])], { type: 'video/mp4' }),
+      cancel: async () => { cancelled = true; },
+    });
+
+    const result = await renderCodeProjectToMp4(
+      { ...rev, params: { ...rev.params, width: 64, height: 36, fps: 10, durationSec: 0.5 } },
+      {
+        maxWidth: 64,
+        maxHeight: 36,
+        captureFrame: async (_f, w, h) => new Uint8ClampedArray(w * h * 4),
+        createEncoder: makeFakeEncoder,
+      },
+    );
+    expect(result.totalFrames).toBe(5);
+    expect(result.width).toBe(64);
+    expect(result.height).toBe(36);
+    expect(result.codec).toBe('avc');
+    expect(result.sizeBytes).toBe(8);
+    expect(recordedFrames.map(r => Number(r.t.toFixed(2)))).toEqual([0, 0.1, 0.2, 0.3, 0.4]);
+
+    // Abort mid-render triggers encoder.cancel()
+    const ac = new AbortController();
+    await expect(
+      renderCodeProjectToMp4(
+        { ...rev, params: { ...rev.params, width: 64, height: 36, fps: 10, durationSec: 0.5 } },
+        {
+          maxWidth: 64,
+          maxHeight: 36,
+          signal: ac.signal,
+          captureFrame: async (f, w, h) => {
+            if (f === 2) ac.abort();
+            return new Uint8ClampedArray(w * h * 4);
+          },
+          createEncoder: makeFakeEncoder,
+        },
+      ),
+    ).rejects.toBeInstanceOf(CodeProjectExportCancelled);
+    expect(cancelled).toBe(true);
+  });
+
+  it('MediaPreviewModal exposes interactive Before/After split slider when compareNode is an upstream image', () => {
+    const beforeNode = createWorkflowNode('img-before', 'image', { x: 0, y: 0 }, {
+      href: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    });
+    beforeNode.title = '原图领带';
+    const afterNode = createWorkflowNode('img-after', 'image', { x: 200, y: 0 }, {
+      href: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    });
+    afterNode.title = '零漂移修复';
+
+    render(
+      createElement(MediaPreviewModal, {
+        node: afterNode,
+        compareNode: beforeNode,
+        onClose: () => undefined,
+        language: 'zho',
+      }),
+    );
+
+    const toggle = screen.getByTestId('preview-compare-toggle');
+    expect(toggle.textContent).toContain('对比原图');
+    fireEvent.click(toggle);
+
+    const stage = screen.getByTestId('preview-before-after');
+    expect(stage.textContent).toContain('原图 · 原图领带');
+    expect(stage.textContent).toContain('当前结果');
+
+    const slider = screen.getByRole('slider', { name: '拖动对比前后差异' });
+    expect(slider.getAttribute('aria-valuenow')).toBe('50');
+    fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    expect(slider.getAttribute('aria-valuenow')).toBe('54');
   });
 });
