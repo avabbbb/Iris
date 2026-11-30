@@ -24,6 +24,7 @@ export interface IrisAgentSnapshot {
   running: boolean;
   boundProductionSkill?: ProductionSkillAttachment;
   productionSkillBindingError?: string;
+  contextUsage?: { usedTokens: number; maxTokens: number; ratio: number };
 }
 
 export type IrisAgentTurnEvent =

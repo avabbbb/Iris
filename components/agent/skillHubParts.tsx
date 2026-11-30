@@ -1,5 +1,6 @@
-import { Check, Clapperboard, ExternalLink, Film, Heart, Layers, Palette, Pencil, Plus, RefreshCw, Sparkles, Trash2, WandSparkles } from 'lucide-react';
+import { Check, Clapperboard, ExternalLink, Film, Heart, Layers, Palette, Pencil, Plus, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Trash2, WandSparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { scanSkillSafety } from '../../services/agentHarnessEngine';
 
 import { createProductionSkillAttachment, createSkillAttachment, getBundledProductionSkill, listBundledProductionSkills, type ProductionSkillAttachment } from '../../services/productionSkillCatalog';
 import type { SkillInputSlot } from '../../services/skillInputs';
@@ -322,6 +323,10 @@ export function SkillDetail({
   const capabilities = bundled?.capabilities || ready?.capabilities || [];
   const permissions = bundled?.permissions || ready?.permissions;
   const files = bundled ? bundled.packageEntries.map(entry => entry.path) : ready?.files.map(file => file.path) || [];
+  const safetyReport = useMemo(() => {
+    const content = record?.prompt ?? bundled?.skillSource ?? '';
+    return content ? scanSkillSafety(content, skill.id) : null;
+  }, [record?.prompt, bundled?.skillSource, skill.id]);
 
   const confirmRemove = async () => {
     setBusy(true);
@@ -346,6 +351,28 @@ export function SkillDetail({
         </div>
       </div>
       {skill.description && <p className="skill-hub__detail-desc">{skill.description}</p>}
+      {safetyReport && (
+        <div
+          className={`skill-hub__safety is-${safetyReport.riskLevel}`}
+          data-testid="skill-detail-safety"
+          role="status"
+        >
+          {safetyReport.safe ? <ShieldCheck size={13} aria-hidden="true" /> : <ShieldAlert size={13} aria-hidden="true" />}
+          <span>
+            {safetyReport.safe
+              ? (language === 'zho' ? '安全扫描通过 · 无注入/越权风险' : 'Security scan passed · 0 risks')
+              : (language === 'zho'
+                ? `安全扫描拦截 ${safetyReport.findings.length} 项高危规则：${safetyReport.findings.map(f => f.code).join('、')}`
+                : `Blocked ${safetyReport.findings.length} high-risk rule(s): ${safetyReport.findings.map(f => f.code).join(', ')}`)}
+          </span>
+        </div>
+      )}
+      {skill.source === 'hub' && !safetyReport && (
+        <div className="skill-hub__safety is-safe" data-testid="skill-hub-safety-note">
+          <ShieldCheck size={13} aria-hidden="true" />
+          <span>{language === 'zho' ? '安装前自动执行安全扫描（拦截注入/绕过审批/沙箱逃逸）' : 'Auto-scanned before install (injection / gate-bypass / sandbox guard)'}</span>
+        </div>
+      )}
       {plan}
 
       <div className="skill-hub__actions">
@@ -455,6 +482,10 @@ export function SkillEditor({ copy, initial, onCancel, onSave }: {
   const [draft, setDraft] = useState<EditorDraft>(initial);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const draftSafety = useMemo(
+    () => (draft.prompt.trim() ? scanSkillSafety(draft.prompt, draft.slug || draft.name || 'SKILL.md') : null),
+    [draft.prompt, draft.slug, draft.name],
+  );
   const patch = (value: Partial<EditorDraft>) => setDraft(current => ({ ...current, ...value }));
   const submit = async () => {
     if (saving) return;
@@ -483,17 +514,33 @@ export function SkillEditor({ copy, initial, onCancel, onSave }: {
       </label>
       <label className="skill-hub__field">
         <span>{copy.prompt}</span>
-        <textarea required rows={6} value={draft.prompt} placeholder={copy.promptPlaceholder} onChange={event => patch({ prompt: event.target.value })} />
+        <textarea required rows={4} value={draft.prompt} placeholder={copy.promptPlaceholder} onChange={event => patch({ prompt: event.target.value })} />
       </label>
       <label className="skill-hub__switch">
         <input type="checkbox" role="switch" checked={draft.enabled} onChange={event => patch({ enabled: event.target.checked })} aria-label={copy.enableSkill} />
         <span aria-hidden="true" />
         <em>{copy.enableSkill}</em>
       </label>
+      {draftSafety && (
+        <div
+          className={`skill-hub__safety is-${draftSafety.riskLevel}`}
+          data-testid="skill-editor-safety"
+          role={draftSafety.safe ? 'status' : 'alert'}
+        >
+          {draftSafety.safe ? <ShieldCheck size={13} aria-hidden="true" /> : <ShieldAlert size={13} aria-hidden="true" />}
+          <span>
+            {draftSafety.safe
+              ? (copy.save === '保存' ? '实时安全扫描通过' : 'Live security scan passed')
+              : (copy.save === '保存'
+                ? `已拦截高危指令：${draftSafety.findings.map(f => `${f.code} (${f.evidence})`).join('；')}`
+                : `High-risk pattern blocked: ${draftSafety.findings.map(f => `${f.code} (${f.evidence})`).join('; ')}`)}
+          </span>
+        </div>
+      )}
       {error && <div className="skill-hub__error" role="alert">{error}</div>}
       <div className="skill-hub__actions is-end">
         <button type="button" className="skill-hub__ghost" onClick={onCancel}>{copy.cancel}</button>
-        <button type="submit" className="skill-hub__primary" disabled={saving}>{copy.save}</button>
+        <button type="submit" className="skill-hub__primary" disabled={saving || (draftSafety !== null && !draftSafety.safe)}>{copy.save}</button>
       </div>
     </form>
   );

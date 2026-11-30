@@ -217,9 +217,14 @@ export function isContextOverflowMessage(message: AgentMessage | undefined | nul
 // 执行一次压缩（pi-agent-core 内置）
 // ---------------------------------------------------------------------------
 
-/** 摘要要求：中文、保留 Iris 关键事实。 */
-export const COMPACTION_INSTRUCTIONS = '用中文撰写摘要。必须保留：用户的创作目标与已确认的约束（时长、画幅、风格、语言）；'
-  + '画布上已创建 / 已确认的节点 id、锚点编号（A01/S01…）与生成结果状态；已读取的技能名称及其关键规则；未完成的待办与下一步。';
+/** 摘要要求：中文、6 层上下文保真护栏——压缩绝不能丢掉核心目标、授权边界、项目规范、已确认产物与验收标准。 */
+export const COMPACTION_INSTRUCTIONS = '用中文撰写结构化摘要，严格保留以下 6 项关键信息（宁可删去过程日志，绝不丢失以下事实）：'
+  + '1) 当前目标（Goal）与明确验收标准（Definition of Done）；'
+  + '2) 用户授权边界、费用预算红线与尚未批准的待确认操作；'
+  + '3) 已确认的项目硬规范与用户手写规范（时长、画幅、色调、语言、禁忌）；'
+  + '4) 画布上已创建/已确认的节点 id、锚点编号（A01/S01…）与持久产物状态；'
+  + '5) 已读取的技能（Skill）名称及其关键规则、以及已验证失败的路径（避免重复踩坑）；'
+  + '6) 未完成的待办事项与下一步。';
 
 /** 手动 /compact 的聚焦说明拼进摘要要求（pi 的 compact() 会以「Additional focus: …」接在摘要提示词后）。 */
 export function buildCompactionInstructions(focus?: string | null): string {

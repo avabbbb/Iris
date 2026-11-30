@@ -2,6 +2,7 @@ import localforage from 'localforage';
 import { create } from 'zustand';
 
 import { createUserSkill, normalizeSkillSlug, type UserSkillRecord } from '../services/canvasSkillRecipe';
+import { scanSkillSafety } from '../services/agentHarnessEngine';
 
 // 用户自建 Skill（我的）与 Skill 启用状态的唯一权威，持久化在 localforage。
 // 画布分组「保存为 Skill」、Skill Hub 面板的创建 / 编辑 / 删除、Agent 内核解析指令都读这里。
@@ -53,6 +54,10 @@ export function isSkillEnabled(state: Pick<UserSkillsState, 'skills' | 'disabled
 function validate(draft: Pick<UserSkillDraft, 'name' | 'prompt'>) {
   if (!draft.name.trim()) throw new Error('Skill 名称不能为空。');
   if (!draft.prompt.trim()) throw new Error('Skill 指令不能为空。');
+  const safety = scanSkillSafety(draft.prompt, draft.name.trim() || 'SKILL.md');
+  if (!safety.safe) {
+    throw new Error(`Skill 安全扫描未通过（已拦截：${safety.findings.map(f => f.code).join(', ')}）。`);
+  }
 }
 
 export const useUserSkillsStore = create<UserSkillsState>((set, get) => {

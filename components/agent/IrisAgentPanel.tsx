@@ -748,6 +748,7 @@ const userApiKeysRef = useRef(userApiKeys);
       });
       unsubscribeRef.current = unsubscribe;
       setMessages(displayMessages(snapshot, language));
+      if (snapshot.contextUsage) setContextUsage(snapshot.contextUsage);
       if (snapshot.boundProductionSkill) setSkillAttachment(snapshot.boundProductionSkill);
       setStatus('ready');
       setWorkspaceStatus('ready');
@@ -851,6 +852,7 @@ const userApiKeysRef = useRef(userApiKeys);
   const steerDeliveredRef = useRef<(id: string) => void>(() => undefined);
   // 上下文压缩：实时卡状态（running → done/error 停一下再收起，换成快照里的分隔条）。
   const [compaction, setCompaction] = useState<AgentCompactionLive | null>(null);
+  const [contextUsage, setContextUsage] = useState<{ usedTokens: number; maxTokens: number; ratio: number } | null>(null);
   const compactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (compactionTimer.current) clearTimeout(compactionTimer.current); }, []);
   // 内置 PI 内核事件（pi-agent-core）→ 面板事件流（与 Managed Agent 的 SSE 事件同构）
@@ -928,10 +930,24 @@ const userApiKeysRef = useRef(userApiKeys);
       }, `tool-${event.toolCallId || ''}`);
       return;
     }
+    if (event.type === 'context_usage') {
+      const usedTokens = Number(event.usedTokens || 0);
+      const maxTokens = Math.max(1, Number(event.maxTokens || 128_000));
+      const ratio = Number(event.ratio ?? Math.min(1, usedTokens / maxTokens));
+      setContextUsage({ usedTokens, maxTokens, ratio });
+      return;
+    }
+    if (event.type === 'harness_circuit_breaker') {
+      const text = String(event.message || (languageRef.current === 'en' ? 'Loop guard triggered.' : '已触发防空转熔断，请更换方案或继续。'));
+      setMessages(items => [...items, { id: 'guard-' + crypto.randomUUID(), role: 'system', text }]);
+      return;
+    }
     if (event.type === 'session_switched') {
       const kernel = kernelRef.current;
       if (kernel) void kernel.snapshot().then(snapshot => {
-        setMessages(displayMessages(snapshot as IrisAgentSnapshot, languageRef.current));
+        const snap = snapshot as IrisAgentSnapshot;
+        setMessages(displayMessages(snap, languageRef.current));
+        if (snap.contextUsage) setContextUsage(snap.contextUsage);
       });
       return;
     }
@@ -2446,6 +2462,20 @@ const userApiKeysRef = useRef(userApiKeys);
                 </div>}
               </div>
               <CreationModeTag value={creationMode} onReset={() => setCreationMode('all')} language={language} />
+              {contextUsage && contextUsage.usedTokens > 0 && kernelRef.current && (
+                <button
+                  type="button"
+                  className={`agent-context-meter${contextUsage.ratio >= 0.75 ? ' is-warm' : ''}`}
+                  data-testid="agent-context-meter"
+                  disabled={sending}
+                  title={language === 'zho'
+                    ? `当前上下文约 ${contextUsage.usedTokens.toLocaleString()} / ${contextUsage.maxTokens.toLocaleString()} tokens（${Math.round(contextUsage.ratio * 100)}%），点击压缩上下文`
+                    : `Context ~${contextUsage.usedTokens.toLocaleString()} / ${contextUsage.maxTokens.toLocaleString()} tokens (${Math.round(contextUsage.ratio * 100)}%). Click to compact.`}
+                  onClick={() => void handleCompactContext()}
+                >
+                  {Math.round(contextUsage.ratio * 100)}% · {(contextUsage.usedTokens / 1000).toFixed(1)}k
+                </button>
+              )}
               <button
                 type="button"
                 className={`hark-voice-btn${voiceInput.listening ? ' is-listening' : ''}`}

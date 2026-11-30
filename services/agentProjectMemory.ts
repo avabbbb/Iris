@@ -626,3 +626,134 @@ export function formatMemoryNudge(input: MemoryNudgeInput): string {
   }
   return lines.length ? ['## 记忆提醒', ...lines].join('\n') : '';
 }
+
+// ---------------------------------------------------------------------------
+// Offline Memory Consolidation ("Dreaming" — Anthropic Nov 2026 memory stack):
+// Raw Trace -> Memory Notes -> Personal/Project Preference -> Candidate Skill / Eval.
+// Hard invariants:
+//   1. NEVER mutates or deletes `author === 'user'` norms (USER_NORM_PROTECTED).
+//   2. NEVER auto-promotes unverified heuristics into permanent System Prompt rules;
+//      recurring patterns (>= minOccurrences) emit `status: 'pending'` candidate proposals.
+// ---------------------------------------------------------------------------
+
+export interface MemoryTraceObservation {
+  traceId: string;
+  taskKind: string;
+  steps: string[];
+  outcome: 'completed' | 'partial' | 'failed';
+  notes?: string;
+}
+
+export interface DreamingSkillProposal {
+  id: string;
+  suggestedSlug: string;
+  taskKind: string;
+  occurrences: number;
+  recurringSteps: string[];
+  status: 'pending';
+  suggestedEvalChecks: string[];
+}
+
+export interface DreamingConsolidationResult {
+  retainedEntries: AgentMemoryEntry[];
+  prunedAgentEntryIds: string[];
+  mergedDuplicateCount: number;
+  protectedUserNormCount: number;
+  candidateSkills: DreamingSkillProposal[];
+}
+
+/**
+ * Offline Dreaming pass over existing memory entries + historical execution traces:
+ * - Deduplicates & merges redundant agent-learned entries
+ * - Prunes agent-learned entries contradicted by higher-priority user norms (never touches user norms!)
+ * - Distills recurring successful workflow traces (>= minOccurrences) into `pending` Skill + Eval candidates
+ */
+export function consolidateMemoryDreaming(input: {
+  entries: readonly AgentMemoryEntry[];
+  traces: readonly MemoryTraceObservation[];
+  minOccurrencesForSkill?: number;
+}): DreamingConsolidationResult {
+  const minOcc = Math.max(2, input.minOccurrencesForSkill ?? 3);
+  const userNorms = input.entries.filter(e => resolveMemoryAuthor(e) === 'user');
+  const agentEntries = input.entries.filter(e => resolveMemoryAuthor(e) === 'agent');
+
+  // 1. Deduplicate agent-learned entries (keep newest by updatedAt)
+  const dedupedAgent: AgentMemoryEntry[] = [];
+  const seenKeys = new Map<string, number>();
+  let mergedDuplicateCount = 0;
+  const sortedAgent = [...agentEntries].sort((a, b) => b.updatedAt - a.updatedAt);
+  for (const entry of sortedAgent) {
+    const key = entry.text.toLowerCase().replace(/[\s，。！？,.!?:：;；"'`]+/g, '');
+    if (seenKeys.has(key)) {
+      mergedDuplicateCount += 1;
+      continue;
+    }
+    seenKeys.set(key, 1);
+    dedupedAgent.push(entry);
+  }
+
+  // 2. Prune agent-learned entries directly contradicted by user-authored norms
+  const conflicts = detectContextConflicts({
+    projectNorms: userNorms,
+    personalNorms: [],
+    learnedPreferences: dedupedAgent,
+  });
+  const prunedAgentEntryIds: string[] = [];
+  const survivingAgent: AgentMemoryEntry[] = [];
+  for (const entry of dedupedAgent) {
+    const contradicted = conflicts.some(c => c.overriddenTier === 5 && entry.text.startsWith(c.overriddenSnippet.slice(0, 20)));
+    if (contradicted) {
+      prunedAgentEntryIds.push(entry.id);
+    } else {
+      survivingAgent.push(entry);
+    }
+  }
+
+  // 3. Distill recurring successful execution traces into pending Skill + Eval proposals
+  const byKind = new Map<string, MemoryTraceObservation[]>();
+  for (const trace of input.traces) {
+    if (trace.outcome !== 'completed' || !trace.steps.length) continue;
+    const key = trace.taskKind.trim().toLowerCase();
+    const list = byKind.get(key) || [];
+    list.push(trace);
+    byKind.set(key, list);
+  }
+
+  const candidateSkills: DreamingSkillProposal[] = [];
+  for (const [taskKind, group] of byKind.entries()) {
+    if (group.length < minOcc) continue;
+    // Keep steps appearing in >= 60% of successful runs of this taskKind
+    const stepCounts = new Map<string, number>();
+    for (const run of group) {
+      for (const s of new Set(run.steps.map(x => x.trim()).filter(Boolean))) {
+        stepCounts.set(s, (stepCounts.get(s) || 0) + 1);
+      }
+    }
+    const recurringSteps = [...stepCounts.entries()]
+      .filter(([, count]) => count >= Math.ceil(group.length * 0.6))
+      .sort((a, b) => b[1] - a[1])
+      .map(([step]) => step);
+    if (recurringSteps.length < 2) continue;
+    const slug = taskKind.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'workflow';
+    candidateSkills.push({
+      id: `dream-skill-${slug}`,
+      suggestedSlug: `${slug}-prep`,
+      taskKind,
+      occurrences: group.length,
+      recurringSteps,
+      status: 'pending',
+      suggestedEvalChecks: [
+        `Verify all ${recurringSteps.length} recurring stages produce durable artifacts`,
+        'Verify non-destructive rollback & 0 unauthorized spend',
+      ],
+    });
+  }
+
+  return {
+    retainedEntries: [...userNorms, ...survivingAgent],
+    prunedAgentEntryIds,
+    mergedDuplicateCount,
+    protectedUserNormCount: userNorms.length,
+    candidateSkills,
+  };
+}

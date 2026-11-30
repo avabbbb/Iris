@@ -930,3 +930,57 @@
 /* 从 Hub 拖 Skill 卡到输入框：输入框本身的投放高亮（Hub 窗口外看得见的部分；遮罩上另有 .studio-hub__drop-zone）。 */
 :root .compact-right-panel .agent-conversation .workflow-agent__composer.is-skill-drop-target,
 .agent-composer.is-skill-drop-target { box-shadow: 0 0 0 2px var(--isl-mint), 0 0 24px color-mix(in srgb, var(--isl-mint) 30%, transparent) !important; }
+
+/* Skill Security Scanner pill (QwenPaw-inspired pre-install / live editor check) */
+.skill-hub__safety {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 8px;
+  padding: 6px 10px;
+  border-radius: var(--isl-r);
+  border: 1px solid var(--isl-border);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.skill-hub__safety.is-safe {
+  color: var(--isl-mint-deep, #137a5b);
+  border-color: color-mix(in srgb, var(--isl-mint) 38%, transparent);
+  background: color-mix(in srgb, var(--isl-mint) 10%, transparent);
+}
+.skill-hub__safety.is-warn {
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.1);
+}
+.skill-hub__safety.is-blocked {
+  color: #dc2626;
+  border-color: rgba(239, 68, 68, 0.38);
+  background: rgba(239, 68, 68, 0.1);
+}
+.skill-hub__safety > svg { flex: 0 0 auto; }
+
+/* Compact Agent Context Usage pill (TapNow / oh-my-pi style telemetry) */
+.agent-context-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--isl-border);
+  background: color-mix(in srgb, var(--isl-surface-sunk) 72%, transparent);
+  color: var(--isl-ink-ghost);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+}
+.agent-context-meter:hover:not(:disabled) { color: var(--isl-ink); border-color: var(--isl-border-strong); }
+.agent-context-meter:disabled { opacity: 0.6; cursor: default; }
+.agent-context-meter.is-warm {
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.12);
+}

@@ -167,6 +167,10 @@ export function reduceRunnerEvent(
       cursor,
     };
   }
+  if (event.type === 'harness_circuit_breaker') {
+    const text = String(event.message || (context.language === 'en' ? 'Stopped runaway tool loop.' : '已触发防空转熔断，请更换策略或继续。'));
+    return { messages: [...items, { id: 'runner-guard-' + (cursor.seq + 1), role: 'system', text }], cursor: { ...cursor, seq: cursor.seq + 1 } };
+  }
   if (event.type === 'error') {
     const text = String(event.message || event.error || (context.language === 'en' ? 'The run failed.' : '这一轮出错了。'));
     return { messages: [...items, { id: 'runner-error-' + (cursor.seq + 1), role: 'error', text }], cursor: { ...cursor, seq: cursor.seq + 1 } };

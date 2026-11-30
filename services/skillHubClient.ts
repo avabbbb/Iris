@@ -6,6 +6,8 @@
 // The client only reads; installing/writing goes through the local Agent service
 // (browser cannot write the filesystem).
 
+import { scanSkillPackageSafety } from './agentHarnessEngine';
+
 export interface HubSkillSummary {
   id: string;
   name: string;
@@ -32,7 +34,8 @@ export type SkillHubErrorCode =
   | 'INVALID_URL'
   | 'UNREACHABLE'
   | 'BAD_MANIFEST'
-  | 'PACKAGE_REJECTED';
+  | 'PACKAGE_REJECTED'
+  | 'SECURITY_REJECTED';
 
 export class SkillHubError extends Error {
   readonly code: SkillHubErrorCode;
@@ -166,5 +169,11 @@ export async function fetchHubSkillPackage(
   }
   const parsed = parseSkillPackage(payload);
   if (parsed.id !== id) throw new SkillHubError('PACKAGE_REJECTED', 'Skill 包 id 与请求不一致。');
+  // QwenPaw-inspired pre-install Skill Scanner: block prompt injection, approval bypass, secret exfiltration, sandbox escape.
+  const safety = scanSkillPackageSafety(parsed.files);
+  if (!safety.safe) {
+    const summary = safety.findings.map(f => `${f.code}@${f.file}`).join(', ');
+    throw new SkillHubError('SECURITY_REJECTED', `Skill 安全扫描未通过（已拦截：${summary}）。`);
+  }
   return parsed;
 }
