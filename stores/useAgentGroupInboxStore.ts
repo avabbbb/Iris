@@ -1,10 +1,26 @@
 import { create } from 'zustand';
+import type { WorkflowReferenceRegion } from '../components/workflow/types';
 
-/** A canvas group handed to the side Agent panel (toolbar action '添加到 Agent'). */
+/** 视觉局部圈选上下文：从画布节点拖拽框选后直接注入 Agent 提示词与局部零漂移修复工具。 */
+export interface AgentVisualRegionContext {
+  nodeId: string;
+  nodeTitle: string;
+  region: WorkflowReferenceRegion;
+  featherPx?: number;
+}
+
+/** 将归一化框选区域编码为结构化指令，供内置 Agent 直接调 iris_localized_repair_qa 或局部编辑工具。 */
+export function formatVisualRegionDirective(ctx: AgentVisualRegionContext): string {
+  const { x, y, w, h } = ctx.region;
+  return `[iris:region nodeId="${ctx.nodeId}" title="${ctx.nodeTitle}" x=${x.toFixed(3)} y=${y.toFixed(3)} w=${w.toFixed(3)} h=${h.toFixed(3)} featherPx=${ctx.featherPx ?? 4}]\n请仅修改「${ctx.nodeTitle}」的框选局部区域，并调用 iris_localized_repair_qa 锁死框选外区域 0 像素漂移：`;
+}
+
+/** A canvas group handed to the side Agent panel (toolbar action '添加到 Agent' or '圈选区域给 Agent'). */
 export interface AgentGroupPayload {
   nodeIds: string[];
   label: string;
   batchId?: string;
+  visualRegion?: AgentVisualRegionContext;
 }
 
 /** A Context Card's 「继续讨论」 handed to the side Agent panel. The panel decides open-vs-new from the card itself. */

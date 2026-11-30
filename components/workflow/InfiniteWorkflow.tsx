@@ -53,6 +53,7 @@ import { WorkflowConnections } from './WorkflowConnections';
 import { WorkflowContextMenu, type WorkflowContextMenuState } from './WorkflowContextMenu';
 import { alignNodes, arrangeNodePositions, arrangementOrder, arrowNudge, distributeNodes, duplicateNodes, offsetNodes, sequencedFileNames } from './arrange';
 import { pushAgentGroup } from '../../stores/useAgentGroupInboxStore';
+import { ReferenceRegionPopover } from './ReferenceRegionPopover';
 import { buildTextAssetPrompt, canGenerateTextAssets, textAssetSpec } from './textAssets';
 import { WorkflowCreateMenu, type WorkflowCreateMenuState } from './WorkflowCreateMenu';
 import type { WorkflowSharedMedia } from './WorkflowConfigPanel';
@@ -516,6 +517,7 @@ export function InfiniteWorkflow({
   const [connectionDrag, setConnectionDrag] = useState<{ sourceId: string; point: WorkflowPoint; targetId: string | null; direction: 'out' | 'in'; local: WorkflowPoint } | null>(null);
   const [keyboardConnectionSourceId, setKeyboardConnectionSourceId] = useState<string | null>(null);
   const [createMenu, setCreateMenu] = useState<WorkflowCreateMenuState | null>(null);
+  const [regionPickNodeId, setRegionPickNodeId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<WorkflowContextMenuState | null>(null);
   const [templateModal, setTemplateModal] = useState<'browse' | 'save' | null>(null);
   const [renameSignal, setRenameSignal] = useState<{ nodeId: string; nonce: number } | null>(null);
@@ -3785,6 +3787,9 @@ export function InfiniteWorkflow({
               pushAgentGroup({ nodeIds: arrangementOrder(members, ids).map(item => item.id), label: members.length === 1 ? members[0].title : `分组 · ${members.length} 个节点`, batchId });
               setNotice('已添加到 Agent，可在侧边面板保存为 Skill');
             }}
+            onFocusRegionForAgent={id => {
+              setRegionPickNodeId(id);
+            }}
             onGenerateAsset={(id, kind) => {
               const source = projectRef.current.nodes.find(item => item.id === id);
               if (!source || source.isLocked || !canGenerateTextAssets(source)) return;
@@ -4004,6 +4009,35 @@ export function InfiniteWorkflow({
       <AnimatePresence>
         {createMenu && <WorkflowCreateMenu state={createMenu} onCreate={createFromMenu} onClose={closeCreateMenu} onAskAgent={createMenu.sourceId || createMenu.targetId ? undefined : text => { void askAgentAt(createMenu.world, text); }} language={language} />}
       </AnimatePresence>
+      {regionPickNodeId && (() => {
+        const target = projectRef.current.nodes.find(n => n.id === regionPickNodeId && n.type === 'image');
+        if (!target) return null;
+        return (
+          <ReferenceRegionPopover
+            label={target.title || '图片'}
+            storageKey={target.metadata.storageKey}
+            href={target.metadata.href}
+            language={language === 'en' ? 'en' : 'zh'}
+            onClose={() => setRegionPickNodeId(null)}
+            onConfirm={region => {
+              setRegionPickNodeId(null);
+              if (!region) return;
+              pushAgentGroup({
+                nodeIds: [target.id],
+                label: `${target.title || '图片'} · 局部区域`,
+                visualRegion: {
+                  nodeId: target.id,
+                  nodeTitle: target.title || '图片',
+                  region,
+                  featherPx: 4,
+                },
+              });
+              onOpenAgent?.();
+              setNotice('已将框选区域坐标与节点上下文注入 Agent（可做零漂移局部修改）');
+            }}
+          />
+        );
+      })()}
       {contextMenu && (() => {
           const ctxNode = contextMenu.type === 'node' ? projectRef.current.nodes.find(n => n.id === contextMenu.id) : null;
           const ctxGroupId = contextMenu.type === 'node' ? enclosingGroupId(projectRef.current.nodes, contextMenu.id) : undefined;

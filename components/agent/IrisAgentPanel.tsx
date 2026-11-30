@@ -43,7 +43,7 @@ import { AgentEmptyState, CreationModeMenuSection, CreationModeTag, type AgentMo
 import { AgentModelPicker } from './AgentModelPicker';
 import { isComposingEvent, useMenuKeyboard } from '../../hooks/useListboxKeyboard';
 import { applyAgentTurnPreamble, recipeFromNodes, skillFromRecipe, type AgentCreationMode } from '../../services/canvasSkillRecipe';
-import { useAgentGroupInboxStore, type AgentGroupPayload } from '../../stores/useAgentGroupInboxStore';
+import { formatVisualRegionDirective, useAgentGroupInboxStore, type AgentGroupPayload } from '../../stores/useAgentGroupInboxStore';
 import { useUserSkillsStore } from '../../stores/useUserSkillsStore';
 import { isUserSkillAttachment, skillSystemContext } from '../../services/userSkillContext';
 import { AgentReferenceChip } from './AgentReferenceChip';
@@ -1697,6 +1697,11 @@ const userApiKeysRef = useRef(userApiKeys);
     });
     setReferences(current => [...current, ...groupRefs.filter(ref => !current.some(item => item.type === 'node' && item.id === ref.id))]);
     setGroupBanner({ ...payload, nodeIds: groupRefs.map(ref => ref.id) });
+    if (payload.visualRegion) {
+      const directive = formatVisualRegionDirective(payload.visualRegion);
+      setPrompt(current => (current.trim() ? `${directive}\n${current.trim()}` : directive));
+      focusComposer();
+    }
   }, [pendingGroup, project.nodes]);
 
   // ── 画布 Agent 会话卡（plugin:agent-session）：卡片只是这个面板会话的投影 ──

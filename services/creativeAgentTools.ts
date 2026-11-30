@@ -360,12 +360,18 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
   const localizedRepairQaTool: AgentTool = {
     name: 'iris_localized_repair_qa',
     label: 'image.localized_repair_qa',
-    description: '局部精细修复护栏工具（零付费）：action="create_mask" 按归一化框/多边形生成羽化蒙版 PNG 节点；action="composite_back" 把候选修复图与原图按蒙版回贴，强制锁死蒙版外像素改动为 0，并产出红色像素变化热力图节点与精确审计报告。',
+    description: '局部精细修复护栏工具（零付费）：支持直接接收画布圈选的归一化 region {x,y,w,h} 或多边形 regions。action="create_mask" 生成羽化蒙版 PNG 节点；action="composite_back" 把候选修复图与原图按蒙版回贴（支持传 maskNodeId 或直接传 region/regions 现场构造羽化蒙版），强制锁死蒙版外像素改动为 0，并产出红色像素变化热力图节点与精确审计报告。',
     parameters: Type.Object({
       action: Type.Union([Type.Literal('create_mask'), Type.Literal('composite_back')]),
       sourceNodeId: Type.String({ description: '原图节点 id' }),
       editedNodeId: Type.Optional(Type.String({ description: '候选修复图节点 id（composite_back 必填）' })),
-      maskNodeId: Type.Optional(Type.String({ description: '蒙版图片节点 id（composite_back 必填）' })),
+      maskNodeId: Type.Optional(Type.String({ description: '蒙版图片节点 id（可选；未传时可由 region/regions 自动构造羽化蒙版）' })),
+      region: Type.Optional(Type.Object({
+        x: Type.Number({ description: '归一化左上角 x (0..1)' }),
+        y: Type.Number({ description: '归一化左上角 y (0..1)' }),
+        w: Type.Number({ description: '归一化宽度 w (0..1)' }),
+        h: Type.Number({ description: '归一化高度 h (0..1)' }),
+      }, { description: '画布圈选传来的单个归一化矩形区域' })),
       regions: Type.Optional(Type.Array(Type.Object({
         kind: Type.Union([Type.Literal('box'), Type.Literal('polygon')]),
         x: Type.Optional(Type.Number()),
@@ -382,6 +388,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         sourceNodeId: string;
         editedNodeId?: string;
         maskNodeId?: string;
+        region?: { x: number; y: number; w: number; h: number };
         regions?: MaskRegion[];
         featherPx?: number;
       };
@@ -392,21 +399,34 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
       const sourceRgba = await decodeBlobToRgba(sourceBlob);
       const basePos = nextNodePos(project, sourceNode, 420, 0);
 
+      const resolvedRegions: MaskRegion[] = [
+        ...(params.regions || []),
+        ...(params.region ? [{ kind: 'box' as const, x: params.region.x, y: params.region.y, width: params.region.w, height: params.region.h }] : []),
+      ];
+
       if (params.action === 'create_mask') {
-        if (!params.regions?.length) throw new Error('create_mask 需要至少一个 box 或 polygon 区域');
-        const maskRgba = buildFeatheredMaskRgba(sourceRgba.width, sourceRgba.height, params.regions, { featherPx: params.featherPx });
+        if (!resolvedRegions.length) throw new Error('create_mask 需要 region {x,y,w,h} 或至少一个 box/polygon 区域');
+        const maskRgba = buildFeatheredMaskRgba(sourceRgba.width, sourceRgba.height, resolvedRegions, { featherPx: params.featherPx });
         const maskNode = await createPersistedImageNode('局部修复蒙版', 'repair_mask.png', await encodeRgbaToPngBlob(maskRgba), basePos);
         commitNodesViaAuthority(projectId, '生成程序化局部修复蒙版', [maskNode], [{ fromNodeId: sourceNode.id, toNodeId: maskNode.id }]);
         return jsonText({ ok: true, maskNodeId: maskNode.id, width: maskRgba.width, height: maskRgba.height });
       }
 
-      if (!params.editedNodeId || !params.maskNodeId) throw new Error('composite_back 需要 editedNodeId 与 maskNodeId');
+      if (!params.editedNodeId) throw new Error('composite_back 需要 editedNodeId');
       const editedNode = project.nodes.find(n => n.id === params.editedNodeId && n.type === 'image');
-      const maskNode = project.nodes.find(n => n.id === params.maskNodeId && n.type === 'image');
-      if (!editedNode || !maskNode) throw new Error('找不到 editedNodeId 或 maskNodeId 对应的图片节点');
+      if (!editedNode) throw new Error('找不到 editedNodeId 对应的图片节点');
 
       const editedRgba = await decodeBlobToRgba(await loadWorkflowMediaBlob(editedNode.metadata.storageKey, editedNode.metadata.href, editedNode.metadata.artifactRef));
-      const maskRgba = await decodeBlobToRgba(await loadWorkflowMediaBlob(maskNode.metadata.storageKey, maskNode.metadata.href, maskNode.metadata.artifactRef));
+      let maskRgba: RgbaImage;
+      if (params.maskNodeId) {
+        const maskNode = project.nodes.find(n => n.id === params.maskNodeId && n.type === 'image');
+        if (!maskNode) throw new Error('找不到 maskNodeId 对应的图片节点');
+        maskRgba = await decodeBlobToRgba(await loadWorkflowMediaBlob(maskNode.metadata.storageKey, maskNode.metadata.href, maskNode.metadata.artifactRef));
+      } else if (resolvedRegions.length) {
+        maskRgba = buildFeatheredMaskRgba(sourceRgba.width, sourceRgba.height, resolvedRegions, { featherPx: params.featherPx });
+      } else {
+        throw new Error('composite_back 需要 maskNodeId 或 region/regions 参数');
+      }
 
       const res = applyMaskedCompositeBackAndDiff(sourceRgba, editedRgba, maskRgba);
       const repairedNode = await createPersistedImageNode('零漂移局部修复成品', 'repaired_pixel_locked.png', await encodeRgbaToPngBlob(res.repaired), basePos);
