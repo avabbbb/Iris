@@ -34,9 +34,11 @@ import {
 } from './codeProject';
 import {
   applyMaskedCompositeBackAndDiff,
+  buildEdgeCheckStripRgba,
   buildFeatheredMaskRgba,
   compositeForegroundRgba,
   cutoutUniformBackdropRgba,
+  repairMaskedRegionRgba,
   type MaskRegion,
   type RgbaImage,
 } from './localImageProcessing';
@@ -326,6 +328,12 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         const maskNode = await createPersistedImageNode('Alpha 蒙版', 'subject_mask.png', await encodeRgbaToPngBlob(res.mask), { x: basePos.x, y: basePos.y + 280 });
         createdNodes.push(cutoutNode, maskNode);
         connections.push({ fromNodeId: subjectNode.id, toNodeId: cutoutNode.id }, { fromNodeId: subjectNode.id, toNodeId: maskNode.id });
+        if (params.mode === 'cutout') {
+          const edgeStrip = buildEdgeCheckStripRgba(res.cutout, 360);
+          const edgeNode = await createPersistedImageNode('三底边缘质检（黑/白/红）', 'edgecheck.png', await encodeRgbaToPngBlob(edgeStrip), { x: basePos.x + 360, y: basePos.y });
+          createdNodes.push(edgeNode);
+          connections.push({ fromNodeId: cutoutNode.id, toNodeId: edgeNode.id });
+        }
       }
 
       if (params.mode === 'composite' || params.mode === 'cutout_and_composite') {
@@ -360,11 +368,11 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
   const localizedRepairQaTool: AgentTool = {
     name: 'iris_localized_repair_qa',
     label: 'image.localized_repair_qa',
-    description: '局部精细修复护栏工具（零付费）：支持直接接收画布圈选的归一化 region {x,y,w,h} 或多边形 regions。action="create_mask" 生成羽化蒙版 PNG 节点；action="composite_back" 把候选修复图与原图按蒙版回贴（支持传 maskNodeId 或直接传 region/regions 现场构造羽化蒙版），强制锁死蒙版外像素改动为 0，并产出红色像素变化热力图节点与精确审计报告。',
+    description: '局部精细修复与零漂移护栏工具（零付费）：支持直接接收画布圈选的归一化 region {x,y,w,h} 或多边形 regions。action="local_repair" 直接在本地执行零付费确定性纹理修复并数学锁死蒙版外 0 像素漂移，同时产出红色像素差异热力图；action="create_mask" 生成羽化蒙版 PNG 节点；action="composite_back" 把候选修复图与原图按蒙版回贴并审计。',
     parameters: Type.Object({
-      action: Type.Union([Type.Literal('create_mask'), Type.Literal('composite_back')]),
+      action: Type.Union([Type.Literal('local_repair'), Type.Literal('create_mask'), Type.Literal('composite_back')]),
       sourceNodeId: Type.String({ description: '原图节点 id' }),
-      editedNodeId: Type.Optional(Type.String({ description: '候选修复图节点 id（composite_back 必填）' })),
+      editedNodeId: Type.Optional(Type.String({ description: '候选修复图节点 id（仅 composite_back 必填）' })),
       maskNodeId: Type.Optional(Type.String({ description: '蒙版图片节点 id（可选；未传时可由 region/regions 自动构造羽化蒙版）' })),
       region: Type.Optional(Type.Object({
         x: Type.Number({ description: '归一化左上角 x (0..1)' }),
@@ -384,7 +392,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     }),
     execute: async (_id, rawParams) => {
       const params = rawParams as {
-        action: 'create_mask' | 'composite_back';
+        action: 'local_repair' | 'create_mask' | 'composite_back';
         sourceNodeId: string;
         editedNodeId?: string;
         maskNodeId?: string;
@@ -410,6 +418,36 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         const maskNode = await createPersistedImageNode('局部修复蒙版', 'repair_mask.png', await encodeRgbaToPngBlob(maskRgba), basePos);
         commitNodesViaAuthority(projectId, '生成程序化局部修复蒙版', [maskNode], [{ fromNodeId: sourceNode.id, toNodeId: maskNode.id }]);
         return jsonText({ ok: true, maskNodeId: maskNode.id, width: maskRgba.width, height: maskRgba.height });
+      }
+
+      if (params.action === 'local_repair') {
+        let maskRgba: RgbaImage;
+        if (params.maskNodeId) {
+          const maskNode = project.nodes.find(n => n.id === params.maskNodeId && n.type === 'image');
+          if (!maskNode) throw new Error('找不到 maskNodeId 对应的图片节点');
+          maskRgba = await decodeBlobToRgba(await loadWorkflowMediaBlob(maskNode.metadata.storageKey, maskNode.metadata.href, maskNode.metadata.artifactRef));
+        } else if (resolvedRegions.length) {
+          maskRgba = buildFeatheredMaskRgba(sourceRgba.width, sourceRgba.height, resolvedRegions, { featherPx: params.featherPx ?? 4 });
+        } else {
+          throw new Error('local_repair 需要 region {x,y,w,h}、regions 或 maskNodeId');
+        }
+        const t0 = performance.now();
+        const res = repairMaskedRegionRgba(sourceRgba, maskRgba);
+        const elapsedMs = Math.max(1, Math.round(performance.now() - t0));
+        const repairedNode = await createPersistedImageNode('本地零漂移局部修复（$0）', 'repaired_local_zero_drift.png', await encodeRgbaToPngBlob(res.repaired), basePos);
+        const heatNode = await createPersistedImageNode('像素变化热力图（红=改动）', 'pixel_diff_heatmap.png', await encodeRgbaToPngBlob(res.diffHeatmap), { x: basePos.x, y: basePos.y + 300 });
+        commitNodesViaAuthority(projectId, `本地零漂移局部修复（${elapsedMs}ms · 蒙版外 0 漂移）`, [repairedNode, heatNode], [
+          { fromNodeId: sourceNode.id, toNodeId: repairedNode.id },
+          { fromNodeId: repairedNode.id, toNodeId: heatNode.id },
+        ]);
+        return jsonText({
+          ok: true,
+          elapsedMs,
+          strategy: res.strategy,
+          repairedNodeId: repairedNode.id,
+          diffHeatmapNodeId: heatNode.id,
+          audit: res.audit,
+        });
       }
 
       if (!params.editedNodeId) throw new Error('composite_back 需要 editedNodeId');
@@ -697,4 +735,72 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     codeProjectTool,
     workflowHistoryTool,
   ];
+}
+
+/**
+ * Single Business Implementation (AGENTS.md §6) shared by Canvas UI toolbar & Built-in Agent:
+ * runs deterministic zero-key studio cutout + 3-backdrop Black/White/Red edgecheck on any image node.
+ */
+export async function runCanvasLocalCutoutQa(
+  projectId: string,
+  sourceNodeId: string,
+): Promise<{ ok: true; elapsedMs: number; createdNodeIds: Array<{ id: string; title: string }>; foregroundRatio: number }> {
+  const t0 = performance.now();
+  const tools = createCreativeWorkbenchTools({ projectId });
+  const tool = tools.find(t => t.name === 'iris_local_cutout_composite');
+  if (!tool) throw new Error('iris_local_cutout_composite unavailable');
+  const res = await tool.execute('ui-local-cutout', { mode: 'cutout', subjectNodeId: sourceNodeId });
+  const data = (res.details || {}) as {
+    createdNodeIds?: Array<{ id: string; title: string }>;
+    cutoutStats?: { foregroundRatio?: number };
+  };
+  return {
+    ok: true,
+    elapsedMs: Math.max(1, Math.round(performance.now() - t0)),
+    createdNodeIds: data.createdNodeIds || [],
+    foregroundRatio: Number(data.cutoutStats?.foregroundRatio || 0),
+  };
+}
+
+/**
+ * Single Business Implementation (AGENTS.md §6) shared by Canvas ReferenceRegionPopover & Built-in Agent:
+ * runs deterministic zero-drift localized texture repair ($0) and drops repaired + red diff heatmap nodes.
+ */
+export async function runCanvasLocalRegionRepair(
+  projectId: string,
+  sourceNodeId: string,
+  region: { x: number; y: number; w: number; h: number },
+  featherPx = 4,
+): Promise<{
+  ok: true;
+  elapsedMs: number;
+  strategy: string;
+  repairedNodeId: string;
+  diffHeatmapNodeId: string;
+  outsideChangedPixels: number;
+}> {
+  const tools = createCreativeWorkbenchTools({ projectId });
+  const tool = tools.find(t => t.name === 'iris_localized_repair_qa');
+  if (!tool) throw new Error('iris_localized_repair_qa unavailable');
+  const res = await tool.execute('ui-local-repair', {
+    action: 'local_repair',
+    sourceNodeId,
+    region,
+    featherPx,
+  });
+  const data = (res.details || {}) as {
+    elapsedMs?: number;
+    strategy?: string;
+    repairedNodeId?: string;
+    diffHeatmapNodeId?: string;
+    audit?: { outsideChangedPixels?: number };
+  };
+  return {
+    ok: true,
+    elapsedMs: Number(data.elapsedMs || 1),
+    strategy: String(data.strategy || 'pyramid-patchmatch'),
+    repairedNodeId: String(data.repairedNodeId || ''),
+    diffHeatmapNodeId: String(data.diffHeatmapNodeId || ''),
+    outsideChangedPixels: Number(data.audit?.outsideChangedPixels ?? 0),
+  };
 }
