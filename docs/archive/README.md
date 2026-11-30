@@ -6,6 +6,14 @@
 
 约定：每批归档放在 `docs/archive/<日期>-<主题>/`，保留原相对结构，用 `git mv` 移入以保留历史；每批目录里有自己的 README（逐份原因表）。较早批次的文件内相对链接按原位置书写，可能失效。
 
+## 2026-11-30 · 定位纠偏与过时草案归档（[2026-11-30-positioning-reset/](2026-11-30-positioning-reset/)）
+
+| 文档 | 一句话 | 归档原因 → 取代者 |
+| --- | --- | --- |
+| [plans/recordly-capture-hub.md](2026-11-30-positioning-reset/plans/recordly-capture-hub.md) | 把 Iris 主体反转为录屏/截图伴生工具的草案（未实现） | 与 Canvas-first Agentic Creative Workbench 定位冲突 → [00 总体设计](../design/00-overview.md) |
+| [prototypes/index.html](2026-11-30-positioning-reset/prototypes/index.html) | 更名前 Flovart 旧交互原型 HTML | 含旧对话首页与旧名，已脱节 → [01 交互设计](../design/01-interaction.md) 与真实代码 |
+| [prototypes/reverse-studio.html](2026-11-30-positioning-reset/prototypes/reverse-studio.html) | 旧 Reverse Studio 静态原型 | 已被 Cut 剪辑器与画布节点路线取代 → [11 Cut 与 Iris](../design/11-iris.md) |
+
 ## 2026-11-24 · 文档整理（[2026-11-24-docs-refresh/](2026-11-24-docs-refresh/)）
 
 | 文档 | 一句话 | 归档原因 → 取代者 |

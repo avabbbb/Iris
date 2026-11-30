@@ -1,26 +1,24 @@
 # Iris 总体设计
 
-> 状态：**Current truth**（2026-11-24 更新产品定位、Surface 和路线）。本文是产品与系统的唯一总纲；各模块细节见同目录模块文档，交互规则见[交互设计](01-interaction.md)。
-> 标注约定：**已实现** = 代码在主干；**已验证** = 有 Support Matrix 证据；**设计目标** = 尚未实现；**假设** = 待真实环境确认。
+> 状态：**Current truth**（2026-11-30 按 H1–H7 真实创作基准更新定位与已实现能力）。本文是产品与系统的唯一总纲；各模块细节见同目录模块文档，交互规则见[交互设计](01-interaction.md)。
+> 标注约定：**已实现** = 代码在主干；**已验证** = 有 Support Matrix 或实测证据；**设计目标** = 尚未实现；**假设** = 待真实环境确认。
 
 
 ## 1. 一句话
 
-**Iris — Agent-native Creative Production Workspace / OS.** 开源、local-first、BYOK，让创作者与可插拔 Personal Agent 共同理解素材和工程，在同一套可编辑工作流中规划、制作、审片、局部修正与交付。
+**Iris — Personal Creative Agent & Agentic Creative Workbench（人与 Agent 共同创作的无限画布工作台）。** Your ideas. Your agents. Your creative superpower. 开源、local-first、BYOK，让用户充分利用已有的高级模型、Coding Agent、Working Agent 与本地计算资源，在同一份可编辑状态上完成素材整理、视频拆镜、确定性图像处理、可编辑代码动画、多轮迭代与时间线交付。
 
-长期目标是让个人借助 Agent 获得过去需要小型制作团队的能力。这是**愿景，不是当前已验证的能力或效率指标**。Iris 的职责是专业创作上下文、受控操作、非破坏性提案、可追溯任务与可复用 Skill；它不重造通用云电脑、模型推理引擎或专业剪辑软件。
+首批目标用户是**超级个体、AI Power Users 与拥有真实创作需求的独立创作者**——以超级个体探索生产力上限，再以经过验证的 Creative Skills 降低普通用户的使用门槛。Iris 不收缩为单一“产品宣传视频模板器”，也不复刻通用聊天软件或廉价中转站；它把通用 Agent 产出的黑盒文件变成**画布上可空间对比、可连线二次编辑、可逐像素质检、可一键送入 Cut 时间线精剪的活创作资产**。
 
-核心循环：**读取授权工程上下文 → 提案 / Diff → 人审核 → 安全执行 → 真实 Artifact/Run/版本 → 局部返工 → 经确认的 Skill**。其中部分已实现，未验证能力按 [Support Matrix](../../SUPPORT_MATRIX.md) 标注。
+核心循环：**读取授权素材与上下文 → 确定性本地计算或受控生成提案 → 像素/视觉自检 → 人审核关键决定 → 真实 Artifact/Run/版本 → 局部返工与无损回滚 → 经确认的 Creative Skill**。未认证的外部宿主与付费路由口径以 [Support Matrix](../../SUPPORT_MATRIX.md) 为准。
 
 “Your footage. Plus one layer.” 保留为专业宿主叠加层的场景标语，不替代整个产品定位。
 
-## 2. 用户与首个闭环
+## 2. 用户、黄金体验与首个闭环
 
-面向独立视频创作者、小型制作团队和已经使用 Codex/Claude Code 等 Coding Agent 的剪辑师。首批重点场景是参考素材逆向、真实 UI 产品宣传片、从已有编辑工程中精确修改局部镜头。
-
-第一轮目标：在 Canvas 多选真实素材、给 Assistant 提问 → 保存结构化引用并钉下创作结论 → Cut/Canvas 审查产物 → 指定秒数或帧范围修改 → 留下可回放的 Run 和 Artifact。之后才验证 Resolve 真实工程上下文与安全导入，最后将成功流程抽成 Skill 候选。
-
-商业化仍属探索：本地开源 + BYOK 优先；未来可按托管任务/云渲染、团队审片、宿主集成和 Skill/Blueprint 服务定价。没有发布的 Cloud、Marketplace、企业版不得被写成现状。
+- **黄金三秒**：首次打开即可看清 Iris 能替自己完成哪些真实创作执行（素材体检分诊、视频拆镜、确定性抠图合成、像素锁死局部修复、可编辑 Motion 节点与 Cut 剪辑交付）。
+- **黄金一分钟**：用户投入自己的真实素材或需求后，1 分钟内直接获得真实可编辑产物（画布分镜联系表节点、透明前景与三底质检图、零漂移局部修复热力图、`plugin:code-project` 可 Scrub 预览节点或结构化分诊清单），而不只是 Agent 的文字规划。
+- 商业化仍属探索：本地开源 + BYOK 优先；没有发布的 Cloud、Marketplace、企业版不得被写成现状。
 
 ## 3. 当前三个 Surface 及状态权威
 

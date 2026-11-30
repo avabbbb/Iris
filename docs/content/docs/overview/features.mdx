@@ -32,7 +32,9 @@ Codex、Claude Code、OpenCode、WorkBuddy、TeleAgent 的真实支持级别分�
 
 ## Workflow 与媒体
 
-Canvas 支持图片、视频、音频、文本与配置等 Workflow 节点，以及引用、连线、局部媒体工具和可见结果。
+Canvas 支持图片、视频、音频、文本、配置与沙箱代码工程（`plugin:code-project`，`sandbox="allow-scripts"`，支持逐帧拖拽预览与版本无损回滚）等 Workflow 节点，以及引用、连线、局部媒体工具和可见结果。
+
+内置 Agent 除调用画布与 Cut 工具外，还具备 6 个纯本地确定性创作工作台工具（视频切镜与联系表、本地抠图合成与三底色边缘质检、局部修复零漂移回贴 QA、魔数/SHA-256 素材体检、沙箱代码工程迭代回滚、画布快照与撤销重做），在零云端算力费用的前提下完成高频预处理与质检，且全部受 `agentToolPolicy` 审批约束。
 
 Iris 的逆向拆解工具只通过一次明确的 `workflow.apply`（子画布节点）写入 Canvas，不与 Canvas 隐式双写状态。
 

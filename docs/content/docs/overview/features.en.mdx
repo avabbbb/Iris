@@ -32,7 +32,9 @@ Real support levels for Codex, Claude Code, OpenCode, WorkBuddy and TeleAgent ar
 
 ## Workflow and media
 
-Canvas supports image, video, audio, text and configuration nodes plus references, connections, local media tools and visible results.
+Canvas supports image, video, audio, text, configuration, and sandboxed code-project (`plugin:code-project`, `sandbox="allow-scripts"`, with interactive frame scrubbing and lossless version rollback) nodes plus references, connections, local media tools and visible results.
+
+Alongside Canvas and Cut operations, the built-in Agent provides 6 local deterministic Creative Workbench tools (video shot breakdown & contact sheet, local cutout/relight compositing with 3-backdrop edge QA, feathered mask composite-back with zero-drift outside-mask verification, magic-byte/SHA-256 asset triage, sandboxed code-project revision/rollback, and workflow snapshot/undo history) — all gated through `agentToolPolicy` with zero cloud spend.
 
 Iris's reverse-breakdown tool writes to Canvas only through an explicit `workflow.apply` (a subgraph node); it does not silently mirror Canvas state.
 

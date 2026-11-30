@@ -19,13 +19,12 @@
 
 当前 Browser 直连与 Rust Runtime 是两条既有边界，不宣称已统一。
 
-## 3. Provider 路由
+## 3. Provider 协议适配与用户声明（2026-11-27 决定：不内置模型映射）
 
-- 能力由 **Route Capability Schema** 描述（媒体角色、数量、参数、序列化类型）；PromptBar 控件与提交前 Preflight 使用同一 schema，不静默删除或降级用户已选参数。
-- 用户在“模型映射”中心为目标绑定有序 Provider Route；各 surface 不各自保存模型偏好。
-- 价格预估基于最终 Provider Request；未知就显示未知。Attempt 开始后锁定 Route。
+- **协议适配器 vs 用户声明**：代码只保留各协议的请求适配器（OpenAI 兼容、Gemini、火山方舟、Veo、xAI、RunningHub 线路序列化、用户脚本）；每个模型的能力、节点类型、模式、参考上限与价格由用户（或替用户操作的 Agent）经 `iris.service/1` 清单显式声明（不含 Key，经 `browserVaultFs.ts` / `vault-fs.js` 落盘，严禁写秘密字段）。
+- **无隐式映射与未知价格必审**：不再新增内置模型表、按模型名猜能力或旧式「模型映射」中心（现有 `routeMapping.ts` / 静态表仅作老用户迁移过渡期遗留）。价格未声明 = 价格未知 → 一律走审批，金额型预算不得放行。Attempt 开始后锁定 Route。
 - 用户线路只能访问脱敏 `input`，endpoint 必须 HTTPS 公网，路径限定在同一 endpoint 下，凭据仅在最终请求时注入，不执行任意 JS。
-- 当前认证中：RunningHub 图像 + 视频路由（Beta，待认证）；OpenAI-compatible、Seedance 等为 Experimental。具体线路见 [archive 中的 Route Catalog](../archive/2026-10-07/dev/runninghub-route-catalog.md)。
+- 当前认证中：RunningHub 协议适配器 + 用户声明的 `routeId`（Beta，待认证）；OpenAI-compatible、Seedance 等为 Experimental。历史线路参考见 [archive 中的 Route Catalog](../archive/2026-10-07/dev/runninghub-route-catalog.md)。
 
 ## 4. 任务
 

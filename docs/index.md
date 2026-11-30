@@ -9,7 +9,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [00 总体设计](design/00-overview.md) | 一句话定位、三个 surface 与状态权威、设计原则、关键决策（含历史 ADR 摘要）、状态归属、路线图 P0–P5、对外口径、术语、品牌兼容标识 |
-| [01 交互设计](design/01-interaction.md) | 交互与行为：三条总规则、状态模型、核心流程、产品地图、当前 Canvas / Cut / Drawer 交互、Spatial Context v1、Proposal / 审片、宿主上下文目标、run / trace、参考先行、交互模式；[可点击原型](design/prototypes/index.html)（原型仍是改名前版本） |
+| [01 交互设计](design/01-interaction.md) | 交互与行为：三条总规则、状态模型、核心流程、产品地图、当前 Canvas / Cut / Drawer 交互、Spatial Context v1、Proposal / 审片、宿主上下文目标、run / trace、参考先行、交互模式 |
 | [DESIGN.md](design/DESIGN.md) | 视觉与动效系统（取自 `styles/`、`components/`）：颜色、字体、间距、圆角、层级与玻璃、组件、奶蛙、Canvas / Cut / Agent 布局、动效、弹性布局 |
 | [10 Canvas / Workflow](design/10-canvas-workflow.md) | 可见生产图、mutation、素材语义、分镜 / 锚点 / 拼接等制作机制 |
 | [11 Cut 与 Iris Creative AgentOS](design/11-iris.md) | 现有架构（Canvas / Cut / Agent / Drawer / Runtime）与标注清楚的路线：Spatial Context、Creative Proposal、Resolve、Skill Distillation |
@@ -32,7 +32,8 @@
 | --- | --- | --- |
 | [多模态 AIGC 评测平台](plans/aigc-eval-platform.md) | 进行中（M0 已在 `eval/aigc/`） | L4 题库、生成 / 评分 Schema、客观轨 grader、结果库；口径以 [eval.md](../eval/eval.md) §4.1 为准 |
 | [DSH 工作台](plans/dsh-workbench.md) | 进行中（`dsh-plugin/` 可用，独立仓库 / 市场未开始） | Iris 作为 DeepSeek Harness 工作台，DSH Agent 通过工具操作画布 |
-| [真实操作录制与剪辑 Hub](plans/recordly-capture-hub.md) | 草案，未实现 | Recordly 连接器 → Rust 录制 + 截图伴生工具 → 视频制作 Hub；许可证边界（Recordly AGPL） |
+
+（注：旧版录屏伴生工具草案 `recordly-capture-hub.md` 已于 2026-11-30 归档至 [archive/2026-11-30-positioning-reset](archive/2026-11-30-positioning-reset/)。）
 
 ## 3. 指南与记录
 
@@ -48,7 +49,8 @@
 - [待测试确认](content/docs/progress/pending-test.mdx)
 
 评测与质量记录：
-- [评测体系总说明 eval.md](../eval/eval.md)：五层评测对象、规则 / LLM-as-a-Judge / 实验三层方法、Rubric、归因、上线治理；规则层跑法见 [eval/README](../eval/README.md)
+- [评测体系总说明 eval.md](../eval/eval.md)：五层评测对象、规则 / LLM-as-a-Judge / 实验三层方法、Rubric、归因、上线治理；规则层跑法见 [eval/README](../eval/README.md)；H1–H7 真实创作基准评测见 `eval/creative-benchmark.mjs`
+- [2026-11-30 Hark 实测审计、H1–H7 四方基准与 RSI 决策记录](quality/2026-11-30-hark-creative-benchmark.md)：Hark Pro 四层能力实测、H1–H7（Hark vs 当前 Iris vs Codex CLI vs 优化后 Iris）真实产物对比、失败归因与自主研发 Decision Log
 - [真实 API 验收步骤](quality/real-api-acceptance.md)：导入 → 计划卡 → 提交 → 查询 → 保存 → 播放 → 导出 → 刷新重读
 - 仍含未分诊问题的现场记录（问题进 todo 后归档）：
   - [2026-11-16 Agent 可靠性](quality/2026-11-16-agent-reliability.md)：流式、重试、插话、中止、按节点 rebase；“未完成 / 后续”一节
@@ -61,6 +63,7 @@
 
 [归档索引 archive/README.md](archive/README.md) 逐份列出每个归档文档是什么、为什么归档、被什么取代。按批次：
 
+- [2026-11-30 定位纠偏与过时草案归档](archive/2026-11-30-positioning-reset/)：归档与 Canvas-first 定位冲突的录屏伴生体草案与改名前静态原型。
 - [2026-11-24 文档整理](archive/2026-11-24-docs-refresh/)：已修复的 11-15 / 11-16 质量记录、更名前的插件开发日志。
 - [2026-11-24 AgentOS 定位对齐](archive/2026-11-24-agentos-alignment/)：旧 11-iris（Personal Agent tab）、旧 01 交互全文、16 视频流水线能力矩阵。
 - [2026-11-17 Iris 定位](archive/2026-11-17-iris/)：README 草稿、远景三条产品线。

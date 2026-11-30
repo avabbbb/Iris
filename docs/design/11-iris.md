@@ -10,7 +10,7 @@ Iris 是开源、本地优先、模型无关的 **Agent-native Creative Producti
 
 ## 2. 当前架构（已经存在）
 
-**Canvas**：Browser Workflow 是图、节点、媒体、生成候选和连线的权威；`workflow.inspect`、`workflow.apply` 等是 Agent 的统一修改面。Canvas 与外部 Agent 操作同一份真实可见状态。
+**Canvas**：Browser Workflow 是图、节点、媒体、生成候选、代码动画工程节点（`plugin:code-project`，沙箱 `sandbox="allow-scripts"` 预览 + 多版本无损回滚）和连线的权威；`workflow.inspect`、`workflow.apply` 等是 Agent 的统一修改面。Canvas 与外部 Agent 操作同一份真实可见状态。
 
 **Cut**：顶栏第二入口目前是**实际的视频剪辑器**，代码在 `components/cut/` 与 `services/cut/`，有素材箱、时间线、字幕、基础属性、预览、代理与导出。UI 与 `iris_cut_*` Agent Tools 经 `cutStore` 的同一批操作修改工程、撤销和重做。Cut 页面未打开，headless store 仍可处理不需要交互播放器的编辑。不要把 Cut 称作“即将实现的 Personal Agent”。
 

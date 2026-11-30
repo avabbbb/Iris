@@ -45,14 +45,13 @@ Existing DSH integrations keep their service entry point; other users do not nee
 
 The [main design](../design/00-overview.md) defines future native effects and internal Agent entry points. A working panel or MCP handshake does not certify those capabilities.
 
-## Option 3: Third-Party Service Adaptation
+## Option 3: Bring Your Own Models & Third-Party Services (BYOK / `iris.service/1`)
 
-Iris is continuously advancing **OpenAI-compatible** third-party endpoint adaptation (e.g., relay stations, enterprise intranet gateways). You can select **Custom Provider** in Settings and connect it as follows:
+Iris does not ship hardcoded model maps; it provides protocol adapters (OpenAI-compatible, Gemini, Ark, Veo, xAI, RunningHub, user scripts) for connecting your own model endpoints or enterprise intranet gateways. Select **Custom Provider** in Settings:
 
 1. **Service address** — Enter your endpoint address (for example, `https://api.example.com/v1`; Iris normalizes compatible paths automatically).
-2. **API Key** — Enter the credential for this AI service.
-3. **Model** — Iris discovers models automatically when the service exposes `/models`; if discovery is unavailable, enter a model manually.
-4. **Capability declaration** — Configure capabilities only in Advanced settings when automatic inference is not enough.
+2. **API Key** — Enter the credential for this AI service (stored encrypted locally; never leaked into projects or prompts).
+3. **Model & capability declaration** — Iris discovers models automatically when the service exposes `/models`, or you can declare display name, node type (text / image / video), parameters, reference limits, and optional pricing (`iris.service/1`). Models without declared pricing are treated as unknown-cost and always require approval before spend.
 
 > **Note on adaptation**: Third-party compatibility rules are still iterating. You are welcome to help improve the adaptation rules and samples so more model services can integrate reliably.
 

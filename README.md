@@ -94,7 +94,7 @@ Three top-level tabs — **Canvas | Cut | Agent** — plus the built-in Agent ch
 | P4 · Resolve write | After approval, import into the Media Pool first, then verify a new track / timeline branch; never write the Resolve project database directly |
 | P5 · Skill distillation | Distil reusable editing Skills from projects and runs the user authorizes; registered only after confirmation and a replay on new footage |
 
-Also on the map, with no implementation commitment yet: native effects for AE / Premiere / Photoshop and Resolve OFX, Premiere and CapCut / 剪映 context connectors (剪映 6.0+ drafts are encrypted; Iris will not break that), and real screen-capture recording ([draft plan](docs/plans/recordly-capture-hub.md)).
+Also on the map, with no implementation commitment yet: native effects for AE / Premiere / Photoshop and Resolve OFX, Premiere and CapCut / 剪映 context connectors (剪映 6.0+ drafts are encrypted; Iris will not break that), and optional screen-capture connectors (archived early draft: [recordly-capture-hub.md](docs/archive/2026-11-30-positioning-reset/plans/recordly-capture-hub.md)).
 
 ## Quick start
 

@@ -93,7 +93,7 @@ https://github.com/user-attachments/assets/9eadf0d3-ec36-4f40-8115-342c9891de40
 | P4 · Resolve 写回 | 审批后先导入 Media Pool，再验证新轨道 / 新时间线分支；不直接写 Resolve 工程数据库 |
 | P5 · Skill 蒸馏 | 从用户授权的已完成工程和成功 Run 提炼可复用的剪辑 Skill，经确认与回放验证后登记 |
 
-另在路线上、尚无实现承诺的：AE / Premiere / Photoshop 原生效果与 Resolve OFX、Premiere 与 CapCut / 剪映 上下文连接器（剪映 6.0+ 草稿加密，不做破解）、真实操作录制（[计划草案](docs/plans/recordly-capture-hub.md)）。
+另在路线上、尚无实现承诺的：AE / Premiere / Photoshop 原生效果与 Resolve OFX、Premiere 与 CapCut / 剪映 上下文连接器（剪映 6.0+ 草稿加密，不做破解）、可选的录屏素材接入（早期计划草案已归档至 [recordly-capture-hub.md](docs/archive/2026-11-30-positioning-reset/plans/recordly-capture-hub.md)）。
 
 ## 快速开始
 

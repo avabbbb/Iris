@@ -79,7 +79,7 @@ title: 后续待办
 - [ ] Iris Resolve 只读上下文连接器（I1，[14](../../../design/14-creative-hosts.md) §7）：复用 Resolve native MCP，读当前项目、时间线与选择，免上传；写回仍只 Add to Media Pool。
 - [ ] Iris 连接器调研（I2）：Premiere UXP；CapCut 国际版草稿格式（待验证）；剪映 6.0+ 草稿加密与 11.7 起外部可读性（待验证），不做破解。
 - [ ] 内部标识迁移（单独 PR）：`canvasView: 'reverse'` → `'iris'`、`components/reverse/` 等目录改名，需持久化迁移与测试。
-- [ ] 真实操作录制与剪辑 Hub（[计划草案](../../../plans/recordly-capture-hub.md)）：先做 Recordly 连接器，把导出的录屏导入当前 pipeline run；再定 Rust 录制 + Snipaste 式截图伴生工具走 AGPL 伴生还是净室自研。Recordly 源码不进主仓库。
+- [ ] 录屏素材接入（早期计划草案已归档至 [recordly-capture-hub.md](../../../archive/2026-11-30-positioning-reset/plans/recordly-capture-hub.md)）：不以“自研录屏软件”为主线；若未来需要，仅作为可选外部录屏素材导入或连接器，Recordly 源码不进主仓库。
 - [ ] 视频流水线剩余：Iris 对话栏 trace 与 Agent 光标、DSH 投影、WhisperX 真机转写、三级镜头 / 设备样机 / 点击圈、配音正增益（Remotion 音量上限 1）。
 - [ ] Iris 与 Canvas 用同一组 `workflow.*` 命令与明确素材引用交接，保持单一 Workflow 权威；大文件需要进度、取消和内存限制。
 - [ ] Agent 空间中接入真实外部对话/任务/产物回执，保持外部 Agent 为主入口；内置 Assistant 继续保持可选，不新增重复控制面或第二套主记忆。

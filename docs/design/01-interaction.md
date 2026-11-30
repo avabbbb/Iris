@@ -504,6 +504,6 @@ planned、running、waiting-approval、completed、failed、unknown 各自配合
 另：玻璃只给 chrome + 三档弹簧（A2 + F3 + A5 + F1）作为所有项的共同约束，见 DESIGN.md §9.2、§14.3。
 
 
-## 21. 可点击原型
+## 21. 历史交互原型（已归档）
 
-[`docs/design/prototypes/index.html`](prototypes/index.html)：单文件、无外部资源，直接用浏览器打开。六个页签对应 §12 Iris（原型仍是改名前的“prompt 首页 → 画布 + 侧栏对话”版本，**待按 §12 对话优先重画**；→ 画布多 Agent 光标 → 播放）、§19.1 流程视图、§16.2 run 状态岛 + 侧栏实时 trace、§19.2 计划与审批、§19.3 素材库与版本对比、§19.6 生成进度；每个页签标注所依据的 Inspora / GSAP 参考，统一使用 DESIGN.md 的 token、三档弹簧与玻璃规则，并响应系统的亮 / 暗、减弱动效、减弱透明度设置（页面右上角可手动切换）。原型是交互示意，不是实现；不进入构建产物。
+早期改名前的单文件交互原型已归档至 [`docs/archive/2026-11-30-positioning-reset/prototypes/index.html`](../archive/2026-11-30-positioning-reset/prototypes/index.html)（含 `reverse-studio.html`），仅作历史视觉与动效参考，不代表当前 Canvas-first / 顶栏 `Canvas | Cut | Agent` 的真实实现，不进入构建产物。

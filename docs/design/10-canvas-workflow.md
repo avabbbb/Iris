@@ -62,10 +62,11 @@ Canvas 是空间化的 Workflow 创作面：节点、素材、连线、生成与
 | 角色 / 风格锁定 | 锚点节点“已批准”标记：下游镜头生成自动注入已批准锚点（受模型参考图上限约束），未批准则阻断；批准 / 取消走 `update_node`，可撤销（`services/anchorLock.ts`、`services/anchorApproval.ts`） | `tests/anchorLock.test.ts`、`tests/anchorApproval.test.ts` |
 | 参数继承 | 新建 / 下游节点沿用模型与风格，不继承 count、seedanceRefs、operationParameters（`services/generationInheritance.ts`） | — |
 | 自动派生 | 视频截帧、音视频分离自动上画布，默认关闭，排除 operation 输出防递归（`services/autoMediaDerive.ts`） | 3 文件 / 15 测试（2026-10-30 记录） |
-| 成片拼接 | `video.merge@1` 按 `shot.index` 排序后 `mergeVideos`；时间线精修交给 Resolve，刻意不内置时间线 | `tests/workflowVideoOperations.test.ts` |
+| 成片拼接与时间线 | `video.merge@1` 按 `shot.index` 排序后 `mergeVideos`；浏览器内精细多轨剪辑、字幕与导出已由 **Cut** 视图（`components/cut/`、`services/cut/`）承接，专业后期可导入 DaVinci Resolve | `tests/workflowVideoOperations.test.ts`、`tests/cut*.test.*` |
 | Skill 输入槽与费用授权 | `services/skillInputs.ts`（≤ 12 槽）；`agentSpendMandate.ts` + `generationGate.ts`（批量一次确认、超限重新确认） | — |
+| 确定性创作与质检工具（2026-11-30 新增，已实现） | 视频分镜拆解与联系表（`videoShotBreakdown.ts`）、本地棚拍背景洪泛抠图/去溢色/窗光合成与三底质检（`localImageProcessing.ts`）、程序化蒙版与蒙版外像素 0 漂移回贴+红色变化热力图、批量杂乱素材魔数/SHA-256 体检与 JSON/H.264 异常修复规划（`assetTriage.ts`）、沙箱 HTML/JS 代码动画节点 `plugin:code-project`（`codeProject.ts` + `CodeProjectCardNode.tsx`，严格 `sandbox="allow-scripts"`）及画布快照/undo/redo 工具（`creativeAgentTools.ts`） | `tests/creativeWorkbenchTools.test.ts`、`eval/creative-benchmark.mjs` |
 
-不采用：独立 Storyboard store、内置完整时间线、云端角色模型训练、全页 Agent 聊天。
+不采用：独立 Storyboard store、云端角色模型训练、第二套平行 Workflow 或聊天数据库、让 Agent 绕过付费/删除硬闸。
 
 ## 6. 已知缺口
 

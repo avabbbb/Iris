@@ -1,12 +1,12 @@
 # Iris 新用户操作手册
 
-> 适用版本：当前主分支（2026-11-17）。部署方式见[快速开始](quick-start.md)，外部 Agent 见[Skill 指南](skill-guide.md)，Provider 认证状态以[支持矩阵](../../SUPPORT_MATRIX.md)为准。
+> 适用版本：当前主分支（2026-11-30）。部署方式见[快速开始](quick-start.md)，外部 Agent 见[Skill 指南](skill-guide.md)，Provider 认证状态以[支持矩阵](../../SUPPORT_MATRIX.md)为准。
 
 ## 1. 五分钟上手
 
 1. 启动：`npm install` 后运行 `npm run iris:cli -- start --source --web --open`，浏览器打开 `#/app` 的空白画布。
-2. 添加 AI 服务：右上角「设置 → API」新增 Key。Closed Beta 推荐 RunningHub（图像 + 视频）；Gemini 与 OpenAI 兼容接口为 Experimental。自定义端点粘贴完整地址也会自动裁剪到 `/v1`。
-3. 模型映射：「设置 → 模型」把文本 / 图片 / 视频能力指向具体模型。
+2. 添加 AI 服务：右上角「设置 → API」新增 Key，并按 `iris.service/1` 声明你要接入的模型能力（文本 / 图片 / 视频，Iris 不内置写死模型映射）。Closed Beta 推荐 RunningHub（图像 + 视频）；Gemini 与 OpenAI 兼容接口为 Experimental。自定义端点粘贴完整地址也会自动裁剪到 `/v1`。
+3. 无需配置服务也可直接使用画布整理、Cut 剪辑和本地确定性工具（视频拆镜、本地抠图合成、蒙版防漂移质检、素材去重排查、沙箱代码动画节点 `plugin:code-project`）。
 4. 在画布双击或用工具栏新建生成节点，写提示词，运行。付费生成运行前会弹出费用确认。
 
 ## 2. 顶栏：画布｜Cut｜Agent
@@ -68,26 +68,20 @@ npm run iris:cli -- workflow.inspect --json
 - 图片/视频费用按 API Key 里配置的定价规则预估，有实际账单时以实际为准；已退款和不计费的不计入；没配定价的调用显示为「未定价」。
 - 数据只存在本机（最多 2000 条），可一键清空。
 
-## 7. 与 LibTV / RunningHub RHTV / Higgsfield 对比
+## 7. 能力口径与稳定性说明
 
-> 竞品一栏来自视频观察与公开资料，尚未逐条对照官方手册复核。
+| 能力 | 当前 Iris 实现状态 |
+| --- | --- |
+| 画布节点工作流与多版本产物 | ✓ 无限画布 + 节点 + 连线 + 参数继承 + 快照撤销 |
+| 浏览器内剪辑（Cut） | ✓ 多轨时间线、字幕、属性、预览代理与 WebCodecs MP4 导出；精修与专业调色仍可交给 DaVinci Resolve |
+| 内置 Agent 本地确定性工具 | ✓ 视频镜头拆解、本地抠图与 Relight 合成、蒙版回贴像素零漂移质检、素材魔数/SHA-256 体检、沙箱代码动画节点（`plugin:code-project`，`sandbox="allow-scripts"`）、画布快照回滚 |
+| Agent 对话与外部 Coding Agent | ✓ 内置 Assistant（`pi-agent-core`）+ 外部 Agent CLI / stdio MCP |
+| Skill 输入槽位与编写 | ✓ 6 种槽位、费用上限授权、`skill.init / skill.validate` |
+| 用量与费用透明 | ✓ 文本 Token（含流式）+ 图片/视频费用；未定价模型一律强制确认 |
+| 角色一致性锚点 | ✓ 已批准锚点自动接入，未批准则阻断 |
+| 本地优先执行、内容寻址素材 | ✓ 项目与素材存在浏览器 IndexedDB，静态站可独立使用 |
 
-| 能力 | 竞品常见做法 | Iris |
-| --- | --- | --- |
-| 画布节点工作流 | LibTV 画布、RHTV 工作流 | ✓ 无限画布 + 节点 |
-| Agent 对话建节点 | LibTV 侧栏 Agent | ✓ 内置 Assistant + 外部 Agent CLI/MCP |
-| Skill 输入槽位 / 自动模式 | LibTV | ✓ 6 种槽位、费用上限授权 |
-| Skill 编写与安装 | Skill 生态 | ✓ `skill.init / skill.validate` |
-| 参数继承 | LibTV | ✓ |
-| 截帧 / 分离上画布 | 常见 | ✓ 含自动模式 |
-| 多模型路由 | RHTV | ✓ schema 路由 |
-| 用量透明 | 积分展示 | ✓ 文本 Token（含流式）+ 图片/视频费用；无 usage 只计次数 |
-| 短剧分镜 | LibTV / Higgsfield | ✓ 结构化镜头（镜号/时长/场景/机位/台词） |
-| 成片拼接 | 常见 | ✓ 按镜号拼接；时间线精修交给 Resolve |
-| 角色一致性 | Higgsfield 角色 ID 类（待复核） | ✓ 已批准锚点自动接入，未批准则阻断 |
-| 本地优先执行、内容寻址素材 | 多为云端 | ✓ Iris 特有 |
-
-**覆盖度（诚实口径）**：按[复刻方案](../archive/2026-11-13-design-refresh/30-competitive-replication.zh-CN.md)（已归档，现行结论见 [Canvas / Workflow](../design/10-canvas-workflow.md) §5.1）的 14 项机制，14 项均已实现。用量一项的精度取决于服务商是否在流中返回 usage，缺失时只计次数；托管 Agent 的服务端 usage 不在本机。另有一处已知取舍：不内置时间线（交给 Resolve）。竞品一栏仍待对照官方手册复核。
+> 历史对照说明：早期与 LibTV / RHTV / Higgsfield 的 14 项复刻清单已归档至 [30-competitive-replication.zh-CN.md](../archive/2026-11-13-design-refresh/30-competitive-replication.zh-CN.md)；“不内置时间线”为旧口径，顶栏 **Cut** 已实现浏览器内多轨视频剪辑器。与 Hark Pro / Codex CLI 的真实跨任务对照评测见 [2026-11-30 基准报告](../quality/2026-11-30-hark-creative-benchmark.md)。
 
 **稳定性与时延**：ffmpeg 任务串行避免冲突；自动派生防递归；文本请求固定低温、格式失败仅重试一次；每次请求记录首字节时延（ttfb）；批量生成失败只重跑失败节点。
 
