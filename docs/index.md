@@ -2,7 +2,7 @@
 
 四类：**current truth**（当前产品与系统的唯一依据）→ **提案 / 计划**（未接受或进行中）→ **指南与记录**（使用、进度、质量记录）→ **归档**（只读历史）。支持等级只看 [SUPPORT_MATRIX](../SUPPORT_MATRIX.md)；AI / 自动化开发约束见 [AGENTS.md](../AGENTS.md)。
 
-产品地图：**Iris** 是 Web-first、Local-enhanced 的开源无限画布创作工作台与 Personal Creative Agent（2026-11-20 由 Flovart 更名）。顶栏三个入口 **画布 Canvas｜Cut｜Agent**：Canvas 是无限画布、生成节点与 Workflow；Cut 是已实现的浏览器内视频剪辑器（内部视图 id 仍为 `reverse`）；Agent 是 Runtime / Provider / 专业宿主连接（Iris Connect）/ One Workspace / 外部 Harness / Skill 的连接与状态中心。内置 Agent 对话在 Canvas 右侧的 Assistant Drawer，不是第四个顶栏。详见 [00](design/00-overview.md) §3。
+产品地图：**Iris** 是 Web-first、Local-enhanced 的开源无限画布创作工作台与 Personal Creative Agent（2026-11-20 由 Flovart 更名）。顶栏三个入口 **聊天｜画布｜连接**（Chat · Canvas · Connections，2026-12-01 起）：聊天是 Canvas 右侧 Assistant Drawer 里同一个内置 Agent 对话的整页视图（同一会话，聊天与画布共享数据）；画布是无限画布、生成节点与 Workflow；连接是 Runtime / Provider / 专业宿主连接（Iris Connect）/ One Workspace / 外部 Harness / Skill 的连接与状态中心。Cut（浏览器剪辑器与故事版）已无入口，代码保留未挂载。详见 [00](design/00-overview.md) §3。
 
 ## 1. Current truth（`docs/design/`，上限 12 份，见 AGENTS.md §9）
 
@@ -50,6 +50,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-01 顶栏改成「聊天 · 画布 · 连接」：为什么聊天页不是第二个聊天，而是同一个面板换了位置](blog/2026-12-01-chat-canvas-connections-one-panel.md)：同一个 `IrisAgentPanel` 实例在抽屉 / 整页间切换、旧视图值迁移、Cut 与故事版去掉入口
   - [2026-11-30 为什么 Iris 拒绝“网页版 + 桌面版双产品”：Web-First、One Workspace 与本机专业宿主双向桥接的工程取舍](blog/2026-11-30-web-first-one-workspace-and-live-host-bridge.md)：记录 Web-First + Iris Connect 认证双向宿主桥、One Workspace（`iris.workspace/1` + Hybrid Asset ID + 乐观锁冲突合并）、真实 Chrome 实测抓出的 CORS 鉴权头断裂与布局裁切修复
   - [2026-11-30 为什么我们删掉了自己 59% 的 Agent Harness 代码：打造「薄内核 + 厚创作上下文」的 Personal Creative Agent](blog/2026-11-30-building-a-thin-creative-agent-harness.md)：记录 Less-is-More 架构收口、Harness 减法、公平盲测（H12–H14）与 Web-First + Resolve/AE 单一数据源取舍
 - [评测体系总说明 eval.md](../eval/eval.md)：五层评测对象、规则 / LLM-as-a-Judge / 实验三层方法、Rubric、归因、上线治理；规则层跑法见 [eval/README](../eval/README.md)；H1–H15 真实创作、宿主桥与治理基准评测见 `eval/creative-benchmark.mjs`

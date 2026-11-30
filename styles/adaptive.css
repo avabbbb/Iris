@@ -291,6 +291,16 @@ body,
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5) !important;
 }
 
+/* 顶栏「聊天」视图（2026-12-01）：同一个右侧抽屉整页显示——居中一张卡，宽度封顶便于阅读，
+   顶部让出浮动顶栏（--topbar-h，AppShell 量出），外观沿用停靠态（同一层玻璃 / 描边，不新增颜色）。 */
+.compact-right-panel.compact-right-panel--page[data-open='true'][data-docked='true'] {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: min(880px, calc(100% - 16px));
+  margin: calc(var(--topbar-h, 48px) + 2px) auto 8px;
+}
+
 .compact-right-panel[data-docked='false'] .agent-conversation {
   --agent-panel: transparent;
 }

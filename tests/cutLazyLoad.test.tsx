@@ -1,4 +1,4 @@
-// Cut 页懒加载：App 只懒引用 CutPage；CutPage 只渲染故事版，不引用编辑器 / mediabunny，
+// Cut 页懒加载：App 不再引用 CutPage（2026-12-01 顶栏去掉 Cut，文件保留不挂载）；CutPage 只渲染故事版，不引用编辑器 / mediabunny，
 // 不显示子页切换条，也不再出现编辑器的 WebCodecs 提示（编辑器文件保留但不挂载）。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -26,10 +26,10 @@ afterEach(() => {
 });
 
 describe('Cut lazy loading', () => {
-  it('App reaches the Cut page only through React.lazy', () => {
+  it('App does not reach the Cut page at all (no top-nav entry since 2026-12-01; files kept unmounted)', () => {
     const app = read('App.tsx');
     expect(staticImports(app).some(path => path.includes('components/cut'))).toBe(false);
-    expect(app).toMatch(/React\.lazy\(\(\) => import\('\.\/components\/cut\/CutPage'\)/);
+    expect(app).not.toMatch(/components\/cut\/CutPage/);
   });
 
   it('CutPage has no static import of the editor or mediabunny', () => {

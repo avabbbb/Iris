@@ -91,7 +91,6 @@ import { WorkflowHostStrip } from './WorkflowHostStrip';
 import { fetchLiveCreativeHosts, type LiveCreativeHostSnapshot } from '../../services/studio/liveHostBridgeClient';
 import { selectWorkflowOperationTake } from './operations';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
-import { useReverseStore } from '../../stores/useReverseStore';
 import { useProductionProjectionAdapter } from './useProductionProjectionAdapter';
 import { composeImageGrid } from './gridComposer';
 import { LIGHTING_PRESETS, buildRelightPrompt } from './LightingPresets';
@@ -2505,20 +2504,6 @@ export function InfiniteWorkflow({
     // Ctrl+Z still restores the nodes — the toast advertises that affordance.
     onNotify?.(language === 'zho' ? `已删除 ${deletableIds.length} 个节点 — Ctrl+Z 撤销` : `Deleted ${deletableIds.length} node${deletableIds.length > 1 ? 's' : ''} — Ctrl+Z to undo`, 'info');
   }, [applyOps, commitFrame, language, onNotify, selectedConnectionId]);
-  // 双击子画布：切到 Cut（内部视图 'reverse'）并选中对应逆向工程。
-  const openSubgraphInReverse = useCallback((node: WorkflowNodeData) => {
-    const reverseProjectId = node.metadata.reverseProjectId;
-    if (!reverseProjectId) return;
-    const reverse = useReverseStore.getState();
-    const target = reverse.projects.find(item => item.id === reverseProjectId);
-    if (!target) {
-      onNotify?.(language === 'zho' ? '对应的逆向工程已不存在' : 'The linked reverse-breakdown project no longer exists', 'warning');
-      return;
-    }
-    reverse.setTab(target.direction);
-    reverse.setActive(target.direction, target.id);
-    useWorkspaceStore.getState().setCanvasView('reverse');
-  }, [language, onNotify]);
   const duplicateSelection = useCallback(() => {
     const result = duplicateNodes(projectRef.current.nodes, selectedIdsRef.current);
     if (!result) return;
@@ -3742,7 +3727,7 @@ export function InfiniteWorkflow({
             isBatchPrimary={expandedBatch ? node.id === primaryId : undefined}
             onCollapseBatch={expandedBatch ? () => toggleBatch(node.batchId!) : undefined}
             onSetBatchPrimary={expandedBatch && node.id !== primaryId ? () => applyOps([{ type: 'set_batch_primary', batchId: node.batchId!, nodeId: node.id }]) : undefined}
-            onDoubleClick={node.type === 'script' ? () => setScriptEditorNodeId(node.id) : node.type === 'subgraph' ? () => openSubgraphInReverse(node) : undefined}
+            onDoubleClick={node.type === 'script' ? () => setScriptEditorNodeId(node.id) : undefined}
             subgraphChildCount={node.type === 'subgraph' ? subgraphChildren.counts.get(node.id) || 0 : undefined}
             onToggleCollapse={node.type === 'subgraph' && !node.isLocked ? () => applyOps([{ type: 'update_node', id: node.id, metadata: { collapsed: !node.metadata.collapsed } }]) : undefined}
             onPreviewMedia={target => { if (nodeAlternates(target).length) setGalleryPreview({ ownerId: target.id, ids: null, index: 0 }); else setPreviewNode(target); }}

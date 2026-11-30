@@ -51,7 +51,7 @@ https://github.com/user-attachments/assets/9eadf0d3-ec36-4f40-8115-342c9891de40
 
 ## 已实现
 
-顶栏三个入口 **画布 Canvas｜Cut｜Agent**，加上 Canvas 右侧的内置 Agent 对话抽屉。状态标签以 [Support Matrix](SUPPORT_MATRIX.md) 为准；未标注的是主干代码里已有、但没有单独认证的能力。
+顶栏三个入口 **聊天｜画布｜连接**（Chat · Canvas · Connections）。聊天 = 内置 Agent 对话整页显示，与画布右侧对话抽屉是同一个对话（同一个面板、同一会话），聊天与画布共享数据；连接 = 本地 Agent / 宿主连接页。状态标签以 [Support Matrix](SUPPORT_MATRIX.md) 为准；未标注的是主干代码里已有、但没有单独认证的能力。
 
 **Canvas · 无限画布与 Workflow**
 - 图片、视频、音频、文本 / 备注、脚本节点；节点上直接写提示词，`@` 引用连接的参考素材，每个节点单独选模型。
@@ -59,10 +59,8 @@ https://github.com/user-attachments/assets/9eadf0d3-ec36-4f40-8115-342c9891de40
 - 一次多张结果收成“首图节点 + 备选”；分组、自动整理、命名快照、选区或整张画布导出 PNG / PDF；授权本地文件夹按引用读取素材，不复制字节。
 - 每次修改都带 `projectId + expectedRevision + mutationId`，人和 Agent 改的是同一份可见状态。
 
-**Cut · 浏览器内视频剪辑器**
-- 多轨时间线（视频 / 图片 / 音频 / 文字）、剪切移动、字幕、属性面板、快捷键、音频波形、预览代理、字体选择。
-- 基于 WebCodecs（[Mediabunny](docs/adr/cut-editor.md)）流式解码与导出 MP4，导出写入 OPFS 临时文件；成片可回到画布（Canvas ↔ Cut 联动 v1）。需要 Chromium 系浏览器的 WebCodecs 支持。
-- 子页「故事版 · 逆向」：参考视频拆解为镜头表，可转为画布子画布。
+**Cut（2026-12-01 起界面不再有入口）**
+- 浏览器内视频剪辑器（时间线、字幕、WebCodecs / [Mediabunny](docs/adr/cut-editor.md) 导出 MP4）与「故事版 · 逆向」页的代码和 Agent 的 `iris_cut_*` 工具仍在仓库里，但顶栏不再挂载它们；是否删除另行决定。
 
 **内置 Agent 与工具面**
 - Agent 通过 `iris_*` 工具操作画布与 Cut，与界面走同一批业务函数；画布工具的参数 schema 可查询（`workflow.node.tool.list`），提交前先做适用性与参数检查。

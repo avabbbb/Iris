@@ -24,13 +24,14 @@
 
 > 2026-11-24 起的方向是 **Canvas-first**（下文 §1.1–§1.5）。除特别标注“已实现”外，Canvas 内 Agent、Turn Card、Workbench、Code Project 都是**设计目标**；现状以代码和 [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) 为准，视觉规范见 [DESIGN.md「Canvas-first Agent（规划中）」](docs/design/DESIGN.md)。
 
-顶栏严格为 **Canvas｜Cut｜Agent**（中文 画布｜Cut｜Agent）。三者是同一套会话、素材引用、run 记录和工程产物的**三种视图**（空间 / 执行 / 时间），不是严格流水线：Cut 也可以发起 Agent 任务，结果回到同一份状态。
+顶栏严格为 **聊天｜画布｜连接**（英文 Chat · Canvas · Connections；2026-12-01 用户决定，取代 Canvas｜Cut｜Agent；内部视图 id `chat` / `spatial` / `connections`，旧存值 `agent` → `connections`、`reverse` / `cut` / `table` → `spatial`，见 `normalizeCanvasView`）。聊天 = 右侧 Drawer 里**同一个** `IrisAgentPanel` 整页显示（同一实例、同一会话，切视图不重连），所以聊天与画布共享数据；连接 = 本地 Agent 连接页。Cut 与故事版**没有入口**（文件保留、不挂载）。
 
 | 视图 | 目标定位 | 现状（已实现） | 状态权威 |
 | --- | --- | --- | --- |
 | **Canvas**（空间，默认工作区） | 无限画布；Agent 作为与图片 / 视频 / 文档平级的节点嵌在画布里 | 画布、生成节点、素材 / 版本、Workflow；Agent 对话在右侧 Drawer | Browser Workflow（`components/workflow/store.ts`）；修改带 `projectId + expectedRevision + mutationId` |
-| **Agent**（执行）= Agent Workbench | **同一个** session / Run 的放大执行视图：完整对话、计划、实时工程预览、帧检查、终端 / 工具日志、源码 diff、参数、渲染、长任务、预算、审批。从画布「打开工作台」进入，不重发消息、不重选 Skill | 连接与状态页（`AgentConnectionsPage`，`components/agent/AgentWorkspace.tsx`） | 会话归内置 Runtime 或外部 Harness；Workbench 不存第二份对话或工程 |
-| **Cut**（时间） | 时间线拼装与交付 | **已实现的浏览器视频剪辑器**（时间线、字幕、属性、代理、导出）+ 子页「故事版 · 逆向」（计划迁移，见 §1.3） | `services/cut/cutStore.ts`；UI 与 `iris_cut_*` 工具共用同一批操作 |
+| **聊天 Chat**（执行） | **同一个** session / Run 的放大视图（规划中扩成 Workbench：计划、实时预览、工具日志、预算、审批），不重发消息、不重选 Skill | 右侧 Drawer 的 `IrisAgentPanel` 整页显示（`StudioRightDrawer` 的 `page` 模式，同一 React 实例） | 内置 Runtime 的会话（`services/browserAgentKernel.ts`）；不存第二份对话 |
+| **连接 Connections** | 外部 Harness、Runtime、宿主、Skill 的连接与状态 | `AgentConnectionsPage`（`components/agent/AgentWorkspace.tsx`） | 各连接自己的状态 |
+| ~~Cut~~（无入口） | — | 剪辑器与「故事版 · 逆向」文件保留、不挂载（2026-12-01）；`iris_cut_*` 工具仍在 | `services/cut/cutStore.ts` |
 | Right Drawer（Canvas 右侧，**不是**第四个顶栏） | 画布上某个对话的详情视图，可关闭；不是 Agent 的唯一入口 | 内置 Agent 对话、引用、工具调用、审批的唯一入口 | 同上 |
 
 ### 1.1 画布上只有四种 Agent 相关对象（设计目标）
@@ -92,7 +93,7 @@ P0 结构化 Turn Context + 稳定 session refs → P1 画布内 Agent Session�
 ## 3. 架构地图（真实路径）
 
 ```text
-App.tsx / appMain.tsx / RouterHost.tsx      应用入口；StudioTopMenu 切换 Canvas | Cut | Agent
+App.tsx / appMain.tsx / RouterHost.tsx      应用入口；StudioTopMenu 切换 聊天 | 画布 | 连接
 components/
   workflow/      画布：InfiniteWorkflow、节点、store.ts、operations / operationRegistry（节点工具）、nodeToolCatalog
   cut/           Cut 剪辑器 UI（CutPage、CutEditor、CutTimeline、CutInspector、CutSubtitlePanel）

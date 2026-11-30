@@ -52,7 +52,7 @@ https://github.com/user-attachments/assets/9eadf0d3-ec36-4f40-8115-342c9891de40
 
 ## What works today
 
-Three top-level tabs — **Canvas | Cut | Agent** — plus the built-in Agent chat drawer beside Canvas. Status labels follow the [Support Matrix](SUPPORT_MATRIX.md); unlabelled items are in the main branch but not separately certified.
+Three top-level tabs — **Chat | Canvas | Connections**. Chat is the built-in Agent conversation full-page; it is the same conversation as the chat drawer beside Canvas (one panel, one session), so chat and canvas share data. Connections is the local-agent / host connection page. Status labels follow the [Support Matrix](SUPPORT_MATRIX.md); unlabelled items are in the main branch but not separately certified.
 
 **Canvas — infinite canvas and Workflow**
 - Image, video, audio, text / note and script nodes; prompt directly on a node, `@`-mention connected references, pick a model per node.
@@ -60,10 +60,8 @@ Three top-level tabs — **Canvas | Cut | Agent** — plus the built-in Agent ch
 - Multi-result runs collapse into a primary node plus alternates; groups, auto-arrange, named snapshots, PNG / PDF export of a selection or the whole canvas; authorized local folders are read by reference, without copying bytes.
 - Every mutation carries `projectId + expectedRevision + mutationId`, so humans and agents edit the same visible state.
 
-**Cut — in-browser video editor**
-- Multi-track timeline (video / image / audio / text), trim and move, subtitles, inspector, keyboard shortcuts, audio waveforms, preview proxies, font picker.
-- Streaming WebCodecs decode and MP4 export ([Mediabunny](docs/adr/cut-editor.md)), written to an OPFS temp file; the result can go back onto the canvas (Canvas ↔ Cut link v1). Needs a Chromium-class browser with WebCodecs.
-- "Storyboard · Reverse" sub-view: break a reference video into a shot table and turn it into a canvas sub-graph.
+**Cut (not reachable in the UI since 2026-12-01)**
+- The in-browser video editor (timeline, subtitles, WebCodecs / [Mediabunny](docs/adr/cut-editor.md) MP4 export) and the "Storyboard · Reverse" page are still in the repository and the Agent's `iris_cut_*` tools, but no top-level tab mounts them. Whether to delete them is a separate decision.
 
 **Built-in Agent and tool surface**
 - The Agent operates the canvas and Cut through `iris_*` tools that call the same business functions as the UI; canvas tool parameter schemas are discoverable (`workflow.node.tool.list`) and checked before anything is submitted.

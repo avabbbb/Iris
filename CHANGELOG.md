@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 顶栏改为 **聊天 · 画布 · 连接**（Chat · Canvas · Connections，取代 画布 · Cut · Agent）：聊天 = 画布右侧抽屉里**同一个** `IrisAgentPanel` 整页显示（`StudioRightDrawer` 新增 `page` 模式，居中卡片、无拖宽 / 收起；同一 React 实例与会话，切视图不重连、不打断回复，连接视图下只隐藏不卸载）；画布不变；连接 = 原 Agent 视图的 `AgentConnectionsPage`。Cut 与「故事版 · 逆向」不再有入口（App 不挂 `CutPage`，画布双击故事版子画布也不再跳转；文件保留不删）。`CanvasView` 改为 `chat | spatial | connections`，持久化版本 3 → 4，`normalizeCanvasView` 把旧值 `agent` → 连接、`reverse` / `cut` / `table` → 画布（迁移、merge、`setCanvasView` 都走它）。三个视图都用浮动渐变顶栏。顶栏标签未选中改用 `--isl-ink-soft`（亮色由 3.15:1 提到 4.75:1），选中为 `--isl-card` 小胶囊。同步 AGENTS.md、DESIGN.md §16、01 §6.5 / §8 / §11、00、docs/index、README；博客 `docs/blog/2026-12-01-chat-canvas-connections-one-panel.md`。新增守卫 `tests/topViewSwitch.test.tsx`。
 - 文案：Agent 连接页的在线 Creative Host 面板不再承诺已移除的「内置 Cut 剪辑器」/ "built-in Cut"——头部说明与未连接 Bridge 的提示改为只说网页版 Canvas 可独立使用（中英文均在组件内）。新增守卫 `tests/liveCreativeHostsCopy.test.ts`。
 - CI 回绿：`tests/workflowNodeOverlays.test.tsx` 的节点工具条断言跟上现行文案——复制按钮在 0a53ca58（工具条主按钮直接露出文字时统一缩短标签：「复制节点」→「复制」、「加入 Agent 上下文」→「加入上下文」等）之后叫「复制」，测试仍按旧名「复制节点」查找而失败。只改测试，UI 不变。
 - 顶栏：Agent 与 Cut 视图也用画布视图那条浮动顶栏规则（`--app-bg` 52% → 0% 渐变 + 6px 模糊，亮暗主题同一条，不复制数值）——`AppShell` 新增 `floatingTopbar`（加 `.app-shell--floating-topbar`），`styles/chrome.css` 把原 `:has(.workflow-workspace)` 选择器扩成 `:is(:has(.workflow-workspace), .app-shell--floating-topbar)`，Agent 连接页与 Cut 页按 `--topbar-h` 让出顶部，内容不被挡住。顶栏此前并没有被哪个提交改掉：这条渐变自 10d3cab8 / cbb989d7（2026-11-13）起就只作用于画布视图。新增 `tests/floatingTopbar.test.tsx`。

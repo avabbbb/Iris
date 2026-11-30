@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 
 import { StudioTopMenu, type StudioMenuModel } from '../components/studio/StudioTopMenu';
+import { useWorkspaceStore } from '../stores/useWorkspaceStore';
 
 vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({ user: null, isLoggedIn: false }),
@@ -39,10 +40,22 @@ describe('shared studio shell', () => {
     expect(model.actions.openSettings).toHaveBeenCalledOnce();
   });
 
-  it.each(['zho', 'en'] as const)('names the top-level tabs Canvas/画布, Cut, Agent (%s)', language => {
+  it.each(['zho', 'en'] as const)('names the top-level tabs 聊天 · 画布 · 连接 / Chat · Canvas · Connections (%s)', language => {
     render(<MemoryRouter><StudioTopMenu model={{ ...menuModel('workflow'), language }} /></MemoryRouter>);
     const tabs = screen.getAllByRole('tab').map(tab => tab.textContent);
-    expect(tabs).toEqual(language === 'zho' ? ['画布', 'Cut', 'Agent'] : ['Canvas', 'Cut', 'Agent']);
-    expect(tabs.join(' ')).not.toMatch(/逆向|Reverse|Iris/);
+    expect(tabs).toEqual(language === 'zho' ? ['聊天', '画布', '连接'] : ['Chat', 'Canvas', 'Connections']);
+    expect(tabs.join(' ')).not.toMatch(/逆向|Reverse|Iris|Cut|Agent/);
+  });
+
+  it('switches the persisted view from the top tabs', () => {
+    useWorkspaceStore.getState().setCanvasView('spatial');
+    render(<MemoryRouter><StudioTopMenu model={menuModel('workflow')} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('tab', { name: '聊天' }));
+    expect(useWorkspaceStore.getState().canvasView).toBe('chat');
+    expect(screen.getByRole('tab', { name: '聊天' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: '连接' }));
+    expect(useWorkspaceStore.getState().canvasView).toBe('connections');
+    fireEvent.click(screen.getByRole('tab', { name: '画布' }));
+    expect(useWorkspaceStore.getState().canvasView).toBe('spatial');
   });
 });

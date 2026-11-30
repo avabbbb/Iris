@@ -21,11 +21,10 @@ describe('workspace switching', () => {
     expect(useWorkspaceStore.getState().activeView).toBe('agent');
   });
 
-  it('keeps Reverse as a Canvas secondary view', () => {
-    useWorkspaceStore.getState().setCanvasView('reverse');
-    expect(useWorkspaceStore.getState().canvasView).toBe('reverse');
-
-    useWorkspaceStore.getState().setCanvasView('spatial');
-    expect(useWorkspaceStore.getState().canvasView).toBe('spatial');
+  it('switches between the chat, canvas and connections views', () => {
+    for (const view of ['chat', 'connections', 'spatial'] as const) {
+      useWorkspaceStore.getState().setCanvasView(view);
+      expect(useWorkspaceStore.getState().canvasView).toBe(view);
+    }
   });
 });

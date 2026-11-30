@@ -54,6 +54,14 @@ export interface StudioTopMenuProps {
   model: StudioMenuModel;
 }
 
+// 顶栏三视图（2026-12-01 用户决定，取代 画布 · Cut · Agent）：聊天 = 右侧抽屉同一个 Agent 对话铺满全页；
+// 画布 = 无限画布；连接 = 本地 Agent 连接页。Cut 与故事版不再有入口（文件保留、不挂载）。
+const TOP_VIEWS = [
+  { view: 'chat', zho: '聊天', en: 'Chat' },
+  { view: 'spatial', zho: '画布', en: 'Canvas' },
+  { view: 'connections', zho: '连接', en: 'Connections' },
+] as const;
+
 export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
   const { actions, language, mode, status, themeMode, resolvedTheme, title, projectList, activeProjectIndex, projectActions } = model;
   const navigate = useNavigate();
@@ -326,11 +334,10 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
         )}
       </div>
 
-      <nav className="studio-top-menu__modes flex min-w-0 items-center justify-center gap-0.5" aria-label={isChinese ? '画布视图' : 'Canvas view'} role="tablist">
-        {(['spatial', 'reverse', 'agent'] as const).map(view => {
+      <nav className="studio-top-menu__modes flex min-w-0 items-center justify-center gap-0.5" aria-label={isChinese ? '工作区视图' : 'Workspace view'} role="tablist">
+        {TOP_VIEWS.map(({ view, zho, en }) => {
           const isActive = canvasView === view;
-          // 'reverse' 是内部视图 id（持久化值不改）；对外名称是 Cut（2026-11-17 由“逆向”改名为 Iris，2026-11-20 产品更名 Iris 后改为 Cut）。
-          const label = view === 'spatial' ? (isChinese ? '画布' : 'Canvas') : view === 'reverse' ? 'Cut' : 'Agent';
+          const label = isChinese ? zho : en;
           return (
             <button
               key={view}
@@ -338,8 +345,7 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
               role="tab"
               aria-selected={isActive}
               onClick={() => setCanvasView(view)}
-              className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold transition ${isActive ? 'bg-black/5' : 'opacity-50 hover:opacity-80'}`}
-              style={{ color: 'var(--isl-ink)' }}
+              className="studio-top-menu__mode shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold transition"
             >
               {label}
             </button>

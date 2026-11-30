@@ -118,7 +118,8 @@ export interface RecipePackage {
 // API Key & Model Preferences
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type WorkspaceView = 'workflow' | 'agent';
-export type CanvasView = 'spatial' | 'agent' | 'reverse';
+/** 顶栏视图：聊天（右侧抽屉同一个 Agent 对话铺满全页）· 画布 · 连接（本地 Agent 连接页）。2026-12-01 起取代 画布 · Cut · Agent。 */
+export type CanvasView = 'chat' | 'spatial' | 'connections';
 export type AIProvider = 'openai' | 'anthropic' | 'google' | 'qwen' | 'deepseek' | 'xai' | 'siliconflow' | 'keling' | 'flux' | 'midjourney' | 'runningHub' | 'minimax' | 'volcengine' | 'openrouter' | 'openai_compatible' | 'custom';
 export type AICapability = 'text' | 'image' | 'video' | 'agent';
 

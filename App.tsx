@@ -51,8 +51,6 @@ const SettingsPanel = React.lazy(() => import('./components/SettingsPanel').then
 
 import { AgentDrawerSections } from './components/agent/AgentDrawerSections';
 const WorkflowWorkspace = React.lazy(() => import('./components/workflow/WorkflowWorkspace').then(m => ({ default: m.WorkflowWorkspace })));
-// Cut 页（视图 id 'reverse'）：视频编辑器 + 故事版 · 逆向子页，整页懒加载。
-const CutPage = React.lazy(() => import('./components/cut/CutPage').then(m => ({ default: m.CutPage })));
 const AssetAddModal = React.lazy(() => import('./components/AssetAddModal').then(m => ({ default: m.AssetAddModal })));
 const BrowserImportBridge = React.lazy(() => import('./components/extension/BrowserImportBridge').then(m => ({ default: m.BrowserImportBridge })));
 const ExtensionInstallPrompt = React.lazy(() => import('./components/extension/ExtensionInstallPrompt').then(m => ({ default: m.ExtensionInstallPrompt })));
@@ -182,9 +180,9 @@ const App: React.FC = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // 画布会话卡的「已读」：对话页可见（抽屉打开在对话页，或 Cut 里常驻的对话栏）时，正显示的会话算已看过。
+    // 画布会话卡的「已读」：对话可见（画布上抽屉打开在对话页，或顶栏「聊天」全页）时，正显示的会话算已看过。
     useEffect(() => {
-        useCanvasAgentStore.getState().setDrawerOpen((canvasView === 'spatial' && rightOpen && rightTab === 'agent') || canvasView === 'reverse');
+        useCanvasAgentStore.getState().setDrawerOpen((canvasView === 'spatial' && rightOpen && rightTab === 'agent') || canvasView === 'chat');
     }, [canvasView, rightOpen, rightTab]);
 
     useEffect(() => {
@@ -713,47 +711,17 @@ const App: React.FC = () => {
     }), [activeView, canvasView, activeWorkflowTitle, resolvedTheme, themeMode, language, setActiveView, setThemeMode, setLanguage, studioRuntimeStatus, workflowProjects, activeWorkflowIndex, activeWorkflowProjectId, workflowCreateProject, workflowDeleteProjects, workflowRenameProject, workflowSetActiveProject]);
 
     const main = (
-        // One global right drawer spans Canvas and Reverse; Agent is the
-        // connection/control page beside them.
+        // 顶栏三视图共用这一个右侧抽屉里的 Agent 对话：画布上它是可收起的抽屉，「聊天」视图把同一个抽屉铺满全页
+        // （同一个 IrisAgentPanel 实例、同一会话，切换视图不重连、不打断正在生成的回复）；「连接」视图只把它隐藏。
         <div
             className="studio-layout relative flex h-full min-h-0 min-w-0"
             data-drawer-open={canvasView === 'spatial' && rightOpen ? 'true' : 'false'}
             data-drawer-docked={!mediumViewport ? 'true' : 'false'}
+            data-view={canvasView}
         >
-            <div className="studio-layout__surface relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
-                {/* Three top-level surfaces. Agent is connection management only;
-                    the built-in assistant remains in the right drawer beside the
-                    two Workflow views. */}
-                {canvasView === 'reverse' ? (
-                    // Cut：视频剪辑器 + 故事版子页（素材从当前画布节点派生，写入落到画布真节点；右侧是同一个 Agent，此时抽屉不挂载对话，避免同一项目起两个内核）。
-                    <Suspense fallback={<div className="grid h-full place-content-center text-sm opacity-40">{language === 'zho' ? '正在加载 Cut...' : 'Loading Cut...'}</div>}>
-                        <CutPage
-                            language={language}
-                            project={activeWorkflowProject}
-                            onCreateProject={() => workflowCreateProject(language === 'zho' ? '未命名工作流' : 'Untitled workflow')}
-                            onFocusNode={handleFocusNodeFromDrawer}
-                            onNotify={(message, level) => toast.show(message, level)}
-                            chat={activeWorkflowProject ? (
-                                <IrisAgentPanel
-                                    project={activeWorkflowProject}
-                                    onActivityChange={() => undefined}
-                                    onOpenSettings={() => setIsSettingsPanelOpen(true)}
-                                    assetLibrary={assetLibrary}
-                                    userApiKeys={userApiKeys}
-                                    onAddApiKey={handleAddApiKey}
-                                    onUpdateApiKey={handleUpdateApiKey}
-                                    onFocusNode={handleFocusNodeFromDrawer}
-                                    composerPlaceholder={language === 'zho' ? '开始你的创作，或者 @ 引用工作流/节点/资源' : 'Start creating, or @ to reference workflows, nodes and assets'}
-                                />
-                            ) : (
-                                <AgentDrawerEmptyState
-                                    language={language}
-                                    onCreateProject={() => workflowCreateProject(language === 'zho' ? '未命名工作流' : 'Untitled workflow')}
-                                />
-                            )}
-                        />
-                    </Suspense>
-                ) : canvasView === 'agent' ? (
+            <div className="studio-layout__surface relative flex h-full min-h-0 min-w-0 flex-1 flex-col" style={canvasView === 'chat' ? { display: 'none' } : undefined}>
+                {/* 聊天视图的内容就是下面铺满的抽屉，这里不渲染；连接 = 本地 Agent 连接页；画布 = Workflow。 */}
+                {canvasView === 'chat' ? null : canvasView === 'connections' ? (
                     <AgentConnectionsPage project={activeWorkflowProject} language={language} />
                 ) : (
                     <Suspense fallback={<div className="grid h-full place-content-center text-sm opacity-40">{language === 'zho' ? '正在加载 Workflow...' : 'Loading Workflow...'}</div>}>
@@ -795,7 +763,8 @@ const App: React.FC = () => {
             </div>
 
             <StudioRightDrawer
-                open={canvasView === 'spatial' && rightOpen}
+                open={(canvasView === 'spatial' && rightOpen) || canvasView === 'chat'}
+                page={canvasView === 'chat'}
                 onOpenChange={setRightOpen}
                 outerGap={0}
                 width={rightWidth}
@@ -803,7 +772,7 @@ const App: React.FC = () => {
                 maxWidth={640}
                 onWidthChange={setRightWidth}
                 flush
-                docked={!mediumViewport}
+                docked={!mediumViewport || canvasView === 'chat'}
                 inlineChromeTabs={['agent']}
                 activeTab={rightTab}
                 onTabChange={tab => setRightTab(tab as 'agent' | 'hosts')}
@@ -811,7 +780,7 @@ const App: React.FC = () => {
                     { id: 'agent', label: language === 'zho' ? '对话' : 'Chat', icon: undefined },
                 ]}
             >
-                {rightTab === 'agent' && canvasView === 'spatial' && (<AgentDrawerSections projectTitle={activeWorkflowProject?.title} language={language} chatHasHeader={Boolean(activeWorkflowProject)}>{activeWorkflowProject ? (
+                {(rightTab === 'agent' || canvasView === 'chat') && (<AgentDrawerSections projectTitle={activeWorkflowProject?.title} language={language} chatHasHeader={Boolean(activeWorkflowProject)}>{activeWorkflowProject ? (
                     <IrisAgentPanel
                         project={activeWorkflowProject}
                         onActivityChange={() => undefined}
@@ -836,7 +805,7 @@ const App: React.FC = () => {
 
     return <AppShell
         themeBackground={themePalette.appBackground}
-        floatingTopbar={canvasView === 'agent' || canvasView === 'reverse'}
+        floatingTopbar={canvasView === 'chat' || canvasView === 'connections'}
         topBar={<StudioTopMenu model={studioMenuModel} />}
         main={(
             <StudioNavigationFrame

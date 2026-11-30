@@ -15,6 +15,13 @@
 
 .studio-top-menu__modes::-webkit-scrollbar { display: none; }
 
+/* 聊天 · 画布 · 连接（2026-12-01）：未选中用 --isl-ink-soft（亮 4.75:1 / 暗 8.66:1，原 50% 透明度的墨色在亮色只有 3.15:1），
+   选中是一枚 --isl-card 实底小胶囊 + --isl-shadow-sm（暗色下原 bg-black/5 看不见）。只用现有 token。 */
+.studio-top-menu__mode { color: var(--isl-ink-soft); background: transparent; }
+.studio-top-menu__mode:hover { color: var(--isl-ink); }
+.studio-top-menu__mode[aria-selected='true'] { color: var(--isl-ink); background: var(--isl-card); box-shadow: var(--isl-shadow-sm); }
+.studio-top-menu__mode:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+
 @container app-shell (width <= 767px) {
   .studio-top-menu {
     grid-template-columns: minmax(0, 1fr) auto;

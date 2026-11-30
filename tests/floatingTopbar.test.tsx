@@ -1,5 +1,6 @@
 // 浮动顶栏（styles/chrome.css，DESIGN §9.4）：画布视图一直是「顶部 52% → 0% 渐变 + 6px 模糊」的浮动顶栏；
-// 2026-12-01 用户批准 Agent 与 Cut 视图复用同一条规则（不复制数值），页面内容按 --topbar-h 让出顶部。
+// 2026-12-01 用户批准其他顶栏视图复用同一条规则（不复制数值），页面内容按 --topbar-h 让出顶部；
+// 同日顶栏改为 聊天 · 画布 · 连接：聊天与连接视图都用浮动顶栏。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render } from '@testing-library/react';
@@ -22,12 +23,14 @@ describe('floating top bar', () => {
     expect(chrome).toContain(`${FLOATING} .app-shell__topbar {`);
   });
 
-  it('App marks the shell floating for the Agent and Cut views', () => {
-    expect(read('App.tsx')).toMatch(/floatingTopbar=\{canvasView === 'agent' \|\| canvasView === 'reverse'\}/);
+  it('App marks the shell floating for the Chat and Connections views', () => {
+    expect(read('App.tsx')).toMatch(/floatingTopbar=\{canvasView === 'chat' \|\| canvasView === 'connections'\}/);
   });
 
-  it('Agent and Cut content is padded below the floating bar', () => {
+  it('Connections and Chat content sits below the floating bar', () => {
     expect(chrome).toMatch(/\.app-shell--floating-topbar \.agent-connections-page\s*\{[^}]*padding-top: var\(--topbar-h/);
+    const adaptive = read('styles/adaptive.css');
+    expect(adaptive).toMatch(/\.compact-right-panel\.compact-right-panel--page\[data-open='true'\]\[data-docked='true'\]\s*\{[^}]*margin: calc\(var\(--topbar-h/);
     expect(chrome).toMatch(/\.app-shell--floating-topbar \.cut-page\s*\{[^}]*padding-top: var\(--topbar-h/);
     expect(read('components/agent/AgentWorkspace.tsx')).toMatch(/className="agent-connections-page /);
   });

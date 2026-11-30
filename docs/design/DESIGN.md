@@ -89,7 +89,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 | 维度 | 规格 |
 | --- | --- |
 | Mood | 暖纸面、单一薄荷、扁平分层、紧凑密度（§1） |
-| Layout | 顶栏三个 surface **画布 Canvas｜Cut｜Agent** + 下方主工作区；布局细节见 §16 |
+| Layout | 顶栏三个 surface **聊天｜画布｜连接**（Chat · Canvas · Connections）+ 下方主工作区；布局细节见 §16 |
 | Content width | 页面型内容 `--content-max: 1280px`；表单 `--form-max: 680px`；侧栏 `--sidebar-width: clamp(220px, 24vw, 320px)`；宿主面板 280–480px |
 | Grid | 画布 24px 点阵（`.workflow-bg--dots`，墨 16%）或线格（`--lines`，13%），可开关；吸附网格同 24px；页面用 `--space-*` 而非列栅格 |
 | Icons | `lucide-react`（^1.20）线性图标；常用 12–18px（`size={13}` 137 处、`12` 127、`14` 82、`15` 81、`18` 66） |
@@ -364,7 +364,8 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 
 ### 16.1 外壳与顶栏
 
-- 顶栏 `StudioTopMenu`（`components/studio/StudioTopMenu.tsx`）：左侧奶蛙 logo（`public/favicon.png`，28px、8px 圆角）+ 项目名；居中 `role="tablist"` 的三个视图切换 **画布 / Cut / Agent**（英文 Canvas / Cut / Agent；内部视图 id `spatial` / `reverse` / `agent`）；右侧账号、AI 服务状态、语言、主题 / 显示、设置。在 Canvas、Cut、Agent 三个视图下顶栏都浮在页面之上：同一条「`--app-bg` 52% → 0% 渐变 + `blur(6px) saturate(130%)`」规则（`styles/chrome.css`；Canvas 靠 `:has(.workflow-workspace)`，Cut / Agent 靠 App 给壳子加的 `.app-shell--floating-topbar`，2026-12-01 用户批准），Cut / Agent 页内容按 `--topbar-h` 让出顶部；减弱透明度时去掉模糊。
+- 顶栏 `StudioTopMenu`（`components/studio/StudioTopMenu.tsx`）：左侧奶蛙 logo（`public/favicon.png`，28px、8px 圆角）+ 项目名；居中 `role="tablist"` 的三个视图切换 **聊天 / 画布 / 连接**（英文 Chat / Canvas / Connections；内部视图 id `chat` / `spatial` / `connections`，2026-12-01 取代 画布 / Cut / Agent）；标签未选中为 `--isl-ink-soft`，选中是 `--isl-card` 实底小胶囊 + `--isl-shadow-sm`（`styles/studio.css`）。右侧账号、AI 服务状态、语言、主题 / 显示、设置。三个视图下顶栏都浮在页面之上：同一条「`--app-bg` 52% → 0% 渐变 + `blur(6px) saturate(130%)`」规则（`styles/chrome.css`；画布靠 `:has(.workflow-workspace)`，聊天 / 连接靠 App 给壳子加的 `.app-shell--floating-topbar`），连接页与聊天卡按 `--topbar-h` 让出顶部；减弱透明度时去掉模糊。
+- **聊天**视图：右侧抽屉整页显示（`StudioRightDrawer` 的 `page`，`.compact-right-panel--page`）——同一个 `IrisAgentPanel` 实例，居中一张卡（宽度上限 880px、两侧至少 8px），外观与停靠态相同（§9.4 环境光磨砂，同屏只这一层），没有拖宽手柄与收起按钮。
 - 主工作区按容器（`app-shell`、`workflow-space`）排版，不用 viewport inset 补丁。
 
 ### 16.2 Canvas
@@ -372,16 +373,17 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 - 主体是无限画布（点阵 / 线格可切换）；左侧图层 / 素材 / 本地文件夹侧栏（`WorkflowSidebar`），底部居中浮动工具条（修订号、新建、聚焦、调整、历史、撤销 / 重做、缩放、Agent 开关），左下角小地图与快捷开关。浮动件用玻璃。
 - 右侧停靠抽屉 `StudioRightDrawer`：宽度 280–640px 可拖（`App.tsx`），比最小宽度再窄 72px 吸附收起；内容是内置 Agent 对话（§9.4 环境光磨砂）。规划中它降为画布上某个对话的详情视图（可关闭），与 Turn Card 双向定位（文末 A）。
 
-### 16.3 Cut
+### 16.3 Cut（2026-12-01 起无入口）
 
+- 顶栏已去掉 Cut，App 不再挂载 `CutPage`，故事版也没有其他入口；以下描述只对应仓库里保留、未挂载的文件。
 - 页面（`components/cut/CutPage.tsx`、`styles/cut.css`）：只渲染「故事版 · 逆向」（`IrisStoryboardPage`），没有子页切换条。剪辑器子页已于 2026-12-01 按用户要求移除（`CutEditor` / `CutTimeline` 等文件保留但不挂载，是否删除另行决定）。规划中故事版数据迁成画布上的结构化 Storyboard 节点，能力保留为 Skill / 工具（文末 A）。
 - 剪辑器栅格：上排 **素材箱 | 预览 | 属性**（列宽 `minmax(220px, 280px) | minmax(0, 1fr) | minmax(220px, 270px)`），下排通栏 **时间线**（行高 `minmax(190px, 36%)`），间距 12px，内边距 `10px 16px 16px`。
 - 色板（2026-12-01 起）：故事版回到 Iris 自己的暖纸 + 薄荷外观，`styles/irisStoryboard.css` 只把 token 映射成 `--iris-*` 变量、不写原始色值——底色 `--app-bg` 实底（无渐变、无光晕），两块面板外壳用 §9.2 玻璃（`--glass-bg` / `--glass-filter` / `--glass-stroke` / `--glass-shadow`，圆角 `--glass-radius-lg`），面板内格子与正文是低对比实底填充，胶囊用 `--isl-card`；同屏玻璃 ≤ 3 层（左右面板 + 浮层），不嵌套，回退同 §9.2。此前的蓝紫渐变色板已按用户要求移除；`tests/irisStoryboardPalette.test.ts` 防止蓝 / 靛蓝原始色值与自定义渐变回来。
 - 下面剪辑器栅格与 `cut-unsupported`（WebCodecs 缺失提示）只描述未挂载的剪辑器文件，Cut 页当前不显示它们。
 
-### 16.4 Agent 页与奶蛙
+### 16.4 连接页与奶蛙
 
-- Agent 视图**当前**是连接与状态页（`AgentConnectionsPage`，`components/agent/AgentWorkspace.tsx`、`styles/agentLink.css`）：连接指引 / 连接状态 / 运行日志，事实用两列网格，日志行 `max-content | 4.5ch | 1fr`。没有聊天区。规划中它成为 Agent Workbench（同一 session 的执行视图，文末 E），连接与状态收进二级入口。
+- 连接视图（原 Agent 视图）是连接与状态页（`AgentConnectionsPage`，`components/agent/AgentWorkspace.tsx`、`styles/agentLink.css`）：连接指引 / 连接状态 / 运行日志，事实用两列网格，日志行 `max-content | 4.5ch | 1fr`。没有聊天区（聊天在「聊天」视图，§16.1）。
 - **奶蛙（Naiwa）** 是 Agent 的形象：圆黄头、绿脸颊、一只手托腮；**只有头和手，没有身体**。
   - 静态 logo：`public/favicon.png`（顶栏、抽屉头部）。
   - 思考动画：`components/brand/NaiwaThinking.tsx` + `styles/naiwaThinking.css`——底图去掉瞳孔和嘴，SVG 叠加瞳孔、眼皮、嘴；3.6s 一个循环（往上看 → 眯眼 → 眨眼 → 换方向 → 回正，头轻晃 ±3°），右上「…」思考气泡 1.2s。关键帧与时长从 OfferU 原样移植，不要改。

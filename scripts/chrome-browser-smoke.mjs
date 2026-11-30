@@ -209,7 +209,7 @@ async function auditWorkflowToolbar(page, outputDir) {
 async function auditAgentConnectionsPage(page, outputDir) {
   const audit = [];
   const visitAgent = async () => {
-    await page.getByRole('tab', { name: 'Agent', exact: true }).click();
+    await page.getByRole('tab', { name: 'Connections', exact: true }).click();
     await page.getByTestId('agent-connections-surface').waitFor({ state: 'visible', timeout: 10_000 });
   };
   const runLocale = async locale => {

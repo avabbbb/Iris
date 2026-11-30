@@ -15,7 +15,7 @@ interface StudioNavigationFrameProps {
   children: React.ReactNode;
 }
 
-// The workflow switcher, the Canvas / Table / Agent tabs and Settings all live
+// The workflow switcher, the Chat / Canvas / Connections tabs and Settings all live
 // in StudioTopMenu. This frame only hosts the stage and the status footer, so
 // every navigation action has exactly one entry point.
 export const StudioNavigationFrame: React.FC<StudioNavigationFrameProps> = ({
@@ -27,7 +27,7 @@ export const StudioNavigationFrame: React.FC<StudioNavigationFrameProps> = ({
 }) => {
   const isChinese = language === 'zho';
   const activeProject = projects.find(project => project.id === activeProjectId);
-  const viewLabel = canvasView === 'spatial' ? (isChinese ? '画布' : 'Canvas') : canvasView === 'reverse' ? 'Cut' : 'Agent';
+  const viewLabel = canvasView === 'chat' ? (isChinese ? '聊天' : 'Chat') : canvasView === 'connections' ? (isChinese ? '连接' : 'Connections') : (isChinese ? '画布' : 'Canvas');
 
   return (
     <div className='studio-navigation-frame'>

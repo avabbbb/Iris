@@ -2,7 +2,7 @@
 
 > 状态：**Current truth**（2026-11-13 重构）。本文只管**交互与行为**：状态、流程、出口、谁能做什么、动效在什么时候发生。视觉与动效 token（颜色、字号、圆角、阴影、玻璃、弹簧数值）只在 [DESIGN.md](DESIGN.md)，本文引用不重复。
 > 标注约定沿用[总体设计](00-overview.md)：**已实现** = 代码在主干；**设计目标** = 尚未实现；**假设** = 待真实环境确认。§1–§10 编号保持稳定，供其他文档引用。
-> **Current truth（2026-11-24）**：§11 为 Canvas/Cut/Agent 当前入口与 Drawer；§12 为 Spatial Context/Creative Review 阶段目标；§16 为共享 Run / Trace。旧版独立 Iris Personal Agent 页面已归档，实际能力等级以 SUPPORT_MATRIX 为准。
+> **Current truth（2026-11-24）**：§11 为 聊天/画布/连接 当前入口与 Drawer（2026-12-01 起；Cut 无入口）；§12 为 Spatial Context/Creative Review 阶段目标；§16 为共享 Run / Trace。旧版独立 Iris Personal Agent 页面已归档，实际能力等级以 SUPPORT_MATRIX 为准。
 
 ## 1. 三条总规则
 
@@ -151,13 +151,13 @@ idle → planning → awaiting_approval → queued → running → completed
 
 可选宿主上下文必须在用户授权下按范围读取。真实工程修改先提出可审核的目标、范围和 Diff，批准后执行，再读取结果验证。见 [11](11-iris.md)。
 
-### 6.5 Agent 连接中心
+### 6.5 连接中心（顶栏「连接」）
 
 - 只显示可行动状态：已准备 / 需安装 / 需登录 / 离线 / 异常，每个状态配一个动作按钮。
 - “已准备”只表示本地准备完成，不代表第三方登录或自然语言任务已验证。
 - 一个 Agent 连接失败不影响其他 Agent 与 Canvas 使用。
-- Agent 页不放对话、不放 run 编辑；最多放只读的“最近 run”跳转（与 [16](16-agent-video-pipeline.md) §6 一致）。
-- Agent 页是 Iris 的“供应方”：Iris 输入框的 Agent / 模型 chip 只读 Agent 页的结果，配置入口跳回 Agent 页。
+- 连接页（原 Agent 页）不放对话、不放 run 编辑（对话在「聊天」视图）；最多放只读的“最近 run”跳转（与 [16](16-agent-video-pipeline.md) §6 一致）。
+- 连接页是 Iris 的“供应方”：Iris 输入框的 Agent / 模型 chip 只读连接页的结果，配置入口跳回连接页。
 
 ### 6.6 首次使用
 
@@ -176,7 +176,7 @@ idle → planning → awaiting_approval → queued → running → completed
 
 ~~~text
 app-shell
-├─ top bar（画布 Canvas | Cut | Agent）
+├─ top bar（聊天 Chat | 画布 Canvas | 连接 Connections）
 └─ workspace
    └─ studio-layout
       ├─ studio surface
@@ -225,10 +225,12 @@ app-shell
 
 | 入口 | 当前职责 | 交接 |
 | --- | --- | --- |
-| **Canvas** | 无限画布、素材与生成节点、Workflow、候选与版本 | 选中媒体可交给现有 Assistant Drawer |
-| **Cut** | 已实现视频编辑器：时间线、字幕、基础属性、代理、导出 | 与 Canvas 引用相同素材；Agent 经 `iris_cut_*` 操作同一 Cut Store |
-| **Agent** | 模型、Provider、外部 Harness、Runtime、Skill、连接状态 | 供应工具和连接，不提供第二份聊天或工程 |
-| **Assistant Drawer**（非顶栏） | 内置 Agent 对话、明确素材引用、执行反馈与审批 | 复用 BrowserAgentRuntime、Workflow、Cut 与 Runtime |
+| **聊天 Chat** | Assistant Drawer 里同一个对话整页显示（同一面板实例、同一会话） | 切回画布对话还在原处，进行中的回复不中断；点节点引用跳回画布 |
+| **画布 Canvas** | 无限画布、素材与生成节点、Workflow、候选与版本 | 选中媒体可交给 Assistant Drawer |
+| **连接 Connections** | 模型、Provider、外部 Harness、Runtime、Skill、连接状态 | 供应工具和连接，不提供第二份聊天或工程 |
+| **Assistant Drawer**（画布右侧，非顶栏） | 内置 Agent 对话、明确素材引用、执行反馈与审批 | 复用 BrowserAgentRuntime、Workflow 与 Runtime |
+
+2026-12-01 起顶栏为 聊天 · 画布 · 连接；Cut（剪辑器与「故事版 · 逆向」）没有入口，文件保留不挂载。存过的旧视图值不会落到空白页：`agent` → 连接，`reverse` / `cut` / `table` → 画布。
 
 ## 12. Spatial Context + Creative Review（阶段目标）
 
@@ -377,7 +379,7 @@ Canvas 对比生成节点的真实 take / 版本，Cut 检查时间线上的目�
 
 ### 16.1 放置
 
-Canvas/Cut 展示实际素材、可见改动和状态；Drawer 展开对话、步骤、审批；Agent 页只显示连接与 Runtime 健康。Runtime 的 Run/Artifact 才是持久执行事实。
+Canvas/Cut 展示实际素材、可见改动和状态；Drawer 与「聊天」视图（同一个对话）展开对话、步骤、审批；连接页只显示连接与 Runtime 健康。Runtime 的 Run/Artifact 才是持久执行事实。
 
 ### 16.2 状态与出口
 
@@ -506,4 +508,4 @@ planned、running、waiting-approval、completed、failed、unknown 各自配合
 
 ## 21. 历史交互原型（已归档）
 
-早期改名前的单文件交互原型已归档至 [`docs/archive/2026-11-30-positioning-reset/prototypes/index.html`](../archive/2026-11-30-positioning-reset/prototypes/index.html)（含 `reverse-studio.html`），仅作历史视觉与动效参考，不代表当前 Canvas-first / 顶栏 `Canvas | Cut | Agent` 的真实实现，不进入构建产物。
+早期改名前的单文件交互原型已归档至 [`docs/archive/2026-11-30-positioning-reset/prototypes/index.html`](../archive/2026-11-30-positioning-reset/prototypes/index.html)（含 `reverse-studio.html`），仅作历史视觉与动效参考，不代表当前 Canvas-first / 顶栏 `聊天 | 画布 | 连接` 的真实实现，不进入构建产物。

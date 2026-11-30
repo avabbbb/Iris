@@ -28,6 +28,11 @@ export interface StudioRightDrawerProps {
   docked?: boolean;
   // 这些标签页由子级顶栏渲染标签与收起按钮（DrawerChromeContext），抽屉不再单独占一行。
   inlineChromeTabs?: string[];
+  /**
+   * 整页模式（顶栏「聊天」视图）：同一个抽屉铺满工作区，子树不变（对话不重挂载）；
+   * 不能拖宽、没有收起按钮（离开整页走顶栏），版式见 styles/adaptive.css 的 .compact-right-panel--page。
+   */
+  page?: boolean;
   children: React.ReactNode;
 }
 
@@ -68,6 +73,7 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
   flush = false,
   docked = false,
   inlineChromeTabs,
+  page = false,
   children,
 }) => {
   const [resizing, setResizing] = useState(false);
@@ -110,7 +116,7 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
   }, [docked, flush, maxWidth, minWidth, onOpenChange, onWidthChange, outerGap, resizing]);
 
   const chromeInline = Boolean(inlineChromeTabs?.includes(activeTab));
-  const chrome = chromeInline ? { tabs, activeTab, onTabChange, onCollapse: () => onOpenChange(false) } : null;
+  const chrome = chromeInline && !page ? { tabs, activeTab, onTabChange, onCollapse: () => onOpenChange(false) } : null;
   const safeWidth = Math.min(maxWidth, Math.max(minWidth, Number.isFinite(width) ? width : minWidth));
   const drawerStyle: React.CSSProperties = {
     ['--drawer-width' as string]: `${safeWidth}px`,
@@ -140,12 +146,13 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
 
       <aside
         ref={asideRef}
-        className={`isl-panel compact-right-panel theme-aware ${docked ? 'relative' : 'absolute'} z-[78] flex min-h-0 flex-col overflow-hidden ${resizing ? 'is-resizing select-none' : 'transition-[transform,opacity] duration-200'} ${flush ? 'compact-right-panel--flush' : ''}`}
+        className={`isl-panel compact-right-panel theme-aware ${docked ? 'relative' : 'absolute'} z-[78] flex min-h-0 flex-col overflow-hidden ${resizing ? 'is-resizing select-none' : 'transition-[transform,opacity] duration-200'} ${flush ? 'compact-right-panel--flush' : ''} ${page ? 'compact-right-panel--page' : ''}`}
         data-open={open ? 'true' : 'false'}
+        data-page={page ? 'true' : undefined}
         data-docked={docked ? 'true' : 'false'}
         style={drawerStyle}
       >
-        <div
+        {!page && <div
           role="separator"
           aria-orientation="vertical"
           className="absolute inset-y-0 left-0 z-[85] w-2 -translate-x-1/2 cursor-ew-resize"
@@ -155,8 +162,8 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
             setResizing(true);
             event.preventDefault();
           }}
-        />
-        {!chromeInline && (
+        />}
+        {!chromeInline && !page && (
         <div className={flush ? 'compact-right-panel__quicktabs compact-right-panel__quicktabs--icons' : 'flex shrink-0 items-center gap-1.5 border-b px-2 py-2'} style={{ borderColor: 'var(--isl-border)' }}>
           <div className={`isl-tabbar isl-tabbar--ac min-w-0 ${flush ? 'compact-right-panel__quicktabs-icons' : 'flex-1'}`}>
             {tabs.map(tab => (

@@ -119,4 +119,4 @@
 
 ## 11. 品牌与兼容标识
 
-对外产品名统一用 **Iris**（2026-11-20 由 Flovart 更名，标签 `flovart-final` 是更名前最后一版）。顶栏为 画布 Canvas｜Cut｜Agent；本文与其他设计文档中把第二个 surface 称作 “Iris” 的段落写于更名前，指的是现在的 Cut。兼容：`flovart_*` 工具名是 `iris_*` 的弃用别名；`FLOVART_*` / `VITE_FLOVART_*` 环境变量作为回退；浏览器存储与 `~/.flovart` 首次启动复制到新名字且不删旧数据；`flovart.avabbbb.com` 过渡期仍受信。线上协议 / 持久化格式标识（`flovart:` 模型 id 与事件、`flovart.*/N` schema 标签、`flovart.skill.yaml`、`x-flovart-*`、`data-flovart-*`、`__FLOVART_*__`、`com.flovart.*`、`flovart://`、npm `@flovart/*`）暂时保留，改它们是独立迁移。
+对外产品名统一用 **Iris**（2026-11-20 由 Flovart 更名，标签 `flovart-final` 是更名前最后一版）。顶栏为 聊天｜画布｜连接（2026-12-01 起，取代 画布 Canvas｜Cut｜Agent；Cut 已无入口）；本文与其他设计文档中把第二个 surface 称作 “Iris” 的段落写于更名前，指的是现在的 Cut。兼容：`flovart_*` 工具名是 `iris_*` 的弃用别名；`FLOVART_*` / `VITE_FLOVART_*` 环境变量作为回退；浏览器存储与 `~/.flovart` 首次启动复制到新名字且不删旧数据；`flovart.avabbbb.com` 过渡期仍受信。线上协议 / 持久化格式标识（`flovart:` 模型 id 与事件、`flovart.*/N` schema 标签、`flovart.skill.yaml`、`x-flovart-*`、`data-flovart-*`、`__FLOVART_*__`、`com.flovart.*`、`flovart://`、npm `@flovart/*`）暂时保留，改它们是独立迁移。
