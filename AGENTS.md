@@ -179,9 +179,10 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
   Workbench（规划中）里的终端 / 工具日志只展示外部 Harness 或本地 Runtime 的真实输出，不因此给内置 Agent 开 shell；代码动画只在沙箱 iframe（不含 `allow-same-origin`）里执行。
 - **凭据**：API Key 只在本机加密存储（`utils/keyVault.ts`）或安全存储；不得进入提示词、日志、Skill、宿主工程、素材 metadata 或仓库。Agent / CLI 只拿脱敏后的就绪状态。外部 Agent 不得直接写 React / Zustand 状态、浏览器存储、Runtime 数据库或 Provider 私有 API。
 - 发版、打 tag、推送、商店上架、生产签名只在用户明确要求时做。
-- **每次 `git push` 到 `main` 前必过两项文档门禁**（缺一不可）：
+- **每次 `git push`（含功能分支，推 `main` 前尤其）必过两项文档门禁**（缺一不可）：
   1. **文档自查与蒸馏归档**：自查 `docs/`（`design/`、`plans/`、`overview/`、`content/docs/`、`quality/` 等）是否与最新产品定位和技术路线冲突或过时；确认过时的内容先蒸馏有效结论，再用 `git mv` 归档到 `docs/archive/<日期>-<主题>/`（并在 `docs/archive/README.md` 登记），同时修订现存文档保持与代码和最新决策一致，并通过 `npm run docs:check`；
   2. **产品与工程技术博客**：在 `docs/blog/<日期>-<主题>.md` 写一篇 Anthropic / OpenAI 工程博客风格的复盘（并在 `docs/index.md` 登记），站在产品负责人高度讲清**为什么这么做、为什么不那么做、取舍与实测证据**，严格区分已实现 / 已验证 / 规划中。
+     - **可读性与数据可视化（必需）**：开头先给一句话结论和 3–5 条 TL;DR；数据用图表呈现（前后对比柱状图、趋势折线、对照表），不在段落里堆数字；每篇至少配 1 张**真实系统截图**，涉及交互或流程的再配 **GIF**（录屏转 GIF，单个不超过 5 MB），放在 `docs/blog/assets/<日期>-<主题>/`，图注写清是真实运行还是 mock / 示意 / 虚构数据；短段落、小标题、关键数字加粗，术语第一次出现时用一句话解释。
 
 ## 6. 工程约定
 
@@ -218,7 +219,7 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
 | 用户指南 | `docs/overview/`（中文为主，`quick-start.en.md` 是英文版） |
 | 对外进度 | `docs/content/docs/`：`features(.en).mdx` 已有功能、`progress/todo.mdx` 只放未完成、`progress/pending-test.mdx` 已实现待验证 |
 | 单轮评测 / 排障记录 | `docs/quality/<日期>-*.md`，写“trace 现象 → 根因 → 修复 → 测试”，并在 docs/index.md 留指针；问题修完或转入 todo 后归档 |
-| 工程与产品技术博客 | `docs/blog/<日期>-<主题>.md`（并在 `docs/index.md` 留指针）：**每次 push 到 `main` 前必写一篇**，Anthropic / OpenAI 工程博客风格，以产品负责人高度阐明为什么这么做、为什么不那么做、真实取舍与实测证据，严格区分已实现 / 已验证 / 规划中 |
+| 工程与产品技术博客 | `docs/blog/<日期>-<主题>.md`（并在 `docs/index.md` 留指针）：**每次 git push 前必写一篇**，Anthropic / OpenAI 工程博客风格，以产品负责人高度阐明为什么这么做、为什么不那么做、真实取舍与实测证据，严格区分已实现 / 已验证 / 规划中；强调数据可视化与可读性，配真实系统截图和 GIF |
 | 评测方法 | `eval/eval.md` 与 `eval/judge/rubrics/`，不另起方法文档 |
 | 支持等级 | `SUPPORT_MATRIX.md`（唯一能升级支持状态的地方） |
 | 历史 | `docs/archive/<日期>-<主题>/`，用 `git mv` 移入，在 [docs/archive/README.md](docs/archive/README.md) 写一行“是什么 / 为什么归档 / 被谁取代”，并修好所有入链（含代码注释） |
