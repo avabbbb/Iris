@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cut 页只保留「故事版 · 逆向」：去掉「剪辑」子页与子页切换条、剪辑器的 WebCodecs 提示，旧会话存的 `editor` 子页记录被忽略；`CutEditor` / `CutTimeline` 等文件保留但不挂载。顶栏标签仍是「Cut」。`tests/cutLazyLoad.test.tsx` 改为断言只渲染故事版、从不请求编辑器 chunk。
 - 顶栏 Agent 视图回到 f182b1d0 之前的本地 Agent 连接页（`AgentConnectionsPage`：DSH 步骤、Iris Link `iris login web`、外部编码 Agent 提示词、在线 Creative Host 面板）；App 不再挂载 `HarkAgentWorkspace`（文件与其单测保留）。右侧抽屉对话不变。新增 `tests/appAgentView.test.ts`。
 - 用户自定义模型（计划 F3，迁移器本身，尚未接入、不改任何存储）：`services/modelManifestMigration.ts` 的 `migrateEffectiveMappingsToManifests(keys, now)` 把老用户**今天生效**的模型映射（已存的 routeMappings ∪ 自动建议，按提交时同一套解析规则）一次性转成他们自己的 `iris.service/1` 声明：一把 Key 一个服务（`secretRef` 指向保险库，清单里没有 Key），模型保留旧 id，按模式的线路写 `upstreamIdByMode`，参数与参考上限取今天该线路下的有效能力、模式之间不同的写进新增的 `modeOverrides`，价格按 usageMonitor 的作用域（产品 > 线路 > Key 通用）拷贝、查不到为未知，来源标 `migration` 且已确认。没被任何 Key 映射的内置模型不生成；首选线路今天不可用（会确认后切备用）、同一模型的模式分属两把 Key（另一把落到派生 id `<旧 id>~<服务>`）、今天解析不出的映射都进迁移报告，不静默处理；文本能力映射不动。`iris.service/1` 新增 `modeOverrides` 与 `modelSpecForMode`。新增 `tests/modelManifestMigration.test.ts`：OpenAI / Gemini / 方舟 / RunningHub 典型 Key 迁移前后逐模式对拍线路、能力、参考上限与计价规则。
 - CI 回绿：Vault 秘密扫描与服务清单的测试里用来证明「秘密会被拒绝」的假凭证改用 `release:secret-audit` 已按值豁免的那几条（`sk-abcdefghijklmnopqrstuvwxyz123456`、`AKIAIOSFODNN7EXAMPLE`），PEM 头在运行时拼接；没有新增豁免、没有放宽审计。

@@ -1,5 +1,5 @@
-// Cut 编辑器懒加载：App 只懒引用 CutPage；CutPage 不静态引用 mediabunny / 编辑器；
-// 编辑器 chunk 只在编辑器子页渲染时才被请求；WebCodecs 缺失时给出提示而不加载编辑器。
+// Cut 页懒加载：App 只懒引用 CutPage；CutPage 只渲染故事版，不引用编辑器 / mediabunny，
+// 不显示子页切换条，也不再出现编辑器的 WebCodecs 提示（编辑器文件保留但不挂载）。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, render, screen } from '@testing-library/react';
@@ -51,25 +51,30 @@ describe('Cut lazy loading', () => {
     expect(staticImports(read('services/browserAgentKernel.ts'))).toContain('./cut/agentTools');
   });
 
-  it('requests the editor chunk only when the editor sub-view renders', async () => {
+  it('renders only the storyboard: no sub-tab strip and the editor chunk is never requested', async () => {
     for (const name of webCodecs) (globalThis as Record<string, unknown>)[name] = function stub() { /* */ };
     const { CutPage } = await import('../components/cut/CutPage');
-    expect(editorLoaded).not.toHaveBeenCalled();
-    render(<CutPage language="en" project={null} onCreateProject={() => 'p'} onFocusNode={() => undefined} chat={null} initialView="storyboard" />);
+    render(<CutPage language="en" project={null} onCreateProject={() => 'p'} onFocusNode={() => undefined} chat={null} />);
     expect(await screen.findByTestId('mock-storyboard')).toBeTruthy();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByTestId('cut-subtab-editor')).toBeNull();
+    expect(screen.queryByTestId('cut-subtab-storyboard')).toBeNull();
+    expect(screen.queryByTestId('mock-cut-editor')).toBeNull();
     expect(editorLoaded).not.toHaveBeenCalled();
-    await act(async () => { screen.getByTestId('cut-subtab-editor').click(); });
-    expect(await screen.findByTestId('mock-cut-editor')).toBeTruthy();
-    expect(editorLoaded).toHaveBeenCalledTimes(1);
-    // storyboard (reverse tools) is still reachable from inside Cut
-    await act(async () => { screen.getByTestId('cut-subtab-storyboard').click(); });
-    expect(await screen.findByTestId('mock-storyboard')).toBeTruthy();
   });
 
-  it('shows a clear message instead of the editor when WebCodecs is missing', async () => {
+  it('ignores a stored editor sub-view and shows no WebCodecs notice', async () => {
+    sessionStorage.setItem('iris.cut.subview', 'editor');
     const { CutPage } = await import('../components/cut/CutPage');
-    render(<CutPage language="en" project={null} onCreateProject={() => 'p'} onFocusNode={() => undefined} chat={null} initialView="editor" />);
-    expect(screen.getByTestId('cut-unsupported').textContent).toMatch(/WebCodecs/);
+    render(<CutPage language="en" project={null} onCreateProject={() => 'p'} onFocusNode={() => undefined} chat={null} />);
+    expect(await screen.findByTestId('mock-storyboard')).toBeTruthy();
+    expect(screen.queryByTestId('cut-unsupported')).toBeNull();
     expect(screen.queryByTestId('mock-cut-editor')).toBeNull();
+    expect(editorLoaded).not.toHaveBeenCalled();
+  });
+
+  it('CutPage source no longer mounts the editor or the 剪辑 tab', () => {
+    const source = read('components/cut/CutPage.tsx');
+    expect(source).not.toMatch(/CutEditor|'剪辑'|cut-subtab|SUB_VIEW_KEY/);
   });
 });
