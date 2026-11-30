@@ -31,7 +31,7 @@ import {
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import '../../styles/harkAgent.css';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
-import { PERSONAL_MEMORY_SCOPE, type AgentMemoryScope } from '../../services/agentProjectMemory';
+import { PERSONAL_MEMORY_SCOPE, resolveMemoryAuthor, type AgentMemoryScope } from '../../services/agentProjectMemory';
 import { readApprovalMode, writeApprovalMode, type ApprovalMode } from '../../services/agentToolPolicy';
 import { createBrowserAgentTaskStore } from '../../services/agentTaskStore';
 import {
@@ -375,9 +375,9 @@ export function HarkAgentWorkspace({
     if (!distillation) return;
     for (const mem of distillation.memories) {
       if (mem.scope === 'personal') {
-        await addPersonalMemory({ text: mem.text, tags: mem.tags, status: 'pending', evidence: mem.evidence });
+        await addPersonalMemory({ text: mem.text, tags: mem.tags, status: 'pending', author: 'agent', evidence: mem.evidence });
       } else if (project) {
-        await addMemory(project.id, { text: mem.text, tags: mem.tags, scope: 'project', status: 'pending', evidence: mem.evidence });
+        await addMemory(project.id, { text: mem.text, tags: mem.tags, scope: 'project', status: 'pending', author: 'agent', evidence: mem.evidence });
       }
     }
     setDistillNotice(L(`已将 ${distillation.memories.length} 条候选记忆送入「记忆与保险库」待你确认`, `Sent ${distillation.memories.length} candidate memories to Pending Review`));
@@ -387,9 +387,9 @@ export function HarkAgentWorkspace({
     if (!memoryDraft.trim()) return;
     const tags = memoryTagsDraft.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
     if (memoryScopeTab === 'personal') {
-      await addPersonalMemory({ text: memoryDraft.trim(), tags, status: 'active', evidence: { kind: 'user' } });
+      await addPersonalMemory({ text: memoryDraft.trim(), tags, status: 'active', author: 'user', evidence: { kind: 'user' } });
     } else if (project) {
-      await addMemory(project.id, { text: memoryDraft.trim(), tags, scope: 'project', status: 'active', evidence: { kind: 'user' } });
+      await addMemory(project.id, { text: memoryDraft.trim(), tags, scope: 'project', status: 'active', author: 'user', evidence: { kind: 'user' } });
     }
     setMemoryDraft('');
     setMemoryTagsDraft('');
@@ -1090,16 +1090,26 @@ export function HarkAgentWorkspace({
                   </div>
                 </form>
 
+                <p style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--isl-ink-soft)', lineHeight: 1.5 }} data-testid="hark-context-priority-hint">
+                  {L(
+                    '上下文优先级：1 安全边界 > 2 当前任务 > 3 当前项目规范 > 4 个人手写规范（Agent 只读，禁止篡改）> 5 Agent 学习偏好（待确认/可删改）> 6 默认策略。',
+                    'Precedence: 1 Security > 2 Current Task > 3 Project Norms > 4 User Personal Norms (read-only to Agent) > 5 Agent-Learned Preferences > 6 Default Skills.',
+                  )}
+                </p>
+
                 <div className="hark-memory-list">
-                  {activeScopedMemories.length ? activeScopedMemories.map(entry => (
-                    <div key={entry.id} className="hark-memory-row" data-testid={`hark-memory-${entry.id}`}>
+                  {activeScopedMemories.length ? activeScopedMemories.map(entry => {
+                    const author = resolveMemoryAuthor(entry);
+                    return (
+                    <div key={entry.id} className="hark-memory-row" data-testid={`hark-memory-${entry.id}`} data-memory-author={author}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45 }}>{entry.text}</p>
-                        {(entry.tags || []).length > 0 && (
-                          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
-                            {(entry.tags || []).map(tag => <span key={tag} className="hark-action-card__badge">{tag}</span>)}
-                          </div>
-                        )}
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                          <span className="hark-action-card__badge" style={author === 'user' ? { color: 'var(--isl-mint-deep)' } : undefined}>
+                            {author === 'user' ? L('手写规范 · Agent 只读', 'User Norm · Protected') : L('Agent 学习 · 可改删', 'Agent-Learned')}
+                          </span>
+                          {(entry.tags || []).map(tag => <span key={tag} className="hark-action-card__badge">{tag}</span>)}
+                        </div>
                       </div>
                       {activeScopeId && (
                         <button type="button" className="hark-circle-btn" style={{ width: 26, height: 26 }} aria-label={L('忘记记忆', 'Forget memory')} onClick={() => void removeMemory(activeScopeId, entry.id)}>
@@ -1107,7 +1117,8 @@ export function HarkAgentWorkspace({
                         </button>
                       )}
                     </div>
-                  )) : (
+                    );
+                  }) : (
                     <p style={{ margin: 0, fontSize: 12, color: 'var(--isl-ink-soft)' }}>
                       {memoryScopeTab === 'personal'
                         ? L('还没有跨项目个人记忆。添加后，新建的任何画布都会自动继承你的创作习惯。', 'No personal cross-project memories yet. New projects inherit these automatically.')

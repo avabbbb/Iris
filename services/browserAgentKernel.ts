@@ -1768,8 +1768,8 @@ export class BrowserAgentKernel {
     return this.snapshot();
   }
 
-  /** 系统提示词 = 基础提示词 + 技能索引（含强制技能与已读列表）+ 项目记忆摘要。每轮发送前重算。 */
-  private async composeSystemPrompt(): Promise<string> {
+  /** 系统提示词 = 基础提示词 + 技能索引（含强制技能与已读列表）+ 6 级优先级治理记忆摘要。每轮发送前重算。 */
+  private async composeSystemPrompt(currentTask?: string): Promise<string> {
     const entries = this.skillCatalog.list();
     const forced = this.boundProductionSkill
       ? (resolveSkillEntry(entries, this.boundProductionSkill.id)?.id || this.boundProductionSkill.displayName)
@@ -1782,7 +1782,7 @@ export class BrowserAgentKernel {
           this.memory.list(this.projectId),
           this.memory.listPersonal ? this.memory.listPersonal().catch(() => []) : Promise.resolve([]),
         ]);
-        memory = formatHierarchicalMemorySummary({ personal: personalEntries, project: projectEntries });
+        memory = formatHierarchicalMemorySummary({ personal: personalEntries, project: projectEntries, currentTask });
       } catch {
         memory = '';
       }
@@ -2363,19 +2363,19 @@ export class BrowserAgentKernel {
       confirmation: looksLikeDecisionConfirmation(prompt),
       nearCompaction: this.compactionSettings.enabled && pendingTokens > compactionThresholdTokens(this.contextWindow, this.compactionSettings) * 0.8,
     };
-    agent.state.systemPrompt = await this.composeSystemPrompt();
+    agent.state.systemPrompt = await this.composeSystemPrompt(prompt);
     const cancelEpoch = this.cancelEpoch;
     const epochBefore = this.compactionEpoch;
     await this.compactIfNeeded({ text: prompt, images: images.length });
     if (this.compactionEpoch !== epochBefore) {
       // 刚压缩完：记忆已随系统提示词重新注入，提醒以它为准并补齐摘要里的已确认事实。
       this.memoryNudge = { ...this.memoryNudge, nearCompaction: false, justCompacted: true };
-      agent.state.systemPrompt = await this.composeSystemPrompt();
+      agent.state.systemPrompt = await this.composeSystemPrompt(prompt);
     }
     // 压缩期间用户点了停止：这一轮不再发送（用户消息也不写入会话）。
     if (this.cancelEpoch !== cancelEpoch) throw new Error(AGENT_ABORTED_MESSAGE);
     const forced = await this.forcedSkillMessages();
-    if (forced.length) agent.state.systemPrompt = await this.composeSystemPrompt();
+    if (forced.length) agent.state.systemPrompt = await this.composeSystemPrompt(prompt);
     const userMessage = {
       role: 'user',
       content: [{ type: 'text', text: prompt }, ...images],

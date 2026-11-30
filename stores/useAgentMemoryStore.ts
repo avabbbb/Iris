@@ -10,11 +10,13 @@ import {
   removeMemoryEntry,
   restoreMemoryEntry,
   type AddMemoryResult,
+  type AgentMemoryAuthor,
   type AgentMemoryBackend,
   type AgentMemoryEntry,
   type AgentMemoryEvidence,
   type AgentMemoryScope,
   type AgentMemoryStatus,
+  type MemoryCaller,
 } from '../services/agentProjectMemory';
 
 const memoryStore = localforage.createInstance({ name: 'iris', storeName: 'agent-memory' });
@@ -39,16 +41,18 @@ interface AgentMemoryState {
     tags?: string[];
     scope?: AgentMemoryScope;
     status?: AgentMemoryStatus;
+    author?: AgentMemoryAuthor;
     evidence?: AgentMemoryEvidence;
-  }) => Promise<AddMemoryResult>;
+  }, options?: { caller?: MemoryCaller }) => Promise<AddMemoryResult>;
   addPersonal: (input: {
     text: string;
     tags?: string[];
     status?: AgentMemoryStatus;
+    author?: AgentMemoryAuthor;
     evidence?: AgentMemoryEvidence;
-  }) => Promise<AddMemoryResult>;
+  }, options?: { caller?: MemoryCaller }) => Promise<AddMemoryResult>;
   confirm: (scopeId: string, id: string) => Promise<AgentMemoryEntry | null>;
-  remove: (scopeId: string, id: string) => Promise<AgentMemoryEntry | null>;
+  remove: (scopeId: string, id: string, options?: { caller?: MemoryCaller }) => Promise<AgentMemoryEntry | null>;
   undoForget: (changeId: string) => Promise<AgentMemoryEntry | null>;
   clear: (scopeId: string) => Promise<void>;
 }
@@ -93,10 +97,10 @@ export const useAgentMemoryStore = create<AgentMemoryState>((set, get) => ({
 
   loadPersonal: () => get().load(PERSONAL_MEMORY_SCOPE),
 
-  add: (scopeId, input) => serial(scopeId, async () => {
+  add: (scopeId, input, options) => serial(scopeId, async () => {
     const current = await get().load(scopeId);
     const scope = scopeId === PERSONAL_MEMORY_SCOPE ? 'personal' : (input.scope ?? 'project');
-    const result = addMemoryEntry(current, { ...input, scope });
+    const result = addMemoryEntry(current, { ...input, scope }, options);
     if (!result.ok) return result;
     set(state => ({
       byProject: { ...state.byProject, [scopeId]: result.entries },
@@ -106,7 +110,7 @@ export const useAgentMemoryStore = create<AgentMemoryState>((set, get) => ({
     return result;
   }),
 
-  addPersonal: (input) => get().add(PERSONAL_MEMORY_SCOPE, { ...input, scope: 'personal' }),
+  addPersonal: (input, options) => get().add(PERSONAL_MEMORY_SCOPE, { ...input, scope: 'personal' }, options),
 
   confirm: (scopeId, id) => serial(scopeId, async () => {
     const current = await get().load(scopeId);
@@ -120,9 +124,9 @@ export const useAgentMemoryStore = create<AgentMemoryState>((set, get) => ({
     return confirmed;
   }),
 
-  remove: (scopeId, id) => serial(scopeId, async () => {
+  remove: (scopeId, id, options) => serial(scopeId, async () => {
     const current = await get().load(scopeId);
-    const { entries, removed } = removeMemoryEntry(current, id);
+    const { entries, removed } = removeMemoryEntry(current, id, options);
     set(state => ({
       byProject: { ...state.byProject, [scopeId]: entries },
       ...(removed ? { recentChanges: recordChange(state.recentChanges, scopeId, 'forget', removed) } : {}),
@@ -165,9 +169,9 @@ export function resetAgentMemoryLoadedCache(): void {
 /** 内核用的分层记忆读写接口（与面板共用同一个 store）。 */
 export const agentMemoryStoreBackend: AgentMemoryBackend = {
   list: projectId => useAgentMemoryStore.getState().load(projectId),
-  add: (projectId, input) => useAgentMemoryStore.getState().add(projectId, input),
-  remove: (projectId, id) => useAgentMemoryStore.getState().remove(projectId, id),
+  add: (projectId, input, options) => useAgentMemoryStore.getState().add(projectId, input, options),
+  remove: (projectId, id, options) => useAgentMemoryStore.getState().remove(projectId, id, options),
   listPersonal: () => useAgentMemoryStore.getState().loadPersonal(),
-  addPersonal: input => useAgentMemoryStore.getState().addPersonal(input),
-  removePersonal: id => useAgentMemoryStore.getState().remove(PERSONAL_MEMORY_SCOPE, id),
+  addPersonal: (input, options) => useAgentMemoryStore.getState().addPersonal(input, options),
+  removePersonal: (id, options) => useAgentMemoryStore.getState().remove(PERSONAL_MEMORY_SCOPE, id, options),
 };

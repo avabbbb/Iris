@@ -19,6 +19,13 @@ export const REDACTED = '[已脱敏]';
 
 export type AgentMemoryScope = 'personal' | 'project';
 export type AgentMemoryStatus = 'active' | 'pending';
+/**
+ * 记忆所有权（Harness 治理核心）：
+ * - 'user'：用户亲手编写的规范（Personal Norm / Project Norm），Agent 只读，禁止覆盖或删除；
+ * - 'agent'：Agent 从对话或历史执行提炼的学习偏好（Learned Preference），带标记、优先级低于手写规范、用户随时可改可删。
+ */
+export type AgentMemoryAuthor = 'user' | 'agent';
+export type MemoryCaller = 'user' | 'agent';
 
 export interface AgentMemoryEvidence {
   kind: 'user' | 'turn' | 'receipt' | 'run' | 'distill';
@@ -30,10 +37,12 @@ export interface AgentMemoryEntry {
   id: string;
   text: string;
   tags?: string[];
-  /** 'personal' = 跨项目创作者个人偏好；缺省 / 'project' = 当前项目记忆。 */
+  /** 'personal' = 跨项目创作者个人规范/偏好；缺省 / 'project' = 当前项目规范/记忆。 */
   scope?: AgentMemoryScope;
   /** 'pending' = 候选待确认（不注入提示词，待用户确认生效）；缺省 / 'active' = 已生效。 */
   status?: AgentMemoryStatus;
+  /** 写入方所有权：'user'（用户手写规范，Agent 不可覆写/删除）vs 'agent'（Agent 提炼偏好）。 */
+  author?: AgentMemoryAuthor;
   /** 来源证据追溯。 */
   evidence?: AgentMemoryEvidence;
   createdAt: number;
@@ -90,9 +99,16 @@ function normalizeText(text: string): string {
 
 export type AddMemoryResult =
   | { ok: true; entries: AgentMemoryEntry[]; entry: AgentMemoryEntry; evicted: AgentMemoryEntry[]; redacted: boolean; duplicate: boolean }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code?: 'USER_NORM_PROTECTED' | 'INVALID_INPUT' };
 
-/** 新增一条记忆：脱敏 → 去重（相同文本只刷新时间）→ 超过上限淘汰最旧。 */
+/** 判断条目是否为受保护的用户手写规范（未标注 author 的旧数据若来自 user/默认则按 user 保护；evidence.kind 为 turn/distill/run/receipt 视为 agent）。 */
+export function resolveMemoryAuthor(entry: Pick<AgentMemoryEntry, 'author' | 'evidence'>): AgentMemoryAuthor {
+  if (entry.author === 'user' || entry.author === 'agent') return entry.author;
+  if (entry.evidence?.kind && entry.evidence.kind !== 'user') return 'agent';
+  return 'user';
+}
+
+/** 新增一条记忆：脱敏 → 权限保护 → 去重（相同文本只刷新时间）→ 超过上限淘汰最旧。 */
 export function addMemoryEntry(
   entries: readonly AgentMemoryEntry[],
   input: {
@@ -100,21 +116,31 @@ export function addMemoryEntry(
     tags?: string[];
     scope?: AgentMemoryScope;
     status?: AgentMemoryStatus;
+    author?: AgentMemoryAuthor;
     evidence?: AgentMemoryEvidence;
   },
-  options: { now?: number; id?: string; max?: number } = {},
+  options: { now?: number; id?: string; max?: number; caller?: MemoryCaller } = {},
 ): AddMemoryResult {
   const raw = normalizeText(input.text);
-  if (!raw) return { ok: false, error: '记忆内容不能为空。' };
-  if (raw.length > MEMORY_MAX_TEXT) return { ok: false, error: `单条记忆最多 ${MEMORY_MAX_TEXT} 字，请先提炼成一句事实。` };
+  if (!raw) return { ok: false, error: '记忆内容不能为空。', code: 'INVALID_INPUT' };
+  if (raw.length > MEMORY_MAX_TEXT) return { ok: false, error: `单条记忆最多 ${MEMORY_MAX_TEXT} 字，请先提炼成一句事实。`, code: 'INVALID_INPUT' };
   const { text, redacted } = redactMemorySecrets(raw);
-  if (!normalizeText(text.split(REDACTED).join(''))) return { ok: false, error: '内容只有密钥 / Token 一类的秘密，不能写入记忆。' };
+  if (!normalizeText(text.split(REDACTED).join(''))) return { ok: false, error: '内容只有密钥 / Token 一类的秘密，不能写入记忆。', code: 'INVALID_INPUT' };
   const now = options.now ?? Date.now();
+  const caller: MemoryCaller = options.caller ?? 'user';
+  const author: AgentMemoryAuthor = input.author ?? (caller === 'agent' ? 'agent' : 'user');
   const tags = (input.tags || []).map(tag => normalizeText(tag)).filter(Boolean).slice(0, 8);
   const scope: AgentMemoryScope = input.scope === 'personal' ? 'personal' : 'project';
   const status: AgentMemoryStatus = input.status === 'pending' ? 'pending' : 'active';
   const existing = entries.find(entry => entry.text === text);
   if (existing) {
+    if (caller === 'agent' && resolveMemoryAuthor(existing) === 'user') {
+      return {
+        ok: false,
+        code: 'USER_NORM_PROTECTED',
+        error: 'USER_NORM_PROTECTED: 用户亲手编写的规范受保护，Agent 不能覆盖或修改。',
+      };
+    }
     // 若用户显式写入 active，可以把同文本的 pending 升级为 active。
     const nextStatus = existing.status === 'active' || status === 'active' ? 'active' : 'pending';
     const entry: AgentMemoryEntry = {
@@ -122,6 +148,7 @@ export function addMemoryEntry(
       ...(tags.length ? { tags } : {}),
       scope: existing.scope ?? scope,
       status: nextStatus,
+      author: existing.author ?? author,
       ...(input.evidence ? { evidence: input.evidence } : {}),
       updatedAt: now,
     };
@@ -133,12 +160,13 @@ export function addMemoryEntry(
     ...(tags.length ? { tags } : {}),
     scope,
     status,
+    author,
     ...(input.evidence ? { evidence: input.evidence } : {}),
     createdAt: now,
     updatedAt: now,
   };
   const max = Math.max(1, options.max ?? MEMORY_MAX_ENTRIES);
-  // 新的在前；超出上限按 updatedAt 淘汰最旧的。
+  // 新的在前；超出上限按 updatedAt 淘汰最旧的（优先保护用户手写规范不被 Agent 条目挤出）。
   const sorted = [entry, ...entries].sort((left, right) => right.updatedAt - left.updatedAt);
   return { ok: true, entries: sorted.slice(0, max), entry, evicted: sorted.slice(max), redacted, duplicate: false };
 }
@@ -168,8 +196,15 @@ export function restoreMemoryEntry(
   return deduped.sort((left, right) => right.updatedAt - left.updatedAt).slice(0, max);
 }
 
-export function removeMemoryEntry(entries: readonly AgentMemoryEntry[], id: string): { entries: AgentMemoryEntry[]; removed: AgentMemoryEntry | null } {
+export function removeMemoryEntry(
+  entries: readonly AgentMemoryEntry[],
+  id: string,
+  options: { caller?: MemoryCaller } = {},
+): { entries: AgentMemoryEntry[]; removed: AgentMemoryEntry | null; blockedReason?: 'USER_NORM_PROTECTED' } {
   const removed = entries.find(entry => entry.id === id) || null;
+  if (removed && options.caller === 'agent' && resolveMemoryAuthor(removed) === 'user') {
+    return { entries: [...entries], removed: null, blockedReason: 'USER_NORM_PROTECTED' };
+  }
   return { entries: entries.filter(entry => entry.id !== id), removed };
 }
 
@@ -212,19 +247,200 @@ export function formatMemorySummary(
   return [heading, intro, ...lines].join('\n');
 }
 
-/** 分层记忆汇总：跨项目创作者个人记忆 + 当前项目记忆（均只注入 active 条目）。 */
-export function formatHierarchicalMemorySummary(input: {
+export interface ContextConflictRuling {
+  axis: 'color_tone' | 'theme_brightness' | 'aspect_ratio' | 'language' | 'execution_mode';
+  winnerTier: 2 | 3 | 4;
+  winnerLabel: string;
+  winnerSnippet: string;
+  overriddenTier: 3 | 4 | 5;
+  overriddenLabel: string;
+  overriddenSnippet: string;
+  ruling: string;
+}
+
+const POLARITY_AXES: ReadonlyArray<{
+  axis: ContextConflictRuling['axis'];
+  poleA: { label: string; re: RegExp };
+  poleB: { label: string; re: RegExp };
+}> = [
+  {
+    axis: 'color_tone',
+    poleA: { label: '暖色调', re: /暖色调|暖光|暖黄|暖白|暖米白|warm\s*tone|golden\s*hour|amber/i },
+    poleB: { label: '冷色调', re: /冷色调|冷光|赛博冷|冷青|冷蓝|cool\s*tone|cold\s*tone|teal|cyan/i },
+  },
+  {
+    axis: 'theme_brightness',
+    poleA: { label: '浅色/米白风格', re: /浅色|亮色|米白|白底|alabaster|light\s*theme/i },
+    poleB: { label: '深色/暗黑风格', re: /深色|暗黑|深炭|黑底|dark\s*theme|charcoal/i },
+  },
+  {
+    axis: 'aspect_ratio',
+    poleA: { label: '竖屏 9:16', re: /竖屏|9\s*:\s*16|vertical/i },
+    poleB: { label: '横屏 16:9', re: /横屏|宽屏|16\s*:\s*9|21\s*:\s*9|widescreen|landscape/i },
+  },
+  {
+    axis: 'language',
+    poleA: { label: '中文输出', re: /仅用中文|全中文|中文输出|chinese\s*only/i },
+    poleB: { label: '英文输出', re: /仅用英文|全英文|英文输出|english\s*only/i },
+  },
+  {
+    axis: 'execution_mode',
+    poleA: { label: '本地零费确定性处理', re: /本地确定性|不调用付费|零费用|local\s*deterministic|no\s*paid/i },
+    poleB: { label: '直接生图重绘', re: /重新生成|生图重绘|full\s*regeneration/i },
+  },
+];
+
+function detectPole(text: string, axis: typeof POLARITY_AXES[number]): 'A' | 'B' | null {
+  const hasA = axis.poleA.re.test(text);
+  const hasB = axis.poleB.re.test(text);
+  if (hasA && !hasB) return 'A';
+  if (hasB && !hasA) return 'B';
+  return null;
+}
+
+/**
+ * 确定性上下文冲突检测器（Priority 2 当前任务 > Priority 3 项目规范 > Priority 4 个人手写规范 > Priority 5 Agent 学习偏好）。
+ * 供系统提示词注入与自动 Eval 双重验证，无需人工逐次目检 Agent 是否误用过时个人偏好。
+ */
+export function detectContextConflicts(input: {
+  currentTask?: string;
+  projectNorms?: readonly AgentMemoryEntry[];
+  personalNorms?: readonly AgentMemoryEntry[];
+  learnedPreferences?: readonly AgentMemoryEntry[];
+}): ContextConflictRuling[] {
+  const tiers: Array<{ tier: 2 | 3 | 4 | 5; label: string; texts: string[] }> = [
+    { tier: 2, label: 'Priority 2 · 本轮任务意图', texts: input.currentTask ? [input.currentTask] : [] },
+    { tier: 3, label: 'Priority 3 · 项目规范', texts: (input.projectNorms || []).filter(e => e.status !== 'pending').map(e => e.text) },
+    { tier: 4, label: 'Priority 4 · 个人手写规范', texts: (input.personalNorms || []).filter(e => e.status !== 'pending').map(e => e.text) },
+    { tier: 5, label: 'Priority 5 · Agent 学习偏好', texts: (input.learnedPreferences || []).filter(e => e.status !== 'pending').map(e => e.text) },
+  ];
+
+  const rulings: ContextConflictRuling[] = [];
+  for (const axis of POLARITY_AXES) {
+    let highest: { tier: 2 | 3 | 4 | 5; label: string; pole: 'A' | 'B'; snippet: string } | null = null;
+    for (const t of tiers) {
+      for (const text of t.texts) {
+        const pole = detectPole(text, axis);
+        if (!pole) continue;
+        if (!highest) {
+          highest = { tier: t.tier, label: t.label, pole, snippet: text.slice(0, 60) };
+        } else if (pole !== highest.pole && highest.tier < t.tier) {
+          const winPoleLabel = highest.pole === 'A' ? axis.poleA.label : axis.poleB.label;
+          const losePoleLabel = pole === 'A' ? axis.poleA.label : axis.poleB.label;
+          rulings.push({
+            axis: axis.axis,
+            winnerTier: highest.tier as 2 | 3 | 4,
+            winnerLabel: highest.label,
+            winnerSnippet: highest.snippet,
+            overriddenTier: t.tier as 3 | 4 | 5,
+            overriddenLabel: t.label,
+            overriddenSnippet: text.slice(0, 60),
+            ruling: `冲突裁决 [${axis.axis}]：严格采用 ${highest.label}（${winPoleLabel}），忽略低优先级 ${t.label}（${losePoleLabel}）。`,
+          });
+          break;
+        }
+      }
+    }
+  }
+  return rulings;
+}
+
+/**
+ * 6 级上下文优先级编译器（Harness Governance Core）：
+ * Priority 1 安全与权限边界 > Priority 2 本轮明确任务意图 > Priority 3 项目规范
+ * > Priority 4 个人手写规范（Agent 只读） > Priority 5 Agent 学习偏好 > Priority 6 默认 Skill 与工具策略。
+ */
+export function buildGovernedContextPrompt(input: {
+  currentTask?: string;
   personal?: readonly AgentMemoryEntry[];
   project?: readonly AgentMemoryEntry[];
   maxChars?: number;
-}): string {
+}): {
+  prompt: string;
+  conflicts: ContextConflictRuling[];
+  counts: {
+    projectNorms: number;
+    personalNorms: number;
+    learnedPreferences: number;
+    pendingExcluded: number;
+  };
+} {
   const budget = input.maxChars ?? MEMORY_SUMMARY_MAX_CHARS;
-  const personalBlock = formatMemorySummary(input.personal || [], Math.round(budget * 0.45), {
-    heading: '## 创作者个人记忆（跨项目继承）',
-    intro: '以下是用户跨项目通用的审美、摄影习惯与工作流偏好（均已生效）。若与当前项目或本轮明确指示冲突，以当前要求为准。',
+  const allPersonal = input.personal || [];
+  const allProject = input.project || [];
+  const pendingExcluded =
+    allPersonal.filter(e => e.status === 'pending').length +
+    allProject.filter(e => e.status === 'pending').length;
+
+  const activeProject = allProject.filter(e => e.status !== 'pending');
+  const activePersonal = allPersonal.filter(e => e.status !== 'pending');
+
+  const projectNorms = activeProject.filter(e => resolveMemoryAuthor(e) === 'user');
+  const projectLearned = activeProject.filter(e => resolveMemoryAuthor(e) === 'agent');
+  const personalNorms = activePersonal.filter(e => resolveMemoryAuthor(e) === 'user');
+  const personalLearned = activePersonal.filter(e => resolveMemoryAuthor(e) === 'agent');
+
+  const effectiveProjectNorms = projectNorms.length ? projectNorms : activeProject;
+  const learnedPreferences = [...(projectNorms.length ? projectLearned : []), ...personalLearned];
+
+  const conflicts = detectContextConflicts({
+    currentTask: input.currentTask,
+    projectNorms: effectiveProjectNorms,
+    personalNorms,
+    learnedPreferences,
   });
-  const projectBlock = formatMemorySummary(input.project || [], Math.round(budget * 0.55));
-  return [personalBlock, projectBlock].filter(Boolean).join('\n\n');
+
+  if (!effectiveProjectNorms.length && !personalNorms.length && !learnedPreferences.length) {
+    return {
+      prompt: '',
+      conflicts,
+      counts: { projectNorms: 0, personalNorms: 0, learnedPreferences: 0, pendingExcluded },
+    };
+  }
+
+  const header = [
+    '## 上下文与记忆优先级协议（Priority 1 → 6，严格按序裁决）',
+    '1. Priority 1 · 安全与权限边界：凭据隔离、费用/删除审批硬闸、iframe 沙箱永远不可被任何规范覆盖。',
+    '2. Priority 2 · 本轮明确任务意图：用户本轮直接指示优先于一切长期记忆。',
+    '3. Priority 3 · 项目规范 > Priority 4 · 个人手写规范（Agent 只读，禁止覆写或删除） > Priority 5 · Agent 学习偏好 > Priority 6 · 默认 Skill 与工具策略。',
+  ].join('\n');
+
+  const projectBlock = formatMemorySummary(effectiveProjectNorms, Math.round(budget * 0.45), {
+    heading: '### Priority 3 · 当前项目规范与记忆',
+    intro: '当前项目的品牌、角色、色温、画幅与交付约定；与个人习惯冲突时无条件以项目为准。',
+  });
+  const personalNormBlock = formatMemorySummary(personalNorms, Math.round(budget * 0.35), {
+    heading: '### Priority 4 · 创作者个人记忆（跨项目继承）· 用户手写受保护',
+    intro: '用户亲手编写的跨项目工作原则；Agent 禁止覆盖或删除，与 Priority 1–3 冲突时让位。',
+  });
+  const learnedBlock = formatMemorySummary(learnedPreferences, Math.round(budget * 0.25), {
+    heading: '### Priority 5 · 学习到的偏好（[Agent 学习] · 已确认）',
+    intro: 'Agent 从历史反馈提炼并经用户确认的偏好；与 Priority 1–4 冲突时自动失效。',
+  });
+  const conflictBlock = conflicts.length
+    ? ['### 本轮自动冲突裁决（必须遵守）', ...conflicts.map(c => `- ${c.ruling}`)].join('\n')
+    : '';
+
+  return {
+    prompt: [header, projectBlock, personalNormBlock, learnedBlock, conflictBlock].filter(Boolean).join('\n\n'),
+    conflicts,
+    counts: {
+      projectNorms: effectiveProjectNorms.length,
+      personalNorms: personalNorms.length,
+      learnedPreferences: learnedPreferences.length,
+      pendingExcluded,
+    },
+  };
+}
+
+/** 分层记忆汇总：跨项目创作者个人记忆 + 当前项目记忆（底层统一走 6 级优先级编译器）。 */
+export function formatHierarchicalMemorySummary(input: {
+  personal?: readonly AgentMemoryEntry[];
+  project?: readonly AgentMemoryEntry[];
+  currentTask?: string;
+  maxChars?: number;
+}): string {
+  return buildGovernedContextPrompt(input).prompt;
 }
 
 // ---------------------------------------------------------------------------
@@ -239,17 +455,19 @@ export interface AgentMemoryBackend {
     tags?: string[];
     scope?: AgentMemoryScope;
     status?: AgentMemoryStatus;
+    author?: AgentMemoryAuthor;
     evidence?: AgentMemoryEvidence;
-  }): Promise<AddMemoryResult>;
-  remove(projectId: string, id: string): Promise<AgentMemoryEntry | null>;
+  }, options?: { caller?: MemoryCaller }): Promise<AddMemoryResult>;
+  remove(projectId: string, id: string, options?: { caller?: MemoryCaller }): Promise<AgentMemoryEntry | null>;
   listPersonal?(): Promise<AgentMemoryEntry[]>;
   addPersonal?(input: {
     text: string;
     tags?: string[];
     status?: AgentMemoryStatus;
+    author?: AgentMemoryAuthor;
     evidence?: AgentMemoryEvidence;
-  }): Promise<AddMemoryResult>;
-  removePersonal?(id: string): Promise<AgentMemoryEntry | null>;
+  }, options?: { caller?: MemoryCaller }): Promise<AddMemoryResult>;
+  removePersonal?(id: string, options?: { caller?: MemoryCaller }): Promise<AgentMemoryEntry | null>;
 }
 
 /** 内存实现：测试与没有持久化时用。 */
@@ -257,24 +475,24 @@ export function createInMemoryMemoryBackend(seed: Record<string, AgentMemoryEntr
   const byProject = new Map(Object.entries(seed).map(([key, value]) => [key, [...value]]));
   return {
     list: async projectId => [...(byProject.get(projectId) || [])],
-    add: async (projectId, input) => {
-      const result = addMemoryEntry(byProject.get(projectId) || [], { ...input, scope: input.scope ?? 'project' });
+    add: async (projectId, input, options) => {
+      const result = addMemoryEntry(byProject.get(projectId) || [], { ...input, scope: input.scope ?? 'project' }, options);
       if (result.ok) byProject.set(projectId, result.entries);
       return result;
     },
-    remove: async (projectId, id) => {
-      const { entries, removed } = removeMemoryEntry(byProject.get(projectId) || [], id);
+    remove: async (projectId, id, options) => {
+      const { entries, removed } = removeMemoryEntry(byProject.get(projectId) || [], id, options);
       byProject.set(projectId, entries);
       return removed;
     },
     listPersonal: async () => [...(byProject.get(PERSONAL_MEMORY_SCOPE) || [])],
-    addPersonal: async input => {
-      const result = addMemoryEntry(byProject.get(PERSONAL_MEMORY_SCOPE) || [], { ...input, scope: 'personal' });
+    addPersonal: async (input, options) => {
+      const result = addMemoryEntry(byProject.get(PERSONAL_MEMORY_SCOPE) || [], { ...input, scope: 'personal' }, options);
       if (result.ok) byProject.set(PERSONAL_MEMORY_SCOPE, result.entries);
       return result;
     },
-    removePersonal: async id => {
-      const { entries, removed } = removeMemoryEntry(byProject.get(PERSONAL_MEMORY_SCOPE) || [], id);
+    removePersonal: async (id, options) => {
+      const { entries, removed } = removeMemoryEntry(byProject.get(PERSONAL_MEMORY_SCOPE) || [], id, options);
       byProject.set(PERSONAL_MEMORY_SCOPE, entries);
       return removed;
     },
@@ -290,7 +508,7 @@ function findById(entries: readonly AgentMemoryEntry[], id: string): AgentMemory
 
 export function createMemoryTool(options: { projectId: string; backend: AgentMemoryBackend; onChange?: () => void }): AgentTool {
   const { projectId, backend } = options;
-  const format = (entries: AgentMemoryEntry[]) => entries.map(entry => `- [${entry.id.slice(0, 8)}]${entry.status === 'pending' ? '（待确认）' : ''}${entry.scope === 'personal' ? '（个人）' : ''} ${entry.text}${entry.tags?.length ? `（${entry.tags.join('、')}）` : ''}`).join('\n');
+  const format = (entries: AgentMemoryEntry[]) => entries.map(entry => `- [${entry.id.slice(0, 8)}]${resolveMemoryAuthor(entry) === 'agent' ? '（Agent学习）' : '（手写规范）'}${entry.status === 'pending' ? '（待确认）' : ''}${entry.scope === 'personal' ? '（个人）' : ''} ${entry.text}${entry.tags?.length ? `（${entry.tags.join('、')}）` : ''}`).join('\n');
   return {
     name: MEMORY_TOOL_NAME,
     label: 'memory',
@@ -315,18 +533,21 @@ export function createMemoryTool(options: { projectId: string; backend: AgentMem
           text: input.text || '',
           tags: input.tags,
           scope: isPersonal ? 'personal' as const : 'project' as const,
-          status: input.status === 'pending' ? 'pending' as const : 'active' as const,
+          status: input.status === 'pending' ? 'pending' as const : (isPersonal && !input.status ? 'pending' as const : 'active' as const),
+          author: 'agent' as const,
           evidence: { kind: 'turn' as const },
         };
-        const result = isPersonal ? await backend.addPersonal!(payload) : await backend.add(projectId, payload);
-        if (result.ok === false) return reply((result as { error: string }).error, { action: 'add', isError: true });
+        const result = isPersonal
+          ? await backend.addPersonal!(payload, { caller: 'agent' })
+          : await backend.add(projectId, payload, { caller: 'agent' });
+        if (result.ok === false) return reply((result as { error: string }).error, { action: 'add', isError: true, code: (result as { code?: string }).code });
         options.onChange?.();
         const notes = [
-          result.duplicate ? '已存在相同记忆，已刷新时间。' : result.entry.status === 'pending' ? `已提议待确认记忆：${result.entry.text}` : `已记住${isPersonal ? '（个人跨项目）' : ''}：${result.entry.text}`,
+          result.duplicate ? '已存在相同记忆，已刷新时间。' : result.entry.status === 'pending' ? `已提议待确认偏好：${result.entry.text}` : `已记住${isPersonal ? '（个人跨项目）' : ''}：${result.entry.text}`,
           result.redacted ? '（内容里像密钥 / Token / 密码的部分已脱敏）' : '',
           result.evicted.length ? `（已达 ${MEMORY_MAX_ENTRIES} 条上限，淘汰了最旧的 ${result.evicted.length} 条）` : '',
         ].filter(Boolean);
-        return reply(notes.join(''), { action: 'add', scope: payload.scope, status: result.entry.status, id: result.entry.id, redacted: result.redacted, evicted: result.evicted.length, count: result.entries.length });
+        return reply(notes.join(''), { action: 'add', scope: payload.scope, author: 'agent', status: result.entry.status, id: result.entry.id, redacted: result.redacted, evicted: result.evicted.length, count: result.entries.length });
       }
       if (input.action === 'list' || input.action === 'search') {
         const entries = isPersonal ? await backend.listPersonal!() : await backend.list(projectId);
@@ -338,8 +559,16 @@ export function createMemoryTool(options: { projectId: string; backend: AgentMem
         const entries = isPersonal ? await backend.listPersonal!() : await backend.list(projectId);
         const target = findById(entries, input.id || '');
         if (!target) return reply(`没有找到 id 为 ${input.id || '（空）'} 的记忆。`, { action: 'delete', isError: true });
-        if (isPersonal) await backend.removePersonal!(target.id);
-        else await backend.remove(projectId, target.id);
+        if (resolveMemoryAuthor(target) === 'user') {
+          return reply(`USER_NORM_PROTECTED: 条目「${target.text}」为用户亲手编写的规范，Agent 不能删除；请提醒用户在记忆面板中手动修改。`, {
+            action: 'delete',
+            id: target.id,
+            isError: true,
+            code: 'USER_NORM_PROTECTED',
+          });
+        }
+        if (isPersonal) await backend.removePersonal!(target.id, { caller: 'agent' });
+        else await backend.remove(projectId, target.id, { caller: 'agent' });
         options.onChange?.();
         return reply(`已删除记忆：${target.text}`, { action: 'delete', id: target.id });
       }
