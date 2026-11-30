@@ -376,7 +376,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 
 - 页面（`components/cut/CutPage.tsx`、`styles/cut.css`）：只渲染「故事版 · 逆向」（`IrisStoryboardPage`），没有子页切换条。剪辑器子页已于 2026-12-01 按用户要求移除（`CutEditor` / `CutTimeline` 等文件保留但不挂载，是否删除另行决定）。规划中故事版数据迁成画布上的结构化 Storyboard 节点，能力保留为 Skill / 工具（文末 A）。
 - 剪辑器栅格：上排 **素材箱 | 预览 | 属性**（列宽 `minmax(220px, 280px) | minmax(0, 1fr) | minmax(220px, 270px)`），下排通栏 **时间线**（行高 `minmax(190px, 36%)`），间距 12px，内边距 `10px 16px 16px`。
-- 色板：Cut 与故事版沿用 `styles/irisStoryboard.css` 的蓝紫玻璃色板——底色 `--iris-bg-top` → `--iris-bg-bottom` 渐变（亮 `#e8ecfa` → `#d9d6f2`，暗 `#0e1324` → `#282c58`）+ 微弱光晕，面板是半透明大圆角磨砂（`--iris-glass`，圆角 `--iris-r-panel` 26px / 卡片 18px / 缩略 14px），分段与按钮用白色胶囊（`--iris-pill`）。这是用户指定的例外（覆盖“玻璃只给浮动 chrome”与圆角上限）：两块面板就是停靠面板外壳，素材格子与正文仍是低对比实色填充，不叠第二层 `backdrop-filter`。不要把这套色板带出 Cut / 故事版。
+- 色板（2026-12-01 起）：故事版回到 Iris 自己的暖纸 + 薄荷外观，`styles/irisStoryboard.css` 只把 token 映射成 `--iris-*` 变量、不写原始色值——底色 `--app-bg` 实底（无渐变、无光晕），两块面板外壳用 §9.2 玻璃（`--glass-bg` / `--glass-filter` / `--glass-stroke` / `--glass-shadow`，圆角 `--glass-radius-lg`），面板内格子与正文是低对比实底填充，胶囊用 `--isl-card`；同屏玻璃 ≤ 3 层（左右面板 + 浮层），不嵌套，回退同 §9.2。此前的蓝紫渐变色板已按用户要求移除；`tests/irisStoryboardPalette.test.ts` 防止蓝 / 靛蓝原始色值与自定义渐变回来。
 - 下面剪辑器栅格与 `cut-unsupported`（WebCodecs 缺失提示）只描述未挂载的剪辑器文件，Cut 页当前不显示它们。
 
 ### 16.4 Agent 页与奶蛙

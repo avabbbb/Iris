@@ -19,6 +19,7 @@ import {
   type StoryboardTag,
 } from './irisStoryboard';
 import { addStoryboardMedia, addStoryboardText, setStoryboardTag, updateStoryboardText } from './irisStoryboardActions';
+import '../../styles/glass.css';
 import '../../styles/irisStoryboard.css';
 
 type Lang = 'zho' | 'en';

@@ -1,43 +1,28 @@
-/* Iris 故事版（components/reverse/IrisStoryboardPage.tsx）。
-   版式：用户截图 2026-11-18（左 项目素材 / 右 大对话）。视觉语言与动效：Hark Web（用户截图 2026-11-18，
-   深海军蓝 → 蓝紫柔和渐变底 + 微弱光晕、半透明大圆角磨砂面板、无硬边、胶囊分段与胶囊输入框）。
-   用户明确要求 Iris 用 Hark 的玻璃质感（覆盖 DESIGN §10 的圆角上限与 §9.2「玻璃只给浮动 chrome」——
-   这里两块面板就是停靠面板外壳；素材格子与正文仍是实色低对比填充，不叠第二层 backdrop-filter）。
+/* Iris 故事版（components/reverse/IrisStoryboardPage.tsx，Cut 页唯一内容）。
+   版式：用户截图 2026-11-18（左 项目素材 / 右 大对话），版式不变。
+   色板：2026-12-01 按用户要求从蓝紫渐变改回 Iris 自己的暖纸 + 薄荷外观——这里只把 DESIGN.md 的
+   token 映射成故事版变量，不定义任何原始色值：底 = --app-bg 实底（无渐变 / 光晕），两块面板外壳
+   = §9.2 玻璃（--glass-*，同屏最多 左 / 右面板 + 浮层 三层，不嵌套），面板里的格子与正文 = 实底低对比填充，
+   胶囊 = --isl-card。亮 / 暗主题由 token 自身切换；不支持 backdrop-filter、减弱透明度、高对比时回退实底。
+   守卫：tests/irisStoryboardPalette.test.ts。
    面板玻璃画在 ::before 上，面板自身不是 backdrop root，浮层才能糊到背后内容（DESIGN §9.3）。 */
 
 :root {
-  --iris-bg-top: #e8ecfa;
-  --iris-bg-bottom: #d9d6f2;
-  --iris-bloom: color-mix(in srgb, #ffffff 80%, transparent);
-  --iris-glass: color-mix(in srgb, #ffffff 34%, transparent);
-  --iris-glass-edge: color-mix(in srgb, #ffffff 70%, transparent);
-  --iris-glass-shadow: 0 1px 2px color-mix(in srgb, #1d2340 6%, transparent), 0 24px 60px color-mix(in srgb, #1d2340 12%, transparent);
-  --iris-fill: color-mix(in srgb, #ffffff 58%, transparent);
-  --iris-fill-hover: color-mix(in srgb, #ffffff 86%, transparent);
-  --iris-track: color-mix(in srgb, #1d2340 7%, transparent);
-  --iris-pill: #ffffff;
+  --iris-bg-top: var(--app-bg);
+  --iris-bg-bottom: var(--app-bg);
+  --iris-glass: var(--glass-bg);
+  --iris-glass-edge: var(--glass-stroke);
+  --iris-glass-shadow: var(--glass-shadow);
+  --iris-fill: color-mix(in srgb, var(--isl-surface-sunk) 70%, transparent);
+  --iris-fill-hover: var(--isl-card);
+  --iris-track: color-mix(in srgb, var(--isl-ink) 6%, transparent);
+  --iris-pill: var(--isl-card);
   --iris-pill-ink: var(--isl-ink);
-  --iris-pill-shadow: 0 1px 2px color-mix(in srgb, #1d2340 12%, transparent), 0 4px 12px color-mix(in srgb, #1d2340 8%, transparent);
-  --iris-thumb: color-mix(in srgb, #1d2340 8%, transparent);
-  --iris-r-panel: 26px;
-  --iris-r-card: 18px;
-  --iris-r-thumb: 14px;
-}
-
-:root[data-theme='dark'] {
-  --iris-bg-top: #0e1324;
-  --iris-bg-bottom: #282c58;
-  --iris-bloom: color-mix(in srgb, #9aa6ff 16%, transparent);
-  --iris-glass: color-mix(in srgb, #ffffff 5%, transparent);
-  --iris-glass-edge: color-mix(in srgb, #ffffff 9%, transparent);
-  --iris-glass-shadow: 0 1px 2px color-mix(in srgb, #000000 30%, transparent), 0 28px 70px color-mix(in srgb, #05070f 45%, transparent);
-  --iris-fill: color-mix(in srgb, #ffffff 5%, transparent);
-  --iris-fill-hover: color-mix(in srgb, #ffffff 10%, transparent);
-  --iris-track: color-mix(in srgb, #ffffff 6%, transparent);
-  --iris-pill: #f3f4fa;
-  --iris-pill-ink: #12152a;
-  --iris-pill-shadow: 0 1px 2px color-mix(in srgb, #000000 35%, transparent);
-  --iris-thumb: color-mix(in srgb, #ffffff 6%, transparent);
+  --iris-pill-shadow: var(--isl-shadow-sm);
+  --iris-thumb: color-mix(in srgb, var(--isl-ink) 6%, transparent);
+  --iris-r-panel: var(--glass-radius-lg);
+  --iris-r-card: var(--glass-radius);
+  --iris-r-thumb: var(--isl-r-lg);
 }
 
 .iris-page {
@@ -64,20 +49,11 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(160deg, var(--iris-bg-top) 0%, var(--iris-bg-bottom) 100%);
+  background: var(--iris-bg-top);
   pointer-events: none;
 }
 
-.iris-page__bloom {
-  position: absolute;
-  left: 38%;
-  top: 46%;
-  width: 70%;
-  height: 70%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, var(--iris-bloom), transparent);
-  filter: blur(20px);
-}
+.iris-page__bloom { display: none; }
 
 /* ── 面板外壳（玻璃在 ::before） */
 .iris-panel {
@@ -96,18 +72,18 @@
   z-index: -1;
   border-radius: inherit;
   background: var(--iris-glass);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  backdrop-filter: blur(28px) saturate(170%);
-  box-shadow: inset 0 1px 0 var(--iris-glass-edge), inset 0 0 0 1px color-mix(in srgb, var(--iris-glass-edge) 45%, transparent), var(--iris-glass-shadow);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-highlight), inset 0 0 0 1px var(--iris-glass-edge), var(--iris-glass-shadow);
   pointer-events: none;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .iris-panel::before { background: color-mix(in srgb, var(--isl-surface) 94%, transparent); }
+  .iris-panel::before { background: var(--isl-card); }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .iris-panel::before { background: var(--isl-surface); box-shadow: inset 0 0 0 1px var(--isl-border-strong); }
+  .iris-panel::before { background: var(--isl-card); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--isl-border-strong); }
 }
 
 /* ── 左：项目素材 */
@@ -442,8 +418,8 @@
 }
 
 /* Hark 式悬停：轻微提亮 + 1px 上浮，不缩放。 */
-.iris-tile:hover .iris-tile__thumb { filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 10px 24px color-mix(in srgb, #05070f 18%, transparent); }
-.iris-tile.is-selected .iris-tile__thumb { box-shadow: 0 0 0 2px var(--isl-mint), 0 10px 24px color-mix(in srgb, #05070f 18%, transparent); }
+.iris-tile:hover .iris-tile__thumb { filter: brightness(1.06); transform: translateY(-1px); box-shadow: var(--isl-shadow-lg); }
+.iris-tile.is-selected .iris-tile__thumb { box-shadow: 0 0 0 2px var(--isl-mint), var(--isl-shadow-lg); }
 
 .iris-tile__play {
   position: absolute;
@@ -487,7 +463,7 @@
 .iris-tile__loading {
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, #ffffff 22%, transparent) 50%, transparent 70%);
+  background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--isl-card) 40%, transparent) 50%, transparent 70%);
   background-size: 220% 100%;
   animation: iris-shimmer 1.4s linear infinite;
 }
@@ -663,7 +639,7 @@
   background: color-mix(in srgb, var(--isl-surface) 72%, transparent);
   -webkit-backdrop-filter: blur(28px) saturate(175%);
   backdrop-filter: blur(28px) saturate(175%);
-  box-shadow: inset 0 1px 0 var(--iris-glass-edge), 0 2px 8px color-mix(in srgb, #05070f 12%, transparent), 0 22px 56px color-mix(in srgb, #05070f 24%, transparent);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
 }
 
 .iris-popover__inner { display: flex; flex-direction: column; outline: 0; }
