@@ -1,4 +1,4 @@
-import { ArrowUp, ChevronRight, FileText, Image, Music2, Sparkles, StickyNote, Video, X } from 'lucide-react';
+import { ArrowUp, ChevronRight, Code2, FileText, Image, Music2, Sparkles, StickyNote, Video, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { handleMenuKeyDown } from '../../hooks/useListboxKeyboard';
@@ -18,6 +18,7 @@ const OPTIONS: Array<{ type: WorkflowNodeType; title: string; titleEn: string; d
   { type: 'text', title: '备注', titleEn: 'Note', description: '脚本、备注和说明，不参与生成', descriptionEn: 'Scripts, notes and briefs; never sent to generation', icon: StickyNote },
   { type: 'script', title: '脚本节点', titleEn: 'Script', description: '剧本拆解、分镜编排和批量生成', descriptionEn: 'Break down scripts, plan shots, batch generate', icon: FileText },
   { type: 'audio', title: '音频参考', titleEn: 'Audio reference', description: '添加音频参考输入', descriptionEn: 'Add an audio reference input', icon: Music2 },
+  { type: 'plugin:code-project', title: '代码动画', titleEn: 'Code Motion', description: '沙箱 HTML/JS 动效，支持逐帧拖拽预览与版本回滚', descriptionEn: 'Sandboxed HTML/JS motion with frame scrubbing & lossless versions', icon: Code2 },
 ];
 
 /** Panel width when there is room for the rail + preview; below 420px the CSS container query drops the preview. */
@@ -84,6 +85,22 @@ function NodeSchematic({ type }: { type: WorkflowNodeType }) {
           ))}
           {[30, 70, 110].map(y => <rect key={y} className="wcm-card wcm-card--mini" x={204} y={y - 12} width={56} height={24} rx={7} />)}
           <Port x={40} y={70} /><Port x={150} y={70} />
+        </svg>
+      );
+    case 'plugin:code-project':
+      return (
+        <svg viewBox="0 0 280 140" aria-hidden="true">
+          <path className="wcm-wire" d="M206 70 H262" />
+          {card(140, 96, 66, 22)}
+          <rect className="wcm-fill-soft" x={76} y={32} width={120} height={54} rx={7} />
+          <path className="wcm-accent" d="M108 50 L96 59 L108 68" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          <path className="wcm-accent" d="M164 50 L176 59 L164 68" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          <line className="wcm-accent-soft" x1={142} y1={46} x2={130} y2={72} stroke="currentColor" strokeWidth={3} strokeLinecap="round" />
+          <rect className="wcm-line" x={76} y={96} width={120} height={5} rx={2.5} />
+          <rect className="wcm-accent" x={76} y={96} width={52} height={5} rx={2.5} />
+          <rect className="wcm-fill-soft" x={76} y={105} width={20} height={8} rx={4} />
+          <rect className="wcm-accent-soft" x={100} y={105} width={20} height={8} rx={4} />
+          <Port x={206} y={70} />
         </svg>
       );
     case 'audio':

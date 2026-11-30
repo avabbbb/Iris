@@ -1,0 +1,680 @@
+// Creative Workbench Built-in Agent Tools (H1-H7 deterministic local productivity layer).
+// All canvas writes flow through useWorkflowStore + applyWorkflowDraftChangeSet / snapshots
+// (single workflow authority, reversible, zero silent paid API calls, strict agentToolPolicy tiers).
+
+import type { AgentTool } from '@earendil-works/pi-agent-core';
+import { Type } from 'typebox';
+import { nanoid } from 'nanoid';
+import { createWorkflowNode } from '../components/workflow/constants';
+import { CODE_PROJECT_NODE_TYPE } from '../components/workflow/CodeProjectCardNode';
+import {
+  applyWorkflowDraftChangeSet,
+  redoWorkflowDraftChangeSet,
+  undoWorkflowDraftChangeSet,
+} from '../components/workflow/draftAuthority';
+import { composeImageGrid } from '../components/workflow/gridComposer';
+import { ingestWorkflowMedia, loadWorkflowMediaBlob } from '../components/workflow/media';
+import {
+  addWorkflowSnapshot,
+  createWorkflowSnapshot,
+  workflowSnapshotFrame,
+} from '../components/workflow/snapshots';
+import { useWorkflowStore } from '../components/workflow/store';
+import type { WorkflowNode, WorkflowProject } from '../components/workflow/types';
+import { triageAssetBatch, type TriageInputFile } from './assetTriage';
+import {
+  buildEditableMotionHtml,
+  CODE_PROJECT_IFRAME_SANDBOX,
+  commitCodeProjectRevision,
+  createCodeProject,
+  diffCodeProjectRevisions,
+  getCurrentCodeRevision,
+  rollbackCodeProjectRevision,
+  verifySeekToFrameContract,
+} from './codeProject';
+import {
+  applyMaskedCompositeBackAndDiff,
+  buildFeatheredMaskRgba,
+  compositeForegroundRgba,
+  cutoutUniformBackdropRgba,
+  type MaskRegion,
+  type RgbaImage,
+} from './localImageProcessing';
+import { extractVideoFramesAt } from './videoFrameExtractor';
+import { analyzeVideoSceneCuts } from './videoSceneSplit';
+import { buildVideoShotBreakdownManifest } from './videoShotBreakdown';
+
+export const CREATIVE_WORKBENCH_TOOL_NAMES = [
+  'iris_video_shot_breakdown',
+  'iris_local_cutout_composite',
+  'iris_localized_repair_qa',
+  'iris_asset_triage',
+  'iris_code_project',
+  'iris_workflow_history',
+] as const;
+
+export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作与质检工具（免费本地算力，不触发付费生成）
+- iris_video_shot_breakdown（H1）：对画布视频节点自动检测镜头硬切点，批量提取代表帧图片节点，并生成带时间码标注的分镜联系表（Contact Sheet）与结构化清单。
+- iris_local_cutout_composite（H2）：纯本地像素保真抠图与合成——支持均匀棚拍背景洪泛抠图 + 前景去溢色（产出透明前景节点与黑白 Mask 节点），或将透明前景按方向窗光合成到背景节点并附黑/白/红三底边缘质检图。
+- iris_localized_repair_qa（H3）：支持按归一化 box/polygon 生成羽化蒙版 PNG 节点（create_mask），或对修复候选图执行蒙版外像素 0 改写锁死回贴（composite_back），自动产出零漂移成品与红色像素变化热力图。
+- iris_asset_triage（H4/H7 只读）：扫描当前画布媒体节点，通过魔数头/SHA-256/尺寸检查识别重复素材、0 字节或截断坏文件、伪后缀、极低清图与奇数 H.264 尺寸，输出规范命名与隔离修复清单。
+- iris_code_project（H5/H6）：创建、增量修改、Diff 对比或无损回滚画布上的沙箱可编辑 HTML/JS Motion 工程节点（plugin:code-project，严格 sandbox="allow-scripts"，暴露 window.seekToFrame 逐帧协议）。
+- iris_workflow_history（H6）：列出画布快照、创建命名快照、查看最近变更、执行可逆 undo/redo 或无损恢复到指定快照。`;
+
+export interface CreativeAgentToolDependencies {
+  projectId: string;
+}
+
+function requireProject(projectId: string): WorkflowProject {
+  const project = useWorkflowStore.getState().projects.find(p => p.id === projectId);
+  if (!project) throw new Error(`找不到画布项目：${projectId}`);
+  return project;
+}
+
+function nextNodePos(project: WorkflowProject, anchor?: WorkflowNode, dx = 420, dy = 0): { x: number; y: number } {
+  if (anchor) return { x: Math.round(anchor.position.x + dx), y: Math.round(anchor.position.y + dy) };
+  if (project.nodes.length === 0) return { x: 120, y: 120 };
+  const maxX = Math.max(...project.nodes.map(n => n.position.x + n.width));
+  return { x: Math.round(maxX + 120), y: Math.round(project.nodes[0].position.y) };
+}
+
+function commitNodesViaAuthority(
+  projectId: string,
+  intent: string,
+  nodes: WorkflowNode[],
+  connections: Array<{ fromNodeId: string; toNodeId: string }> = [],
+) {
+  const project = requireProject(projectId);
+  const ops = [
+    ...nodes.map(node => ({ type: 'add_node' as const, node })),
+    ...connections.map(conn => ({
+      type: 'connect_nodes' as const,
+      id: `conn_${nanoid(8)}`,
+      fromNodeId: conn.fromNodeId,
+      toNodeId: conn.toNodeId,
+    })),
+  ];
+  const res = applyWorkflowDraftChangeSet(project, { actor: 'agent', intent, ops });
+  if (res.ok === false) throw new Error(res.error.message);
+  useWorkflowStore.getState().updateProject(projectId, res.project);
+  return res.project;
+}
+
+async function decodeBlobToRgba(blob: Blob): Promise<RgbaImage> {
+  if (typeof document === 'undefined') throw new Error('浏览器 Canvas 不可用，无法解码图像像素');
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('图片解码失败'));
+      el.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('无法创建 2D Canvas 上下文');
+    ctx.drawImage(img, 0, 0);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return { width: canvas.width, height: canvas.height, data: imageData.data };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function encodeRgbaToPngBlob(image: RgbaImage): Promise<Blob> {
+  if (typeof document === 'undefined') throw new Error('浏览器 Canvas 不可用，无法编码 PNG');
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('无法创建 2D Canvas 上下文');
+  const imgData = new ImageData(new Uint8ClampedArray(image.data), image.width, image.height);
+  ctx.putImageData(imgData, 0, 0);
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(b => (b ? resolve(b) : reject(new Error('PNG 编码失败'))), 'image/png');
+  });
+}
+
+async function createPersistedImageNode(
+  title: string,
+  fileName: string,
+  blob: Blob,
+  pos: { x: number; y: number },
+  extraMeta: Partial<WorkflowNode['metadata']> = {},
+): Promise<WorkflowNode> {
+  const file = new File([blob], fileName, { type: blob.type || 'image/png' });
+  const media = await ingestWorkflowMedia(file);
+  const node = createWorkflowNode(`node_${nanoid(8)}`, 'image', pos);
+  node.title = title;
+  node.metadata = {
+    ...node.metadata,
+    storageKey: media.storageKey,
+    mimeType: media.mimeType,
+    name: media.name,
+    bytes: media.bytes,
+    naturalWidth: media.naturalWidth,
+    naturalHeight: media.naturalHeight,
+    status: 'success',
+    origin: 'agent',
+    ...extraMeta,
+  };
+  return node;
+}
+
+function jsonText(payload: unknown) {
+  return { content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }], details: payload };
+}
+
+export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDependencies): AgentTool[] {
+  const { projectId } = dependencies;
+
+  const shotBreakdownTool: AgentTool = {
+    name: 'iris_video_shot_breakdown',
+    label: 'video.shot_breakdown',
+    description: '对画布视频节点自动检测镜头硬切点，批量提取每个镜头的代表帧图片节点，并拼成带时间码标注的分镜联系表节点（免费本地计算，零付费）。',
+    parameters: Type.Object({
+      nodeId: Type.String({ description: '源视频节点 id' }),
+      threshold: Type.Optional(Type.Number({ description: '切点灵敏度阈值 0.08–0.7，默认 0.28' })),
+      minSegmentSec: Type.Optional(Type.Number({ description: '最短镜头时长（秒），默认 1.0' })),
+      fps: Type.Optional(Type.Number({ description: '视频帧率（用于时间码与帧号），默认 30' })),
+      createKeyframeNodes: Type.Optional(Type.Boolean({ description: '是否为每个镜头新建独立关键帧图片节点，默认 true' })),
+    }),
+    execute: async (_id, rawParams, signal) => {
+      const params = rawParams as { nodeId: string; threshold?: number; minSegmentSec?: number; fps?: number; createKeyframeNodes?: boolean };
+      const project = requireProject(projectId);
+      const source = project.nodes.find(n => n.id === params.nodeId && n.type === 'video');
+      if (!source) throw new Error(`找不到视频节点：${params.nodeId}`);
+
+      const blob = await loadWorkflowMediaBlob(source.metadata.storageKey, source.metadata.href, source.metadata.artifactRef);
+      const mediaUrl = URL.createObjectURL(blob);
+      try {
+        const analysis = await analyzeVideoSceneCuts(mediaUrl, {
+          threshold: params.threshold,
+          minSegmentSec: params.minSegmentSec,
+          signal,
+        });
+        const manifest = buildVideoShotBreakdownManifest({
+          sourceName: source.metadata.name || source.title || `${source.id}.mp4`,
+          durationSec: analysis.durationSec,
+          fps: params.fps ?? 30,
+          deltas: analysis.deltas,
+          detectionOptions: { threshold: params.threshold, minSegmentSec: params.minSegmentSec },
+        });
+
+        const repTimes = manifest.shots.map(s => s.representativeTimeSec);
+        const extractedBlobs: Array<Blob | null> = new Array(repTimes.length).fill(null);
+        await extractVideoFramesAt(blob, () => repTimes, async (video, _time, index) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth || 1280;
+          canvas.height = video.videoHeight || 720;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          extractedBlobs[index] = await new Promise<Blob | null>(resolve => canvas.toBlob(b => resolve(b), 'image/png'));
+        });
+        const createdNodes: WorkflowNode[] = [];
+        const connections: Array<{ fromNodeId: string; toNodeId: string }> = [];
+        const gridSources: Array<{ storageKey?: string; href?: string }> = [];
+
+        const basePos = nextNodePos(project, source, 460, 0);
+        const wantIndividual = params.createKeyframeNodes !== false;
+
+        for (let i = 0; i < manifest.shots.length; i++) {
+          const shot = manifest.shots[i];
+          const frameBlob = extractedBlobs[i];
+          if (!frameBlob) continue;
+          const node = await createPersistedImageNode(
+            `${shot.id} (${shot.startSec.toFixed(1)}s–${shot.endSec.toFixed(1)}s)`,
+            shot.keyframeFileName,
+            frameBlob,
+            { x: basePos.x + (i % 4) * 340, y: basePos.y + Math.floor(i / 4) * 260 },
+            { content: shot.label },
+          );
+          gridSources.push({ storageKey: node.metadata.storageKey });
+          if (wantIndividual) {
+            createdNodes.push(node);
+            connections.push({ fromNodeId: source.id, toNodeId: node.id });
+          }
+        }
+
+        let contactSheetNodeId: string | null = null;
+        if (gridSources.length > 0) {
+          const cols = Math.min(3, Math.max(1, Math.ceil(Math.sqrt(gridSources.length))));
+          const sheetBlob = await composeImageGrid(gridSources, {
+            cols,
+            cellWidth: 640,
+            cellHeight: 360,
+            labels: manifest.shots.map(s => s.label),
+          });
+          const sheetNode = await createPersistedImageNode(
+            `${source.title || '视频'} · 分镜联系表`,
+            'contact_sheet.png',
+            sheetBlob,
+            { x: basePos.x, y: basePos.y - 310 },
+            { content: JSON.stringify(manifest) },
+          );
+          contactSheetNodeId = sheetNode.id;
+          createdNodes.unshift(sheetNode);
+          connections.unshift({ fromNodeId: source.id, toNodeId: sheetNode.id });
+        }
+
+        commitNodesViaAuthority(projectId, `视频分镜拆解（${manifest.shots.length} 镜头）`, createdNodes, connections);
+        return jsonText({
+          ok: true,
+          contactSheetNodeId,
+          keyframeNodeIds: createdNodes.filter(n => n.id !== contactSheetNodeId).map(n => n.id),
+          manifest,
+        });
+      } finally {
+        URL.revokeObjectURL(mediaUrl);
+      }
+    },
+  };
+
+  const localCutoutCompositeTool: AgentTool = {
+    name: 'iris_local_cutout_composite',
+    label: 'image.local_cutout_composite',
+    description: '纯本地像素保真抠图与场景合成（零付费、零重绘漂移）：支持均匀背景洪泛抠图+去溢色（产出透明前景与黑白蒙版）以及窗光方向调色合成+黑/白/红三底边缘质检图。',
+    parameters: Type.Object({
+      mode: Type.Union([Type.Literal('cutout'), Type.Literal('composite'), Type.Literal('cutout_and_composite')]),
+      subjectNodeId: Type.String({ description: '前景/人物图片节点 id' }),
+      backgroundNodeId: Type.Optional(Type.String({ description: '背景场景图片节点 id（composite / cutout_and_composite 时必填）' })),
+      bgThreshold: Type.Optional(Type.Number({ description: '背景色距离阈值（默认 28）' })),
+      featherPx: Type.Optional(Type.Number({ description: '边缘羽化像素（默认 2）' })),
+      centerX: Type.Optional(Type.Number({ description: '合成水平位置 0–1（默认 0.68）' })),
+      bottomY: Type.Optional(Type.Number({ description: '合成底边位置 0–1（默认 1.0）' })),
+      heightRatio: Type.Optional(Type.Number({ description: '前景占背景高度比例 0.1–1.5（默认 0.85）' })),
+      lightDirection: Type.Optional(Type.Union([Type.Literal('left'), Type.Literal('right'), Type.Literal('none')])),
+      backgroundBlurPx: Type.Optional(Type.Number({ description: '背景柔和景深模糊像素（默认 2）' })),
+    }),
+    execute: async (_id, rawParams) => {
+      const params = rawParams as {
+        mode: 'cutout' | 'composite' | 'cutout_and_composite';
+        subjectNodeId: string;
+        backgroundNodeId?: string;
+        bgThreshold?: number;
+        featherPx?: number;
+        centerX?: number;
+        bottomY?: number;
+        heightRatio?: number;
+        lightDirection?: 'left' | 'right' | 'none';
+        backgroundBlurPx?: number;
+      };
+      const project = requireProject(projectId);
+      const subjectNode = project.nodes.find(n => n.id === params.subjectNodeId && n.type === 'image');
+      if (!subjectNode) throw new Error(`找不到前景图片节点：${params.subjectNodeId}`);
+
+      const subjectBlob = await loadWorkflowMediaBlob(subjectNode.metadata.storageKey, subjectNode.metadata.href, subjectNode.metadata.artifactRef);
+      const subjectRgba = await decodeBlobToRgba(subjectBlob);
+      const createdNodes: WorkflowNode[] = [];
+      const connections: Array<{ fromNodeId: string; toNodeId: string }> = [];
+      const basePos = nextNodePos(project, subjectNode, 420, 0);
+
+      let foregroundRgba = subjectRgba;
+      let cutoutStats: Record<string, unknown> | undefined;
+
+      if (params.mode === 'cutout' || params.mode === 'cutout_and_composite') {
+        const res = cutoutUniformBackdropRgba(subjectRgba, {
+          bgThreshold: params.bgThreshold,
+          featherPx: params.featherPx,
+        });
+        foregroundRgba = res.cutout;
+        cutoutStats = { backdropRgb: res.backdropRgb, ...res.stats };
+        const cutoutNode = await createPersistedImageNode('主体透明抠图', 'subject_cutout.png', await encodeRgbaToPngBlob(res.cutout), basePos);
+        const maskNode = await createPersistedImageNode('Alpha 蒙版', 'subject_mask.png', await encodeRgbaToPngBlob(res.mask), { x: basePos.x, y: basePos.y + 280 });
+        createdNodes.push(cutoutNode, maskNode);
+        connections.push({ fromNodeId: subjectNode.id, toNodeId: cutoutNode.id }, { fromNodeId: subjectNode.id, toNodeId: maskNode.id });
+      }
+
+      if (params.mode === 'composite' || params.mode === 'cutout_and_composite') {
+        if (!params.backgroundNodeId) throw new Error('composite 模式需要提供 backgroundNodeId');
+        const bgNode = project.nodes.find(n => n.id === params.backgroundNodeId && n.type === 'image');
+        if (!bgNode) throw new Error(`找不到背景图片节点：${params.backgroundNodeId}`);
+        const bgBlob = await loadWorkflowMediaBlob(bgNode.metadata.storageKey, bgNode.metadata.href, bgNode.metadata.artifactRef);
+        const bgRgba = await decodeBlobToRgba(bgBlob);
+        const comp = compositeForegroundRgba(bgRgba, foregroundRgba, {
+          centerX: params.centerX,
+          bottomY: params.bottomY,
+          heightRatio: params.heightRatio,
+          lightDirection: params.lightDirection,
+          backgroundBlurPx: params.backgroundBlurPx,
+        });
+        const compNode = await createPersistedImageNode('场景合成成品', 'composite_result.png', await encodeRgbaToPngBlob(comp.composite), { x: basePos.x + 380, y: basePos.y });
+        const edgeNode = await createPersistedImageNode('三底边缘质检（黑/白/红）', 'edgecheck.png', await encodeRgbaToPngBlob(comp.edgeCheck), { x: basePos.x + 380, y: basePos.y + 280 });
+        createdNodes.push(compNode, edgeNode);
+        connections.push({ fromNodeId: bgNode.id, toNodeId: compNode.id }, { fromNodeId: subjectNode.id, toNodeId: compNode.id });
+      }
+
+      commitNodesViaAuthority(projectId, `本地确定性抠图合成（${params.mode}）`, createdNodes, connections);
+      return jsonText({
+        ok: true,
+        mode: params.mode,
+        createdNodeIds: createdNodes.map(n => ({ id: n.id, title: n.title })),
+        ...(cutoutStats ? { cutoutStats } : {}),
+      });
+    },
+  };
+
+  const localizedRepairQaTool: AgentTool = {
+    name: 'iris_localized_repair_qa',
+    label: 'image.localized_repair_qa',
+    description: '局部精细修复护栏工具（零付费）：action="create_mask" 按归一化框/多边形生成羽化蒙版 PNG 节点；action="composite_back" 把候选修复图与原图按蒙版回贴，强制锁死蒙版外像素改动为 0，并产出红色像素变化热力图节点与精确审计报告。',
+    parameters: Type.Object({
+      action: Type.Union([Type.Literal('create_mask'), Type.Literal('composite_back')]),
+      sourceNodeId: Type.String({ description: '原图节点 id' }),
+      editedNodeId: Type.Optional(Type.String({ description: '候选修复图节点 id（composite_back 必填）' })),
+      maskNodeId: Type.Optional(Type.String({ description: '蒙版图片节点 id（composite_back 必填）' })),
+      regions: Type.Optional(Type.Array(Type.Object({
+        kind: Type.Union([Type.Literal('box'), Type.Literal('polygon')]),
+        x: Type.Optional(Type.Number()),
+        y: Type.Optional(Type.Number()),
+        width: Type.Optional(Type.Number()),
+        height: Type.Optional(Type.Number()),
+        points: Type.Optional(Type.Array(Type.Object({ x: Type.Number(), y: Type.Number() }))),
+      }))),
+      featherPx: Type.Optional(Type.Number({ description: '羽化像素（默认 4）' })),
+    }),
+    execute: async (_id, rawParams) => {
+      const params = rawParams as {
+        action: 'create_mask' | 'composite_back';
+        sourceNodeId: string;
+        editedNodeId?: string;
+        maskNodeId?: string;
+        regions?: MaskRegion[];
+        featherPx?: number;
+      };
+      const project = requireProject(projectId);
+      const sourceNode = project.nodes.find(n => n.id === params.sourceNodeId && n.type === 'image');
+      if (!sourceNode) throw new Error(`找不到原图节点：${params.sourceNodeId}`);
+      const sourceBlob = await loadWorkflowMediaBlob(sourceNode.metadata.storageKey, sourceNode.metadata.href, sourceNode.metadata.artifactRef);
+      const sourceRgba = await decodeBlobToRgba(sourceBlob);
+      const basePos = nextNodePos(project, sourceNode, 420, 0);
+
+      if (params.action === 'create_mask') {
+        if (!params.regions?.length) throw new Error('create_mask 需要至少一个 box 或 polygon 区域');
+        const maskRgba = buildFeatheredMaskRgba(sourceRgba.width, sourceRgba.height, params.regions, { featherPx: params.featherPx });
+        const maskNode = await createPersistedImageNode('局部修复蒙版', 'repair_mask.png', await encodeRgbaToPngBlob(maskRgba), basePos);
+        commitNodesViaAuthority(projectId, '生成程序化局部修复蒙版', [maskNode], [{ fromNodeId: sourceNode.id, toNodeId: maskNode.id }]);
+        return jsonText({ ok: true, maskNodeId: maskNode.id, width: maskRgba.width, height: maskRgba.height });
+      }
+
+      if (!params.editedNodeId || !params.maskNodeId) throw new Error('composite_back 需要 editedNodeId 与 maskNodeId');
+      const editedNode = project.nodes.find(n => n.id === params.editedNodeId && n.type === 'image');
+      const maskNode = project.nodes.find(n => n.id === params.maskNodeId && n.type === 'image');
+      if (!editedNode || !maskNode) throw new Error('找不到 editedNodeId 或 maskNodeId 对应的图片节点');
+
+      const editedRgba = await decodeBlobToRgba(await loadWorkflowMediaBlob(editedNode.metadata.storageKey, editedNode.metadata.href, editedNode.metadata.artifactRef));
+      const maskRgba = await decodeBlobToRgba(await loadWorkflowMediaBlob(maskNode.metadata.storageKey, maskNode.metadata.href, maskNode.metadata.artifactRef));
+
+      const res = applyMaskedCompositeBackAndDiff(sourceRgba, editedRgba, maskRgba);
+      const repairedNode = await createPersistedImageNode('零漂移局部修复成品', 'repaired_pixel_locked.png', await encodeRgbaToPngBlob(res.repaired), basePos);
+      const heatNode = await createPersistedImageNode('像素变化热力图（红=改动）', 'pixel_diff_heatmap.png', await encodeRgbaToPngBlob(res.diffHeatmap), { x: basePos.x, y: basePos.y + 280 });
+      commitNodesViaAuthority(projectId, '蒙版外像素零漂移回贴与差异质检', [repairedNode, heatNode], [
+        { fromNodeId: sourceNode.id, toNodeId: repairedNode.id },
+        { fromNodeId: editedNode.id, toNodeId: repairedNode.id },
+        { fromNodeId: repairedNode.id, toNodeId: heatNode.id },
+      ]);
+      return jsonText({
+        ok: true,
+        repairedNodeId: repairedNode.id,
+        diffHeatmapNodeId: heatNode.id,
+        audit: res.audit,
+      });
+    },
+  };
+
+  const assetTriageTool: AgentTool = {
+    name: 'iris_asset_triage',
+    label: 'assets.triage',
+    description: '只读批量素材体检与异常诊断工具：检查画布全部（或指定）节点的真实魔数格式、SHA-256 精确去重、0 字节/截断损坏、伪后缀、极低清图、奇数 H.264 尺寸与 JSON 尾逗号，输出结构化 iris.triage/1 分诊与规范命名清单（不删除任何原素材）。',
+    parameters: Type.Object({
+      nodeIds: Type.Optional(Type.Array(Type.String(), { description: '可选：限定检查的节点 id 列表；留空检查整个当前项目' })),
+      lowResShortEdgePx: Type.Optional(Type.Number({ description: '低清短边阈值（默认 128）' })),
+    }),
+    execute: async (_id, rawParams) => {
+      const params = rawParams as { nodeIds?: string[]; lowResShortEdgePx?: number };
+      const project = requireProject(projectId);
+      const idSet = params.nodeIds?.length ? new Set(params.nodeIds) : null;
+      const targets = project.nodes.filter(n => !idSet || idSet.has(n.id));
+      const inputs: TriageInputFile[] = [];
+
+      for (const node of targets) {
+        if (node.metadata.storageKey || node.metadata.href || node.metadata.artifactRef) {
+          try {
+            const blob = await loadWorkflowMediaBlob(node.metadata.storageKey, node.metadata.href, node.metadata.artifactRef);
+            const buf = new Uint8Array(await blob.arrayBuffer());
+            inputs.push({
+              path: node.metadata.name || `${node.id}.${node.type === 'video' ? 'mp4' : node.type === 'audio' ? 'wav' : 'png'}`,
+              bytes: buf,
+              ...(node.metadata.naturalWidth && node.metadata.naturalHeight
+                ? { knownDimensions: { width: node.metadata.naturalWidth, height: node.metadata.naturalHeight } }
+                : {}),
+            });
+          } catch {
+            inputs.push({ path: node.metadata.name || `${node.id}.bin`, bytes: new Uint8Array(0) });
+          }
+        } else if (typeof node.metadata.content === 'string' && node.metadata.content.trim()) {
+          const isJson = node.metadata.content.trim().startsWith('{') || node.metadata.content.trim().startsWith('[');
+          inputs.push({
+            path: node.metadata.name || `${node.id}.${isJson ? 'json' : 'txt'}`,
+            bytes: new TextEncoder().encode(node.metadata.content),
+          });
+        }
+      }
+
+      const manifest = await triageAssetBatch(inputs, { lowResShortEdgePx: params.lowResShortEdgePx });
+      return jsonText({ ok: true, checkedNodes: inputs.length, manifest });
+    },
+  };
+
+  const codeProjectTool: AgentTool = {
+    name: 'iris_code_project',
+    label: 'code_project.manage',
+    description: '在画布创建、迭代修改、查看 Diff 或无损回滚沙箱 HTML/JS Motion 工程节点（plugin:code-project，强制 sandbox="allow-scripts"，暴露 window.seekToFrame 逐帧定位协议）。',
+    parameters: Type.Object({
+      action: Type.Union([Type.Literal('create'), Type.Literal('revise'), Type.Literal('diff'), Type.Literal('rollback')]),
+      nodeId: Type.Optional(Type.String({ description: '已有 CodeProject 节点 id（revise / diff / rollback 必填）' })),
+      title: Type.Optional(Type.String({ description: '工程标题' })),
+      html: Type.Optional(Type.String({ description: '完整 HTML/JS 源码（create 时可选，省略则按 params 生成标准可编辑模板；revise 时必填）' })),
+      summary: Type.Optional(Type.String({ description: '本轮修改说明' })),
+      params: Type.Optional(Type.Object({
+        width: Type.Optional(Type.Number()),
+        height: Type.Optional(Type.Number()),
+        fps: Type.Optional(Type.Number()),
+        durationSec: Type.Optional(Type.Number()),
+        theme: Type.Optional(Type.Union([Type.Literal('dark'), Type.Literal('light'), Type.Literal('custom')])),
+        bgColor: Type.Optional(Type.String()),
+        textColor: Type.Optional(Type.String()),
+        accentColor: Type.Optional(Type.String()),
+        secondaryAccent: Type.Optional(Type.String()),
+        headline: Type.Optional(Type.String()),
+        subheadline: Type.Optional(Type.String()),
+      })),
+      fromVersion: Type.Optional(Type.Number({ description: 'diff 起始版本号' })),
+      toVersion: Type.Optional(Type.Number({ description: 'diff 目标版本号' })),
+      targetVersion: Type.Optional(Type.Number({ description: 'rollback 目标版本号' })),
+    }),
+    execute: async (_id, rawParams) => {
+      const p = rawParams as {
+        action: 'create' | 'revise' | 'diff' | 'rollback';
+        nodeId?: string;
+        title?: string;
+        html?: string;
+        summary?: string;
+        params?: Record<string, unknown>;
+        fromVersion?: number;
+        toVersion?: number;
+        targetVersion?: number;
+      };
+      const project = requireProject(projectId);
+
+      if (p.action === 'create') {
+        const mergedParams = {
+          width: Number(p.params?.width) || 1920,
+          height: Number(p.params?.height) || 1080,
+          fps: Number(p.params?.fps) || 30,
+          durationSec: Number(p.params?.durationSec) || 10,
+          ...(p.params || {}),
+        };
+        const html = p.html?.trim() || buildEditableMotionHtml(mergedParams);
+        const contract = verifySeekToFrameContract(html);
+        const state = await createCodeProject({
+          id: `cp_${nanoid(8)}`,
+          title: p.title || 'Editable Motion Project',
+          html,
+          params: mergedParams,
+          summary: p.summary || 'v1 初始版本',
+        });
+        const pos = nextNodePos(project);
+        const node = createWorkflowNode(`node_${nanoid(8)}`, CODE_PROJECT_NODE_TYPE, pos);
+        node.width = 480;
+        node.height = 340;
+        node.title = state.title;
+        node.metadata = { ...node.metadata, status: 'success', origin: 'agent', codeProject: state };
+        commitNodesViaAuthority(projectId, `新建可编辑代码动画节点「${state.title}」`, [node]);
+        return jsonText({
+          ok: true,
+          nodeId: node.id,
+          version: state.currentVersion,
+          sandbox: CODE_PROJECT_IFRAME_SANDBOX,
+          seekToFrameContract: contract,
+        });
+      }
+
+      if (!p.nodeId) throw new Error(`${p.action} 需要 nodeId`);
+      const targetNode = project.nodes.find(n => n.id === p.nodeId && n.metadata.codeProject);
+      if (!targetNode?.metadata.codeProject) throw new Error(`找不到 CodeProject 节点：${p.nodeId}`);
+      const cp = targetNode.metadata.codeProject;
+
+      if (p.action === 'diff') {
+        const fromV = p.fromVersion ?? Math.max(1, cp.currentVersion - 1);
+        const toV = p.toVersion ?? cp.currentVersion;
+        const fromRev = cp.revisions.find(r => r.version === fromV);
+        const toRev = cp.revisions.find(r => r.version === toV);
+        if (!fromRev || !toRev) throw new Error(`版本号不存在：v${fromV} / v${toV}`);
+        return jsonText({
+          ok: true,
+          nodeId: targetNode.id,
+          currentVersion: cp.currentVersion,
+          totalRevisions: cp.revisions.length,
+          diff: diffCodeProjectRevisions(fromRev, toRev),
+        });
+      }
+
+      let nextState = cp;
+      let diffSummary: unknown = null;
+      if (p.action === 'revise') {
+        const head = getCurrentCodeRevision(cp);
+        const nextHtml = p.html?.trim() || buildEditableMotionHtml({ ...head.params, ...(p.params || {}) });
+        const committed = await commitCodeProjectRevision(cp, {
+          html: nextHtml,
+          params: p.params,
+          summary: p.summary || `v${cp.revisions.length + 1} 修订`,
+        });
+        nextState = committed.next;
+        diffSummary = committed.diff;
+      } else {
+        const tv = p.targetVersion ?? 1;
+        const rolled = rollbackCodeProjectRevision(cp, tv);
+        nextState = rolled.next;
+        diffSummary = rolled.diff;
+      }
+
+      const applied = applyWorkflowDraftChangeSet(project, {
+        actor: 'agent',
+        intent: p.action === 'revise' ? `修订代码动画至 v${nextState.currentVersion}` : `回滚代码动画至 v${nextState.currentVersion}`,
+        ops: [{ type: 'update_node', id: targetNode.id, metadata: { ...targetNode.metadata, codeProject: nextState } }],
+      });
+      if (applied.ok === false) throw new Error(applied.error.message);
+      useWorkflowStore.getState().updateProject(projectId, applied.project);
+
+      return jsonText({
+        ok: true,
+        nodeId: targetNode.id,
+        currentVersion: nextState.currentVersion,
+        totalRevisions: nextState.revisions.length,
+        diff: diffSummary,
+      });
+    },
+  };
+
+  const workflowHistoryTool: AgentTool = {
+    name: 'iris_workflow_history',
+    label: 'workflow.history',
+    description: '画布版本历史与无损回滚工具：支持 list_snapshots（列出快照与最近变更）、create_snapshot（保存命名快照）、undo（撤销最近一次变更）、redo（重做）与 restore_snapshot（恢复到指定快照）。',
+    parameters: Type.Object({
+      action: Type.Union([
+        Type.Literal('list_snapshots'),
+        Type.Literal('create_snapshot'),
+        Type.Literal('restore_snapshot'),
+        Type.Literal('undo'),
+        Type.Literal('redo'),
+      ]),
+      name: Type.Optional(Type.String({ description: 'create_snapshot 的快照名称' })),
+      snapshotId: Type.Optional(Type.String({ description: 'restore_snapshot 的目标快照 id' })),
+    }),
+    execute: async (_id, rawParams) => {
+      const p = rawParams as { action: 'list_snapshots' | 'create_snapshot' | 'restore_snapshot' | 'undo' | 'redo'; name?: string; snapshotId?: string };
+      const project = requireProject(projectId);
+
+      if (p.action === 'list_snapshots') {
+        return jsonText({
+          ok: true,
+          draftVersion: project.draftVersion || 1,
+          snapshots: (project.snapshots || []).map(s => ({ id: s.id, name: s.name, createdAt: s.createdAt, nodeCount: s.nodes.length })),
+          recentChangeSets: (project.draftChangeSets || []).slice(-10).map(c => ({
+            id: c.id,
+            actor: c.actor,
+            intent: c.intent,
+            status: c.status,
+            resultDraftVersion: c.resultDraftVersion,
+            nodeChangesCount: c.nodeChanges.length,
+          })),
+        });
+      }
+
+      if (p.action === 'create_snapshot') {
+        const snap = createWorkflowSnapshot(project, p.name || 'Agent 里程碑快照');
+        const snapshots = addWorkflowSnapshot(project.snapshots, snap);
+        useWorkflowStore.getState().updateProject(projectId, { snapshots });
+        return jsonText({ ok: true, snapshot: { id: snap.id, name: snap.name, createdAt: snap.createdAt, nodeCount: snap.nodes.length } });
+      }
+
+      if (p.action === 'undo') {
+        const res = undoWorkflowDraftChangeSet(project);
+        if (res.ok === false) throw new Error(res.error.message);
+        useWorkflowStore.getState().updateProject(projectId, res.project);
+        return jsonText({ ok: true, undoneChangeSetId: res.changeSet.id, draftVersion: res.project.draftVersion });
+      }
+
+      if (p.action === 'redo') {
+        const res = redoWorkflowDraftChangeSet(project);
+        if (res.ok === false) throw new Error(res.error.message);
+        useWorkflowStore.getState().updateProject(projectId, res.project);
+        return jsonText({ ok: true, redoneChangeSetId: res.changeSet.id, draftVersion: res.project.draftVersion });
+      }
+
+      const targetSnap = (project.snapshots || []).find(s => s.id === p.snapshotId);
+      if (!targetSnap) throw new Error(`找不到快照：${p.snapshotId}`);
+      const frame = workflowSnapshotFrame(targetSnap);
+      useWorkflowStore.getState().updateProject(projectId, {
+        nodes: frame.nodes,
+        connections: frame.connections,
+        selectedNodeIds: [],
+        draftVersion: (project.draftVersion || 1) + 1,
+      });
+      return jsonText({ ok: true, restoredSnapshotId: targetSnap.id, restoredName: targetSnap.name, nodeCount: frame.nodes.length });
+    },
+  };
+
+  return [
+    shotBreakdownTool,
+    localCutoutCompositeTool,
+    localizedRepairQaTool,
+    assetTriageTool,
+    codeProjectTool,
+    workflowHistoryTool,
+  ];
+}

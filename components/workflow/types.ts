@@ -1,5 +1,6 @@
 import type { ImageFilters, ProductModelMode } from '../../types';
 import type { DesignElement } from '../../services/design/designTypes';
+import type { CodeProjectState } from '../../services/codeProject';
 
 /** `operation` 只为兼容旧数据保留（v6 起加载时迁移为直连结果节点），新代码不再创建。 */
 export type BuiltinWorkflowNodeType = 'image' | 'text' | 'video' | 'audio' | 'config' | 'script' | 'operation' | 'design' | 'subgraph';
@@ -311,6 +312,8 @@ export interface WorkflowNodeMetadata {
   contextCard?: WorkflowContextCardMeta;
   /** 画布 Agent 会话卡（plugin:agent-session）：Session 的投影，只存 sessionId / entryId、绑定素材与一段摘录。 */
   agentSession?: WorkflowAgentSessionMeta;
+  /** 可编辑沙箱代码动画工程（plugin:code-project）：HTML/JS 工程、seekToFrame 契约与多版本修订历史。 */
+  codeProject?: CodeProjectState;
   content?: string;
   prompt?: string;
   /** 旧文本提示词节点迁移后保留的下游目标；仅用于一次性“并入下游提示词”。 */

@@ -1,0 +1,261 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildEvenDimensionFix,
+  repairTrailingCommasJson,
+  sniffFileFormat,
+  triageAssetBatch,
+} from '../services/assetTriage';
+import {
+  assertSafeSandboxAttr,
+  buildEditableMotionHtml,
+  buildSandboxedSrcdoc,
+  CODE_PROJECT_IFRAME_SANDBOX,
+  commitCodeProjectRevision,
+  createCodeProject,
+  createStarterCodeProjectState,
+  diffCodeProjectRevisions,
+  rollbackCodeProjectRevision,
+  verifySeekToFrameContract,
+} from '../services/codeProject';
+import {
+  applyMaskedCompositeBackAndDiff,
+  buildFeatheredMaskRgba,
+  compositeForegroundRgba,
+  cutoutUniformBackdropRgba,
+  type RgbaImage,
+} from '../services/localImageProcessing';
+import {
+  buildVideoShotBreakdownManifest,
+  formatShotKeyframeFileName,
+  selectRepresentativeTimeForShot,
+} from '../services/videoShotBreakdown';
+import { toolApprovalFor } from '../services/agentToolPolicy';
+import { createCreativeWorkbenchTools } from '../services/creativeAgentTools';
+import { useWorkflowStore } from '../components/workflow/store';
+
+function makeSolidImage(w: number, h: number, rgba: [number, number, number, number]): RgbaImage {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    data[i * 4] = rgba[0];
+    data[i * 4 + 1] = rgba[1];
+    data[i * 4 + 2] = rgba[2];
+    data[i * 4 + 3] = rgba[3];
+  }
+  return { width: w, height: h, data };
+}
+
+function makeMinimalPngBytes(width: number, height: number): Uint8Array {
+  const bytes = new Uint8Array(33);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  bytes.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8); // IHDR
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, width, false);
+  view.setUint32(20, height, false);
+  return bytes;
+}
+
+describe('Creative Workbench H1-H7 deterministic engines', () => {
+  it('H1: detects exact hard cuts and selects settled non-black representative keyframes', () => {
+    const deltas = [
+      { timeSec: 0.5, delta: 0.02 },
+      { timeSec: 2.0, delta: 0.03 },
+      { timeSec: 4.0, delta: 0.95 },
+      { timeSec: 6.0, delta: 0.01 },
+      { timeSec: 8.0, delta: 0.88 },
+      { timeSec: 10.0, delta: 0.04 },
+      { timeSec: 12.0, delta: 0.56 },
+      { timeSec: 14.0, delta: 0.01 },
+    ];
+    const candidates = [
+      { timeSec: 0.5, meanLuma: 0.01, detailScore: 0.1, motionDelta: 0.4 },
+      { timeSec: 3.6, meanLuma: 0.25, detailScore: 0.92, motionDelta: 0.01 },
+    ];
+    const manifest = buildVideoShotBreakdownManifest({
+      sourceName: 'h1_sample_16s.mp4',
+      durationSec: 16,
+      fps: 30,
+      deltas,
+      candidates,
+      detectionOptions: { threshold: 0.28, minSegmentSec: 1.0 },
+    });
+    expect(manifest.hardCutTimesSec).toEqual([4, 8, 12]);
+    expect(manifest.shots).toHaveLength(4);
+    expect(manifest.shots[0].representativeTimeSec).toBe(3.6);
+    expect(manifest.shots[0].keyframeFileName).toBe('shot_01_03s60.png');
+    expect(manifest.maxNonCutDelta).toBeLessThan(0.05);
+    expect(formatShotKeyframeFileName(2, 6.0)).toBe('shot_02_06s00.png');
+    expect(selectRepresentativeTimeForShot({ index: 1, startSec: 0, endSec: 4, durationSec: 4, confidence: 1 }, candidates)).toBe(3.6);
+  });
+
+  it('H2: cuts out uniform studio backdrop, preserves interior subject color, and composites with edgecheck', () => {
+    // 64x64 light-gray studio backdrop [180,182,184] with dark-suit subject in center + light-gray shirt pocket inside subject!
+    const studio = makeSolidImage(64, 64, [180, 182, 184, 255]);
+    for (let y = 14; y < 64; y++) {
+      for (let x = 20; x < 44; x++) {
+        const o = (y * 64 + x) * 4;
+        studio.data[o] = 36;
+        studio.data[o + 1] = 40;
+        studio.data[o + 2] = 48;
+      }
+    }
+    // Interior shirt patch with exact backdrop color — border flood-fill MUST protect it!
+    for (let y = 30; y < 40; y++) {
+      for (let x = 29; x < 35; x++) {
+        const o = (y * 64 + x) * 4;
+        studio.data[o] = 180;
+        studio.data[o + 1] = 182;
+        studio.data[o + 2] = 184;
+      }
+    }
+
+    const cutoutRes = cutoutUniformBackdropRgba(studio, { bgThreshold: 24, featherPx: 1 });
+    expect(cutoutRes.cutout.data[3]).toBe(0); // corner is transparent
+    const interiorIdx = (35 * 64 + 32) * 4;
+    expect(cutoutRes.cutout.data[interiorIdx + 3]).toBe(255); // interior shirt protected!
+    expect(cutoutRes.stats.foregroundRatio).toBeGreaterThan(0.2);
+
+    const bg = makeSolidImage(96, 64, [210, 195, 175, 255]);
+    const comp = compositeForegroundRgba(bg, cutoutRes.cutout, {
+      centerX: 0.7,
+      bottomY: 1.0,
+      heightRatio: 0.85,
+      lightDirection: 'left',
+    });
+    expect(comp.composite.width).toBe(96);
+    expect(comp.composite.height).toBe(64);
+    expect(comp.edgeCheck.width).toBe(64 * 3);
+  });
+
+  it('H3: generates feathered polygon mask and mathematically locks outside-mask pixels to zero diff', () => {
+    const source = makeSolidImage(60, 60, [100, 110, 120, 255]);
+    // Simulate a drifting generative editor that modifies EVERY pixel across the whole image
+    const driftedEdit = makeSolidImage(60, 60, [220, 40, 40, 255]);
+    const mask = buildFeatheredMaskRgba(60, 60, [
+      { kind: 'polygon', points: [{ x: 0.4, y: 0.5 }, { x: 0.6, y: 0.5 }, { x: 0.6, y: 0.9 }, { x: 0.4, y: 0.9 }] },
+    ], { featherPx: 3 });
+
+    const result = applyMaskedCompositeBackAndDiff(source, driftedEdit, mask);
+    expect(result.audit.outsideChangedPixels).toBe(0);
+    expect(result.audit.outsideMaxChannelDiff).toBe(0);
+    expect(result.audit.changedPixels).toBeGreaterThan(0);
+    expect(result.audit.changedPixels).toBeLessThan(result.audit.totalPixels * 0.15);
+    // Face area (top center x=30, y=10) must be byte-identical to source
+    const faceOff = (10 * 60 + 30) * 4;
+    expect([...result.repaired.data.slice(faceOff, faceOff + 4)]).toEqual([100, 110, 120, 255]);
+  });
+
+  it('H4 & H7: detects empty, duplicate, mislabeled magic bytes, low-res, truncated MP4, odd H.264 dims, and repairs trailing-comma JSON', async () => {
+    const validPng = makeMinimalPngBytes(1024, 1024);
+    const tinyPng = makeMinimalPngBytes(48, 27);
+    const oddPng = makeMinimalPngBytes(1081, 721);
+    const truncatedMp4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32, 0, 0, 0, 0]);
+    const badJson = new TextEncoder().encode('{\n  "fps": 30,\n  "clips": ["a.mp4",],\n}');
+
+    expect(sniffFileFormat(validPng, 'fake.mp4').format).toBe('png');
+    expect(sniffFileFormat(truncatedMp4, 'clip.mp4').isTruncated).toBe(true);
+    expect(buildEvenDimensionFix(1081, 721).ffmpegFilter).toBe('pad=ceil(iw/2)*2:ceil(ih/2)*2');
+
+    const jsonFix = repairTrailingCommasJson(new TextDecoder().decode(badJson));
+    expect(jsonFix.valid).toBe(true);
+    expect(jsonFix.changed).toBe(true);
+    expect(JSON.parse(jsonFix.repaired)).toEqual({ fps: 30, clips: ['a.mp4'] });
+
+    const manifest = await triageAssetBatch([
+      { path: 'IMG_01.png', bytes: validPng },
+      { path: 'IMG_01_copy.png', bytes: validPng },
+      { path: 'empty.mp4', bytes: new Uint8Array(0) },
+      { path: 'fake_clip.mp4', bytes: makeMinimalPngBytes(256, 256) },
+      { path: 'tiny.png', bytes: tinyPng },
+      { path: 'trunc.mp4', bytes: truncatedMp4 },
+      { path: 'odd_bg.png', bytes: oddPng },
+      { path: 'config.json', bytes: badJson },
+    ]);
+
+    expect(manifest.summary.totalFiles).toBe(8);
+    expect(manifest.summary.duplicatesFound).toBe(1);
+    expect(manifest.summary.quarantinedFiles).toBe(5);
+    expect(manifest.summary.repairedFiles).toBe(2); // odd_bg.png + config.json
+    expect(manifest.summary.validFiles).toBe(1);
+    expect(manifest.assets.find(a => a.fileName === 'config.json')?.repairedJsonText).toBeTruthy();
+    expect(manifest.assets.find(a => a.fileName === 'odd_bg.png')?.ffmpegNormalizeFilter).toBe('pad=ceil(iw/2)*2:ceil(ih/2)*2');
+  });
+
+  it('H5 & H6: enforces strict sandbox="allow-scripts", verifies seekToFrame, diffs 3 revisions, and rolls back losslessly', async () => {
+    expect(CODE_PROJECT_IFRAME_SANDBOX).toBe('allow-scripts');
+    expect(() => assertSafeSandboxAttr('allow-scripts')).not.toThrow();
+    expect(() => assertSafeSandboxAttr('allow-scripts allow-same-origin')).toThrow(/SECURITY VIOLATION/);
+
+    const v1Html = buildEditableMotionHtml({ width: 1920, height: 1080, fps: 30, durationSec: 10, bgColor: '#141518', headline: 'Iris v1' });
+    expect(verifySeekToFrameContract(v1Html).valid).toBe(true);
+    expect(buildSandboxedSrcdoc(v1Html)).toContain('iris:seekToFrame');
+
+    const cp1 = await createCodeProject({
+      id: 'cp-test',
+      title: 'Iris Launch Motion',
+      html: v1Html,
+      params: { width: 1920, height: 1080, fps: 30, durationSec: 10, bgColor: '#141518', headline: 'Iris v1' },
+    });
+    const v2Html = buildEditableMotionHtml({ width: 1920, height: 1080, fps: 30, durationSec: 10, bgColor: '#F7F5F0', headline: '像专业团队一样创作' });
+    const { next: cp2, diff: diff12 } = await commitCodeProjectRevision(cp1, {
+      html: v2Html,
+      params: { bgColor: '#F7F5F0', headline: '像专业团队一样创作' },
+      summary: '切换暖米白编辑风与主标题',
+    });
+    expect(diff12.paramChanges.map(c => c.key)).toEqual(['bgColor', 'headline']);
+
+    const v3Html = buildEditableMotionHtml({ width: 1920, height: 1080, fps: 30, durationSec: 11, bgColor: '#F7F5F0', headline: '像专业团队一样创作' });
+    const { next: cp3 } = await commitCodeProjectRevision(cp2, {
+      html: v3Html,
+      params: { durationSec: 11 },
+      summary: '片尾延长 1 秒',
+    });
+    expect(cp3.revisions).toHaveLength(3);
+    const diff13 = diffCodeProjectRevisions(cp3.revisions[0], cp3.revisions[2]);
+    expect(diff13.canRollbackLosslessly).toBe(true);
+    expect(diff13.paramChanges.some(c => c.key === 'durationSec' && c.after === 11)).toBe(true);
+
+    const { next: rolledBack } = rollbackCodeProjectRevision(cp3, 1);
+    expect(rolledBack.currentVersion).toBe(1);
+    expect(rolledBack.revisions).toHaveLength(3); // non-destructive!
+
+    // Starter template for instant zero-API-key Canvas double-click creation
+    const starter = createStarterCodeProjectState('starter-1', 'zho');
+    expect(starter.currentVersion).toBe(1);
+    expect(starter.revisions).toHaveLength(1);
+    expect(verifySeekToFrameContract(starter.revisions[0].html).valid).toBe(true);
+    expect(starter.revisions[0].sha256).toMatch(/^fnv-[0-9a-f]{16}$/);
+  });
+
+  it('Security policy & Built-in Agent tools enforce exact read/write tiers and execute cleanly over WorkflowStore', async () => {
+    expect(toolApprovalFor('iris_asset_triage', {}).tier).toBe('read');
+    expect(toolApprovalFor('iris_code_project', { action: 'diff' }).tier).toBe('read');
+    expect(toolApprovalFor('iris_code_project', { action: 'create' }).tier).toBe('write');
+    expect(toolApprovalFor('iris_workflow_history', { action: 'list_snapshots' }).tier).toBe('read');
+    expect(toolApprovalFor('iris_workflow_history', { action: 'undo' }).tier).toBe('write');
+    expect(toolApprovalFor('iris_video_shot_breakdown', {}).tier).toBe('write');
+    expect(toolApprovalFor('iris_local_cutout_composite', {}).tier).toBe('write');
+    expect(toolApprovalFor('iris_localized_repair_qa', {}).tier).toBe('write');
+
+    const projectId = useWorkflowStore.getState().createProject('Creative Tool Smoke');
+    const tools = createCreativeWorkbenchTools({ projectId });
+    const cpTool = tools.find(t => t.name === 'iris_code_project')!;
+    const histTool = tools.find(t => t.name === 'iris_workflow_history')!;
+
+    const created = await cpTool.execute('call-1', { action: 'create', title: 'Smoke Motion', params: { headline: 'Hello Iris' } });
+    const createdData = created.details as { ok: boolean; nodeId: string; version: number };
+    expect(createdData.ok).toBe(true);
+    expect(createdData.version).toBe(1);
+
+    await histTool.execute('call-2', { action: 'create_snapshot', name: 'After v1' });
+    await cpTool.execute('call-3', { action: 'revise', nodeId: createdData.nodeId, params: { headline: 'Hello Iris v2' }, summary: 'Update headline' });
+    const diffRes = await cpTool.execute('call-4', { action: 'diff', nodeId: createdData.nodeId, fromVersion: 1, toVersion: 2 });
+    expect((diffRes.details as { diff: { htmlChanged: boolean } }).diff.htmlChanged).toBe(true);
+
+    const snaps = await histTool.execute('call-5', { action: 'list_snapshots' });
+    expect((snaps.details as { snapshots: unknown[] }).snapshots.length).toBeGreaterThanOrEqual(1);
+    await histTool.execute('call-6', { action: 'undo' });
+    const afterUndo = useWorkflowStore.getState().projects.find(p => p.id === projectId)!;
+    const nodeAfterUndo = afterUndo.nodes.find(n => n.id === createdData.nodeId);
+    expect(nodeAfterUndo?.metadata.codeProject?.currentVersion).toBe(1);
+  });
+});

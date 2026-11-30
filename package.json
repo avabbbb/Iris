@@ -49,6 +49,7 @@
     "publish:cli": "cd tools/iris && npm publish",
     "deploy:cf": "vite build && npx wrangler deploy",
     "eval:validate": "node eval/run.mjs validate",
+    "eval:creative": "node eval/creative-benchmark.mjs",
     "eval:oracle": "node eval/run.mjs oracle",
     "eval:core": "node eval/run.mjs run --group core",
     "eval:agent": "node eval/run.mjs run --group agent",

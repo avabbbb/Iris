@@ -1,0 +1,109 @@
+/* plugin:code-project — Sandboxed editable HTML/JS motion card on Iris Canvas.
+ * Uses only DESIGN.md tokens (--isl-*, --space-*, --radius-*). */
+
+.workflow-node__body:has(.code-project-card) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.workflow-node__plugin-render:has(.code-project-card) {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.code-project-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--isl-surface-elevated, var(--isl-surface-1));
+  color: var(--isl-text-primary);
+  overflow: hidden;
+  font-size: 12px;
+}
+
+.code-project-card__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--isl-surface-0);
+  overflow: hidden;
+}
+
+.code-project-card__iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.code-project-card__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  padding: 6px 10px;
+  border-top: 1px solid var(--isl-border-subtle);
+  background: var(--isl-surface-1);
+}
+
+.code-project-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--isl-border-subtle);
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--isl-text-primary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.code-project-card__btn:hover {
+  background: var(--isl-surface-hover);
+}
+
+.code-project-card__btn[data-active='true'] {
+  border-color: var(--isl-accent);
+  color: var(--isl-accent);
+}
+
+.code-project-card__scrubber {
+  flex: 1 1 auto;
+  min-width: 60px;
+  accent-color: var(--isl-accent);
+  cursor: pointer;
+}
+
+.code-project-card__time {
+  font-variant-numeric: tabular-nums;
+  color: var(--isl-text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.code-project-card__versions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--isl-border-subtle);
+  background: var(--isl-surface-1);
+  overflow-x: auto;
+}
+
+.code-project-card__meta {
+  margin-left: auto;
+  color: var(--isl-text-tertiary);
+  font-size: 11px;
+  white-space: nowrap;
+}

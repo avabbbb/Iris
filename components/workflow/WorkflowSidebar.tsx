@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Folder, FolderOpen, GripVertical, Image, Layers, Lock, Maximize2, Music, PanelLeftClose, Pencil, Pin, SlidersHorizontal, Sparkles, Type, Unlock, Video, X } from 'lucide-react';
+import { Code2, Eye, EyeOff, Folder, FolderOpen, GripVertical, Image, Layers, Lock, Maximize2, Music, PanelLeftClose, Pencil, Pin, SlidersHorizontal, Sparkles, Type, Unlock, Video, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import type { WorkflowNode, WorkflowProject } from './types';
 import { AssetLibraryBrowser } from '../studio/AssetLibraryBrowser';
@@ -50,6 +50,7 @@ const nodeIcon = (node: WorkflowNode) => {
   if (node.type === 'audio') return <Music size={14} />;
   if (node.type === 'config') return <SlidersHorizontal size={14} />;
   if (node.type === 'plugin:agent-session') return <Sparkles size={14} />;
+  if (node.type === 'plugin:code-project') return <Code2 size={14} />;
   return <Type size={14} />;
 };
 

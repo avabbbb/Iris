@@ -32,6 +32,7 @@ import { resolveNodeOrAlternate } from '../components/workflow/batchAlternates';
 import { loadAgentNodeMedia, type AgentVideoFrame, type AgentVideoLayout } from './agentMediaView';
 import { TURN_CONTEXT_ENTRY, TURN_CONTEXT_SCHEMA_VERSION, isTurnContextRecord, turnContextsByMessage, type TurnContextDraft, type TurnContextRecord } from './turnContext';
 import { createCutAgentTools, CUT_TOOL_DOCS } from './cut/agentTools';
+import { createCreativeWorkbenchTools, CREATIVE_WORKBENCH_TOOL_DOCS } from './creativeAgentTools';
 import { gateCommandSurfaceTool, gateReadOnlyTool, gateTool, type GatedAgentTool } from './agentToolGate';
 import { buildAgentAskForm, type AgentAskForm, type AgentAskSpec } from '../components/agent/agentAskForm';
 import { formatSearchSources, searchAgentWeb, WEB_SEARCH_TOOL_NAME, type AgentSearchCredential, type SearchRecency } from './agentWebSearch';
@@ -53,7 +54,7 @@ import {
   type SkillReadRecord,
 } from './agentSkills';
 import { MergedSkillCatalog } from './agentSkillCatalog';
-import { createMemoryTool, formatMemoryNudge, formatMemorySummary, looksLikeDecisionConfirmation, MEMORY_TOOL_NAME, type AgentMemoryBackend, type MemoryNudgeInput } from './agentProjectMemory';
+import { createMemoryTool, formatHierarchicalMemorySummary, formatMemoryNudge, looksLikeDecisionConfirmation, MEMORY_TOOL_NAME, type AgentMemoryBackend, type MemoryNudgeInput } from './agentProjectMemory';
 import {
   BROWSER_AGENT_CONTEXT_WINDOW,
   classifyAgentRequestFailure,
@@ -1187,6 +1188,8 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
   // Cut 视频剪辑页：读写时间线 / 字幕 / 代理 / 导出（实现懒加载，见 services/cut/agentTools.ts）。
   // 与命令面同一个审批层：读放行，写按模式，删除逐次确认，委派回合受 maxTier 限制。
   extraTools.push(...createCutAgentTools({ projectId: dependencies.projectId }).map(tool => gateTool(tool, guard)));
+  // 确定性创作与质检工具（H1 分镜拆解、H2 本地抠图合成、H3 零漂移局部修复、H4/H7 素材分诊、H5/H6 沙箱代码动画与版本回滚）。
+  extraTools.push(...createCreativeWorkbenchTools({ projectId: dependencies.projectId }).map(tool => gateTool(tool, guard)));
   return [...commandTools, ...extraTools];
 }
 
@@ -1775,7 +1778,11 @@ export class BrowserAgentKernel {
     let memory = '';
     if (this.memory) {
       try {
-        memory = formatMemorySummary(await this.memory.list(this.projectId));
+        const [projectEntries, personalEntries] = await Promise.all([
+          this.memory.list(this.projectId),
+          this.memory.listPersonal ? this.memory.listPersonal().catch(() => []) : Promise.resolve([]),
+        ]);
+        memory = formatHierarchicalMemorySummary({ personal: personalEntries, project: projectEntries });
       } catch {
         memory = '';
       }
@@ -1784,7 +1791,7 @@ export class BrowserAgentKernel {
     const bound = this.boundProductionSkill;
     const userSkill = bound && isUserSkillAttachment(bound) && !resolveSkillEntry(entries, bound.id) ? skillSystemContext(bound) : '';
     const nudge = this.memory ? formatMemoryNudge(this.memoryNudge) : '';
-    return [this.systemPrompt, skills, userSkill, memory, nudge].filter(Boolean).join('\n\n');
+    return [this.systemPrompt, CREATIVE_WORKBENCH_TOOL_DOCS, skills, userSkill, memory, nudge].filter(Boolean).join('\n\n');
   }
 
   /** 用当前 session + route 构建 PI Agent 实例；会话切换后复用。 */

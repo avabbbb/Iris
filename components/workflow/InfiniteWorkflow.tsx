@@ -25,6 +25,7 @@ import { mediaKindOf } from '../studio/assetLibraryShared';
 import type { AssetSuggestion } from '../MentionList';
 import type { MentionData } from '../MediaMentionExtension';
 import { createWorkflowNode, scriptNodeHeight, WORKFLOW_NODE_SPECS } from './constants';
+import { createStarterCodeProjectState } from '../../services/codeProject';
 import { buildScriptMaterializeOps } from './scriptMaterialize';
 import { inheritGenerationConfig } from '../../services/generationInheritance';
 import { extractVideoFrame } from '../../services/videoFrameExtractor';
@@ -2722,7 +2723,18 @@ export function InfiniteWorkflow({
 
   const createFromMenu = useCallback((type: WorkflowNodeType) => {
     if (!createMenu) return;
-    const node = createWorkflowNode(nanoid(), type, createMenu.world);
+    const nodeId = nanoid();
+    const node = type === 'plugin:code-project'
+      ? {
+          ...createWorkflowNode(nodeId, type, createMenu.world, {
+            status: 'success' as const,
+            codeProject: createStarterCodeProjectState(nodeId, language),
+          }),
+          title: language === 'en' ? 'Code Motion' : '代码动画',
+          width: 560,
+          height: 420,
+        }
+      : createWorkflowNode(nodeId, type, createMenu.world);
     let success: boolean;
     if (createMenu.sourceId) {
       success = applyOps([{ type: 'create_connected_node', fromNodeId: createMenu.sourceId, node }]);
@@ -2735,7 +2747,7 @@ export function InfiniteWorkflow({
       success = applyOps([{ type: 'add_node', node }]);
     }
     if (success) closeCreateMenu();
-  }, [applyOps, closeCreateMenu, createMenu]);
+  }, [applyOps, closeCreateMenu, createMenu, language]);
 
   /**
    * 「问 Agent」：在双击位置（或快捷键时的视口中心）放一张会话卡；有文字就直接交给面板在新会话里发送。

@@ -194,6 +194,7 @@ const READ_COMMANDS = new Set([
   'workflow.cost.estimate',
   'workflow.node.tool.list',
   'iris_workflow_media_view',
+  'iris_asset_triage',
   'iris_web_search',
   'iris_grep',
   'flovart_todo', // 已移除任务清单的弃用无操作别名
@@ -248,6 +249,23 @@ function cutToolApproval(tool: string, args: Record<string, unknown>): ToolAppro
   }
 }
 
+function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknown>): ToolApprovalObject | undefined {
+  switch (tool) {
+    case 'iris_asset_triage':
+      return { tier: 'read' };
+    case 'iris_code_project':
+      return String(args.action || '') === 'diff' ? { tier: 'read' } : { tier: 'write' };
+    case 'iris_workflow_history':
+      return String(args.action || '') === 'list_snapshots' ? { tier: 'read' } : { tier: 'write' };
+    case 'iris_video_shot_breakdown':
+    case 'iris_local_cutout_composite':
+    case 'iris_localized_repair_qa':
+      return { tier: 'write' };
+    default:
+      return undefined;
+  }
+}
+
 /**
  * 命令的审批声明。未知命令按 exec（fail safe）。
  * workflow.apply 含删除操作时升级为 exec + 删除覆盖；workflow.node.tool 及图片 / 视频 / 音频工具调用 AI 服务时为 exec + 费用覆盖。
@@ -256,6 +274,8 @@ export function toolApprovalFor(command: string, args: Record<string, unknown> =
   if (READ_COMMANDS.has(command)) return { tier: 'read' };
   const cut = cutToolApproval(command, args);
   if (cut) return cut;
+  const creative = creativeWorkbenchToolApproval(command, args);
+  if (creative) return creative;
   if (command === 'workflow.node.run') return spend();
   // generate 只写 Prompt Bar 时是普通可撤销写入；run=true 才会花钱。
   if (command === 'workflow.generate' || command === 'workflow.shortcut.apply') return args.run === true || args.run === 'true' ? spend() : { tier: 'write' };

@@ -15,6 +15,7 @@ import { parseLocalFolderHref, requestLocalFolderPermission } from '../../servic
 import { getWorkflowNodePlugin, type WorkflowNodePluginContext, type WorkflowNodePluginDefinition } from './nodePluginSdk';
 import './ContextCardNode';
 import './AgentSessionCardNode';
+import './CodeProjectCardNode';
 import { isContextCardNode } from './contextCard';
 import { isAgentSessionNode } from './agentSessionCard';
 import { setContextCardHighlight, useIsContextCardSource } from './contextCardHighlight';
