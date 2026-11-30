@@ -39,7 +39,7 @@
 <p align="center">
   <a href="https://github.com/avabbbb/Iris/blob/stats/stats/history.json"><img src="https://raw.githubusercontent.com/avabbbb/Iris/stats/stats/card.svg" alt="Iris repository stats, updated daily" /></a>
   <br />
-  <a href="stats/README.md"><img src="https://tally.yuki.sh/counters/github/avabbbb-iris/badge?theme=rule34" alt="Iris README views" /></a>
+  <a href="stats/README.md"><img src="https://tally.yuki.sh/counters/flovart/readme/badge?theme=rule34" alt="Iris README views" /></a>
   <br />
   <sub>README views · third-party counter, not unique visitors</sub>
 </p>
