@@ -60,7 +60,9 @@ import type { WorkflowSharedMedia } from './WorkflowConfigPanel';
 import { WorkflowStoryboardView, WorkflowViewSwitch } from './WorkflowStoryboardView';
 import { buildProductionBible, buildStoryboardView } from './productionBible';
 import { WorkflowMiniMap } from './WorkflowMiniMap';
-import { WorkflowQuickToggles } from './WorkflowQuickToggles';
+import { WorkflowQuickToggles, type WorkflowEdgesDisplayMode } from './WorkflowQuickToggles';
+import { CanvasAgentCoordinatorBar } from './CanvasAgentCoordinatorBar';
+import { runCanvasLocalCutoutQa, runCanvasLocalRegionRepair } from '../../services/creativeAgentTools';
 import { WorkflowNode } from './WorkflowNode';
 import { workflowNodePluginContextFromProject } from './nodePluginSdk';
 import { isContextCardNode, saveContextCardEdit } from './contextCard';
@@ -505,7 +507,11 @@ export function InfiniteWorkflow({
   const [wheelMode, setWheelMode] = useState<'pan' | 'zoom'>('pan');
   const [minimapOpen, setMinimapOpen] = useState(false);
   const [snapEnabled, setSnapEnabled] = useState(true);
-  const [edgesVisible, setEdgesVisible] = useState(true);
+  const [edgesMode, setEdgesMode] = useState<WorkflowEdgesDisplayMode>('all');
+  const edgesVisible = edgesMode !== 'none';
+  const cycleEdgesMode = useCallback(() => {
+    setEdgesMode(m => (m === 'all' ? 'selected' : m === 'selected' ? 'none' : 'all'));
+  }, []);
   const snapEnabledRef = useRef(true);
   snapEnabledRef.current = snapEnabled;
   const [snapGuides, setSnapGuides] = useState<{ x?: number[]; y?: number[] } | null>(null);
@@ -897,6 +903,22 @@ export function InfiniteWorkflow({
 
   const builtInImageTools = useMemo<WorkflowImageToolHandlers>(() => ({
     crop: id => openImageTool('crop', id), filter: id => openImageTool('filter', id), upscale: id => openImageTool('upscale', id),
+    localCutoutQa: id => {
+      const frame = currentFrame();
+      setNotice(language === 'en' ? 'Running local cutout & 3-backdrop edge QA ($0)…' : '正在本地执行抠图与三底边缘质检（$0）…');
+      void runCanvasLocalCutoutQa(projectRef.current.id, id).then(res => {
+        pushHistory(frame);
+        const msg = language === 'en'
+          ? `Local cutout & 3-backdrop QA ready (${res.elapsedMs}ms · $0 · Ctrl+Z to undo)`
+          : `本地抠图与三底质检完成（${res.elapsedMs}ms · $0 · 前景 ${(res.foregroundRatio * 100).toFixed(1)}% · Ctrl+Z 可撤销）`;
+        setNotice(msg);
+        onNotify?.(msg, 'success');
+      }).catch(err => {
+        const msg = displayError(err, language === 'en' ? 'Local cutout failed' : '本地抠图失败');
+        setNotice(msg);
+        onNotify?.(msg, 'error');
+      });
+    },
     removeBackground: id => openImageTool('remove-background', id), outpaint: id => openImageTool('outpaint', id), mask: id => openImageTool('mask', id), splitLayers: id => openImageTool('split', id),
     rotate: id => openImageTool('rotate', id), splitGrid: id => openImageTool('splitGrid', id), vectorize: id => openImageTool('vectorize', id),
     layer: id => {
@@ -910,7 +932,7 @@ export function InfiniteWorkflow({
       openImageTool('layer', id);
     },
     storyboard: ids => { setStoryboardNodeIds(ids); openImageTool('storyboard', ids[0]); },
-  }), [imageControls, openImageTool]);
+  }), [currentFrame, imageControls, language, onNotify, openImageTool, pushHistory]);
 
   const toolHints = useMemo(() => {
     const keys = userApiKeys || [];
@@ -3478,7 +3500,7 @@ export function InfiniteWorkflow({
         snapEnabled={snapEnabled}
         onToggleSnap={() => setSnapEnabled(snap => !snap)}
         edgesVisible={edgesVisible}
-        onToggleEdges={() => setEdgesVisible(v => !v)}
+        onToggleEdges={cycleEdgesMode}
         onAutoLayout={autoLayout}
         autoMediaDerive={autoMediaDerive}
         onToggleAutoMediaDerive={key => setAutoMediaDerive(current => {
@@ -3520,7 +3542,11 @@ export function InfiniteWorkflow({
         ))}
         <WorkflowConnections
           nodes={connectionNodes}
-          connections={edgesVisible === false ? [] : project.connections.filter(connection => {
+          connections={edgesMode === 'none' ? [] : project.connections.filter(connection => {
+            const selIds = project.selectedNodeIds || [];
+            if (edgesMode === 'selected' && selIds.length > 0 && !selIds.includes(connection.fromNodeId) && !selIds.includes(connection.toNodeId) && selectedConnectionId !== connection.id) {
+              return false;
+            }
             const from = project.nodes.find(node => node.id === connection.fromNodeId);
             const to = project.nodes.find(node => node.id === connection.toNodeId);
             // 折叠批次以封面节点（叠放卡片所在位置）代表整组：封面的连线照常显示，其余成员的连线隐藏。
@@ -3923,6 +3949,12 @@ export function InfiniteWorkflow({
       }} />
         </div>}
       </>}
+      <CanvasAgentCoordinatorBar
+        projectId={project.id}
+        nodes={project.nodes}
+        language={language}
+        onFocusNode={focusNode}
+      />
       <WorkflowHostStrip clips={hostClips} language={language} onFocusClip={focusNode} />
       <WorkflowQuickToggles
         language={language}
@@ -3931,7 +3963,8 @@ export function InfiniteWorkflow({
         snapEnabled={snapEnabled}
         onToggleSnap={() => setSnapEnabled(snap => !snap)}
         edgesVisible={edgesVisible}
-        onToggleEdges={() => setEdgesVisible(v => !v)}
+        edgesMode={edgesMode}
+        onToggleEdges={cycleEdgesMode}
         gridOn={(project.backgroundMode || 'dots') !== 'none'}
         onToggleGrid={() => patchProject({ backgroundMode: projectRef.current.backgroundMode === 'none' ? 'dots' : projectRef.current.backgroundMode === 'dots' ? 'lines' : 'none' })}
       />
@@ -4018,7 +4051,25 @@ export function InfiniteWorkflow({
             storageKey={target.metadata.storageKey}
             href={target.metadata.href}
             language={language === 'en' ? 'en' : 'zh'}
+            confirmLabel={language === 'en' ? 'Send region to Agent' : '交由 Agent 处理'}
             onClose={() => setRegionPickNodeId(null)}
+            onLocalRepair={region => {
+              setRegionPickNodeId(null);
+              const frame = currentFrame();
+              setNotice(language === 'en' ? 'Running local zero-drift repair ($0)…' : '正在本地执行零漂移局部修复（$0）…');
+              void runCanvasLocalRegionRepair(projectRef.current.id, target.id, region, 4).then(res => {
+                pushHistory(frame);
+                const msg = language === 'en'
+                  ? `Local repair done (${res.elapsedMs}ms · ${res.outsideChangedPixels}px outside drift · $0 · Ctrl+Z to undo)`
+                  : `本地零漂移修复完成（${res.elapsedMs}ms · 蒙版外 ${res.outsideChangedPixels} 像素漂移 · $0 · Ctrl+Z 可撤销）`;
+                setNotice(msg);
+                onNotify?.(msg, 'success');
+              }).catch(err => {
+                const msg = displayError(err, language === 'en' ? 'Local repair failed' : '本地修复失败');
+                setNotice(msg);
+                onNotify?.(msg, 'error');
+              });
+            }}
             onConfirm={region => {
               setRegionPickNodeId(null);
               if (!region) return;

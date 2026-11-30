@@ -12,11 +12,15 @@ export interface ReferenceRegionPopoverProps {
   href?: string;
   region?: WorkflowReferenceRegion;
   language?: 'zh' | 'en';
+  /** Optional label override for primary confirm button (e.g. '交由 Agent 处理'). */
+  confirmLabel?: string;
+  /** Optional zero-key deterministic local repair action on the boxed region ($0, 0 pixel drift outside mask). */
+  onLocalRepair?: (region: WorkflowReferenceRegion) => void;
   onConfirm: (region: WorkflowReferenceRegion | null) => void;
   onClose: () => void;
 }
 
-export function ReferenceRegionPopover({ label, storageKey, href, region, language = 'zh', onConfirm, onClose }: ReferenceRegionPopoverProps) {
+export function ReferenceRegionPopover({ label, storageKey, href, region, language = 'zh', confirmLabel, onLocalRepair, onConfirm, onClose }: ReferenceRegionPopoverProps) {
   const media = useWorkflowMediaUrl(storageKey, href);
   const frameRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<WorkflowReferenceRegion | undefined>(region);
@@ -78,7 +82,19 @@ export function ReferenceRegionPopover({ label, storageKey, href, region, langua
           {region && <button type="button" onClick={() => onConfirm(null)}>{en ? 'Use whole image' : '改回整张图'}</button>}
           <span style={{ flex: 1 }} />
           <button type="button" onClick={onClose}>{en ? 'Cancel' : '取消'}</button>
-          <button type="button" className="is-primary" disabled={!draft} onClick={() => draft && onConfirm(draft)}>{en ? 'Use this region' : '引用这块区域'}</button>
+          {onLocalRepair && (
+            <button
+              type="button"
+              data-testid="reference-region-local-repair"
+              disabled={!draft}
+              onClick={() => draft && onLocalRepair(draft)}
+            >
+              {en ? 'Local zero-drift repair ($0)' : '本地零漂移修复 ($0)'}
+            </button>
+          )}
+          <button type="button" className="is-primary" disabled={!draft} onClick={() => draft && onConfirm(draft)}>
+            {confirmLabel || (en ? 'Use this region' : '引用这块区域')}
+          </button>
         </div>
       </div>
     </div>

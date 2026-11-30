@@ -1298,5 +1298,24 @@
 .workflow-node__plugin-card .agent-session-card__artifact { max-width: 100%; overflow: hidden; border: 1px solid var(--isl-border); border-radius: 999px; padding: 0 6px; color: var(--isl-ink); background: var(--isl-surface); font: inherit; font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .workflow-node__plugin-card .agent-session-card__artifact:hover { border-color: var(--isl-mint); background: var(--isl-surface-2); }
 
+/* 画布 Agent 总台浮条（P1：多 Agent 并行状态可视化，仅在画布存在会话卡时渲染） */
+.workflow-agent-coordinator { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 42; display: flex; align-items: center; gap: 10px; max-width: min(820px, calc(100% - 48px)); padding: 6px 10px; border: 1px solid var(--isl-border); border-radius: 999px; background: color-mix(in srgb, var(--isl-card, #fff) 90%, transparent); backdrop-filter: blur(14px); box-shadow: var(--isl-shadow-sm); font-size: 11.5px; color: var(--isl-ink); }
+.workflow-agent-coordinator__head { display: inline-flex; flex: none; align-items: center; gap: 6px; padding-right: 8px; border-right: 1px solid var(--isl-border); }
+.workflow-agent-coordinator__head strong { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.workflow-agent-coordinator__pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.workflow-agent-coordinator__pill.is-running { color: var(--isl-mint-deep); background: color-mix(in srgb, var(--isl-mint) 16%, transparent); }
+.workflow-agent-coordinator__pill.is-approval { color: #9a5b00; background: color-mix(in srgb, var(--isl-sun) 26%, transparent); }
+.workflow-agent-coordinator__pill.is-done { color: var(--isl-mint-deep); background: color-mix(in srgb, var(--isl-mint) 14%, transparent); }
+.workflow-agent-coordinator__threads { display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+.workflow-agent-coordinator__chip { display: inline-flex; align-items: center; gap: 5px; max-width: 220px; height: 24px; padding: 0 8px; border: 1px solid var(--isl-border); border-radius: 999px; background: var(--isl-surface); color: var(--isl-ink); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.workflow-agent-coordinator__chip:hover { border-color: var(--isl-mint); background: var(--isl-surface-2); }
+.workflow-agent-coordinator__dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--isl-ink-ghost); }
+.workflow-agent-coordinator__chip[data-status='running'] .workflow-agent-coordinator__dot { background: var(--isl-mint); }
+.workflow-agent-coordinator__chip[data-status='approval'] .workflow-agent-coordinator__dot { background: var(--isl-sun); }
+.workflow-agent-coordinator__chip[data-status='error'] .workflow-agent-coordinator__dot { background: var(--isl-coral); }
+.workflow-agent-coordinator__chip[data-status='unread'] .workflow-agent-coordinator__dot { background: var(--isl-mint-deep); }
+.workflow-agent-coordinator__name { font-weight: 600; flex: none; }
+.workflow-agent-coordinator__receipt { color: var(--isl-ink-soft); overflow: hidden; text-overflow: ellipsis; }
+
 /* 开发环境的 MOCK 角标：只在 import.meta.env.DEV 且 mock 模式下渲染 */
 .iris-mock-badge { position: fixed; top: 8px; right: 8px; z-index: 2147483000; border: 1px solid rgba(255, 255, 255, .5); border-radius: 6px; padding: 2px 8px; color: #fff; background: rgba(214, 64, 64, .92); font: 700 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
