@@ -65,7 +65,21 @@
   background: transparent;
   color: var(--isl-text-primary);
   font-size: 11px;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.code-project-card__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--isl-border-subtle);
+  background: color-mix(in srgb, #ef4444 10%, var(--isl-surface-1));
+  color: #ef4444;
+  font-size: 11px;
 }
 
 .code-project-card__btn:hover {

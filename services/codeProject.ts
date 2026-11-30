@@ -104,6 +104,27 @@ export function buildSandboxedSrcdoc(html: string): string {
 (function(){
   if (window.__IRIS_FRAME_BRIDGE__) return;
   window.__IRIS_FRAME_BRIDGE__ = true;
+  var scratchCanvas = null;
+  var scratchCtx = null;
+  function capturePrimaryCanvas(reqW, reqH) {
+    var src = document.querySelector('canvas');
+    if (!src) return { error: 'NO_CANVAS', message: 'CodeProject HTML does not contain a <canvas> element for MP4 export.' };
+    var w = Math.max(2, Math.round(reqW || src.width || 1280));
+    var h = Math.max(2, Math.round(reqH || src.height || 720));
+    w = w - (w % 2);
+    h = h - (h % 2);
+    if (!scratchCanvas || scratchCanvas.width !== w || scratchCanvas.height !== h) {
+      scratchCanvas = document.createElement('canvas');
+      scratchCanvas.width = w;
+      scratchCanvas.height = h;
+      scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (!scratchCtx) return { error: 'NO_2D_CTX', message: 'Could not acquire 2D capture context.' };
+    scratchCtx.clearRect(0, 0, w, h);
+    scratchCtx.drawImage(src, 0, 0, w, h);
+    var img = scratchCtx.getImageData(0, 0, w, h);
+    return { width: w, height: h, rgba: img.data.buffer };
+  }
   window.addEventListener('message', function(ev) {
     var d = ev && ev.data;
     if (!d || typeof d !== 'object') return;
@@ -116,6 +137,30 @@ export function buildSandboxedSrcdoc(html: string): string {
       } catch (err) {
         if (window.parent && window.parent !== window) {
           window.parent.postMessage({ type: 'iris:frameError', message: String(err) }, '*');
+        }
+      }
+      return;
+    }
+    if (d.type === 'iris:captureFrame' && typeof window.seekToFrame === 'function') {
+      var requestId = d.requestId || '';
+      var frame = Number(d.frame) || 0;
+      try {
+        window.seekToFrame(frame);
+        var cap = capturePrimaryCanvas(Number(d.width) || 0, Number(d.height) || 0);
+        if (window.parent && window.parent !== window) {
+          if (cap.error) {
+            window.parent.postMessage({ type: 'iris:frameError', requestId: requestId, code: cap.error, message: cap.message }, '*');
+          } else {
+            window.parent.postMessage(
+              { type: 'iris:frameBitmap', requestId: requestId, frame: frame, width: cap.width, height: cap.height, rgba: cap.rgba },
+              '*',
+              [cap.rgba],
+            );
+          }
+        }
+      } catch (err) {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'iris:frameError', requestId: requestId, code: 'CAPTURE_FAILED', message: String(err) }, '*');
         }
       }
     }
@@ -285,66 +330,199 @@ export function buildEditableMotionHtml(params: CodeProjectParams, slides?: Read
 <title>${cfg.headline}</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: ${cfg.bgColor}; color: ${cfg.textColor}; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
-  #stage { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 7% 9% 14%; }
-  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px; border-radius: 999px; font-size: clamp(10px, 1.8vw, 15px); letter-spacing: 0.12em; font-weight: 600; border: 1px solid ${cfg.accentColor}66; color: ${cfg.accentColor}; width: fit-content; margin-bottom: clamp(10px, 2.5vh, 26px); }
-  .title { font-size: clamp(20px, 5.2vw, 84px); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; margin-bottom: clamp(8px, 2vh, 20px); }
-  .sub { font-size: clamp(12px, 2.2vw, 30px); opacity: 0.78; max-width: 84%; line-height: 1.45; }
-  .bar-wrap { position: absolute; left: 9%; right: 9%; bottom: 8%; height: 4px; background: currentColor; opacity: 0.16; border-radius: 4px; overflow: hidden; }
-  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, ${cfg.accentColor}, ${cfg.secondaryAccent}); }
-  .meta { position: absolute; right: 9%; bottom: 11.5%; font-size: clamp(10px, 1.5vw, 14px); letter-spacing: 0.08em; opacity: 0.65; font-variant-numeric: tabular-nums; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: ${cfg.bgColor}; display: grid; place-items: center; }
+  canvas#stage { width: 100%; height: 100%; object-fit: contain; display: block; }
 </style>
 </head>
 <body>
-<div id="stage">
-  <div class="pill" id="pill">IRIS</div>
-  <h1 class="title" id="title"></h1>
-  <p class="sub" id="sub"></p>
-  <div class="meta" id="meta">00:00 / 00:00</div>
-  <div class="bar-wrap"><div class="bar-fill" id="bar"></div></div>
-</div>
+<canvas id="stage" width="${cfg.width}" height="${cfg.height}"></canvas>
 <script>
 const CONFIG = ${JSON.stringify(cfg, null, 2)};
 const totalFrames = Math.max(1, Math.round(CONFIG.durationSec * CONFIG.fps));
-const pillEl = document.getElementById('pill');
-const titleEl = document.getElementById('title');
-const subEl = document.getElementById('sub');
-const barEl = document.getElementById('bar');
-const metaEl = document.getElementById('meta');
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 
 function easeOutCubic(t) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3); }
+
+function wrapLines(context, text, maxWidth) {
+  const lines = [];
+  const paragraphs = String(text || '').split('\\n');
+  for (let p = 0; p < paragraphs.length; p++) {
+    const chars = Array.from(paragraphs[p]);
+    let line = '';
+    for (let i = 0; i < chars.length; i++) {
+      const next = line + chars[i];
+      if (line && context.measureText(next).width > maxWidth) {
+        lines.push(line.trim());
+        line = chars[i].trimStart();
+      } else {
+        line = next;
+      }
+    }
+    if (line) lines.push(line);
+  }
+  return lines.length ? lines : [''];
+}
+
+function drawRoundedRect(context, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  context.beginPath();
+  context.moveTo(x + rr, y);
+  context.arcTo(x + w, y, x + w, y + h, rr);
+  context.arcTo(x + w, y + h, x, y + h, rr);
+  context.arcTo(x, y + h, x, y, rr);
+  context.arcTo(x, y, x + w, y, rr);
+  context.closePath();
+}
 
 window.seekToFrame = function seekToFrame(frame) {
   const f = Math.max(0, Math.min(totalFrames - 1, Math.round(frame)));
   const progress = f / Math.max(1, totalFrames - 1);
   const tSec = f / CONFIG.fps;
-  barEl.style.width = (progress * 100).toFixed(2) + '%';
-  metaEl.textContent = tSec.toFixed(2) + 's / ' + CONFIG.durationSec.toFixed(1) + 's · F' + f;
+  const W = canvas.width;
+  const H = canvas.height;
+  const padX = Math.round(W * 0.09);
+  const maxTextW = W - padX * 2;
+
+  let pillText = 'IRIS · PERSONAL CREATIVE AGENT';
+  let titleText = CONFIG.headline;
+  let subText = CONFIG.subheadline;
+  let local = 1;
+  let chapterIdx = 0;
 
   if (progress < 0.25) {
-    const local = easeOutCubic(progress / 0.25);
-    pillEl.textContent = 'IRIS · PERSONAL CREATIVE AGENT';
-    titleEl.textContent = CONFIG.headline;
-    subEl.textContent = CONFIG.subheadline;
-    titleEl.style.opacity = String(0.75 + 0.25 * local);
-    titleEl.style.transform = 'translateY(' + ((1 - local) * 10).toFixed(1) + 'px)';
-    subEl.style.opacity = String(0.55 + 0.25 * local);
-    subEl.style.transform = 'translateY(' + ((1 - local) * 14).toFixed(1) + 'px)';
+    local = easeOutCubic(progress / 0.25);
   } else {
     const slideSpan = 0.75 / Math.max(1, CONFIG.slides.length);
     const idx = Math.min(CONFIG.slides.length - 1, Math.floor((progress - 0.25) / slideSpan));
-    const local = easeOutCubic(((progress - 0.25) - idx * slideSpan) / Math.max(0.01, slideSpan));
+    local = easeOutCubic(((progress - 0.25) - idx * slideSpan) / Math.max(0.01, slideSpan));
     const slide = CONFIG.slides[idx];
-    pillEl.textContent = slide.tag;
-    titleEl.textContent = slide.title;
-    subEl.textContent = slide.subtitle;
-    titleEl.style.opacity = String(0.7 + 0.3 * local);
-    titleEl.style.transform = 'translateY(' + ((1 - local) * 10).toFixed(1) + 'px)';
-    subEl.style.opacity = String(0.55 + 0.25 * local);
-    subEl.style.transform = 'translateY(' + ((1 - local) * 14).toFixed(1) + 'px)';
+    pillText = slide.tag;
+    titleText = slide.title;
+    subText = slide.subtitle;
+    chapterIdx = idx + 1;
   }
+
+  // 1. Background & subtle atmospheric radial glow
+  ctx.save();
+  ctx.fillStyle = CONFIG.bgColor;
+  ctx.fillRect(0, 0, W, H);
+
+  const glowX = W * (0.76 - 0.14 * Math.sin(progress * Math.PI));
+  const glowY = H * (0.28 + 0.1 * Math.cos(progress * Math.PI * 2));
+  const grad = ctx.createRadialGradient(glowX, glowY, H * 0.04, glowX, glowY, W * 0.62);
+  grad.addColorStop(0, CONFIG.accentColor + '33');
+  grad.addColorStop(0.55, CONFIG.secondaryAccent + '14');
+  grad.addColorStop(1, CONFIG.accentColor + '00');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle architectural grid dots
+  ctx.globalAlpha = 0.07;
+  ctx.fillStyle = CONFIG.textColor;
+  const step = Math.max(48, Math.round(W / 24));
+  for (let gx = padX; gx <= W - padX; gx += step) {
+    for (let gy = Math.round(H * 0.1); gy <= H * 0.85; gy += step) {
+      ctx.fillRect(gx, gy, 3, 3);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // 2. Pill badge
+  const pillFontSize = Math.max(18, Math.round(W * 0.0145));
+  ctx.font = '600 ' + pillFontSize + 'px ' + FONT;
+  const pillMetrics = ctx.measureText(pillText);
+  const pillPadX = Math.round(pillFontSize * 1.1);
+  const pillH = Math.round(pillFontSize * 2.15);
+  const pillW = Math.round(pillMetrics.width + pillPadX * 2);
+  const pillY = Math.round(H * 0.24 - (1 - local) * 10);
+
+  ctx.globalAlpha = 0.72 + 0.28 * local;
+  drawRoundedRect(ctx, padX, pillY, pillW, pillH, pillH / 2);
+  ctx.fillStyle = CONFIG.accentColor + '18';
+  ctx.fill();
+  ctx.lineWidth = Math.max(1.5, W * 0.0012);
+  ctx.strokeStyle = CONFIG.accentColor + '88';
+  ctx.stroke();
+
+  ctx.fillStyle = CONFIG.accentColor;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(pillText, padX + pillPadX, pillY + pillH / 2 + 1);
+
+  // 3. Headline (wrapped cleanly, zero overlap)
+  const titleSize = Math.max(42, Math.round(W * 0.056));
+  ctx.font = '700 ' + titleSize + 'px ' + FONT;
+  const titleLines = wrapLines(ctx, titleText, maxTextW);
+  const titleLineH = Math.round(titleSize * 1.18);
+  const titleTop = pillY + pillH + Math.round(H * 0.052) + Math.round((1 - local) * 18);
+
+  ctx.globalAlpha = 0.72 + 0.28 * local;
+  ctx.fillStyle = CONFIG.textColor;
+  ctx.textBaseline = 'top';
+  for (let i = 0; i < titleLines.length; i++) {
+    ctx.fillText(titleLines[i], padX, titleTop + i * titleLineH);
+  }
+
+  // 4. Subheadline (positioned strictly below last headline line)
+  const subSize = Math.max(22, Math.round(W * 0.023));
+  ctx.font = '400 ' + subSize + 'px ' + FONT;
+  const subLines = wrapLines(ctx, subText, maxTextW * 0.86);
+  const subLineH = Math.round(subSize * 1.48);
+  const subTop = titleTop + titleLines.length * titleLineH + Math.round(H * 0.036) + Math.round((1 - local) * 24);
+
+  ctx.globalAlpha = 0.56 + 0.28 * local;
+  ctx.fillStyle = CONFIG.textColor;
+  for (let i = 0; i < subLines.length; i++) {
+    ctx.fillText(subLines[i], padX, subTop + i * subLineH);
+  }
+
+  // 5. Chapter step dots + timecode + gradient progress rail
+  const barY = Math.round(H * 0.89);
+  const barH = Math.max(4, Math.round(H * 0.0065));
+  const barW = W - padX * 2;
+
+  ctx.globalAlpha = 0.68;
+  const metaSize = Math.max(16, Math.round(W * 0.013));
+  ctx.font = '500 ' + metaSize + 'px ' + FONT;
+  ctx.fillStyle = CONFIG.textColor;
+  ctx.textBaseline = 'bottom';
+  ctx.textAlign = 'right';
+  ctx.fillText(tSec.toFixed(2) + 's / ' + CONFIG.durationSec.toFixed(1) + 's · F' + f, W - padX, barY - Math.round(H * 0.022));
+
+  // Chapter indicator dots on bottom-left
+  const totalChapters = CONFIG.slides.length + 1;
+  const dotR = Math.max(4, Math.round(H * 0.0055));
+  for (let c = 0; c < totalChapters; c++) {
+    const cx = padX + dotR + c * (dotR * 4);
+    const cy = barY - Math.round(H * 0.032);
+    ctx.beginPath();
+    ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
+    ctx.globalAlpha = c === chapterIdx ? 0.95 : 0.28;
+    ctx.fillStyle = c === chapterIdx ? CONFIG.accentColor : CONFIG.textColor;
+    ctx.fill();
+  }
+
+  // Progress bar background
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = CONFIG.textColor;
+  drawRoundedRect(ctx, padX, barY, barW, barH, barH / 2);
+  ctx.fill();
+
+  // Progress bar fill
+  ctx.globalAlpha = 1;
+  const fillW = Math.max(barH, Math.round(barW * progress));
+  const barGrad = ctx.createLinearGradient(padX, barY, padX + barW, barY);
+  barGrad.addColorStop(0, CONFIG.accentColor);
+  barGrad.addColorStop(1, CONFIG.secondaryAccent);
+  ctx.fillStyle = barGrad;
+  drawRoundedRect(ctx, padX, barY, fillW, barH, barH / 2);
+  ctx.fill();
+
+  ctx.restore();
 };
-  window.seekToFrame(0);
+window.seekToFrame(0);
 window.motionReady = Promise.resolve(true);
 </script>
 </body>

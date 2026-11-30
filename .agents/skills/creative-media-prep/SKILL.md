@@ -24,7 +24,7 @@ Prefer fast, zero-cost, pixel-accurate local tools before paid generative models
    - Before FFmpeg or Cut export, preflight trailing-comma JSON configs and odd image dimensions (`pad=ceil(iw/2)*2:ceil(ih/2)*2` for `libx264` `yuv420p`).
 5. **Editable HTML/JS Motion & iterative revisions (`iris_code_project` + `iris_workflow_history`)**
    - Keep `plugin:code-project` nodes strictly isolated with `sandbox="allow-scripts"` (never `allow-same-origin`).
-   - Expose top-level `CONFIG` parameters and `window.seekToFrame(frame)` so Canvas users can scrub any frame deterministically.
+   - Render onto a primary `<canvas>` and expose top-level `CONFIG` parameters + `window.seekToFrame(frame)` so Canvas users can scrub any frame deterministically AND export real H.264/VP9 MP4 directly in-browser via Mediabunny WebCodecs (`导出 MP4`, $0, auto-attached as a Canvas video node ready for Cut).
    - Preserve every revision (`v1`, `v2`, `v3`) for lossless diff and one-click rollback. Take a canvas snapshot via `iris_workflow_history` before large multi-node edits.
 
 ## Context Precedence & Boundaries

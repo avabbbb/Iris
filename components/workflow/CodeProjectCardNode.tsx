@@ -4,7 +4,7 @@
 // switching/rollback, and one-click editable HTML download.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Code2, Download, Pause, Play, SlidersHorizontal, X } from 'lucide-react';
+import { Check, Code2, Download, Film, Pause, Play, SlidersHorizontal, X } from 'lucide-react';
 import '../../styles/codeProjectCard.css';
 import {
   buildEditableMotionHtml,
@@ -15,6 +15,11 @@ import {
   rollbackCodeProjectRevision,
   type CodeProjectParams,
 } from '../../services/codeProject';
+import {
+  CodeProjectExportCancelled,
+  exportAndAttachCodeProjectMp4,
+  type CodeProjectExportProgress,
+} from '../../services/codeProjectExport';
 import {
   installWorkflowNodePlugin,
   workflowNodePluginRegistry,
@@ -54,6 +59,18 @@ export function CodeProjectCardSurface({ node, context }: NodePluginRenderProps)
   const [draftAccentColor, setDraftAccentColor] = useState('#6366F1');
   const [draftDurationSec, setDraftDurationSec] = useState(10);
   const [lastCommitNote, setLastCommitNote] = useState<string | null>(null);
+  const [exportProgress, setExportProgress] = useState<CodeProjectExportProgress | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportedMp4, setExportedMp4] = useState<{ url: string; fileName: string; summary: string } | null>(null);
+  const exportAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    exportAbortRef.current?.abort();
+  }, []);
+
+  useEffect(() => () => {
+    if (exportedMp4) URL.revokeObjectURL(exportedMp4.url);
+  }, [exportedMp4]);
 
   const currentRev = useMemo(() => {
     if (!project) return null;
@@ -168,6 +185,45 @@ export function CodeProjectCardSurface({ node, context }: NodePluginRenderProps)
     a.download = `${project.entrypoint.replace(/\.html$/i, '')}_v${currentRev.version}.html`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleExportMp4 = async () => {
+    if (exportProgress) return;
+    setPlaying(false);
+    setExportError(null);
+    if (exportedMp4) {
+      URL.revokeObjectURL(exportedMp4.url);
+      setExportedMp4(null);
+    }
+    const abort = new AbortController();
+    exportAbortRef.current = abort;
+    try {
+      const { exportResult, fileName } = await exportAndAttachCodeProjectMp4({
+        sourceNode: node,
+        existingNodes: context.getNodes(),
+        project,
+        revision: currentRev,
+        applyOps: context.applyOps,
+        updateMetadata: patch => context.updateMetadata(patch),
+        signal: abort.signal,
+        onProgress: p => setExportProgress(p),
+      });
+      const kb = exportResult.sizeBytes >= 1024 * 1024
+        ? `${(exportResult.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(exportResult.sizeBytes / 1024))} KB`;
+      const sec = (exportResult.elapsedMs / 1000).toFixed(1);
+      const summary = `${exportResult.codec.toUpperCase()} · ${exportResult.height}p · ${kb} · ${sec}s`;
+      const url = URL.createObjectURL(exportResult.blob);
+      setExportedMp4({ url, fileName, summary });
+      setLastCommitNote(`已渲染 MP4（${summary}，已放到画布）`);
+    } catch (err) {
+      if (!(err instanceof CodeProjectExportCancelled)) {
+        setExportError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      exportAbortRef.current = null;
+      setExportProgress(null);
+    }
   };
 
   const nextVersionNumber = Math.max(...project.revisions.map(r => r.version)) + 1;
@@ -293,6 +349,43 @@ export function CodeProjectCardSurface({ node, context }: NodePluginRenderProps)
           <SlidersHorizontal size={12} aria-hidden="true" />
           <span>参数</span>
         </button>
+        {exportProgress ? (
+          <button
+            type="button"
+            className="code-project-card__btn code-project-card__btn--primary"
+            data-testid="code-project-export-cancel-btn"
+            aria-label="取消 MP4 导出"
+            title="点击取消导出"
+            onClick={() => exportAbortRef.current?.abort()}
+          >
+            <X size={11} aria-hidden="true" />
+            <span>{exportProgress.phase === 'finalizing' ? '封装中…' : `MP4 ${Math.round(exportProgress.progress * 100)}%`}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="code-project-card__btn"
+            data-testid="code-project-export-mp4-btn"
+            aria-label="渲染导出本地 MP4 并放到画布"
+            title="浏览器内 WebCodecs / Mediabunny 渲染真实 MP4 并作为视频节点放到画布（$0）"
+            onClick={() => void handleExportMp4()}
+          >
+            <Film size={12} aria-hidden="true" />
+            <span>导出 MP4</span>
+          </button>
+        )}
+        {exportedMp4 && !exportProgress && (
+          <a
+            className="code-project-card__btn code-project-card__btn--primary"
+            data-testid="code-project-download-mp4-btn"
+            href={exportedMp4.url}
+            download={exportedMp4.fileName}
+            title={`下载已渲染的 MP4（${exportedMp4.summary}）`}
+          >
+            <Download size={12} aria-hidden="true" />
+            <span>MP4</span>
+          </a>
+        )}
         <button
           type="button"
           className="code-project-card__btn"
@@ -300,9 +393,17 @@ export function CodeProjectCardSurface({ node, context }: NodePluginRenderProps)
           title="下载可编辑 HTML"
           onClick={downloadHtml}
         >
-          <Download size={12} aria-hidden="true" />
+          <Code2 size={12} aria-hidden="true" />
         </button>
       </div>
+      {exportError && (
+        <div className="code-project-card__error" role="alert" data-workflow-overlay onPointerDown={stop}>
+          <span>MP4 导出失败：{exportError}</span>
+          <button type="button" className="code-project-card__btn" onClick={() => setExportError(null)} aria-label="关闭错误提示">
+            <X size={11} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <div className="code-project-card__versions" data-workflow-overlay onPointerDown={stop}>
         {project.revisions.map(rev => (
           <button
