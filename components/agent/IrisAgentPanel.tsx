@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AtSign, BookMarked, Box, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Minimize2, Plus, Quote, RotateCw, Send, Square, Trash2, Video, X, Zap } from 'lucide-react';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
+import { AgentVoiceRibbon } from './AgentVoiceRibbon';
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { AGENT_ATTACHMENT_MAX, composerAttachmentsToImages, createComposerAttachment, mergeComposerAttachments, releaseComposerAttachment, type AgentComposerAttachment } from '../../services/agentComposerAttachments';
 import { getManagedAgentConnection } from '../../services/managedAgentConnection';
@@ -2342,6 +2343,8 @@ const userApiKeysRef = useRef(userApiKeys);
             <p className="agent-quote-bar__text" title={quote.text}>&gt; {quotePreview(quote.text)}</p>
             <button type="button" className="agent-quote-bar__close" aria-label={t('agentPanel.quoteCancel')} title={t('agentPanel.quoteCancel')} onClick={() => { setQuote(null); focusComposer(); }}><X size={12} /></button>
           </div>}
+          {/* 语音听写中：薄荷丝带 + 实时转写行；浏览器不支持时麦克风不显示，这里也不出现。 */}
+          <AgentVoiceRibbon listening={voiceInput.listening} transcript={voiceInput.interimTranscript} error={voiceInput.error} language={language} />
           {attachDragActive && <div className="agent-composer__drop" aria-hidden="true"><span>{language === 'zho' ? '松手加入本轮对话' : 'Release to attach'}</span></div>}
           <ProductionSkillDeck
             attachment={skillAttachment}
@@ -2514,18 +2517,17 @@ const userApiKeysRef = useRef(userApiKeys);
                   {Math.round(contextUsage.ratio * 100)}% · {(contextUsage.usedTokens / 1000).toFixed(1)}k
                 </button>
               )}
-              <button
+              {voiceInput.supported && <button
                 type="button"
                 className={`hark-voice-btn${voiceInput.listening ? ' is-listening' : ''}`}
                 data-testid="agent-composer-voice-btn"
-                title={voiceInput.supported
-                  ? (voiceInput.listening ? (language === 'zho' ? '停止语音输入' : 'Stop voice input') : (language === 'zho' ? '语音输入指令' : 'Voice dictation'))
-                  : (language === 'zho' ? '当前浏览器不支持语音输入' : 'Voice input unsupported')}
+                aria-pressed={voiceInput.listening}
+                title={voiceInput.listening ? (language === 'zho' ? '停止语音输入' : 'Stop voice input') : (language === 'zho' ? '语音输入指令' : 'Voice dictation')}
                 aria-label={voiceInput.listening ? (language === 'zho' ? '停止语音输入' : 'Stop voice input') : (language === 'zho' ? '语音输入' : 'Voice input')}
                 onClick={voiceInput.toggle}
               >
                 {voiceInput.listening ? <MicOff size={15} /> : <Mic size={15} />}
-              </button>
+              </button>}
             </div>
             {sending
               ? <span className="agent-composer__running">

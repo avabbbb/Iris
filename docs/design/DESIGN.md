@@ -381,6 +381,8 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
   - 输入框：底部居中一条圆角矩形（12px，`--isl-r-input`，「给 Iris 发消息」；2026-12-01 起不再是胶囊），+、Skill / 模型小 chip、审批、语音、发送都在框内，不另起工具条；≤560px 时 Skill / 模型只留图标。
   - 左栏可见（≥900px）时对话里的设置提示卡隐藏（左栏 AI 服务卡已给出「添加 API Key」）。减弱动效时关掉过渡。头像只用奶蛙（§16.4）。
 - **项目侧栏**（`components/project/ProjectSidebar.tsx`、`styles/projectSidebar.css`，2026-12-01）：画布与聊天视图左侧的停靠面板（§9.2 玻璃外壳、`--isl-r-lg` 圆角；连接视图与首页不显示）。头部 logo（返回首页）+ 项目名 + 收起（宽屏收成 48px 图标栏并记在 `iris.projectSidebar.collapsed.v1`；≤1023px 默认收起、展开时覆盖内容 + 遮罩）；新对话 / 搜索（筛选会话标题）/ 素材库；「画布」分区下嵌套本画布的 Agent 会话：每行奶蛙头像（按会话 id 稳定取 `--isl-*` 色作外环）、单行省略的标题（`minmax(0, 1fr)` 列 + ellipsis，时间列不收缩）、相对时间或「进行中」，Agent 在用户没看时回复了 → 7px 薄荷未读点。会话目录由 `IrisAgentPanel` 投影到 `stores/useAgentSessionDirectoryStore.ts`（只读投影，不存消息、不落盘；未读状态只在内存）。底部是账号。
+- **聊天输入框增强**（chat2，2026-12-01，参考 Inspora，见 references.md；样式 `styles/chatComposerPlus.css`，抽屉与整页共用）：只用 token，圆角矩形（`--isl-r-*`），不画胶囊；只有头像和圆点是圆的；减弱动效时全部静止。
+  - 语音：录音时输入框顶部一条薄荷丝带波形（三条错相正弦、两端 mask 淡出，装饰性——Web Speech API 不给音量，不冒充电平表）+ 一行实时转写（`aria-live="polite"`，空时「正在聆听…」）；录音中麦克风是薄荷浅底圆角方块；浏览器没有 SpeechRecognition 时麦克风不显示。
 - 主工作区按容器（`app-shell`、`workflow-space`）排版，不用 viewport inset 补丁。
 
 ### 16.2 Canvas

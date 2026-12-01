@@ -1,0 +1,65 @@
+/* ── 聊天输入框增强（2026-12-01 chat2）：语音丝带、上下文 chip、审批三段开关、步骤清单、拖放卡 ──
+   只用 token：圆角是圆角矩形（--isl-r-*，不是胶囊），颜色是 --isl-* / --state-*；只有头像和圆点是圆的。
+   明暗两套随 token 走；prefers-reduced-motion 下全部静止。 */
+
+/* 语音：薄荷丝带波形 + 实时转写行（输入框顶部） */
+.agent-voice-ribbon {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px 2px;
+  border-radius: var(--isl-r-sm);
+  background: color-mix(in srgb, var(--isl-mint) 7%, transparent);
+}
+.agent-voice-ribbon__wave {
+  display: block;
+  width: 100%;
+  height: 24px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--isl-ink) 18%, var(--isl-ink) 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, var(--isl-ink) 18%, var(--isl-ink) 82%, transparent);
+}
+.agent-voice-ribbon__line {
+  fill: none;
+  stroke: var(--isl-mint);
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  animation: agentVoiceRibbon 2.4s linear infinite;
+}
+.agent-voice-ribbon__line.is-a { stroke-width: 1.6; opacity: 0.9; }
+.agent-voice-ribbon__line.is-b { stroke-width: 1.2; opacity: 0.55; animation-duration: 3.1s; }
+.agent-voice-ribbon__line.is-c { stroke-width: 1; opacity: 0.35; animation-duration: 3.9s; animation-direction: reverse; }
+@keyframes agentVoiceRibbon {
+  from { transform: translateX(0); }
+  to { transform: translateX(-240px); }
+}
+.agent-voice-ribbon__transcript {
+  margin: 0;
+  overflow: hidden;
+  color: var(--isl-ink);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agent-voice-ribbon__transcript[data-empty] { color: var(--isl-ink-ghost); }
+.agent-voice-ribbon__error {
+  margin: 0;
+  padding: 2px 6px;
+  color: var(--state-blocked, var(--isl-coral));
+  font-size: 11px;
+  line-height: 16px;
+}
+.agent-voice-ribbon[data-static] .agent-voice-ribbon__line { animation: none; }
+
+/* 录音中的麦克风：薄荷底（不是红色胶囊），圆角矩形 */
+.agent-composer .hark-voice-btn { border-radius: var(--isl-r-sm); }
+.agent-composer .hark-voice-btn.is-listening {
+  color: var(--isl-mint-deep);
+  background: color-mix(in srgb, var(--isl-mint) 16%, transparent);
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-voice-ribbon__line { animation: none; }
+}
