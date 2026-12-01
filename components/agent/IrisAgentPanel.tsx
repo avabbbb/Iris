@@ -3,6 +3,7 @@ import { AtSign, BookMarked, Box, Check, ChevronDown, ChevronLeft, Copy, GitBran
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { AgentVoiceRibbon } from './AgentVoiceRibbon';
 import { AgentComposerContext } from './AgentComposerContext';
+import { AgentDropCard } from './AgentDropCard';
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { AGENT_ATTACHMENT_MAX, composerAttachmentsToImages, createComposerAttachment, mergeComposerAttachments, releaseComposerAttachment, type AgentComposerAttachment } from '../../services/agentComposerAttachments';
 import { getManagedAgentConnection } from '../../services/managedAgentConnection';
@@ -389,6 +390,7 @@ const userApiKeysRef = useRef(userApiKeys);
   const attachmentsRef = useRef<AgentComposerAttachment[]>([]);
   attachmentsRef.current = attachments;
   const [attachDragActive, setAttachDragActive] = useState(false);
+  const [attachDragCount, setAttachDragCount] = useState(0);
   const attachDragDepth = useRef(0);
   const [mentionQuery, setMentionQuery] = useState('');
   const [creationMode, setCreationMode] = useState<AgentCreationMode>('all');
@@ -2198,7 +2200,38 @@ const userApiKeysRef = useRef(userApiKeys);
           <DrawerChromeCollapse />
         </span>
       </header>
-      <section className="workflow-agent__body">
+      {/* 拖文件到整段对话（消息区或输入框）上：立体拖放卡；松手走现有 dropComposerFiles（图片上画布并引用，视频作附件）。 */}
+      <section
+        className="workflow-agent__body"
+        data-drop-active={attachDragActive ? '' : undefined}
+        onDragEnter={event => {
+          const media = Array.from(event.dataTransfer.items).filter(item => item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/')));
+          if (!media.length) return;
+          event.preventDefault();
+          attachDragDepth.current += 1;
+          setAttachDragCount(media.length);
+          setAttachDragActive(true);
+        }}
+        onDragOver={event => {
+          if (!Array.from(event.dataTransfer.items).some(item => item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/')))) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+        }}
+        onDragLeave={event => {
+          if (!Array.from(event.dataTransfer.items).some(item => item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/')))) return;
+          event.preventDefault();
+          attachDragDepth.current = Math.max(0, attachDragDepth.current - 1);
+          if (attachDragDepth.current === 0) setAttachDragActive(false);
+        }}
+        onDrop={event => {
+          if (!event.dataTransfer.files?.length) return;
+          event.preventDefault();
+          attachDragDepth.current = 0;
+          setAttachDragActive(false);
+          void dropComposerFiles(Array.from(event.dataTransfer.files));
+        }}
+      >
+        {attachDragActive && <AgentDropCard language={language} count={attachDragCount} />}
         {/* When setup is the blocker, the setup card is the one thing to read: drop the duplicate red config error and the browse/skill decks under it. */}
         <div className="agent-conversation__viewport">
         <div ref={messagesRef} className="agent-conversation__messages"><WorkflowAgentMessages
@@ -2324,29 +2357,6 @@ const userApiKeysRef = useRef(userApiKeys);
           ref={composer}
           className="workflow-agent__composer agent-composer"
           data-testid="agent-composer"
-          onDragEnter={event => {
-            if (!Array.from(event.dataTransfer.items).some(item => item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/')))) return;
-            event.preventDefault();
-            attachDragDepth.current += 1;
-            setAttachDragActive(true);
-          }}
-          onDragOver={event => {
-            if (!Array.from(event.dataTransfer.items).some(item => item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/')))) return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = 'copy';
-          }}
-          onDragLeave={event => {
-            if (!Array.from(event.dataTransfer.items).some(item => item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/')))) return;
-            event.preventDefault();
-            attachDragDepth.current = Math.max(0, attachDragDepth.current - 1);
-            if (attachDragDepth.current === 0) setAttachDragActive(false);
-          }}
-          onDrop={event => {
-            event.preventDefault();
-            attachDragDepth.current = 0;
-            setAttachDragActive(false);
-            void dropComposerFiles(Array.from(event.dataTransfer.files));
-          }}
         >
           {quote && <div className="agent-quote-bar" role="group" aria-label={t('agentPanel.quoteReply')} data-testid="agent-quote-bar">
             <div className="agent-quote-bar__head"><Quote size={12} aria-hidden="true" /><strong>{t('agentPanel.quoteReply')}</strong></div>
@@ -2355,7 +2365,6 @@ const userApiKeysRef = useRef(userApiKeys);
           </div>}
           {/* 语音听写中：薄荷丝带 + 实时转写行；浏览器不支持时麦克风不显示，这里也不出现。 */}
           <AgentVoiceRibbon listening={voiceInput.listening} transcript={voiceInput.interimTranscript} error={voiceInput.error} language={language} />
-          {attachDragActive && <div className="agent-composer__drop" aria-hidden="true"><span>{language === 'zho' ? '松手加入本轮对话' : 'Release to attach'}</span></div>}
           <ProductionSkillDeck
             attachment={skillAttachment}
             onChange={value => {

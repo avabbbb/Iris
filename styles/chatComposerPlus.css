@@ -209,8 +209,60 @@
 .agent-steps__stop:hover { color: var(--isl-ink); border-color: var(--isl-border-strong); }
 .agent-steps__stop:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
 
+/* 拖放卡：整段对话上方一层，薄荷描边高光 + 分层文件夹插画（前片后仰、素材探出），松手说明 */
+.workflow-agent__body[data-drop-active] { position: relative; }
+.agent-drop-card {
+  position: absolute;
+  inset: var(--space-2, 8px);
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  border-radius: var(--isl-r-lg);
+  background: color-mix(in srgb, var(--isl-surface) 72%, transparent);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--isl-mint) 70%, transparent),
+    inset 0 0 28px color-mix(in srgb, var(--isl-mint) 18%, transparent);
+  pointer-events: none;
+  animation: agentDropIn var(--motion-base, 180ms) var(--ease-soft-out, ease-out) both;
+}
+.agent-drop-card__panel {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(280px, 80%);
+  padding: 18px 20px 16px;
+  border: 1px solid color-mix(in srgb, var(--isl-mint) 45%, var(--isl-border));
+  border-radius: var(--isl-r);
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow-lg), 0 0 0 4px color-mix(in srgb, var(--isl-mint) 10%, transparent);
+  text-align: center;
+}
+.agent-drop-card__folder { width: 108px; height: 84px; overflow: visible; perspective: 400px; }
+.agent-drop-card__back { fill: color-mix(in srgb, var(--isl-mint) 30%, var(--isl-surface-2)); }
+.agent-drop-card__sheet rect { fill: var(--isl-card); stroke: color-mix(in srgb, var(--isl-ink) 18%, transparent); stroke-width: 1; }
+.agent-drop-card__sheet path { fill: none; stroke: var(--isl-mint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.agent-drop-card__sheet circle { fill: var(--isl-mint); }
+.agent-drop-card__sheet.is-b { transform: rotate(-8deg); transform-origin: 53px 54px; opacity: .85; }
+.agent-drop-card__sheet.is-a { transform-origin: 69px 50px; animation: agentDropSheet 1.6s var(--ease-standard, ease-in-out) infinite alternate; }
+.agent-drop-card__front {
+  fill: color-mix(in srgb, var(--isl-mint) 55%, var(--isl-surface-2));
+  stroke: color-mix(in srgb, var(--isl-mint) 80%, transparent);
+  stroke-width: 1;
+  transform-origin: 60px 86px;
+  transform: skewX(-4deg) scaleY(.94);
+}
+.agent-drop-card__lip { stroke: color-mix(in srgb, var(--isl-card) 60%, transparent); stroke-width: 1.2; }
+.agent-drop-card__title { color: var(--isl-ink); font-size: 13px; font-weight: 600; line-height: 18px; }
+.agent-drop-card__hint { color: var(--isl-ink-soft); font-size: 11px; line-height: 16px; }
+.agent-drop-card[data-static],
+.agent-drop-card[data-static] .agent-drop-card__sheet.is-a { animation: none; }
+@keyframes agentDropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes agentDropSheet { from { transform: translateY(0) rotate(4deg); } to { transform: translateY(-4px) rotate(6deg); } }
+
 @media (prefers-reduced-motion: reduce) {
   .agent-voice-ribbon__line { animation: none; }
+  .agent-drop-card,
+  .agent-drop-card__sheet.is-a { animation: none; }
   .agent-steps[data-checklist] .agent-step[data-current] .agent-step__icon::after { animation: none; opacity: .5; transform: none; }
   .agent-steps__stop { transition: none; }
   .agent-approval-toggle,
