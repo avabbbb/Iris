@@ -34,9 +34,9 @@ function statusDot(status: UserApiKey['status']): string {
 export function ChannelList({ userApiKeys, editingKeyId, providerLabel, onEdit, onDelete, onSetDefault, t }: ChannelListProps) {
   if (userApiKeys.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-[var(--isl-border)] settings-elevated settings-elevated--soft px-4 py-6 text-center text-sm text-[var(--isl-ink-soft)]">
-        <div className="font-medium text-[var(--isl-ink)]">{t('settingsExtra.emptyServicesTitle')}</div>
-        <div className="mt-1 text-xs">{t('settingsExtra.emptyServicesHint')}</div>
+      <div className="rounded-xl border border-[var(--isl-border-strong)] bg-[var(--isl-surface-sunk)] settings-elevated settings-elevated--soft px-5 py-8 text-center text-sm text-[var(--isl-ink-soft)]">
+        <div className="font-bold text-[var(--isl-ink)]">{t('settingsExtra.emptyServicesTitle')}</div>
+        <div className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[var(--isl-ink-soft)]">{t('settingsExtra.emptyServicesHint')}</div>
       </div>
     );
   }

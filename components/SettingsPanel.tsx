@@ -4,6 +4,7 @@ import { ProtocolSelect } from './settings/ProtocolSelect';
 import { TokenUsageSection, usageTabLabel } from './TokenUsageSection';
 import { saveBlob } from '../services/desktopNetwork';
 import React from 'react';
+import { CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { UserApiKey, AIProvider, AICapability, ModelItem, ProductModelMode, ApiPricingRule, ApiBudgetPolicy, RouteMappingBinding, RouteMappingTarget, RuntimeRouteCapability } from '../types';
 import { ChannelModelPicker } from './settings/ChannelModelPicker';
@@ -1621,12 +1622,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         <p className="mt-1 text-sm text-[var(--isl-ink-soft)]">{t('settingsExtra.description')}</p>
                         <p className="mt-1 text-xs text-[var(--isl-ink-ghost)]">{t('settingsExtra.transfer.migrationHint')}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                     <button
                         type="button"
                         data-testid="settings-header-import"
                         onClick={handleImportKeys}
-                        className="rounded-lg border border-[var(--isl-border)] px-2.5 py-1 text-xs font-medium text-[var(--isl-ink-soft)] transition hover:text-[var(--isl-ink)]"
+                        className="shrink-0 whitespace-nowrap rounded-lg border border-[var(--isl-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--isl-ink-soft)] transition hover:border-[var(--isl-border-strong)] hover:text-[var(--isl-ink)]"
                     >
                         {t('settingsExtra.transfer.importConfig')}
                     </button>
@@ -1635,7 +1636,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         data-testid="settings-header-export"
                         onClick={handleExportKeys}
                         title={t('settingsExtra.transfer.exportConfigHint')}
-                        className="rounded-lg border border-[var(--isl-border)] px-2.5 py-1 text-xs font-medium text-[var(--isl-ink-soft)] transition hover:text-[var(--isl-ink)]"
+                        className="shrink-0 whitespace-nowrap rounded-lg border border-[var(--isl-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--isl-ink-soft)] transition hover:border-[var(--isl-border-strong)] hover:text-[var(--isl-ink)]"
                     >
                         {t('settingsExtra.transfer.exportConfig')}
                     </button>
@@ -1716,7 +1717,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     <div className="text-sm font-extrabold text-[var(--isl-ink)]">{t('settingsExtra.runtime.credentialsTitle')}</div>
                                     <div className="mt-1 text-xs text-[var(--isl-ink-soft)]">{t('settingsExtra.runtime.credentialsDetails')}</div>
                                 </div>
-                                <span className="rounded-full bg-[var(--isl-card)] px-2.5 py-1 text-[11px] text-[var(--isl-ink-soft)]">{t('settingsExtra.runtime.badge')}</span>
+                                <span className="rounded-md border border-[var(--isl-border)] bg-[var(--isl-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--isl-ink-soft)]">{t('settingsExtra.runtime.badge')}</span>
                             </div>
                             {configuredRuntimeProviders.length > 0 ? (
                                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -1755,16 +1756,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     )}
                     <section className="settings-api-section space-y-3">
                         <div className="settings-api-section__header flex items-center justify-between">
-                            <div className={`text-xs font-semibold uppercase tracking-[0.18em] ${isDark ? 'text-[#667085]' : 'text-[#98A2B3]'}`}>
-                                🔑 {t('settingsExtra.api.title')}
+                            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--isl-ink-soft)]">
+                                <KeyRound size={14} className="text-[var(--isl-mint)]" aria-hidden="true" />
+                                <span>{t('settingsExtra.api.title')}</span>
                             </div>
                             <div className="settings-api-actions flex items-center gap-2">
                                 <button
                                     type="button"
                                     onClick={() => { void handlePasteKeysFromClipboard(); }}
-                                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                                        isDark ? 'border-[#2A3140] text-[#98A2B3] hover:bg-[#252C39]' : 'border-[#E4E7EC] text-[#667085] hover:bg-[#F2F4F7]'
-                                    }`}
+                                    className="isl-chip px-2.5 py-1 text-[11px]"
                                 >
                                     {t('settingsExtra.transfer.pasteFromClipboard')}
                                 </button>
@@ -1773,9 +1773,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     onClick={handleExportKeysWithSecrets}
                                     data-testid="settings-export-with-keys"
                                     title={t('settingsExtra.transfer.exportWithKeysHint')}
-                                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                                        isDark ? 'border-[#2A3140] text-[#98A2B3] hover:bg-[#252C39]' : 'border-[#E4E7EC] text-[#667085] hover:bg-[#F2F4F7]'
-                                    }`}
+                                    className="isl-chip px-2.5 py-1 text-[11px]"
                                 >
                                     {t('settingsExtra.transfer.exportWithKeys')}
                                 </button>
@@ -1826,10 +1824,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
                 {activeTab === 'security' && (
                     <section className="space-y-3">
-                        <div className={`text-xs font-semibold uppercase tracking-[0.18em] ${isDark ? 'text-[#667085]' : 'text-[#98A2B3]'}`}>
-                            🔒 {t('settingsExtra.security.title')}
+                        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--isl-ink-soft)]">
+                            <ShieldCheck size={14} className="text-[var(--isl-mint)]" aria-hidden="true" />
+                            <span>{t('settingsExtra.security.title')}</span>
                         </div>
-                        <div className={`flex items-center justify-between rounded-2xl p-4 ${isDark ? 'bg-[#161A22]' : 'bg-[#F8FAFC]'}`}>
+                        <div className={`flex items-center justify-between rounded-xl border border-[var(--isl-border)] p-4 ${isDark ? 'bg-[#161A22]' : 'bg-[#F8FAFC]'}`}>
                             <div>
                                 <div className={`text-sm font-medium ${isDark ? 'text-[#D0D5DD]' : 'text-[#344054]'}`}>{t('settingsExtra.security.clearOnExit')}</div>
                                 <div className={`mt-1 text-xs ${isDark ? 'text-[#667085]' : 'text-[#98A2B3]'}`}>{t('settingsExtra.security.clearOnExitDetails')}</div>
@@ -1844,18 +1843,19 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     title={t('settingsExtra.security.clearOnExit')}
                                 />
                                 <span
-                                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                                    className={`relative inline-flex h-6 w-11 items-center rounded-md transition-colors ${
                                         clearKeysOnExit
-                                            ? 'bg-green-500'
-                                            : isDark ? 'bg-[#3A4458]' : 'bg-[#D0D5DD]'
+                                            ? 'bg-[var(--isl-mint)]'
+                                            : isDark ? 'bg-[#2A2E38]' : 'bg-[#D0D5DD]'
                                     }`}
                                 >
-                                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${clearKeysOnExit ? 'translate-x-6' : 'translate-x-1'}`} />
+                                    <span className={`inline-block h-4 w-4 transform rounded-[4px] shadow transition-transform ${clearKeysOnExit ? 'translate-x-6 bg-[#0a0a0b]' : 'translate-x-1 bg-white'}`} />
                                 </span>
                             </label>
                         </div>
-                        <div className={`rounded-2xl border p-3 text-xs ${isDark ? 'border-[#2A3140] text-[#667085]' : 'border-[#E4E7EC] text-[#98A2B3]'}`}>
-                            ✅ {t('settingsExtra.security.encryptedStorage')}
+                        <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs ${isDark ? 'border-[var(--isl-border)] text-[var(--isl-ink-soft)]' : 'border-[#E4E7EC] text-[#667085]'}`}>
+                            <CheckCircle2 size={14} className="shrink-0 text-[var(--isl-mint)]" aria-hidden="true" />
+                            <span>{t('settingsExtra.security.encryptedStorage')}</span>
                         </div>
                         <ExtensionPairingSection isDark={isDark} t={t} />
                     </section>

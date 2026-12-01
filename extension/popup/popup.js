@@ -8,6 +8,8 @@ export const IRIS_GITHUB_URL = 'https://github.com/avabbbb/Iris';
 const STAR_DISMISSED_KEY = 'irisStarDismissed';
 // 只拿每个画布的同步数量（不解密、不碰明文）；管理入口在插件设置页。
 const VAULT_SUMMARY = 'IRIS_VAULT_SUMMARY';
+const BRIDGE_SYNC_STATUS = 'IRIS_BRIDGE_SYNC_STATUS';
+const SYNC_STATE_KEY = 'irisBridgeSyncStateV1';
 const HISTORY_KEY = 'irisImportHistory';
 // 插件内反推结果：只在 chrome.storage.session（浏览器关闭即清空）。
 const REVERSE_RESULT_KEY = 'irisReversePrompt';
@@ -42,6 +44,7 @@ const ICON_PATHS = {
   star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
   close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   tick: '<path d="M20 6 9 17l-5-5"/>',
+  bridge: '<path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
   video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
 };
 
@@ -79,6 +82,11 @@ const reversePrompt = document.getElementById('reversePrompt');
 const reverseMeta = document.getElementById('reverseMeta');
 const copyReverseButton = document.getElementById('copyReverse');
 const sendReverseButton = document.getElementById('sendReverse');
+const bridgeRow = document.getElementById('bridgeRow');
+const bridgeGlyph = document.getElementById('bridgeGlyph');
+const bridgeState = document.getElementById('bridgeState');
+const bridgeHosts = document.getElementById('bridgeHosts');
+const refreshBridgeButton = document.getElementById('refreshBridge');
 
 document.getElementById('extensionVersion').textContent = 'v' + chrome.runtime.getManifest().version;
 document.getElementById('openIris').addEventListener('click', () => {
@@ -464,8 +472,55 @@ function renderReverse(result) {
   updateEmpty();
 }
 
+function renderBridgeSync(snapshot) {
+  const online = Boolean(snapshot?.companionOnline);
+  const assetCount = Number(snapshot?.assetCount ?? (Array.isArray(snapshot?.assets) ? snapshot.assets.length : 0));
+  const hosts = Array.isArray(snapshot?.hosts) ? snapshot.hosts : [];
+  bridgeState.textContent = (online
+    ? t('bridge_companion_online', '在线 · 已同步 $1 项资产')
+    : t('bridge_companion_offline', '待机 · 本地已缓存 $1 项资产')
+  ).replace('$1', String(assetCount));
+  bridgeGlyph.classList.toggle('is-on', online);
+  setActiveRow(bridgeRow, bridgeGlyph, online);
+
+  bridgeHosts.textContent = '';
+  if (hosts.length === 0) {
+    const empty = document.createElement('span');
+    empty.className = 'host-tag is-muted';
+    empty.textContent = t('bridge_hosts_empty', '未检测到 Resolve / AE / PR / PS 宿主');
+    bridgeHosts.appendChild(empty);
+    return;
+  }
+  for (const item of hosts) {
+    const tag = document.createElement('span');
+    const hostOnline = Boolean(item?.connected || item?.online || item?.status === 'connected');
+    tag.className = 'host-tag' + (hostOnline ? ' is-online' : '');
+    const dot = document.createElement('span');
+    dot.className = 'host-tag__dot';
+    const label = document.createElement('span');
+    const name = String(item?.label || item?.name || item?.host || 'Host');
+    label.textContent = item?.readOnly ? `${name} (${t('bridge_host_readonly', '只读')})` : name;
+    tag.append(dot, label);
+    bridgeHosts.appendChild(tag);
+  }
+}
+
+async function refreshBridgeStatus(forceHeartbeat = false) {
+  if (refreshBridgeButton) refreshBridgeButton.disabled = true;
+  try {
+    const response = await chrome.runtime.sendMessage({ type: BRIDGE_SYNC_STATUS, refresh: forceHeartbeat });
+    if (response?.ok && response.result) {
+      renderBridgeSync(response.result);
+    }
+  } catch {
+    // 离线查看时回落到 storage 快照
+  } finally {
+    if (refreshBridgeButton) refreshBridgeButton.disabled = false;
+  }
+}
+
 Promise.all([
-  chrome.storage.local.get(['irisBridgeStatus', HISTORY_KEY, STAR_DISMISSED_KEY]),
+  chrome.storage.local.get(['irisBridgeStatus', HISTORY_KEY, STAR_DISMISSED_KEY, SYNC_STATE_KEY]),
   chrome.storage.session.get(ISLAND_DISMISSED_KEY).catch(() => ({})),
 ]).then(([result, session]) => {
   starDismissed = result[STAR_DISMISSED_KEY] === true;
@@ -473,9 +528,11 @@ Promise.all([
   // 刚刚完成（几秒内）的导入在打开 popup 时也播一次成功动画。
   render(result.irisBridgeStatus, { live: isFresh(result.irisBridgeStatus) });
   renderHistory(result[HISTORY_KEY]);
+  renderBridgeSync(result[SYNC_STATE_KEY]);
   updateStar();
 });
 readPairings().then(renderPairings).then(refreshSyncSummary);
+void refreshBridgeStatus(false);
 chrome.storage.session.get(REVERSE_RESULT_KEY).then(stored => renderReverse(stored[REVERSE_RESULT_KEY]));
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -483,9 +540,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.irisBridgeStatus) render(changes.irisBridgeStatus.newValue, { live: true });
     if (changes[HISTORY_KEY]) renderHistory(changes[HISTORY_KEY].newValue, { live: true });
     if (changes[PAIRINGS_KEY]) renderPairings(changes[PAIRINGS_KEY].newValue);
+    if (changes[SYNC_STATE_KEY]) renderBridgeSync(changes[SYNC_STATE_KEY].newValue);
     if (changes.irisWebKeys || changes[PAIRINGS_KEY]) void refreshSyncSummary();
   }
   if (area === 'session' && changes[REVERSE_RESULT_KEY]) renderReverse(changes[REVERSE_RESULT_KEY].newValue);
+});
+
+refreshBridgeButton?.addEventListener('click', () => {
+  void refreshBridgeStatus(true);
 });
 
 connectButton.addEventListener('click', async () => {

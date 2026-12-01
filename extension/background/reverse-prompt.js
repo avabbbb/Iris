@@ -27,15 +27,28 @@ const PROVIDER_PREFERENCE = ['google', 'openai', 'anthropic', 'openrouter'];
 
 const trimSlash = url => String(url).replace(/\/+$/, '');
 
+function supportsVisionPrompt(candidate) {
+  if (!candidate || typeof candidate.key !== 'string' || !candidate.key) return false;
+  if (Array.isArray(candidate.capabilities) && candidate.capabilities.length > 0 && !candidate.capabilities.includes('text')) {
+    return false;
+  }
+  return true;
+}
+
+function pickPreferredKey(list, predicate) {
+  const matches = list.filter(predicate);
+  return matches.find(item => item.isDefault === true) || matches[0] || null;
+}
+
 export function resolveReverseRoute(keys) {
-  const usable = (Array.isArray(keys) ? keys : []).filter(key => key && typeof key.key === 'string' && key.key);
+  const usable = (Array.isArray(keys) ? keys : []).filter(supportsVisionPrompt);
   for (const provider of PROVIDER_PREFERENCE) {
-    const key = usable.find(candidate => candidate.provider === provider);
+    const key = pickPreferredKey(usable, candidate => candidate.provider === provider);
     if (!key) continue;
     const route = Reflect.get(REVERSE_ROUTES, provider);
     return { key, format: route.format, baseUrl: trimSlash(key.baseUrl || route.baseUrl), model: key.defaultModel || route.model };
   }
-  const custom = usable.find(key => key.baseUrl && key.defaultModel);
+  const custom = pickPreferredKey(usable, key => Boolean(key.baseUrl && key.defaultModel));
   if (custom) return { key: custom, format: 'openai', baseUrl: trimSlash(custom.baseUrl), model: custom.defaultModel };
   return null;
 }

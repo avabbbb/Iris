@@ -26,6 +26,16 @@ describe('extension reverse prompt', () => {
     expect(resolveReverseRoute([{ provider: 'custom', key: 'k' }, { provider: 'openai', key: '' }])).toBeNull();
   });
 
+  it('skips keys explicitly marked non-text (e.g. video-only) and prefers isDefault within the same provider', () => {
+    const route = resolveReverseRoute([
+      { id: 'vid-only', provider: 'google', key: 'g-vid', capabilities: ['video'], isDefault: true },
+      { id: 'oa-plain', provider: 'openai', key: 'sk-1', capabilities: ['text'], defaultModel: 'gpt-4.1-mini' },
+      { id: 'oa-def', provider: 'openai', key: 'sk-2', capabilities: ['text', 'image'], isDefault: true, defaultModel: 'gpt-5.4-mini' },
+    ]);
+    expect(route?.key.id).toBe('oa-def');
+    expect(route?.model).toBe('gpt-5.4-mini');
+  });
+
   it('adds the browser-access header for Anthropic', () => {
     const headers = reverseHeaders({ format: 'anthropic', key: { key: 'sk-a' } });
     expect(headers['anthropic-dangerous-direct-browser-access']).toBe('true');

@@ -322,5 +322,53 @@
   },
   "dest_web": {
     "message": "Sent to the web canvas"
+  },
+  "menu_open_web": {
+    "message": "Open Iris web canvas"
+  },
+  "tape_label": {
+    "message": "IRIS BRIDGE ✦ MEDIA & AGENTS"
+  },
+  "section_bridge": {
+    "message": "Local bridge & hosts"
+  },
+  "bridge_companion_label": {
+    "message": "Companion two-way sync"
+  },
+  "bridge_companion_online": {
+    "message": "Online · $1 synced assets"
+  },
+  "bridge_companion_offline": {
+    "message": "Standby · $1 cached assets"
+  },
+  "bridge_hosts_empty": {
+    "message": "No Resolve / AE / PR / PS host detected"
+  },
+  "bridge_refresh": {
+    "message": "Refresh"
+  },
+  "bridge_host_readonly": {
+    "message": "Read-only"
+  },
+  "empty_step_canvas": {
+    "message": "Right-click web media → Send to Iris canvas"
+  },
+  "empty_step_reverse": {
+    "message": "Right-click any image → Reverse image prompt"
+  },
+  "empty_step_bridge": {
+    "message": "Link Local Companion → Sync assets to Resolve / AE"
+  },
+  "opt_tape_label": {
+    "message": "IRIS BRIDGE ✦ VAULT & SYNC"
+  },
+  "opt_bridge_title": {
+    "message": "Companion & creative host bridge"
+  },
+  "opt_bridge_online": {
+    "message": "Companion online · $1 synced assets · $2 host(s) ready"
+  },
+  "opt_bridge_offline": {
+    "message": "Companion standby (web-only mode ready) · $1 cached assets"
   }
 }

@@ -5,6 +5,7 @@ import { PAIRINGS_KEY, readPairings } from '../background/web-pairings.js';
 import { CAPABILITIES, PROVIDER_BASE_URLS, PROVIDER_LABELS, PROVIDER_PRESETS, providerLabel } from './provider-presets.js';
 
 const VAULT = { list: 'IRIS_VAULT_LIST', upsert: 'IRIS_VAULT_UPSERT', remove: 'IRIS_VAULT_REMOVE' };
+const BRIDGE_SYNC_STATUS = 'IRIS_BRIDGE_SYNC_STATUS';
 const KEYS_STORAGE = 'irisWebKeys';
 
 const t = (name, fallback = '', subs) => chrome.i18n?.getMessage?.(name, subs) || fallback;
@@ -19,6 +20,7 @@ const ICON_PATHS = {
   sync: '<path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7l3-2.7"/><path d="M16 16h5v5"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   canvas: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
+  bridge: '<path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
   key: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
 };
 function icon(name, size = 14) {
@@ -34,6 +36,8 @@ for (const node of document.querySelectorAll('[data-icon]')) {
 const originsHost = document.getElementById('origins');
 const noPairing = document.getElementById('noPairing');
 const editorTemplate = document.getElementById('editorTemplate');
+const bridgeStatusIcon = document.getElementById('bridgeStatusIcon');
+const bridgeStatusText = document.getElementById('bridgeStatusText');
 // 正在编辑的位置：{ origin, id | null }；重新渲染时保留，避免存储变化把用户的输入冲掉。
 let editing = null;
 
@@ -260,6 +264,27 @@ function originCard(origin, state) {
   return card;
 }
 
+async function refreshBridgeSummary() {
+  if (!bridgeStatusText || !bridgeStatusIcon) return;
+  try {
+    const response = await chrome.runtime.sendMessage({ type: BRIDGE_SYNC_STATUS });
+    const info = response?.ok && response.result ? response.result : null;
+    const online = Boolean(info?.companionOnline);
+    const assetCount = Number(info?.assetCount || 0);
+    const hostCount = Array.isArray(info?.hosts) ? info.hosts.length : 0;
+    bridgeStatusIcon.dataset.state = online ? 'connected' : 'idle';
+    bridgeStatusText.textContent = online
+      ? t('opt_bridge_online', '本机 Companion 在线 · 已同步 $1 项资产 · $2 个宿主就绪', [String(assetCount), String(hostCount)])
+          .replace('$1', String(assetCount))
+          .replace('$2', String(hostCount))
+      : t('opt_bridge_offline', '本机 Companion 待机（仅网页模式可用）· 本地缓存 $1 项资产', [String(assetCount)])
+          .replace('$1', String(assetCount));
+  } catch {
+    bridgeStatusIcon.dataset.state = 'idle';
+    bridgeStatusText.textContent = t('opt_bridge_offline', '本机 Companion 待机（仅网页模式可用）· 本地缓存 $1 项资产', ['0']).replace('$1', '0');
+  }
+}
+
 async function refresh() {
   const [pairings, vaultState] = await Promise.all([readPairings(), vault(VAULT.list).catch(() => ({}))]);
   const approved = Object.keys(pairings).filter(origin => pairings[origin]?.status === 'approved');
@@ -268,6 +293,7 @@ async function refresh() {
   for (const origin of approved) {
     originsHost.appendChild(originCard(origin, vaultState[origin] || { keys: [], pending: 0, syncDisabled: false }));
   }
+  void refreshBridgeSummary();
 }
 
 void refresh();

@@ -379,6 +379,25 @@
   box-shadow: var(--isl-shadow-lg);
 }
 .iris-home__card.is-drop { border-style: dashed; border-color: var(--isl-border-strong); }
+:root[data-theme='dark'] .iris-home__card {
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow: 0 0 0 1px #000, 0 24px 56px -22px rgba(0, 0, 0, 0.92);
+}
+:root[data-theme='dark'] .iris-home__card.is-drop {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.13);
+  background:
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 10px),
+    var(--isl-card-grad);
+}
+:root[data-theme='dark'] .iris-home__card.is-drop::before {
+  position: absolute;
+  inset: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: var(--isl-r-sm);
+  pointer-events: none;
+  content: '';
+}
 .iris-home__card.is-dragover {
   border-color: var(--isl-mint);
   background: var(--isl-mint-bg);
@@ -491,6 +510,29 @@
   transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out));
 }
 .iris-home__dropfolder-lip { fill: none; stroke: color-mix(in srgb, var(--isl-card) 60%, transparent); stroke-width: 1.2; transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out)); }
+/* 暗色 ZZZ 硬件质感：深炭金属机身 + 锐利酸绿折口线，避免绿黑混出浑浊泥绿色。 */
+:root[data-theme='dark'] .iris-home__dropfolder-back {
+  fill: #121419;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+}
+:root[data-theme='dark'] .iris-home__dropfolder-sheet rect {
+  fill: #191c23;
+  stroke: rgba(255, 255, 255, 0.20);
+}
+:root[data-theme='dark'] .iris-home__dropfolder-front {
+  fill: #1e2129;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 1;
+}
+:root[data-theme='dark'] .iris-home__dropfolder-lip {
+  stroke: var(--isl-mint);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+:root[data-theme='dark'] .iris-home__drop:hover .iris-home__dropfolder-front {
+  stroke: rgba(198, 244, 50, 0.55);
+}
 .iris-home__drop:hover .iris-home__dropfolder-sheet.is-a { transform: translateY(4px); }
 .iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-b { transform: translateY(-6px) rotate(-10deg); }
 .iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-a { transform: translateY(-10px) rotate(4deg); animation: iris-home-sheet-float 1.6s var(--ease-standard, ease-in-out) 330ms infinite alternate; }
@@ -596,14 +638,18 @@
 }
 .iris-home__edge {
   position: absolute;
-  top: -1px;
+  top: 4px;
   z-index: 1;
   color: var(--isl-ink-soft);
-  font-size: 10px;
-  font-weight: 500;
+  font-family: var(--isl-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.72;
 }
-.iris-home__edge.is-left { left: 20%; }
-.iris-home__edge.is-right { right: 20%; }
+.iris-home__edge.is-left { left: 18%; }
+.iris-home__edge.is-right { right: 18%; }
 .iris-home__track {
   display: flex;
   align-items: flex-end;
@@ -632,8 +678,8 @@
 .iris-home__tile:hover { border-color: var(--isl-border-strong); }
 /* 键盘焦点由 listbox 的 aria-activedescendant 管（轨道 :focus-visible 时给选中项描边），格子本身不画浏览器焦点环。 */
 .iris-home__tile:focus { outline: none; }
-.iris-home__tile.is-selected { border-color: var(--isl-mint); box-shadow: 0 0 0 2px var(--isl-mint-bg); }
-.iris-home__tile[data-kind='blank'] { border-style: dashed; }
+.iris-home__tile.is-selected { border-style: solid; border-color: var(--isl-mint); box-shadow: 0 0 0 2px var(--isl-mint-bg); }
+.iris-home__tile[data-kind='blank']:not(.is-selected) { border-style: dashed; }
 .iris-home__tile-media { width: 100%; height: 100%; object-fit: cover; }
 .iris-home__tile-glyph { font-size: 11px; font-weight: 600; }
 
@@ -804,8 +850,13 @@
   margin-top: 16px;
   padding: 6px 6px 6px 12px;
   border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-lg);
+  border-radius: var(--isl-r-input, 12px);
   background: var(--isl-surface);
+}
+:root[data-theme='dark'] .iris-home__composer {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, #181a20 0%, #121317 100%);
+  box-shadow: 0 0 0 1px #000, 0 12px 28px -18px rgba(0, 0, 0, 0.9);
 }
 .iris-home__composer:focus-within { border-color: var(--isl-mint); }
 .iris-home__blank {

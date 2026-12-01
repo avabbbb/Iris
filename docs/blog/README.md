@@ -4,6 +4,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-01 | [审美纠偏与浏览器扩展重构：把「开发测试壳」做成真正的 ZZZ 漫画工业风创作台](2026-12-01-zzz-frontend-and-extension-upgrade.md) | 5 站视觉对标与去开发腔重构（消除双空黑栏、ZZZ 双框硬件卡、炭黑文件夹、去设置页空洞与裸 Emoji）、浏览器扩展 ZZZ 暗色升级、Companion/宿主实时遥测、右键菜单收敛与反推路由修复 |
 | 2026-12-01 | [拒绝在 `main` 上造第二套轮子：Hark 式受控本地执行、外部 Personal Agent 委派与真正的 DAG Coordinator 收敛复盘](2026-12-01-hark-local-exec-external-agents-and-dag-coordinator.md) | 零重复嫁接主干 `openModelRegistry` / `sharedAssetPartitionStore`、Tier 2 受控本地执行（真实 `ffmpeg` + 目录沙箱 + 密钥环境清洗）、Tier 3 外部 `codex` / `claude` 委派与自动回收入库、真正 DAG 多 Agent Coordinator（动态限流 / Self-QA 自动切策略恢复 / 空间在场 / 中途改需求）与 Resolve/AE 共享心跳连接器 |
 | 2026-12-01 | [新模型零等待：Iris 四层开放模型能力与适配架构，以及一次诚实的 Prompt Cache 验证复盘](2026-12-01-open-model-capability-and-adapter-architecture.md) | 4 层 Provider / Model+Channel / Capability Schema / Live Execution Adapter 解耦、Seedream 5.5 修复与中转站渠道隔离、MAGI-2 OpenAPI 3.x 零代码导入、Schema 驱动 SettingsPanel + PromptBar、统一 Agent Assets 闭环、`promptCacheKey` 接线修复与真 API 探针 |
 | 2026-12-01 | [打穿最后一公里：渐进式 ToolSearch / SkillSearch、零 Eval 高速 TS 沙箱、100 并发子 Agent 派发与扩展-宿主双向同步复盘](2026-12-01-progressive-tool-search-ts-sandbox-subagent-and-companion-sync.md) | 4 层渐进式工具与 Skill 检索 + 模型工艺能力卡、零 Eval TypedArray 高速 TS 沙箱（114.44 MPix/s）与 100→1 PTC、总台 `iris_delegate_subagent` 与 100-Agent 并发接线、无损 98.24× 内存压缩、Web ⇄ 扩展 ⇄ Companion 双向同步与剪映只读草稿、Agent 资产实时汇聚与 `iris.adapter/1` 实盘执行 |

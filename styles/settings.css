@@ -316,10 +316,12 @@
 
 @media (min-width: 721px) {
   .settings-dialog.settings-dialog {
-    width: min(920px, 100%);
-    height: min(720px, calc(100dvh - 32px));
-    padding: 18px 20px;
-    border-radius: 18px;
+    width: min(880px, 100%);
+    height: auto;
+    min-height: min(440px, calc(100dvh - 64px));
+    max-height: min(760px, calc(100dvh - 32px));
+    padding: 18px 22px;
+    border-radius: 14px;
   }
 
   .settings-dialog .settings-dialog__header {

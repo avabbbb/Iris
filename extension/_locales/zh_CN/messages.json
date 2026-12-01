@@ -324,5 +324,53 @@
   },
   "dest_web": {
     "message": "已送进网页画布"
+  },
+  "menu_open_web": {
+    "message": "打开 Iris 网页画布"
+  },
+  "tape_label": {
+    "message": "IRIS BRIDGE ✦ MEDIA & AGENTS"
+  },
+  "section_bridge": {
+    "message": "本机桥接 & 创作宿主"
+  },
+  "bridge_companion_label": {
+    "message": "Companion 双向同步"
+  },
+  "bridge_companion_online": {
+    "message": "在线 · 已同步 $1 项资产"
+  },
+  "bridge_companion_offline": {
+    "message": "待机 · 本地已缓存 $1 项资产"
+  },
+  "bridge_hosts_empty": {
+    "message": "未检测到 Resolve / AE / PR / PS 宿主"
+  },
+  "bridge_refresh": {
+    "message": "刷新"
+  },
+  "bridge_host_readonly": {
+    "message": "只读"
+  },
+  "empty_step_canvas": {
+    "message": "右键网页图/视频 → 送进 Iris 画布"
+  },
+  "empty_step_reverse": {
+    "message": "右键任意图片 → 一键反推提示词"
+  },
+  "empty_step_bridge": {
+    "message": "连接本机 Companion → 同步资产到 Resolve / AE"
+  },
+  "opt_tape_label": {
+    "message": "IRIS BRIDGE ✦ VAULT & SYNC"
+  },
+  "opt_bridge_title": {
+    "message": "Companion & 创作宿主桥接"
+  },
+  "opt_bridge_online": {
+    "message": "本机 Companion 在线 · 已同步 $1 项资产 · $2 个宿主就绪"
+  },
+  "opt_bridge_offline": {
+    "message": "本机 Companion 待机（仅网页模式可用）· 本地缓存 $1 项资产"
   }
 }

@@ -33,6 +33,11 @@
 - 传输：版本化控制信封 + 有界分块 + 稳定请求 ID + 内容哈希；来源 URL / 标题 / 时间只作 provenance。
 - 回程能力白名单（如 `prompt.reverse`）由 Desktop Runtime 用本机 Key 执行；预览不修改项目。
 - 网页画布通道的 BYOK Key 双向同步（扩展 1.7 起）：画布 Vault ⇄ 扩展按 origin 加密分区，revision + 加密 outbox，按 Key id 以 updatedAt 后写者胜；「退出时清除」开启时双向停止。扩展设置页（options_ui）镜像画布「设置 → AI 服务」的字段，只看掩码。细则见 `extension/README.md`。
+- **扩展交互与视觉对齐（2026-12-01 已实现并单测 + Playwright 视觉验证）**：
+  - 弹窗（`extension/popup/`）与设置页（`extension/options/`）视觉统一为 Iris 暗色 ZZZ 工业双框语言（顶部 `#c6f432` 信号带、炭黑双框卡片、高对比图标、圆角矩形控件，徽标底色 `#c6f432`）；
+  - 弹窗与设置页实时展示 `ExtensionBridgeSyncHub`（`IRIS_BRIDGE_SYNC_STATUS` / `irisBridgeSyncStateV1`）的 Companion 在线态、已同步 Agent 资产数量及 Resolve / AE / PR / PS / 剪映（只读）宿主状态标签，支持一键刷新心跳；
+  - 右键菜单收敛为单个 `Iris` 父菜单（发送图/视频到画布、反推提示词、Desktop 导入、打开网页画布），发送网页画布且无打开标签页时自动打开 `https://iris.avabbbb.com/` 并给出明确引导；
+  - 图片反推路由（`extension/background/reverse-prompt.js`）跳过显式不含 `text` 能力的 Key（如纯视频 Key），同厂商优先 `isDefault: true`。
 - 代码：`extension/`；Runtime 侧 `src-tauri/src/runtime/browser_import.rs`。
 
 ## 5. 安装与发行

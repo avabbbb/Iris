@@ -8,12 +8,15 @@ import { registerCompanionBridgeHandlers } from './companion-bridge.js';
 import { ExtensionBridgeSyncHub, registerBridgeHeartbeatHandlers } from './bridge-heartbeat.js';
 import { reversePromptFromMedia } from './reverse-prompt.js';
 
+const MENU_ROOT = 'iris-root';
 const MENU_IMPORT = 'iris-import-image';
 const MENU_IMPORT_VIDEO = 'iris-import-video';
 const MENU_OPEN = 'iris-open-desktop';
+const MENU_OPEN_WEB = 'iris-open-web';
 const MENU_WEB_IMPORT = 'iris-web-import-image';
 const MENU_WEB_IMPORT_VIDEO = 'iris-web-import-video';
 const MENU_REVERSE_PROMPT = 'iris-reverse-prompt';
+const IRIS_WEB_URL = 'https://iris.avabbbb.com/';
 // 反推结果只放 session 存储：浏览器关闭即清空，不落盘。
 const REVERSE_RESULT_KEY = 'irisReversePrompt';
 const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
@@ -55,32 +58,49 @@ chrome.runtime.onInstalled.addListener(() => {
   });
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
-      id: MENU_IMPORT,
-      title: menuTitle('menu_import_image', '添加图片到 Iris Desktop'),
-      contexts: ['image'],
-    });
-    chrome.contextMenus.create({
-      id: MENU_IMPORT_VIDEO,
-      title: menuTitle('menu_import_video', '添加视频到 Iris Desktop'),
-      contexts: ['video'],
+      id: MENU_ROOT,
+      title: menuTitle('extension_name', 'Iris'),
+      contexts: ['page', 'image', 'video', 'selection'],
     });
     chrome.contextMenus.create({
       id: MENU_WEB_IMPORT,
+      parentId: MENU_ROOT,
       title: menuTitle('menu_web_image', '发送图片到 Iris 画布'),
       contexts: ['image'],
     });
     chrome.contextMenus.create({
       id: MENU_WEB_IMPORT_VIDEO,
+      parentId: MENU_ROOT,
       title: menuTitle('menu_web_video', '发送视频到 Iris 画布'),
       contexts: ['video'],
     });
     chrome.contextMenus.create({
       id: MENU_REVERSE_PROMPT,
+      parentId: MENU_ROOT,
       title: menuTitle('menu_reverse', '反推图片提示词'),
       contexts: ['image'],
     });
     chrome.contextMenus.create({
+      id: MENU_IMPORT,
+      parentId: MENU_ROOT,
+      title: menuTitle('menu_import_image', '添加图片到 Iris Desktop'),
+      contexts: ['image'],
+    });
+    chrome.contextMenus.create({
+      id: MENU_IMPORT_VIDEO,
+      parentId: MENU_ROOT,
+      title: menuTitle('menu_import_video', '添加视频到 Iris Desktop'),
+      contexts: ['video'],
+    });
+    chrome.contextMenus.create({
+      id: MENU_OPEN_WEB,
+      parentId: MENU_ROOT,
+      title: menuTitle('menu_open_web', '打开 Iris 网页画布'),
+      contexts: ['page', 'image', 'video', 'selection'],
+    });
+    chrome.contextMenus.create({
       id: MENU_OPEN,
+      parentId: MENU_ROOT,
       title: menuTitle('menu_open_desktop', '连接 / 打开 Iris Desktop'),
       contexts: ['page', 'image', 'video', 'selection'],
     });
@@ -93,12 +113,35 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === MENU_WEB_IMPORT) void importSelectedMedia(info, tab, 'image', 'web');
   if (info.menuItemId === MENU_WEB_IMPORT_VIDEO) void importSelectedMedia(info, tab, 'video', 'web');
   if (info.menuItemId === MENU_REVERSE_PROMPT) void reverseSelectedImage(info, tab);
+  if (info.menuItemId === MENU_OPEN_WEB) {
+    void chrome.tabs?.create?.({ url: IRIS_WEB_URL });
+  }
   if (info.menuItemId === MENU_OPEN) {
     connectDesktop().catch(error => console.error('[Iris Browser Import] 连接 Desktop 失败', error));
   }
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'IRIS_BRIDGE_SYNC_STATUS') {
+    const refresh = message.refresh === true;
+    const task = refresh
+      ? bridgeSyncHub.heartbeat({ origin: 'extension-popup' })
+      : bridgeSyncHub.pullSync({});
+    task
+      .then(snapshot => sendResponse({
+        ok: true,
+        result: {
+          revision: snapshot.revision,
+          companionOnline: Boolean(snapshot.companionOnline),
+          activeWebPeerCount: Number(snapshot.activeWebPeerCount || 0),
+          assetCount: Array.isArray(snapshot.assets) ? snapshot.assets.length : 0,
+          hosts: Array.isArray(snapshot.hosts) ? snapshot.hosts : [],
+          serverTime: snapshot.serverTime,
+        },
+      }))
+      .catch(error => sendResponse({ ok: false, error: errorMessage(error) }));
+    return true;
+  }
   if (message?.type === 'IRIS_REVERSE_TO_CANVAS') {
     sendReverseResultToCanvas()
       .then(result => sendResponse({ ok: true, result }))
@@ -156,7 +199,10 @@ async function importSelectedMedia(info, tab, kind, target = 'desktop') {
     let send;
     if (target === 'web') {
       const port = approvedWebPort();
-      if (!port) throw new Error('没有已配对且打开的网页画布：请在画布设置里申请配对，并在插件弹窗中批准');
+      if (!port) {
+        void chrome.tabs?.create?.({ url: IRIS_WEB_URL });
+        throw new Error('未检测到已打开且配对的 Iris 网页画布：已自动为您打开 Iris，请确认连接后重试');
+      }
       send = (message, timeoutMs) => requestWeb(port, message, timeoutMs);
     } else {
       session = new NativeSession();
@@ -338,7 +384,10 @@ async function setBridgeStatus(state, message, receipt = null) {
   await chrome.storage.local.set({ irisBridgeStatus: status });
   const badge = state === 'importing' || state === 'connecting' ? '…' : state === 'error' ? '!' : state === 'imported' ? '✓' : '';
   await chrome.action.setBadgeText({ text: badge });
-  if (badge) await chrome.action.setBadgeBackgroundColor({ color: state === 'error' ? '#e8615a' : '#12a89b' });
+  if (badge) {
+    await chrome.action.setBadgeBackgroundColor({ color: state === 'error' ? '#e8615a' : '#c6f432' });
+    await chrome.action.setBadgeTextColor?.({ color: state === 'error' ? '#ffffff' : '#0a0a0b' }).catch(() => {});
+  }
   return status;
 }
 

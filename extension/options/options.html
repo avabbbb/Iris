@@ -10,12 +10,16 @@
 </head>
 <body class="opt-body">
   <!-- 插件设置页：与画布「设置 → AI 服务」同一组字段；Key 只显示后 4 位，明文不出 service worker。 -->
+  <div class="zzz-tape" aria-hidden="true">
+    <span class="zzz-tape__label" data-i18n="opt_tape_label">IRIS BRIDGE ✦ VAULT &amp; SYNC</span>
+    <span id="extensionVersion" class="zzz-tape__ver"></span>
+  </div>
   <main class="opt">
     <header class="pop__head">
       <img class="pop__logo" src="../icons/icon48.png" alt="" width="28" height="28" />
       <div class="pop__brand">
         <strong data-i18n="opt_title">AI 服务与 Key</strong>
-        <span id="extensionVersion" class="pop__version"></span>
+        <span class="pop__sub">ENCRYPTED TWO-WAY VAULT</span>
       </div>
     </header>
 
@@ -27,11 +31,21 @@
       </div>
     </section>
 
+    <section id="bridgeStatusCard" class="status">
+      <span id="bridgeStatusIcon" class="status__icon" data-icon="bridge" aria-hidden="true"></span>
+      <div class="status__text">
+        <strong data-i18n="opt_bridge_title">Companion &amp; 创作宿主桥接</strong>
+        <span id="bridgeStatusText"></span>
+      </div>
+    </section>
+
     <div id="origins" class="opt__origins"></div>
 
     <section id="noPairing" class="empty" hidden>
-      <strong data-i18n="opt_none_title">还没有已配对的画布</strong>
-      <span data-i18n="opt_none_body">在画布「设置 → 安全 → 浏览器插件」申请配对，再在插件弹窗里点「允许」。</span>
+      <div class="empty__head">
+        <strong data-i18n="opt_none_title">还没有已配对的画布</strong>
+        <span data-i18n="opt_none_body">在画布「设置 → 安全 → 浏览器插件」申请配对，再在插件弹窗里点「允许」。</span>
+      </div>
     </section>
 
     <template id="editorTemplate">

@@ -8,19 +8,23 @@
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <!-- 视觉对齐 docs/design/DESIGN.md：暖纸面、单一薄荷、扁平卡片、12px 紧凑密度、奶蛙品牌。 -->
+  <!-- 视觉对齐 Iris 暗色 ZZZ 漫画工业风（zenless.tools 双边框 + ZZZ Studio 顶栏色带）与浅色 Apple 玻璃回退。 -->
+  <div class="zzz-tape" aria-hidden="true">
+    <span class="zzz-tape__label" data-i18n="tape_label">IRIS BRIDGE ✦ MEDIA &amp; AGENTS</span>
+    <span id="extensionVersion" class="zzz-tape__ver"></span>
+  </div>
   <main class="pop">
     <header class="pop__head">
       <img class="pop__logo" src="../icons/icon48.png" alt="" width="28" height="28" />
       <div class="pop__brand">
-        <strong>Iris</strong>
-        <span id="extensionVersion" class="pop__version"></span>
+        <strong>IRIS</strong>
+        <span class="pop__sub">CHROME BRIDGE</span>
       </div>
       <button id="openSettings" type="button" class="icon-btn" data-icon="settings" data-i18n-title="settings"></button>
       <button id="openIris" type="button" class="isl-go" data-i18n="open_iris">打开 Iris</button>
     </header>
 
-    <!-- 状态岛（灵感：Inspora「dynamic release island」）：空闲是胶囊，导入 / 反推时展开出步骤与两段进度，完成后薄荷扫光再收回。 -->
+    <!-- 状态岛：空闲单行胶囊，导入 / 反推时展开出步骤与两段进度，完成后酸绿扫光再收回。 -->
     <section id="island" class="island" data-mode="pill" data-tone="idle" aria-live="polite">
       <span class="island__sweep" aria-hidden="true"></span>
       <div class="island__head">
@@ -42,7 +46,9 @@
     </section>
 
     <section class="card">
-      <h2 class="card__label" data-i18n="section_connections">连接</h2>
+      <div class="card__head">
+        <h2 class="card__label" data-i18n="section_connections">连接</h2>
+      </div>
       <ul id="webPairingList" class="conn"></ul>
       <div class="conn__row is-wrap">
         <span class="conn__glyph" data-icon="desktop" aria-hidden="true"></span>
@@ -52,6 +58,21 @@
         </div>
         <button id="connectDesktop" type="button" class="isl-chip" data-i18n="desktop_connect">连接</button>
       </div>
+    </section>
+
+    <section id="bridgeCard" class="card">
+      <div class="card__head">
+        <h2 class="card__label" data-i18n="section_bridge">本机桥接 &amp; 创作宿主</h2>
+        <button id="refreshBridge" type="button" class="link-btn" data-i18n="bridge_refresh">刷新</button>
+      </div>
+      <div id="bridgeRow" class="conn__row is-wrap">
+        <span id="bridgeGlyph" class="conn__glyph" data-icon="bridge" aria-hidden="true"></span>
+        <div class="conn__text">
+          <strong data-i18n="bridge_companion_label">Companion 双向同步</strong>
+          <small id="bridgeState"></small>
+        </div>
+      </div>
+      <div id="bridgeHosts" class="host-tags" aria-live="polite"></div>
     </section>
 
     <section id="receipt" class="card" hidden>
@@ -97,8 +118,15 @@
     </section>
 
     <section id="empty" class="empty">
-      <strong data-i18n="empty_title">还没有导入过</strong>
-      <span data-i18n="empty_body">右键网页上的图片：送进画布、送进 Desktop，或反推提示词。</span>
+      <div class="empty__head">
+        <strong data-i18n="empty_title">还没有导入过</strong>
+        <span data-i18n="empty_body">右键网页上的图片：送进画布、送进 Desktop，或反推提示词。</span>
+      </div>
+      <ul class="empty__list">
+        <li><span class="empty__num">01</span><span data-i18n="empty_step_canvas">右键网页图/视频 → 送进 Iris 画布</span></li>
+        <li><span class="empty__num">02</span><span data-i18n="empty_step_reverse">右键任意图片 → 一键反推提示词</span></li>
+        <li><span class="empty__num">03</span><span data-i18n="empty_step_bridge">连接本机 Companion → 同步资产到 Resolve / AE</span></li>
+      </ul>
     </section>
 
     <footer class="pop__foot">

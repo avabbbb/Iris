@@ -560,6 +560,7 @@ export function WorkflowWorkspace({
   if (!hydrated) return <div className="workflow-loading">正在加载 Workflow...</div>;
   return (
     <section className="workflow-workspace" data-theme={theme} data-language={language}>
+      {activeProject && (
       <WorkflowSidebar
         open={leftOpen}
         onOpenChange={setLeftOpen}
@@ -585,6 +586,7 @@ assetLibrary={assetLibrary}
           onFocusNode={nodeId => setLocalFocusRequest({ nodeId, nonce: Date.now() })}
           docked={!mediumViewport}
       />
+      )}
       <main className="workflow-workspace__main">
         {workspaceNotice && <div className="workflow-workspace__notice" role="status">{workspaceNotice}</div>}
         {writerStatus === 'revoked' && (
