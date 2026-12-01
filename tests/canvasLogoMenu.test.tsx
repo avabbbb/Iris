@@ -19,9 +19,9 @@ vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: null, isLoggedIn: f
 // （logo 返回首页、侧栏开关、新对话、搜索、素材库、+ 新建画布、# 画布、底部账户）都在左上角 logo 菜单里，Esc 关闭并把焦点还给 logo。
 
 const model: StudioMenuModel = {
-  mode: 'workflow', title: '咖啡广告', themeMode: 'dark', resolvedTheme: 'dark', language: 'zho',
+  mode: 'workflow', title: '咖啡广告', language: 'zho',
   status: { tone: 'ready', label: '就绪', detail: '' },
-  actions: { changeMode: vi.fn(), setThemeMode: vi.fn(), toggleLanguage: vi.fn(), openSettings: vi.fn() },
+  actions: { changeMode: vi.fn(), toggleLanguage: vi.fn(), openSettings: vi.fn() },
 };
 const Where = () => <span data-testid={'where'}>{useLocation().pathname}</span>;
 const renderTop = () => render(<MemoryRouter initialEntries={['/app']}><Routes><Route path={'*'} element={<><StudioTopMenu model={model} /><Where /></>} /></Routes></MemoryRouter>);

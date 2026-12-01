@@ -92,7 +92,7 @@ export function DeepSeekExtensionsSection({ isDark, t, className }: DeepSeekExte
                 })}
             </div>
             {(compat.length > 0) && (
-                <div className="mt-3 space-y-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300" data-testid="deepseek-ext-compat" aria-live="polite">
+                <div className="mt-3 space-y-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-300" data-testid="deepseek-ext-compat" aria-live="polite">
                     {settings.safetyCheck && exclusive.map(record => (
                         <div key={'safety-' + record.provider + record.model} className="font-semibold">{copy('safetyBlocked', record.model)}</div>
                     ))}

@@ -32,7 +32,7 @@ describe('home preview info cards (Inspora japan-trip-ui)', () => {
   it('shows canvases, assets, agent sessions over every canvas, and last edit; sessions hold a placeholder until read', async () => {
     const [project] = homeProjects(useWorkflowStore.getState().projects);
     expect(homeProjectAssetCount(project)).toBe(3);
-    act(() => { render(<ProjectHome language={'zho'} theme={'dark'} themeMode={'dark'} onSetThemeMode={vi.fn()} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
+    act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
     const facts = screen.getByTestId('home-facts');
     const value = (key: string) => facts.querySelector(`[data-fact="${key}"] .iris-home__fact-value`)?.textContent;
     expect(value('canvases')).toBe('2');
@@ -55,23 +55,18 @@ describe('home preview info cards (Inspora japan-trip-ui)', () => {
   });
 });
 
-describe('「新」 badge contrast (AA in both themes)', () => {
+describe('「新」 badge contrast (dark only, AA)', () => {
   const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   const lum = (h: string) => { const [r, g, b] = hex(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const index = readFileSync('styles/index.css', 'utf8');
-  const lightBlock = index.slice(index.indexOf('--isl-mint: #19c8b9'), index.indexOf(":root[data-theme='dark'] {", index.indexOf('--isl-mint: #19c8b9')));
-  const darkBlock = index.slice(index.indexOf(":root[data-theme='dark'] {", index.indexOf('--isl-mint: #19c8b9')));
-  const token = (block: string, name: string) => block.match(new RegExp(`${name}: (#[0-9a-f]{6})`, 'i'))?.[1] as string;
-  const lightInk = index.match(/--isl-ink: (#[0-9a-f]{6})/i)?.[1] as string;
+  const token = (name: string) => index.match(new RegExp(`${name}: (#[0-9a-f]{6})`, 'i'))?.[1] as string;
 
-  it('light: ink on mint; dark: on-accent on mint; both ≥ 4.5:1', () => {
+  it('black on-accent label on the mint fill, ≥ 4.5:1, with no light-theme override left', () => {
     const css = readFileSync('styles/projectSidebar.css', 'utf8');
-    expect(css).toMatch(/\.project-sidebar__badge \{[^}]*background: var\(--isl-mint\);[^}]*color: var\(--isl-ink\);/);
-    expect(css).toMatch(/:root\[data-theme='dark'\] \.project-sidebar__badge \{ color: var\(--isl-on-accent\); \}/);
-    expect(ratio(lightInk, token(lightBlock, '--isl-mint'))).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(token(darkBlock, '--isl-on-accent'), token(darkBlock, '--isl-mint'))).toBeGreaterThanOrEqual(4.5);
-    // 旧写法（浅色白字压薄荷）确实不过 AA：
-    expect(ratio(token(lightBlock, '--isl-on-accent'), token(lightBlock, '--isl-mint'))).toBeLessThan(4.5);
+    expect(css).toMatch(/\.project-sidebar__badge \{[^}]*background: var\(--isl-mint\);[^}]*color: var\(--isl-on-accent\);/);
+    expect(css).not.toMatch(/data-theme/);
+    expect(token('--isl-on-accent')).toBe('#0a0a0b');
+    expect(ratio(token('--isl-on-accent'), token('--isl-mint'))).toBeGreaterThanOrEqual(4.5);
   });
 });

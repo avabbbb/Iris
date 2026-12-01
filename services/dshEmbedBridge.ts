@@ -62,8 +62,8 @@ export function applyDshTheme(root: HTMLElement, data: Payload, applied: Set<str
   for (const name of applied) if (!next.has(name)) root.style.removeProperty(name);
   applied.clear();
   for (const name of next) applied.add(name);
+  // Iris is dark only: the host's scheme is recorded for its tokens, but the app theme never switches to light.
   root.dataset.colorScheme = scheme;
-  useWorkspaceStore.getState().setThemeMode(scheme);
   return true;
 }
 

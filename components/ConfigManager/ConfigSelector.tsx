@@ -18,7 +18,8 @@ interface ConfigSelectorProps {
   activeModelId: string | null;
   onConfigChange: (id: string) => void;
   onModelChange: (modelId: string) => void;
-  isDark: boolean;
+  /** @deprecated Iris is dark only (2026-12-01); ignored. */
+  isDark?: boolean;
 }
 
 type SelectorMenu = 'config' | 'model' | 'combined';
@@ -44,7 +45,6 @@ export const ConfigSelector: React.FC<ConfigSelectorProps> = ({
   activeModelId,
   onConfigChange,
   onModelChange,
-  isDark,
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const popoverAnchorRef = useRef<HTMLElement | null>(null);
@@ -107,7 +107,7 @@ export const ConfigSelector: React.FC<ConfigSelectorProps> = ({
 
   if (configs.length === 0) {
     return (
-      <div className="config-selector config-selector--empty" data-theme={isDark ? 'dark' : 'light'} role="status">
+      <div className="config-selector config-selector--empty" data-theme="dark" role="status">
         <span aria-hidden="true">⚙️</span>
         <span>无配置，请到设置中新建</span>
       </div>
@@ -167,7 +167,7 @@ export const ConfigSelector: React.FC<ConfigSelectorProps> = ({
   );
 
   return (
-    <div ref={rootRef} className="config-selector" data-theme={isDark ? 'dark' : 'light'}>
+    <div ref={rootRef} className="config-selector" data-theme="dark">
       <div className="config-selector__wide" aria-label="AI 服务和模型">
         <button
           type="button"

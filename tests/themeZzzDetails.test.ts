@@ -85,12 +85,12 @@ describe('ZZZ details · tokens and primitives', () => {
     for (const m of slanted) for (const part of m[1].split(',')) if (/iris-home__tile(?!-)/.test(part)) expect(part.trim()).toMatch(/\.iris-home__tile:not\(\.iris-home__folder\)/);
   });
 
-  it('halftone texture sits at 3–5% in dark and is off in light', () => {
+  it('halftone texture sits at 3–5% (dark only, one token block)', () => {
     const css = zzz();
-    const dark = rule(css, ":root[data-theme='dark']");
-    expect(Number(token(dark, '--isl-halftone-opacity'))).toBeGreaterThanOrEqual(0.03);
-    expect(Number(token(dark, '--isl-halftone-opacity'))).toBeLessThanOrEqual(0.05);
-    expect(Number(token(rule(css, ':root'), '--isl-halftone-opacity'))).toBe(0);
+    const tokens = rule(css, ':root');
+    expect(Number(token(tokens, '--isl-halftone-opacity'))).toBeGreaterThanOrEqual(0.03);
+    expect(Number(token(tokens, '--isl-halftone-opacity'))).toBeLessThanOrEqual(0.05);
+    expect(css).not.toMatch(/:root\[data-theme='dark'\] \{/);
   });
 
   it('motion is mechanical: 2–3px lift, 1px press, underline slide, no overshoot easing', () => {

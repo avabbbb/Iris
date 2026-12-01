@@ -24,7 +24,7 @@ describe('home hero backdrop (Inspora wafer-page)', () => {
   afterEach(() => { useWorkflowStore.setState({ projects: [], activeProjectId: null }); localStorage.removeItem(HOME_SELECTION_STORAGE_KEY); });
 
   it('puts a blurred copy of the selected project output behind the card, and nothing when there is no output', () => {
-    act(() => { render(<ProjectHome language={'zho'} theme={'dark'} themeMode={'dark'} onSetThemeMode={vi.fn()} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
+    act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
     const layer = screen.getByTestId('home-backdrop-layer');
     expect(layer.querySelector('img.iris-home__backdrop-media')?.getAttribute('src')).toBe('blob:k-cover');
     // ← 到空项目：新层没有输出 → 没有活动的背景层（只剩 --app-bg），旧层淡出。

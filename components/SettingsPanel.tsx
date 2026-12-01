@@ -1748,7 +1748,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                 </div>
                             )}
                             {runtimeProviders.some(item => item.provider === 'runningHub' && item.ready) && !userApiKeys.some(item => item.provider === 'runningHub') && (
-                                <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                                <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-300">
                                     {t('settingsExtra.runtime.runningHubBrowserKeyNotice')}
                                 </div>
                             )}

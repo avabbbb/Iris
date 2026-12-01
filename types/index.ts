@@ -116,7 +116,8 @@ export interface RecipePackage {
 }
 
 // API Key & Model Preferences
-export type ThemeMode = 'light' | 'dark' | 'system';
+/** Iris is dark only (user decision 2026-12-01, like TapNow): there is no light or system theme. */
+export type ThemeMode = 'dark';
 export type WorkspaceView = 'workflow' | 'agent';
 /** 顶栏视图：聊天（右侧抽屉同一个 Agent 对话铺满全页）· 画布 · 连接（本地 Agent 连接页）。2026-12-01 起取代 画布 · Cut · Agent。 */
 export type CanvasView = 'chat' | 'spatial' | 'connections';

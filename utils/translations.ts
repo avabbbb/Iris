@@ -512,7 +512,7 @@ export const translations = {
         mappingTitle: 'Model Mapping',
         mappingIntro: 'Pick an Iris product model or text capability, then bind an AI service route. This is the only routing source.',
         addMappingFirst: 'Add a direct access credential under “AI Services” first, then build model mappings.',
-        description: 'Manage AI services, model routes, and local security. Change theme and language from the top bar.',
+        description: 'Manage AI services, model routes, and local security. Change language from the top bar.',
         back: '← Settings',
         mapping: {
             primary: 'Primary route',
@@ -1241,7 +1241,7 @@ export const translations = {
         mappingTitle: '模型映射',
         mappingIntro: '先选择 Iris 的产品模型或文本能力，再绑定 AI 服务线路。这里是唯一选路来源。',
         addMappingFirst: '请先在“AI 服务”中添加网页直连访问凭证，随后再建立模型映射。',
-        description: '管理 AI 服务、模型线路和本地安全策略。主题与语言可在顶栏切换。',
+        description: '管理 AI 服务、模型线路和本地安全策略。语言可在顶栏切换。',
         back: '← 返回设置',
         mapping: {
             primary: '主线路',

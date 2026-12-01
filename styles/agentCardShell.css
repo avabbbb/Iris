@@ -107,7 +107,7 @@
 .flv-card__btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--card-accent) 60%, transparent); outline-offset: 2px; }
 .flv-card__btn:disabled { opacity: .4; cursor: not-allowed; }
 .flv-card__btn svg { width: 12px; height: 12px; flex: 0 0 auto; }
-/* 主按钮：反色药丸（深色主题白底深字；浅色主题深底白字）。 */
+/* 主按钮：反色（暗色白底深字；Iris 只有暗色）。 */
 .flv-card__btn--primary { color: var(--isl-card); background: var(--isl-ink); box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--isl-ink) 60%, transparent); }
 .flv-card__btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--isl-ink) 86%, var(--isl-card)); }
 .flv-card__btn--primary:disabled { opacity: .32; box-shadow: none; }

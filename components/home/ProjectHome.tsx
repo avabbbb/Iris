@@ -1,11 +1,10 @@
-import { ArrowRight, FolderOpen, Images, Loader2, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings, Sparkles, Sun, Trash2, X } from 'lucide-react';
+import { ArrowRight, FolderOpen, Images, Loader2, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings, Sparkles, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { listBrowserAgentSessions } from '../../services/browserAgentKernel';
 import { requestUiConfirm } from '../../services/uiConfirm';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
-import type { ThemeMode } from '../../types';
 import { useWorkflowMediaUrl } from '../workflow/media';
 import { createSampleCanvasProject, sampleCanvasTitle } from '../workflow/sampleProject';
 import { useWorkflowStore } from '../workflow/store';
@@ -42,9 +41,6 @@ export const HOME_CROSSFADE_MS = 420;
 
 export interface ProjectHomeProps {
   language: 'en' | 'zho';
-  theme: 'light' | 'dark';
-  themeMode: ThemeMode;
-  onSetThemeMode: (mode: ThemeMode) => void;
   onOpenSettings: () => void;
   /** 打开项目画布；prompt 非空时交给该项目已有的 Agent 会话发送（App 负责，不另起管线）。 */
   onOpenProject: (projectId: string, prompt?: string) => void;
@@ -326,7 +322,7 @@ function ProjectRow({ project, selected, zh, onSelect, onOpen }: { project: Work
   );
 }
 
-export function ProjectHome({ language, theme, themeMode, onSetThemeMode, onOpenSettings, onOpenProject }: ProjectHomeProps) {
+export function ProjectHome({ language, onOpenSettings, onOpenProject }: ProjectHomeProps) {
   const zh = language === 'zho';
   const canvasRecords = useWorkflowStore(state => state.projects);
   // 首页按项目显示（多画布的项目只占一格），见 homeModel.homeProjects。
@@ -549,15 +545,6 @@ export function ProjectHome({ language, theme, themeMode, onSetThemeMode, onOpen
         </ul>
         <div className={'iris-home__foot'}>
           <button type={'button'} className={'iris-home__nav-item'} onClick={onOpenSettings}><Settings size={14} />{zh ? '设置' : 'Settings'}</button>
-          <button
-            type={'button'}
-            className={'iris-home__icon'}
-            aria-label={theme === 'dark' ? (zh ? '切到浅色' : 'Switch to light') : (zh ? '切到深色' : 'Switch to dark')}
-            title={themeMode === 'system' ? (zh ? '当前跟随系统' : 'Following system') : undefined}
-            onClick={() => onSetThemeMode(theme === 'dark' ? 'light' : 'dark')}
-          >
-            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-          </button>
         </div>
       </aside>
 

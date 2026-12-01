@@ -1,6 +1,6 @@
-// Guard: dark is the default theme, in a ZZZ (zenless.tools-first, ZZZ Studio second) dark language built on
-// Iris's black + green — user decision 2026-12-01 ("暗色为主，zzz tools 为主"). Light Apple glass stays the
-// alternative; a saved preference still wins. See docs/design/DESIGN.md §1 / §2 / §4 / §17.
+// Guard: dark is the ONLY theme, in a ZZZ (zenless.tools-first, ZZZ Studio second) dark language built on
+// Iris's black + green — user decisions 2026-12-01 ("暗色为主，zzz tools 为主"; then "像 TapNow 一样纯黑 / 暗色，
+// 没有浅色主题"). See docs/design/DESIGN.md §1 / §2 / §4 / §17 and tests/themeDarkOnly.test.ts.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,13 +10,13 @@ const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const indexCss = stripComments(read('styles/index.css'));
 
-/** Every `:root[data-theme='dark'] {` block (app-level vars first, then --isl-* tokens). */
+/** Every top-level `:root {` token block (app-level vars first, then --isl-* tokens). Dark only, so no theme scope. */
 const darkBlocks = () => {
   const out: string[] = [];
-  let at = indexCss.indexOf(":root[data-theme='dark'] {");
+  let at = indexCss.indexOf(':root {');
   while (at >= 0) {
     out.push(indexCss.slice(at, indexCss.indexOf('}', at) + 1));
-    at = indexCss.indexOf(":root[data-theme='dark'] {", at + 1);
+    at = indexCss.indexOf(':root {', at + 1);
   }
   return out;
 };
@@ -45,29 +45,20 @@ describe('theme · dark is the default', () => {
     expect(useWorkspaceStore.getState().themeMode).toBe('dark');
   });
 
-  it('a saved preference still wins (legacy key and current store)', async () => {
-    localStorage.setItem('themeMode.v1', 'light');
-    vi.resetModules();
-    const legacy = await import('../stores/useWorkspaceStore');
-    expect(legacy.useWorkspaceStore.getState().themeMode).toBe('light');
-
+  it('a saved light / system preference is migrated to dark (legacy and current store)', async () => {
     localStorage.clear();
     localStorage.setItem('iris-workspace', JSON.stringify({ state: { activeView: 'workflow', canvasView: 'spatial', themeMode: 'light', language: 'zho' }, version: 5 }));
     vi.resetModules();
     const saved = await import('../stores/useWorkspaceStore');
     await saved.useWorkspaceStore.persist.rehydrate();
-    expect(saved.useWorkspaceStore.getState().themeMode).toBe('light');
+    expect(saved.useWorkspaceStore.getState().themeMode).toBe('dark');
   });
 
-  it('migration keeps an explicit light/dark and maps the old implicit system default to dark', async () => {
+  it('migration maps every old theme value to dark', async () => {
     const { useWorkspaceStore } = await import('../stores/useWorkspaceStore');
     const migrate = useWorkspaceStore.persist.getOptions().migrate!;
     const run = (themeMode: unknown, version: number) => (migrate({ themeMode, canvasView: 'spatial' }, version) as { themeMode: string }).themeMode;
-    expect(run('light', 4)).toBe('light');
-    expect(run('dark', 4)).toBe('dark');
-    expect(run('system', 4)).toBe('dark');
-    expect(run(undefined, 4)).toBe('dark');
-    expect(run('system', 5)).toBe('system');
+    for (const v of [1, 4, 5]) for (const mode of ['light', 'dark', 'system', undefined, 'nonsense']) expect(run(mode, v), `${String(mode)}@v${v}`).toBe('dark');
   });
 
   it('the HTML shell paints dark before React mounts', () => {

@@ -6,16 +6,7 @@
 :root {
   --glass-radius: var(--isl-r-lg);
   --glass-radius-lg: 18px;
-  /* Apple glass（2026-12-01）：半透明白 + blur(24px) saturate(180%) + 发丝描边 + 内高光，全部取自 --isl-glass-* */
-  --glass-bg: var(--isl-glass-bg);
-  --glass-bg-thick: var(--isl-glass-bg-thick);
-  --glass-filter: var(--isl-glass-filter);
-  --glass-stroke: var(--isl-glass-stroke);
-  /* Apple 式三层：顶部 1px 内高光 + 0.5px 外描边 + 柔和远投影 */
-  --glass-highlight: var(--isl-glass-highlight);
-  --glass-shadow: 0 0 0 .5px rgba(0, 0, 0, .06), 0 2px 8px rgba(0, 0, 0, .05), 0 16px 40px -12px rgba(0, 0, 0, .16);
-}
-:root[data-theme='dark'] {
+  /* 暗色玻璃（只有暗色，2026-12-01）：半透明炭黑 + blur + 白色发丝描边 + 内高光；三层：顶部 1px 内高光 + 0.5px 外描边 + 柔和远投影 */
   --glass-bg: color-mix(in srgb, var(--isl-card) 66%, transparent);
   --glass-bg-thick: color-mix(in srgb, var(--isl-card) 84%, transparent);
   --glass-filter: blur(20px) saturate(140%);
@@ -156,11 +147,6 @@
    左右停靠面板是“壳”：偏灰的玻璃；里面需要读写的内容（输入区、提示卡、选中行）是“卡”：不透明白底、无描边、柔和阴影。
    层级靠表面明度区分，不靠线框。两侧外壳必须用同一个 --shell-bg。 */
 :root {
-  --shell-bg: color-mix(in srgb, var(--isl-surface-2) 80%, transparent);
-  --card-on-shell: var(--isl-card);
-  --card-on-shell-shadow: 0 0 0 .5px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .04), 0 6px 16px -8px rgba(0, 0, 0, .14);
-}
-:root[data-theme='dark'] {
   --shell-bg: color-mix(in srgb, var(--isl-surface-sunk) 78%, transparent);
   --card-on-shell: color-mix(in srgb, var(--isl-card) 92%, white 8%);
   --card-on-shell-shadow: 0 0 0 .5px rgba(255, 255, 255, .06), 0 6px 16px -8px rgba(0, 0, 0, .5);

@@ -12,7 +12,7 @@ vi.mock('motion/react', async importOriginal => ({ ...(await importOriginal<type
 vi.mock('../services/browserAgentKernel', () => ({ listBrowserAgentSessions: vi.fn(async () => []) }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: null, isLoggedIn: false }) }));
 
-const renderHome = () => act(() => { render(<ProjectHome language={'zho'} theme={'dark'} themeMode={'dark'} onSetThemeMode={vi.fn()} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
+const renderHome = () => act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
 
 describe('home flying dropdown menu (Inspora flying-dropdown-menu)', () => {
   beforeEach(() => { vi.useFakeTimers(); reduce.value = false; useWorkflowStore.setState({ projects: [{ ...createWorkflowProject('示例 · 项目'), id: 'p1' }], activeProjectId: 'p1', hydrated: true }); });

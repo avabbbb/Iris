@@ -1,13 +1,10 @@
 /* 放大的资源窗口（components/studio/StudioHub.tsx）：Skills / History / Library 共用一个外壳。
    参照：bleep-app 磨砂窗口（半透明 + 强模糊，用户 2026-11-16 坚持“半透明才高级”）、用户截图 Hub（files/uploads/image-07a477a05144）。
-   窗外：Iris 深色遮罩 --flv-scrim，浅色主题也用深色，不用发白的蒙层。
+   窗外：Iris 深色遮罩 --flv-scrim，不用发白的蒙层。
    只用 DESIGN.md token；窄宽度按 @container 收成图标侧栏（DESIGN §15 弹性降级）。 */
 
 :root {
-  --flv-scrim: color-mix(in srgb, #0d100f 42%, transparent);
   --flv-scrim-blur: blur(2px);
-}
-:root[data-theme='dark'] {
   --flv-scrim: color-mix(in srgb, #000 56%, transparent);
 }
 
@@ -200,7 +197,7 @@
 }
 .studio-hub__media:hover { border-color: color-mix(in srgb, var(--isl-ink) 22%, transparent); transform: translateY(-1px); }
 
-/* Skill 卡：Bleep App 卡片语言（Inspora · Rolando，登记见 docs/design/references.md），按深色默认 + 浅色主题改写。
+/* Skill 卡：Bleep App 卡片语言（Inspora · Rolando，登记见 docs/design/references.md），按暗色改写（Iris 只有暗色）。
    半透明磨砂面（--flv-frost-*）+ 上沿更亮的 1px 细线 + 柔和宽阴影 + 16px 圆角；封面内缩 10px 自带 10px 圆角；
    悬停微浮起、阴影加深、右上角露出圆形「…」。拖动时原位留空，手里的浮层缩到 0.9、阴影更深（useSkillCardDrag）。 */
 .studio-hub__card {
@@ -347,7 +344,6 @@
   box-shadow: inset 0 1px 0 var(--card-top), 0 6px 14px color-mix(in srgb, #000 22%, transparent), 0 34px 70px -18px color-mix(in srgb, #000 60%, transparent);
   animation: studio-hub-lift 240ms cubic-bezier(.2, .9, .25, 1.15);
 }
-:root:not([data-theme='dark']) .studio-hub__ghost-card { background: color-mix(in srgb, var(--isl-card) 84%, transparent); box-shadow: inset 0 1px 0 var(--card-top), 0 6px 14px color-mix(in srgb, var(--isl-ink) 12%, transparent), 0 34px 70px -18px color-mix(in srgb, var(--isl-ink) 40%, transparent); }
 :root[data-theme='dark'] .studio-hub__ghost-card { background: linear-gradient(180deg, color-mix(in srgb, var(--isl-ink) 10%, color-mix(in srgb, var(--isl-surface) 86%, transparent)), color-mix(in srgb, var(--isl-surface) 80%, transparent)); }
 .studio-hub__ghost-card[data-reduce='true'] { animation: none; }
 @keyframes studio-hub-lift { from { transform: scale(1); } to { transform: scale(.9); } }

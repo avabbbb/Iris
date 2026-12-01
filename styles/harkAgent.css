@@ -1,7 +1,7 @@
 /* Hark Agent OS Full-Screen Workspace (components/agent/HarkAgentWorkspace.tsx).
    Inspired by Hark Pro / Hark Web atmospheric glassmorphism (deep navy -> indigo sky,
    soft ambient bloom, 26px translucent glass shell via ::before, 18px widget cards,
-   24px pill composer, spring-feel segmented nav) with light/dark support and
+   24px pill composer, spring-feel segmented nav) in Iris's dark tokens and
    reduced-transparency / reduced-motion fallbacks. */
 
 .hark-workspace {

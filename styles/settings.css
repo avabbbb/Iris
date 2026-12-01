@@ -395,14 +395,6 @@
 
 /* 设置页卡片分层阴影：soft 用于虚线空状态，默认用于统计卡/表格/列表/区块 */
 :root {
-  --settings-elev-1: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.04);
-  --settings-elev-2: 0 1px 2px rgba(16, 24, 40, 0.05), 0 4px 12px -2px rgba(16, 24, 40, 0.08), 0 12px 24px -12px rgba(16, 24, 40, 0.10);
-  --settings-elev-3: 0 2px 4px rgba(16, 24, 40, 0.06), 0 10px 24px -6px rgba(16, 24, 40, 0.14);
-}
-
-:root.dark,
-.dark,
-[data-theme='dark'] {
   --settings-elev-1: 0 1px 2px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.03);
   --settings-elev-2: 0 1px 2px rgba(0, 0, 0, 0.40), 0 6px 16px -4px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --settings-elev-3: 0 2px 4px rgba(0, 0, 0, 0.45), 0 12px 28px -8px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.05);

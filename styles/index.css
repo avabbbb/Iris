@@ -2,91 +2,9 @@
 @import "./motion.css";
 
 :root {
-    color-scheme: light;
-    /* Apple glass light base: cool neutral greys (aligned with --isl-* tokens) */
-    --app-bg: #f5f5f7;
-    /* Apple glass: a very faint cool ambient wash behind translucent chrome (none in dark). */
-    --app-ambient: radial-gradient(1200px 640px at 12% -8%, rgba(25, 200, 185, 0.07), transparent 62%), radial-gradient(1000px 620px at 100% 0%, rgba(120, 140, 255, 0.06), transparent 60%);
-    --panel-bg: rgba(255, 255, 255, 0.72);
-    --panel-strong: #ffffff;
-    --panel-soft: #fafafa;
-    --panel-muted: #f0f0f3;
-    --border-color: #e5e5ea;
-    --border-strong: #d2d2d7;
-    --text-primary: #1d1d1f;
-    --text-secondary: #424245;
-    --text-muted: #6e6e73;
-    --text-subtle: #a1a1a6;
-    --toolbar-bg: rgba(255, 255, 255, 0.72);
-    --toolbar-border: rgba(0, 0, 0, 0.08);
-    --toolbar-icon: #6e6e73;
-    --toolbar-icon-active-bg: #19c8b9;
-    --toolbar-icon-active-text: #ffffff;
-    --primary-bg: #19c8b9;
-    --primary-text: #ffffff;
-    --input-bg: rgba(255, 255, 255, 0.86);
-    --canvas-bg: #f5f5f7;
-    --shadow-panel: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.05), 0 18px 44px -12px rgba(0, 0, 0, 0.16);
-    --shadow-soft: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 6px 18px -6px rgba(0, 0, 0, 0.12);
-    --accent-bg: #e3f7f4;
-    --accent-text: #12a89b;
-    --ui-bg-color: rgba(255, 255, 255, 0.72);
-    --button-bg-color: #19c8b9;
-    --iris-panel-bg: rgba(244, 245, 248, 0.92);
-    --iris-panel-border: rgba(212, 212, 216, 0.84);
-    --iris-text-primary: #18181b;
-    --iris-text-muted: #71717a;
-    --iris-text-ghost: #a1a1aa;
-    --iris-input-bg: rgba(255, 255, 255, 0.7);
-    --iris-chip-bg: #f4f4f5;
-    --iris-chip-border: #d4d4d8;
-    --iris-shadow: 0 12px 32px rgba(24, 24, 27, 0.08), 0 0 1px rgba(0, 0, 0, 0.05) inset;
-}
-
-:root[data-theme='light'] {
-    --app-bg: #f5f5f7;
-    /* Apple glass: a very faint cool ambient wash behind translucent chrome (none in dark). */
-    --app-ambient: radial-gradient(1200px 640px at 12% -8%, rgba(25, 200, 185, 0.07), transparent 62%), radial-gradient(1000px 620px at 100% 0%, rgba(120, 140, 255, 0.06), transparent 60%);
-    --panel-bg: rgba(255, 255, 255, 0.72);
-    --panel-strong: #ffffff;
-    --panel-soft: #fafafa;
-    --panel-muted: #f0f0f3;
-    --border-color: #e5e5ea;
-    --border-strong: #d2d2d7;
-    --text-primary: #1d1d1f;
-    --text-secondary: #424245;
-    --text-muted: #6e6e73;
-    --text-subtle: #a1a1a6;
-    --toolbar-bg: rgba(255, 255, 255, 0.72);
-    --toolbar-border: rgba(0, 0, 0, 0.08);
-    --toolbar-icon: #6e6e73;
-    --toolbar-icon-active-bg: #19c8b9;
-    --toolbar-icon-active-text: #ffffff;
-    --primary-bg: #19c8b9;
-    --primary-text: #ffffff;
-    --input-bg: rgba(255, 255, 255, 0.86);
-    --canvas-bg: #f5f5f7;
-    --shadow-panel: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.05), 0 18px 44px -12px rgba(0, 0, 0, 0.16);
-    --shadow-soft: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 6px 18px -6px rgba(0, 0, 0, 0.12);
-    --accent-bg: #e3f7f4;
-    --accent-text: #12a89b;
-    --ui-bg-color: rgba(255, 255, 255, 0.72);
-    --button-bg-color: #19c8b9;
-    --iris-panel-bg: rgba(244, 245, 248, 0.94);
-    --iris-panel-border: rgba(212, 212, 216, 0.8);
-    --iris-text-primary: #18181b;
-    --iris-text-muted: #52525b;
-    --iris-text-ghost: #94949e;
-    --iris-input-bg: rgba(255, 255, 255, 0.75);
-    --iris-chip-bg: rgba(228, 228, 231, 0.6);
-    --iris-chip-border: #d4d4d8;
-    --iris-shadow: 0 12px 32px rgba(24, 24, 27, 0.06), 0 0 1px rgba(0, 0, 0, 0.05) inset;
-}
-
-:root[data-theme='dark'] {
     color-scheme: dark;
-    /* ZZZ dark (default theme since 2026-12-01): near-black page, charcoal layers, mint-green #3ad9c9 accent (lime reverted 2026-12-01).
-       Aligned with the --isl-* dark tokens below; DESIGN.md §2 / §4. */
+    /* Iris is dark only (2026-12-01, like TapNow): ZZZ dark — near-black page, charcoal layers, mint-green #3ad9c9 accent.
+       No light theme and no prefers-color-scheme switch. Aligned with the --isl-* tokens below; DESIGN.md §2 / §4. */
     --app-bg: #0a0a0b;
     --app-ambient: none;
     --panel-bg: rgba(20, 21, 24, 0.94);
@@ -218,58 +136,8 @@ body {
     border-radius: var(--isl-r-sm);
 }
 
-/* ── Light-mode remap: pull legacy Tailwind neutral utility classes onto
-   the Apple-glass neutral palette so untouched components stay in sync ── */
-:root[data-theme='light'] .theme-aware .bg-white,
-:root[data-theme='light'] .theme-aware .bg-white\/96,
-:root[data-theme='light'] .theme-aware .bg-white\/95 {
-    background-color: var(--panel-strong) !important;
-}
-
-:root[data-theme='light'] .theme-aware .bg-neutral-50,
-:root[data-theme='light'] .theme-aware .bg-gray-50 {
-    background-color: var(--panel-soft) !important;
-}
-
-:root[data-theme='light'] .theme-aware .bg-neutral-100,
-:root[data-theme='light'] .theme-aware .bg-gray-100 {
-    background-color: var(--panel-muted) !important;
-}
-
-:root[data-theme='light'] .theme-aware .bg-neutral-900 {
-    background-color: var(--primary-bg) !important;
-}
-
-:root[data-theme='light'] .theme-aware .border-neutral-200,
-:root[data-theme='light'] .theme-aware .border-neutral-200\/60,
-:root[data-theme='light'] .theme-aware .border-neutral-100,
-:root[data-theme='light'] .theme-aware .border-gray-200 {
-    border-color: var(--border-color) !important;
-}
-
-:root[data-theme='light'] .theme-aware .text-neutral-900,
-:root[data-theme='light'] .theme-aware .text-neutral-950,
-:root[data-theme='light'] .theme-aware .text-neutral-800,
-:root[data-theme='light'] .theme-aware .text-gray-800 {
-    color: var(--text-primary) !important;
-}
-
-:root[data-theme='light'] .theme-aware .text-neutral-700,
-:root[data-theme='light'] .theme-aware .text-gray-700 {
-    color: var(--text-secondary) !important;
-}
-
-:root[data-theme='light'] .theme-aware .text-neutral-600,
-:root[data-theme='light'] .theme-aware .text-neutral-500,
-:root[data-theme='light'] .theme-aware .text-gray-500 {
-    color: var(--text-muted) !important;
-}
-
-:root[data-theme='light'] .theme-aware .text-neutral-400,
-:root[data-theme='light'] .theme-aware .text-neutral-300 {
-    color: var(--text-subtle) !important;
-}
-
+/* ── Dark remap: pull legacy Tailwind neutral utility classes onto the dark tokens
+   so untouched components stay in sync (index.html always sets data-theme="dark") ── */
 :root[data-theme='dark'] .theme-aware .bg-white,
 :root[data-theme='dark'] .theme-aware .bg-white\/96 {
     background-color: var(--panel-strong) !important;
@@ -1420,35 +1288,6 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 :root {
   --isl-font: "Inter", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
 
-  /* Surfaces: Apple glass light (cool neutral; warm paper retired 2026-12-01). */
-  --isl-surface: #f5f5f7;
-  --isl-surface-2: #eeeef1;
-  --isl-surface-sunk: #f2f2f5;
-  --isl-card: #ffffff;
-  --isl-raised: #ffffff;
-  --isl-card-grad: none;
-
-  /* Ink: Apple label greys */
-  --isl-ink: #1d1d1f;
-  --isl-ink-soft: #6e6e73;
-  --isl-ink-ghost: #a1a1a6;
-
-  /* Accents: single mint pop */
-  --isl-mint: #19c8b9;
-  --isl-mint-deep: #12a89b;
-  --isl-mint-bg: #e3f7f4;
-  --isl-on-accent: #ffffff; /* label on an accent fill (black in dark) */
-  --isl-sun: #f5c31c;
-  --isl-coral: #e8615a;
-  --isl-coral-deep: #cf4b45;
-
-  /* Borders + edges: opaque hairlines (glass surfaces use --isl-glass-stroke instead) */
-  --isl-border: #e5e5ea;
-  --isl-border-strong: #d2d2d7;
-  --isl-edge: #d8d8dd;
-  --isl-edge-mint: #0f9a8f;
-  --isl-edge-coral: #b83f3a;
-
   /* Corners: rounded RECTANGLES, never stadium pills (DESIGN §10).
      Circles (avatars, dots, icon-only round buttons) use --isl-r-round explicitly. */
   --isl-r-xs: 6px;        /* tiny badges, counters, inline chips */
@@ -1461,23 +1300,8 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-r-pill: var(--isl-r-control); /* legacy name: no longer a pill */
   --isl-r-round: 999px;   /* true circles only */
 
-  /* Glass material (light): translucent white + blur, hairline stroke, inner highlight. */
-  --isl-glass-bg: rgba(255, 255, 255, 0.68);
-  --isl-glass-bg-thick: rgba(255, 255, 255, 0.8);
-  --isl-glass-filter: blur(24px) saturate(180%);
-  --isl-glass-stroke: rgba(0, 0, 0, 0.08);
-  --isl-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 
-  /* Soft layered shadows: hairline ring + near contact + far ambient. */
-  --isl-shadow-sm: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.05);
-  --isl-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.05), 0 8px 20px -8px rgba(0, 0, 0, 0.12);
-  --isl-shadow-lg: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.06), 0 20px 48px -12px rgba(0, 0, 0, 0.18);
-
-  /* Pressable 3D drop tokens (--isl-drop*) removed 2026-10-30: no references remain. */
-}
-
-:root[data-theme='dark'] {
-  /* ZZZ dark (default since 2026-12-01): page #0a0a0b → surface #141518 → raised #1c1e22,
+  /* ZZZ dark (the only theme since 2026-12-01): page #0a0a0b → surface #141518 → raised #1c1e22,
      charcoal card gradient, 1px white hairlines, mint-green #3ad9c9 accent with a black label on fills. */
   --isl-surface: #141518;
   --isl-surface-2: #1c1e22;
@@ -1509,6 +1333,8 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
   --isl-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
 
+  /* Glass material (dark): translucent charcoal + blur, white hairline stroke, faint inner highlight. */
+
   --isl-glass-bg: color-mix(in srgb, #141518 72%, transparent);
   --isl-glass-bg-thick: color-mix(in srgb, #141518 88%, transparent);
   --isl-glass-filter: blur(20px) saturate(140%);
@@ -1516,12 +1342,12 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-/* Apple glass solid fallback (DESIGN §9): --isl-glass-* 一律落回实底卡片色，所有用 token 的玻璃面自动跟随。 */
+/* Glass solid fallback (DESIGN §9): --isl-glass-* 一律落回实底卡片色，所有用 token 的玻璃面自动跟随。 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root, :root[data-theme='dark'] { --isl-glass-bg: var(--isl-card); --isl-glass-bg-thick: var(--isl-card); }
+  :root { --isl-glass-bg: var(--isl-card); --isl-glass-bg-thick: var(--isl-card); }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root, :root[data-theme='dark'] { --isl-glass-bg: var(--isl-card); --isl-glass-bg-thick: var(--isl-card); --isl-glass-filter: none; --isl-glass-stroke: var(--isl-border-strong); }
+  :root { --isl-glass-bg: var(--isl-card); --isl-glass-bg-thick: var(--isl-card); --isl-glass-filter: none; --isl-glass-stroke: var(--isl-border-strong); }
 }
 
 /* ── Flat workspace surface ── */

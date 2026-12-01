@@ -6,16 +6,8 @@
 /* 高级磨砂玻璃（bleep-app 式，2026-11-16 用户更正：不用不透明底）：半透明着色 + 强模糊 + 饱和，
    背后的聊天文字必须糊到读不出。与 @ 引用浮层、预览卡、Hub 窗口共用 --flv-frost-* 配方。 */
 :root {
-  --flv-frost-fill: color-mix(in srgb, var(--isl-surface) 68%, transparent);
-  --flv-frost-fill-strong: color-mix(in srgb, var(--isl-surface) 80%, transparent);
   --flv-frost-fallback: color-mix(in srgb, var(--isl-surface) 95%, transparent);
   --flv-frost-blur: blur(28px) saturate(175%);
-  --flv-frost-edge: color-mix(in srgb, var(--isl-ink) 10%, transparent);
-  --flv-frost-highlight: inset 0 1px 0 color-mix(in srgb, var(--isl-card) 55%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--isl-card) 18%, transparent);
-  --flv-frost-shadow: 0 2px 6px color-mix(in srgb, var(--isl-ink) 8%, transparent), 0 18px 48px color-mix(in srgb, var(--isl-ink) 16%, transparent);
-}
-
-:root[data-theme='dark'] {
   --flv-frost-fill: color-mix(in srgb, var(--isl-surface) 64%, transparent);
   --flv-frost-fill-strong: color-mix(in srgb, var(--isl-surface) 76%, transparent);
   --flv-frost-edge: color-mix(in srgb, var(--isl-ink) 12%, transparent);

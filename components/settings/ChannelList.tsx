@@ -66,7 +66,7 @@ export function ChannelList({ userApiKeys, editingKeyId, providerLabel, onEdit, 
               <span className={'inline-block h-2 w-2 shrink-0 rounded-full ' + statusDot(item.status)} title={statusTitle} />
               <span className="truncate font-medium text-[var(--isl-ink)]" title={label}>{label}</span>
               {item.isDefault && (
-                <span className="shrink-0 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-600 dark:text-emerald-300">{t('settingsExtra.api.default')}</span>
+                <span className="shrink-0 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">{t('settingsExtra.api.default')}</span>
               )}
             </div>
             <div className="truncate text-xs text-[var(--isl-ink-soft)]">{item.extraConfig?.requestFormat || item.provider}</div>

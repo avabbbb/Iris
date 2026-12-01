@@ -70,12 +70,8 @@ type ThemePalette = {
     buttonBgColor: string;
 };
 
-const THEME_PALETTES: Record<'light' | 'dark', ThemePalette> = {
-    light: {
-        appBackground: '#f5f5f7',
-        uiBgColor: 'rgba(255, 255, 255, 0.72)',
-        buttonBgColor: '#19c8b9',
-    },
+/** Iris is dark only (2026-12-01): one palette, no light / system theme. */
+const THEME_PALETTES: Record<'dark', ThemePalette> = {
     dark: {
         appBackground: '#0a0a0b',
         uiBgColor: 'rgba(20, 21, 24, 0.94)',
@@ -96,7 +92,6 @@ const App: React.FC = () => {
     const [generationHistory, setGenerationHistory] = useState<GenerationHistoryItem[]>([]);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
     const [addAssetModal, setAddAssetModal] = useState<{ open: boolean; dataUrl: string; mimeType: string; width: number; height: number } | null>(null);
-    const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>('light');
     const [isEnhancingPrompt, setIsEnhancingPrompt] = useState(false);
     const [isAssetPanelOpen, setIsAssetPanelOpen] = useState(false);
     // Global right drawer: single Assistant surface beside Canvas and Reverse —
@@ -139,8 +134,6 @@ const App: React.FC = () => {
     // 画布上的项目侧栏浮层（logo 菜单打开）只属于画布视图：离开画布就关掉。
     useEffect(() => { if (canvasView !== 'spatial') useProjectSidebarOverlay.getState().hide(); }, [canvasView]);
     const setCanvasView = useWorkspaceStore(s => s.setCanvasView);
-    const themeMode = useWorkspaceStore(s => s.themeMode);
-    const setThemeMode = useWorkspaceStore(s => s.setThemeMode);
 
     const workflowProjects = useWorkflowStore(s => s.projects);
     const activeWorkflowProjectId = useWorkflowStore(s => s.activeProjectId);
@@ -153,7 +146,7 @@ const App: React.FC = () => {
     const recoveryTasks = React.useRef(new Set<string>());
     const interruptCheckedProjects = React.useRef(new Set<string>());
 
-    const resolvedTheme: 'light' | 'dark' = themeMode === 'system' ? systemTheme : themeMode;
+    const resolvedTheme = 'dark' as const;
     const themePalette = THEME_PALETTES[resolvedTheme];
 
     const {
@@ -232,21 +225,6 @@ const App: React.FC = () => {
         if (!dataReady) return;
         saveGenerationHistoryAsync(generationHistory).catch(console.error);
     }, [generationHistory, dataReady]);
-
-    useEffect(() => {
-        if (typeof window === 'undefined') return;
-        const media = window.matchMedia('(prefers-color-scheme: dark)');
-        const updateTheme = (event?: MediaQueryListEvent) => {
-            setSystemTheme((event ? event.matches : media.matches) ? 'dark' : 'light');
-        };
-        updateTheme();
-        if (typeof media.addEventListener === 'function') {
-            media.addEventListener('change', updateTheme);
-            return () => media.removeEventListener('change', updateTheme);
-        }
-        media.addListener(updateTheme);
-        return () => media.removeListener(updateTheme);
-    }, []);
 
     useEffect(() => {
         const root = document.documentElement;
@@ -717,13 +695,10 @@ const App: React.FC = () => {
     const studioMenuModel: StudioMenuModel = useMemo(() => ({
         mode: activeView,
         title: activeWorkflowTitle,
-        themeMode,
-        resolvedTheme,
         language,
         status: studioRuntimeStatus,
         actions: {
             changeMode: setActiveView,
-            setThemeMode,
             toggleLanguage: () => setLanguage(language === 'zho' ? 'en' : 'zho'),
             openSettings: () => setIsSettingsPanelOpen(true),
         },
@@ -740,7 +715,7 @@ const App: React.FC = () => {
                 void runCanvasSwitch(() => workflowSetActiveProject(target.id), { origin });
             },
         },
-    }), [activeView, canvasView, activeWorkflowTitle, resolvedTheme, themeMode, language, setActiveView, setThemeMode, setLanguage, studioRuntimeStatus, workflowProjects, activeWorkflowIndex, activeWorkflowProjectId, workflowCreateProject, workflowDeleteProjects, workflowRenameProject, workflowSetActiveProject]);
+    }), [activeView, canvasView, activeWorkflowTitle, language, setActiveView, setLanguage, studioRuntimeStatus, workflowProjects, activeWorkflowIndex, activeWorkflowProjectId, workflowCreateProject, workflowDeleteProjects, workflowRenameProject, workflowSetActiveProject]);
 
     const main = (
         // 顶栏三视图共用这一个右侧抽屉里的 Agent 对话：画布上它是可收起的抽屉，「聊天」视图把同一个抽屉铺满全页
@@ -861,9 +836,6 @@ const App: React.FC = () => {
             {onHome && (
                 <ProjectHome
                     language={language}
-                    theme={resolvedTheme}
-                    themeMode={themeMode}
-                    onSetThemeMode={setThemeMode}
                     onOpenSettings={() => setIsSettingsPanelOpen(true)}
                     onOpenProject={openProjectFromHome}
                 />

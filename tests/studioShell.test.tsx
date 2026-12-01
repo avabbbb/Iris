@@ -13,8 +13,6 @@ vi.mock('../hooks/useAuth', () => ({
 const menuModel = (mode: 'workflow' | 'agent'): StudioMenuModel => ({
   mode,
   title: mode === 'workflow' ? 'Workflow project' : 'Agent',
-  themeMode: 'light',
-  resolvedTheme: 'light',
   language: 'zho',
   status: {
     tone: 'warning',
@@ -23,7 +21,6 @@ const menuModel = (mode: 'workflow' | 'agent'): StudioMenuModel => ({
   },
   actions: {
     changeMode: vi.fn(),
-    setThemeMode: vi.fn(),
     toggleLanguage: vi.fn(),
     openSettings: vi.fn(),
   },

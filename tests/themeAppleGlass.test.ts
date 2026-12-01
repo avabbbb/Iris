@@ -1,6 +1,6 @@
-// Guard: the light theme is Apple glass, not warm paper, and controls are rounded RECTANGLES,
-// not stadium pills (user decision 2026-12-01: "浅色 UI 不好看，不要暖纸色了，苹果玻璃风格，
-// 圆角矩形要偏矩形不能像胶囊一样"). See docs/design/DESIGN.md §2 / §4 / §9 / §10.
+// Guard: glass material and rounded RECTANGLES, dark only. The Apple glass LIGHT theme (daa0e821) was deleted
+// 2026-12-01 when Iris became dark only like TapNow ("纯黑 / 暗色，没有浅色主题"); the glass rules and the radius
+// ladder stay, carried by the dark tokens. See docs/design/DESIGN.md §2 / §4 / §9 / §10 and tests/themeDarkOnly.test.ts.
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,8 +10,9 @@ const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const indexCss = stripComments(read('styles/index.css'));
 
-/** The retired warm-paper palette (light surfaces, ink, borders, shadow tint). */
-const WARM_PAPER = ['#f1ede3', '#faf9f6', '#f1efe9', '#f4f2ec', '#e3e0d8', '#cfcbc1', '#d6d2c8', '#f4f1ea', '#1f1d1a', '#6b6862', '#a8a49c', '#4a463f'];
+/** The retired warm-paper palette and the retired Apple glass light greys. */
+const RETIRED_LIGHT = ['#f1ede3', '#faf9f6', '#f1efe9', '#f4f2ec', '#e3e0d8', '#cfcbc1', '#d6d2c8', '#f4f1ea', '#1f1d1a', '#6b6862', '#a8a49c', '#4a463f',
+  '#f5f5f7', '#1d1d1f', '#6e6e73', '#e5e5ea', '#d2d2d7', '#19c8b9'];
 const WARM_RGBA = /rgba\(\s*(?:250,\s*249,\s*246|31,\s*29,\s*26)\s*,/;
 
 /** Body of the first block that starts exactly with `header {`. */
@@ -20,14 +21,11 @@ function block(css: string, header: string, from = 0) {
   expect(at, header).toBeGreaterThanOrEqual(0);
   return css.slice(at, css.indexOf('}', at) + 1);
 }
-const lightBlocks = () => {
+/** The two token blocks in styles/index.css: app-level vars, then the --isl-* tokens. */
+const tokenBlocks = () => {
   const islAt = indexCss.indexOf('--isl-surface:');
   const islStart = indexCss.lastIndexOf(':root {', islAt);
-  return [
-    block(indexCss, ':root'),
-    block(indexCss, ":root[data-theme='light']"),
-    indexCss.slice(islStart, indexCss.indexOf('}', islStart) + 1),
-  ];
+  return [block(indexCss, ':root'), indexCss.slice(islStart, indexCss.indexOf('}', islStart) + 1)];
 };
 const token = (css: string, name: string) => css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
 
@@ -52,43 +50,32 @@ const isCircle = (r: Rule) => {
   return (!!w && w === h) || /aspect-ratio:\s*1\b/.test(r.body);
 };
 
-describe('theme · Apple glass light palette', () => {
-  it('light tokens carry no warm-paper values', () => {
-    for (const css of lightBlocks()) {
-      for (const hex of WARM_PAPER) expect(css.toLowerCase(), hex).not.toContain(hex);
+describe('theme · dark glass tokens (no light palette left)', () => {
+  it('token blocks carry no warm-paper or Apple-glass-light values', () => {
+    for (const css of tokenBlocks()) {
+      for (const hex of RETIRED_LIGHT) expect(css.toLowerCase(), hex).not.toContain(hex);
       expect(css).not.toMatch(WARM_RGBA);
     }
   });
 
-  it('light tokens are the cool neutral Apple system with the mint accent kept', () => {
-    const [app, light, isl] = lightBlocks();
-    for (const css of [app, light]) {
-      expect(token(css, '--app-bg')).toBe('#f5f5f7');
-      expect(token(css, '--text-primary')).toBe('#1d1d1f');
-      expect(token(css, '--text-muted')).toBe('#6e6e73');
-    }
-    expect(token(isl, '--isl-ink')).toBe('#1d1d1f');
-    expect(token(isl, '--isl-ink-soft')).toBe('#6e6e73');
-    expect(token(isl, '--isl-mint')).toBe('#19c8b9');
-    expect(token(isl, '--isl-glass-bg')).toMatch(/rgba\(255, 255, 255, 0\.(6|7)\d*\)/);
-    expect(token(isl, '--isl-glass-filter')).toMatch(/blur\((2\d|30)px\) saturate\(180%\)/);
+  it('glass material is translucent charcoal with a white hairline', () => {
+    const [app, isl] = tokenBlocks();
+    expect(token(app, '--app-bg')).toBe('#0a0a0b');
+    expect(token(app, '--app-ambient')).toBe('none');
+    expect(token(isl, '--isl-glass-bg')).toBe('color-mix(in srgb, #141518 72%, transparent)');
+    expect(token(isl, '--isl-glass-filter')).toMatch(/blur\(\d+px\) saturate\(\d+%\)/);
+    expect(token(isl, '--isl-glass-stroke')).toMatch(/^rgba\(255, 255, 255, 0\.\d+\)$/);
   });
 
   it('glass falls back to a solid surface when blur is unsupported or transparency is reduced', () => {
     expect(indexCss).toMatch(/@supports not \(\(backdrop-filter: blur\(1px\)\)[^@]*--isl-glass-bg: var\(--isl-card\)/);
     expect(indexCss).toMatch(/@media \(prefers-reduced-transparency: reduce\)[^@]*--isl-glass-filter: none/);
   });
-
-  it('dark theme keeps its own colours (ZZZ dark, tests/themeZzzDark.test.ts)', () => {
-    const dark = block(indexCss, ":root[data-theme='dark']");
-    expect(token(dark, '--app-bg')).toBe('#0a0a0b');
-    expect(token(dark, '--app-ambient')).toBe('none');
-  });
 });
 
 describe('theme · rounded rectangles, not pills', () => {
   it('radius tokens are rectangle-ish', () => {
-    const isl = lightBlocks()[2];
+    const isl = tokenBlocks()[1];
     const px = (name: string) => Number.parseFloat(token(isl, name) ?? 'NaN');
     expect(px('--isl-r-xs')).toBe(6);
     expect(px('--isl-r-sm')).toBeGreaterThanOrEqual(6); expect(px('--isl-r-sm')).toBeLessThanOrEqual(8);

@@ -13,17 +13,12 @@
   --isl-slant: 9deg;                 /* parallelogram thumbnail frames */
   --isl-slant-back: -9deg;
   --isl-eyebrow-track: 0.14em;
-  --isl-halftone-opacity: 0;         /* light theme: no texture */
   --isl-sticker-ink: #0a0a0b;        /* 2px outline */
-  --isl-sticker-offset: #0a0a0b;     /* hard offset shadow */
   --isl-lift: -2px;
   --isl-mech-ms: 120ms;
   --isl-mech-ease: cubic-bezier(0.2, 0, 0, 1); /* mechanical: no overshoot */
-}
-
-:root[data-theme='dark'] {
   --isl-halftone-opacity: 0.04;      /* 3–5% dot texture on the page */
-  --isl-sticker-offset: #f2f3f5;     /* on black the hard offset reads as a light print */
+  --isl-sticker-offset: #f2f3f5;     /* hard offset shadow: on black it reads as a light print */
 }
 
 /* ── Numerals / counters / badges: italic + slight skew ── */
@@ -418,5 +413,5 @@
   :root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder):hover, :root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder):active { transform: skewX(var(--isl-slant-back)); animation: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root, :root[data-theme='dark'] { --isl-halftone-opacity: 0; }
+  :root { --isl-halftone-opacity: 0; }
 }

@@ -6,17 +6,7 @@
    唯一的状态色是创建中的 loader（--state-write）。
    ─────────────────────────────────────────────────────────────── */
 :root {
-  --tag-red: #f02d3b;
-  --tag-orange: #f97316;
-  --tag-green: #16c35b;
-  --tag-blue: #2f7df6;
-  --tag-violet: #8b5cf6;
-  --tag-pink: #ec4899;
   --tag-idle: color-mix(in srgb, var(--isl-ink) 22%, transparent);
-  --tag-hl: color-mix(in srgb, var(--isl-ink) 6%, transparent);
-  --tag-pop-shadow: 0 0 0 .5px rgba(0, 0, 0, .08), 0 2px 6px rgba(0, 0, 0, .05), 0 18px 40px -12px rgba(0, 0, 0, .22);
-}
-:root[data-theme='dark'] {
   --tag-red: #ff5a63;
   --tag-orange: #ff8a3d;
   --tag-green: #34d27a;

@@ -3,15 +3,9 @@
    颜色只表达状态，一次只亮一种。界面其余部分保持中性灰。
    机器产出（计数、耗时、token、文件名）一律等宽 + tabular-nums。
    ─────────────────────────────────────────────────────────────── */
-:root {
-  --state-think: #7c3aed;   /* 读取 / 思考 */
-  --state-tool: #2563eb;    /* 调用工具 / 搜索 */
-  --state-write: #12a970;   /* 写入画布 / 生成 / 完成 */
-  --state-blocked: #e5484d; /* 阻塞 / 失败 */
+:root {   /* 读取 / 思考 */    /* 调用工具 / 搜索 */   /* 写入画布 / 生成 / 完成 */ /* 阻塞 / 失败 */
   --state-idle: var(--isl-ink-ghost, #a8abb2);
   --font-machine: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
-}
-:root[data-theme='dark'] {
   --state-think: #a78bfa;
   --state-tool: #60a5fa;
   --state-write: #34d399;

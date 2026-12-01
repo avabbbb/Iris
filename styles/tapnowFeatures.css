@@ -1,5 +1,5 @@
 /* TapNow parity UI: 3D Camera Cube, Draft Mode, Color Tags, Lock/Pin, Smart Split & Templates.
-   Uses existing Iris --isl-* tokens (light & dark) with reduced-motion fallbacks. */
+   Uses existing Iris --isl-* tokens (dark only) with reduced-motion fallbacks. */
 
 .wf-prompt-director-strip {
   display: flex;

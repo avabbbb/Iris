@@ -228,7 +228,7 @@ app-shell
 - [ ] 玻璃只出现在 DESIGN.md §9.2 允许的位置；reduced-transparency 下退化为实底且对比度达标。
 - [ ] Agent 对画布的写入可见（光标）且可追溯（trace），用户抓取元素时 Agent 让路（§12.3）。
 - [ ] PR 含参考小节与一致性检查表（§18）。
-- [ ] 亮 / 暗主题各截图核对一次（画布、抽屉、弹层、节点生成态）。
+- [ ] 系统设为浅色时截图核对一次，界面仍是暗色（画布、抽屉、弹层、节点生成态）。
 
 
 ## 11. 产品地图：三个当前入口与 Drawer
@@ -387,13 +387,14 @@ Canvas 对比生成节点的真实 take / 版本，Cut 检查时间线上的目�
 | locked | `Lock` | ink | 无 |
 | rejected（废片） | `Archive` | ink-ghost | 无 |
 
-## 15. 主题行为（亮 / 暗 / 跟随系统）
+## 15. 主题行为（只有暗色）
 
-- 三态：`light | dark | system`（`ThemeMode`），切换写根节点 `data-theme`；`color-scheme` 同步，表单控件跟随。
-- 色值见 [DESIGN.md](DESIGN.md) §4；所有新色值必须同时给亮 / 暗两套。
-- 切换过渡：根背景与文字 `--motion-base` 颜色过渡（已实现于 `html, body`）；主题菜单中的开关拇指用 snappy 滑动、图标在日 / 月之间交叉淡化（参考 Inspora *day/night toggle*、*dark/light mode toggle*，只取“拇指滑动 + 图标变形”，不做像素风与高光）。
-- 媒体与生成结果不随主题改色；画布网格、连线、选中描边随主题。
-- 每个视觉改动在两个主题下截图核对。
+- 2026-12-01 用户决定：**Iris 像 TapNow 一样纯黑 / 暗色，没有浅色主题**。`ThemeMode = 'dark'`；根节点恒为 `data-theme="dark"`、`color-scheme: dark`，表单控件跟随；**不跟随系统**（系统是浅色时也保持暗色）。
+- **没有主题开关**：顶栏的主题菜单（日 / 月 / 跟随系统）、首页侧栏底部的日 / 月按钮都已删除，设置里也没有主题项。旧存档里的 `light` / `system` 在载入时收成 `dark`（持久化 v6，幂等）。
+- DSH 内嵌时宿主发来的配色方案只记录在 `data-color-scheme`，Iris 本身不切浅色。
+- 色值见 [DESIGN.md](DESIGN.md) §4；新色值只写暗色一套，不用 Tailwind `dark:` 变体。
+- 媒体与生成结果不随主题改色。
+- 每个视觉改动在系统设为浅色时截图核对一次，证明仍是暗色。
 
 
 ## 16. Agent Run 与 Trace 的 UI
@@ -469,8 +470,8 @@ planned、running、waiting-approval、completed、failed、unknown 各自配合
 | R10 | [fluid tooltip animation](https://www.inspora.design/posts/fluid-tooltip-animation)（@Anthony99_s） | 一个 tooltip 在侧栏图标间滑动跟随，显示名称与快捷键 | 画布工具条 / 抽屉顶栏 tooltip（单实例跟随，snappy） | P1 |
 | R13 | [Folders UI](https://www.inspora.design/posts/folders-ui)（@david_visuals_） | 嵌套侧栏 + 大文件夹卡 + 下方文件表 | 素材库信息架构（§19.3） | P1 |
 | R3 | [UI Dropdown filter](https://www.inspora.design/posts/ui-dropdown-filter)（@AdelineAstraOS） | 下拉筛选，胶囊颜色表示开 / 关状态，展开后列出各项计数 | 素材 / trace 筛选 chip 的“状态 + 计数”（只取信息结构，不取拟物） | P2 |
-| R5 | [day/night toggle](https://www.inspora.design/posts/day-night-toggle)（@Lattice_Node） | 玻璃球拇指在 pill 内滑动，场景在昼夜间交叉淡化 | 主题开关拇指滑动（§18） | P2 |
-| R17 | [dark/light mode toggle](https://www.inspora.design/posts/dark-light-mode-toggle)（@kaolti） | 方形拇指滑动，像素日 / 月图标散开重组，边缘光由暖变冷 | 主题开关图标变形（§18） | P2 |
+| R5 | [day/night toggle](https://www.inspora.design/posts/day-night-toggle)（@Lattice_Node） | 玻璃球拇指在 pill 内滑动，场景在昼夜间交叉淡化 | ~~主题开关拇指滑动~~（2026-12-01 只有暗色，已无主题开关） | — |
+| R17 | [dark/light mode toggle](https://www.inspora.design/posts/dark-light-mode-toggle)（@kaolti） | 方形拇指滑动，像素日 / 月图标散开重组，边缘光由暖变冷 | ~~主题开关图标变形~~（2026-12-01 只有暗色，已无主题开关） | — |
 | R15 | [AI agent dashboard](https://www.inspora.design/posts/ai-agent-dashboard)（@BenceRedmond） | 组件选择器：已添加项带“On home”勾，未添加项带“+” | Agent 页连接 / Skill 列表的“已添加 / 添加”状态 | P2 |
 | R19 | [github Contribution Graph](https://www.inspora.design/posts/github-contribution-graph)（@pratyusshmd） | 日历热力图，切换色板时格子整体重新着色 | Agent 页“最近 run”活动热力（只读）；主题色变更预览 | P2 |
 | R20 | [Grid Reveal animation](https://www.inspora.design/posts/1-46)（Swami，2026-11-16 打开） | 方形预览被圆角小方块铺满，2×2 → 4×4 → 8×8 → 12×12 细分并随机深浅闪动，约 5.2s 一轮，最后方块随机淡出成图；左下角胶囊状态轮换“Starting to generate / Creating image / Adding detail” | 节点生成加载态网格与完成揭示（§19.6，按真实阶段细分，不循环伪造进度） | P0（已实现） |

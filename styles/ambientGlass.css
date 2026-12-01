@@ -6,20 +6,7 @@
    减弱透明度 / 高对比 / 不支持 backdrop-filter 时整体回退到实底。
    ─────────────────────────────────────────────────────────────── */
 :root {
-  --amb-shell: rgba(255, 255, 255, .62);
-  --amb-p1: rgba(25, 200, 185, .14);   /* mint · 顶部 */
-  --amb-p2: rgba(130, 150, 255, .10);  /* cool blue · 右中 */
-  --amb-p3: rgba(120, 190, 255, .10);  /* sky · 底部（Apple glass：冷色，不再用暖桃色） */
-  --amb-shell-filter: blur(30px) saturate(180%);
-  --amb-stroke: rgba(255, 255, 255, .7);
-  --amb-edge: rgba(0, 0, 0, .07);
-  --amb-highlight: inset 0 1px 0 rgba(255, 255, 255, .85);
-  --amb-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 18px 44px -14px rgba(0, 0, 0, .18);
-  --amb-card: rgba(255, 255, 255, .7);
   --amb-card-filter: blur(20px) saturate(180%);
-  --amb-card-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 0 0 .5px rgba(0, 0, 0, .06), 0 8px 22px -12px rgba(0, 0, 0, .16);
-}
-:root[data-theme='dark'] {
   --amb-shell: rgba(36, 36, 42, .5);
   --amb-p1: rgba(58, 217, 201, .10);
   --amb-p2: rgba(130, 120, 255, .12);

@@ -74,7 +74,8 @@ describe('dshEmbedBridge', () => {
     dispatch({ type: DSH_EMBED_MESSAGE.theme, scheme: 'light', tokens: { '--dsw-alias-label-primary': '#111111' } });
     expect(root.style.getPropertyValue('--dsw-radius-md')).toBe('');
     expect(root.style.getPropertyValue('--dsw-alias-label-primary')).toBe('#111111');
-    expect(useWorkspaceStore.getState().themeMode).toBe('light');
+    // Iris is dark only: a light host scheme never switches the app theme.
+    expect(useWorkspaceStore.getState().themeMode).toBe('dark');
     dispose();
   });
 

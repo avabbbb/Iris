@@ -21,7 +21,7 @@ describe('home folder cards (Inspora interactive-folder-cards)', () => {
   });
   afterEach(() => { useWorkflowStore.setState({ projects: [], activeProjectId: null }); localStorage.removeItem(HOME_SELECTION_STORAGE_KEY); });
 
-  const mount = () => act(() => { render(<ProjectHome language={'zho'} theme={'dark'} themeMode={'dark'} onSetThemeMode={vi.fn()} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
+  const mount = () => act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
 
   it('shows each project as one folder with its canvas count, and fans the canvases out when selected', () => {
     mount();

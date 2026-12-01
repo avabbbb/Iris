@@ -1,4 +1,4 @@
-import { Languages, Moon, Settings, Sun, Monitor, User, Download, RefreshCw, Loader2, Plus, Trash2, Pencil, Check, X, ChevronDown, Search } from 'lucide-react';
+import { Languages, Settings, User, Download, RefreshCw, Loader2, Plus, Trash2, Pencil, Check, X, ChevronDown, Search } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
@@ -8,7 +8,6 @@ import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { toLocalLinkPublicStatus } from '../../tools/iris/public-status';
 import { AuthModal } from '../auth/AuthModal';
 import { CanvasLogoMenu } from './CanvasLogoMenu';
-import type { ThemeMode } from '../../types';
 import '../../styles/studio.css';
 import { canvasSwitchOriginFromEvent, type CanvasSwitchOrigin } from './canvasSwitchTransition';
 import { useListboxKeyboard, useMenuKeyboard } from '../../hooks/useListboxKeyboard';
@@ -29,13 +28,10 @@ export type StudioMode = 'workflow' | 'agent';
 export interface StudioMenuModel {
   mode: StudioMode;
   title: string;
-  themeMode: ThemeMode;
-  resolvedTheme: 'light' | 'dark';
   language: 'en' | 'zho';
   status: StudioMenuStatus;
   actions: {
     changeMode: (mode: StudioMode) => void;
-    setThemeMode: (mode: ThemeMode) => void;
     toggleLanguage: () => void;
     openSettings: () => void;
   };
@@ -64,7 +60,7 @@ const TOP_VIEWS = [
 ] as const;
 
 export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
-  const { actions, language, mode, status, themeMode, resolvedTheme, title, projectList, activeProjectIndex, projectActions } = model;
+  const { actions, language, mode, status, title, projectList, activeProjectIndex, projectActions } = model;
   const navigate = useNavigate();
   const isChinese = language === 'zho';
   // The real view switch (Canvas vs Table) lives here in the single top bar —
@@ -109,20 +105,6 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
   const [titleDraft, setTitleDraft] = useState(title);
   useEffect(() => { if (!isEditingTitle) setTitleDraft(title); }, [title, isEditingTitle]);
 
-  // 主题下拉（浅色/深色/跟随系统）
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
-  const themeMenuRef = useRef<HTMLDivElement>(null);
-  const themeMenuKeys = useMenuKeyboard({ open: themeMenuOpen, onClose: () => setThemeMenuOpen(false) });
-  useEffect(() => {
-    if (!themeMenuOpen) return;
-    const onClick = (event: MouseEvent) => {
-      if (themeMenuRef.current && !themeMenuRef.current.contains(event.target as Node)) setThemeMenuOpen(false);
-    };
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, [themeMenuOpen]);
-  const themeIcon = themeMode === 'light' ? <Sun size={15} /> : themeMode === 'dark' ? <Moon size={15} /> : <Monitor size={15} />;
-  const themeLabel = themeMode === 'light' ? (isChinese ? '浅色' : 'Light') : themeMode === 'dark' ? (isChinese ? '深色' : 'Dark') : (isChinese ? '跟随系统' : 'System');
   const commitTitle = () => {
     const trimmed = titleDraft.trim();
     if (trimmed && trimmed !== title) projectActions?.rename(trimmed);
@@ -418,39 +400,6 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
           <Languages size={15} />
           <span className="sr-only">{isChinese ? 'Switch to English' : '切换到中文'}</span>
         </button>
-        <div ref={themeMenuRef} className="relative hidden shrink-0 min-[430px]:block">
-          <button type="button" className="isl-icon-btn h-8 w-8" onClick={() => setThemeMenuOpen(open => !open)} title={isChinese ? '主题模式' : 'Theme mode'} aria-label={isChinese ? '主题模式' : 'Theme mode'}>
-            {themeIcon}
-          </button>
-          {themeMenuOpen && (
-            <div
-              role="menu"
-              aria-label={isChinese ? '主题选择' : 'Theme selection'}
-              className="isl-pop absolute right-0 top-full z-[90] mt-1.5 min-w-[140px] p-1.5"
-              onPointerDown={event => event.stopPropagation()}
-              {...themeMenuKeys}
-            >
-              {([
-                { mode: 'light' as ThemeMode, icon: <Sun size={13} />, label: isChinese ? '浅色模式' : 'Light' },
-                { mode: 'dark' as ThemeMode, icon: <Moon size={13} />, label: isChinese ? '深色模式' : 'Dark' },
-                { mode: 'system' as ThemeMode, icon: <Monitor size={13} />, label: isChinese ? '跟随系统' : 'System' },
-              ]).map(item => (
-                <button
-                  key={item.mode}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={themeMode === item.mode}
-                  className={`isl-opt flex items-center gap-2 ${themeMode === item.mode ? 'isl-opt--active' : ''}`}
-                  onClick={() => { actions.setThemeMode(item.mode); setThemeMenuOpen(false); }}
-                >
-                  {item.icon}
-                  <span className="text-xs font-bold">{item.label}</span>
-                  {themeMode === item.mode && <Check size={11} className="ml-auto opacity-70" />}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
         <button type="button" className="isl-icon-btn h-8 w-8 shrink-0" onClick={actions.openSettings} title={settingsLabel} aria-label={settingsLabel}>
           <Settings size={15} />
         </button>

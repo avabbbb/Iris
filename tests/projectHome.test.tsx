@@ -61,7 +61,7 @@ describe('project home (logo → home)', () => {
 
   const renderHome = () => {
     const onOpenProject = vi.fn();
-    render(<ProjectHome language="zho" theme="light" themeMode="light" onSetThemeMode={vi.fn()} onOpenSettings={vi.fn()} onOpenProject={onOpenProject} />);
+    render(<ProjectHome language="zho" onOpenSettings={vi.fn()} onOpenProject={onOpenProject} />);
     return onOpenProject;
   };
 
@@ -111,9 +111,9 @@ describe('project home (logo → home)', () => {
 describe('Iris logo and routes', () => {
   it('the top-bar logo returns to the home (on the canvas via the logo menu)', () => {
     const model: StudioMenuModel = {
-      mode: 'workflow', title: 'P', themeMode: 'light', resolvedTheme: 'light', language: 'zho',
+      mode: 'workflow', title: 'P', language: 'zho',
       status: { tone: 'ready', label: '就绪', detail: '' },
-      actions: { changeMode: vi.fn(), setThemeMode: vi.fn(), toggleLanguage: vi.fn(), openSettings: vi.fn() },
+      actions: { changeMode: vi.fn(), toggleLanguage: vi.fn(), openSettings: vi.fn() },
     };
     const Where = () => <span data-testid="where">{useLocation().pathname}</span>;
     render(<MemoryRouter initialEntries={['/app']}><Routes><Route path="*" element={<><StudioTopMenu model={model} /><Where /></>} /></Routes></MemoryRouter>);

@@ -11,7 +11,7 @@ vi.mock('../services/browserAgentKernel', () => ({ listBrowserAgentSessions: vi.
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: null, isLoggedIn: false }) }));
 
 const files = { types: ['Files'], files: [] };
-const renderHome = () => act(() => { render(<ProjectHome language={'zho'} theme={'dark'} themeMode={'dark'} onSetThemeMode={vi.fn()} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
+const renderHome = () => act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
 
 describe('home drop target folder (Inspora file-upload-card)', () => {
   beforeEach(() => {
