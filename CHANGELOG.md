@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 首页背景（参考 Inspora wafer-page）：去掉点阵地面（删除 `components/home/HomeDotFloor.tsx` 与标题下的径向擦除），改为选中项目最新输出的全幅模糊副本（`blur(56px)`，上覆 `--app-bg` 纵向渐隐），随 ←/→ 与预览卡同步 420ms 交叉淡化；没有输出 / `+` / 示例时只剩 `--app-bg`（不再有暖纸）；减弱动效直接切换，减弱透明度 / 高对比不显示模糊层。选择带格子不再画浏览器焦点环（焦点由 listbox 的 `aria-activedescendant` 管）。新增守卫 `tests/homeHeroBackdrop.test.tsx`。博客 `docs/blog/2026-12-01-home-hero-backdrop.md`。
 - 首页项目文件夹卡（参考 Inspora interactive-folder-cards）：选择带里每个项目是一张磨砂文件夹卡（后片 + 标签页、封面「纸」、§9.2 玻璃前片写项目名与斜体画布数）；选中或悬停时项目的画布（最多 4 张，各取最新图片 / 视频，没有就显示名字头两个字）以圆角缩略图扇形抽出，`--spring-snappy`（≈330ms）逐张错开，右上角小 × 收起扇面而不改变选中；减弱动效 / 透明度有回退。选择带居中改按文件夹外层容器计算。新增守卫 `tests/homeFolderCards.test.tsx`；`tests/projectHome.test.tsx` 的选项名跟上「（N 张画布）」。博客 `docs/blog/2026-12-01-home-folder-cards.md`。
 - 项目侧栏选中态（参考 Inspora sidebar-active-state）：当前会话整行压暗（墨色 9% `color-mix`）+ 加粗 + 左侧 2px 强调色竖条，当前画布行同样压暗；未读从 7px 圆点改为「新」小徽标（`--isl-r-xs`、强调色底、`--isl-on-accent` 字、斜体微斜）；进行中在标题后加 6px 强调色呼吸点（`prefers-reduced-motion` 时静止）；会话行加 `data-state` 与 `aria-current`。只用 token。新增守卫 `tests/projectSidebarActiveState.test.tsx`。博客 `docs/blog/2026-12-01-sidebar-active-state.md`。
 - 聊天 · 拖放卡（chat2 step 4，参考 Inspora file-upload-card）：把图片 / 视频拖到**整段对话**（消息区或输入框）上，出现立体拖放卡——分层文件夹插画（前片后仰、两张素材探出、上面一张轻微浮动）+ 对话区薄荷描边高光，写明「松手加入 N 个文件」与「图片放到画布并引用，视频作为本轮附件」。拖放处理从输入框移到 `.workflow-agent__body`，松手仍走现有 `dropComposerFiles`（`insertLocalImagesIntoProject` / 附件托盘），非媒体拖拽（文字、Skill）不出卡。减弱动效时不浮动、不淡入。原输入框内的 `.agent-composer__drop` 提示不再渲染（旧 CSS 留在 `workflow.css` / `agentComposer.css`，待主题改动稳定后清理）。守卫 `tests/chatDropCard.test.tsx`。

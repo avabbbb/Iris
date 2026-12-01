@@ -12,7 +12,6 @@ import { buildSampleCanvasSeed } from '../workflow/templates';
 import { timelineRelativeTime } from '../workflow/timeline';
 import type { WorkflowProject } from '../workflow/types';
 import { canvasLabel } from '../workflow/projectCanvases';
-import { HomeDotFloor } from './HomeDotFloor';
 import {
   HOME_BLANK_KEY,
   HOME_SIDEBAR_STORAGE_KEY,
@@ -443,7 +442,19 @@ export function ProjectHome({ language, theme, themeMode, onSetThemeMode, onOpen
 
   return (
     <div className={'iris-home'} data-testid={'project-home'} data-sidebar={sidebarOpen ? 'open' : 'closed'} data-narrow={narrow ? 'true' : 'false'} ref={rootRef}>
-      <HomeDotFloor theme={theme} />
+      {/* 背景（参考 Inspora wafer-page）：选中项目最新输出的全幅模糊副本，随选择交叉淡化；没有输出时就是 --app-bg。 */}
+      <div className={'iris-home__backdrop'} aria-hidden={'true'} data-testid={'home-backdrop'}>
+        {layers.map(layer => {
+          const item = items.find(entry => entry.key === layer.key);
+          const media = item?.kind === 'project' ? latestProjectMedia(item.project) : null;
+          if (!media) return null;
+          return (
+            <div key={layer.key} className={'iris-home__backdrop-layer' + (layer.leaving ? ' is-leaving' : '')} data-testid={layer.leaving ? undefined : 'home-backdrop-layer'}>
+              <HomeMedia media={media} className={'iris-home__backdrop-media'} />
+            </div>
+          );
+        })}
+      </div>
       {narrow && sidebarOpen && <button type={'button'} className={'iris-home__scrim'} aria-label={zh ? '收起侧栏' : 'Close sidebar'} onClick={() => setSidebarOpen(false)} />}
       <aside className={'iris-home__sidebar'} aria-label={zh ? '项目侧栏' : 'Project sidebar'} hidden={!sidebarOpen}>
         <div className={'iris-home__brand'}>

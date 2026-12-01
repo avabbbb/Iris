@@ -1,4 +1,4 @@
-/* 项目首页（logo → 首页）。TapNow 式布局，Iris 自己的皮肤：Apple glass 冷中性浅底 / 近黑底 + 点阵地面、薄荷只给主操作与选中。
+/* 项目首页（logo → 首页）。TapNow 式布局，Iris 自己的皮肤：Apple glass 冷中性浅底 / 近黑底 + 选中项目输出的模糊背景，强调色只给主操作与选中。
    只用现有 token（--isl-* / --glass-* / --motion-* / --ease-*）；玻璃只给侧栏外壳与菜单（同屏 ≤ 3 层）。 */
 
 .iris-home {
@@ -16,12 +16,39 @@
   container: iris-home / inline-size;
 }
 
-.iris-home__floor {
+/* ── 背景：选中项目最新输出的全幅模糊副本（参考 Inspora wafer-page，取代点阵地面）──────────
+   一层模糊图 + 一层 --app-bg 渐隐（上浅下深，保证选择带和输入框的可读性）；没有输出时只剩 --app-bg。
+   随选择 420ms 交叉淡化，减弱动效时直接切换；减弱透明度时不显示模糊图。 */
+.iris-home__backdrop {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.iris-home__backdrop::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--app-bg) 30%, transparent) 0%, color-mix(in srgb, var(--app-bg) 55%, transparent) 50%, var(--app-bg) 92%);
+  content: '';
+}
+.iris-home__backdrop-layer {
+  position: absolute;
+  inset: 0;
+  animation: iris-home-fade-in var(--home-crossfade) var(--ease-soft-out) both;
+}
+.iris-home__backdrop-layer.is-leaving { animation: iris-home-fade-out var(--home-crossfade) var(--ease-soft-out) both; }
+.iris-home__backdrop-media {
   width: 100%;
   height: 100%;
-  pointer-events: none;
+  object-fit: cover;
+  opacity: .7;
+  filter: blur(56px) saturate(1.15);
+  transform: scale(1.2);
+}
+.iris-home__backdrop-media.is-empty { display: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .iris-home__backdrop-layer { display: none; }
 }
 
 /* ── 侧栏 ─────────────────────────────────────────── */
@@ -439,6 +466,8 @@
   transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 .iris-home__tile:hover { border-color: var(--isl-border-strong); }
+/* 键盘焦点由 listbox 的 aria-activedescendant 管（轨道 :focus-visible 时给选中项描边），格子本身不画浏览器焦点环。 */
+.iris-home__tile:focus { outline: none; }
 .iris-home__tile.is-selected { border-color: var(--isl-mint); box-shadow: 0 0 0 2px var(--isl-mint-bg); }
 .iris-home__tile[data-kind='blank'] { border-style: dashed; }
 .iris-home__tile-media { width: 100%; height: 100%; object-fit: cover; }
@@ -583,14 +612,6 @@
   max-width: 100%;
   isolation: isolate;
 }
-/* 文字下面把点阵地面「擦」出一块：底色同 --app-bg 的径向渐隐，不加文字阴影。 */
-.iris-home__heading::before {
-  position: absolute;
-  inset: 4px -48px -6px;
-  z-index: -1;
-  background: radial-gradient(closest-side, var(--app-bg) 62%, transparent);
-  content: '';
-}
 .iris-home__hint { position: relative; }
 .iris-home__meta {
   margin: 18px 0 0;
@@ -681,4 +702,7 @@
   .iris-home__layer.is-leaving { animation: none; }
   .iris-home__layer.is-leaving { opacity: 0; }
   .iris-home__track { transition: none; }
+  .iris-home__backdrop-layer,
+  .iris-home__backdrop-layer.is-leaving { animation: none; }
+  .iris-home__backdrop-layer.is-leaving { opacity: 0; }
 }
