@@ -19,25 +19,8 @@ export interface BrowserImportPairing {
   updatedAt: number;
 }
 
-export interface BrowserImportReceipt {
-  importId: string;
-  artifactId: string;
-  contentHash: string;
-  kind: 'image' | 'video';
-  name: string;
-  mimeType: string;
-  byteSize: number;
-  sourceUrl?: string | null;
-  sourcePageUrl?: string | null;
-  sourceTitle?: string | null;
-  naturalWidth?: number | null;
-  naturalHeight?: number | null;
-  status: 'pending' | 'consumed';
-  destinationProjectId?: string | null;
-  nodeId?: string | null;
-  createdAt: number;
-  consumedAt?: number | null;
-}
+import type { BrowserImportReceipt } from './webBrowserImportReceiver';
+export type { BrowserImportReceipt };
 
 function requireDesktop() {
   if (typeof window === 'undefined' || !isTauri()) {

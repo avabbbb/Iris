@@ -5,7 +5,7 @@ import type {
   RouteMappingBinding,
   UserApiKey,
 } from '../types';
-import type { VideoAspectRatio } from './aiGateway';
+import type { VideoAspectRatio } from './aiGatewayTypes';
 import { getRouteCatalog, getRouteDurations, getRouteSchema, type RouteCapabilitySchema } from './runningHubRouteCatalog';
 import { familyDisplayName, getRunningHubRoutesVersion, modeFromEndpoint, runningHubDocSite } from './runningHubDynamicRoutes';
 import { PRODUCT_MODEL_ENTRIES } from '../tools/iris/product-models.js';

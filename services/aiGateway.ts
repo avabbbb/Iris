@@ -57,25 +57,8 @@ function extractReportedProgress(json: unknown): number | undefined {
 
 type ImageInput = { href: string; mimeType: string };
 
-export type MultimodalSlotKind = 'image' | 'video' | 'audio';
-export type MultimodalSlotRole =
-    | 'first_frame'
-    | 'last_frame'
-    | 'reference_image'
-    | 'reference_video'
-    | 'reference_audio'
-    | 'style_ref'
-    | 'control_net'
-    | 'unassigned';
-
-export type MultimodalSlot = {
-    kind: MultimodalSlotKind;
-    href: string;
-    mimeType: string;
-    artifactRef?: WorkflowArtifactRef;
-    role?: MultimodalSlotRole | string;
-    label?: string;
-};
+import type { MultimodalSlot, MultimodalSlotKind, MultimodalSlotRole, VideoAspectRatio } from './aiGatewayTypes';
+export type { MultimodalSlot, MultimodalSlotKind, MultimodalSlotRole, VideoAspectRatio };
 
 export type VideoImage = ImageInput & { artifactRef?: WorkflowArtifactRef; slotRole?: string; label?: string; sourceName?: string; elementId?: string };
 
@@ -323,8 +306,6 @@ export interface ApiKeyValidationResult {
 }
 
 type CustomProviderExtraConfig = Record<string, string> | undefined;
-
-export type VideoAspectRatio = '16:9' | '9:16' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3' | '4:5' | '5:4' | '1:4' | '4:1' | '1:8' | '8:1' | '21:9' | '9:21' | 'adaptive';
 
 // 别名供 Tokenhub 等中转使用；官方方舟需要的带版本号 ID（doubao-seedance-2-0-260128）由 volcengine 预设提供，用户显式选择。
 const DEFAULT_SEEDANCE_MODEL = 'doubao-seedance-2.0';

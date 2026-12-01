@@ -20,7 +20,7 @@ import { buildWorkflowExportPayload, planWorkflowExport, WorkflowExportError } f
 import { readApprovalMode, readUserToolPolicy, resolveToolApproval, toolApprovalFor, type ApprovalContext } from '../agentToolPolicy';
 import { createBrowserAgentTools, listBrowserAgentSessions } from '../browserAgentKernel';
 import { consumeSpendMandate, evaluateSpendMandate, planBlocked, type AgentConfirmRequest } from '../agentSpendMandate';
-import { workflowConfirmRequest } from '../workflowAgentBridge';
+import { workflowConfirmRequest } from '../workflowConfirmRequest';
 import {
   browserImportMediaBlob,
   dispatchWorkflowCommand,

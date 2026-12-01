@@ -80,7 +80,8 @@ import { WorkflowVideoToolDialogs, type WorkflowVideoToolConfirmation, type Work
 import { WorkflowAudioToolDialogs, type WorkflowAudioToolConfirmation, type WorkflowAudioToolState } from './WorkflowAudioToolDialogs';
 import { ScriptNodeEditor } from './ScriptNodeEditor';
 import { SlashMenu } from './SlashMenu';
-import { buildShortcutApplyOps, type SlashShortcut } from './slashShortcuts';
+import type { SlashShortcut } from './slashShortcuts';
+import { buildShortcutApplyOps } from '../../services/workflowShortcutApply';
 import { copyWorkflowSelection, pasteWorkflowClip } from './canvasClipboard';
 import { buildGroupCreateOps, buildUngroupOps, enclosingGroupId, fitGroupFrames, groupMemberIds, groupRunOrder, isGroupFrame } from './canvasGroups';
 import { WorkflowToolbar, type WorkflowTool } from './WorkflowToolbar';

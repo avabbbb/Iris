@@ -26,6 +26,18 @@ export interface AgentAskForm {
 export type AgentAskParseResult = { ok: true; form: AgentAskForm } | { ok: false; error: string };
 export type AgentAskAnswers = { ok: true; data: Record<string, unknown> } | { ok: false; error: string };
 
+export interface AgentAskRequest {
+  /** 兼容旧契约（omp ask）：一个 HTML <form>，控件必须带 name。 */
+  html?: string;
+  /** 结构化提问（推荐）：宿主直接渲染成受控表单。 */
+  form?: AgentAskForm;
+}
+
+export type AgentAskResult =
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; error: string }
+  | { ok: false; cancelled: true };
+
 const CONTROL_SELECTOR = 'input, select, textarea';
 const CONTEXT_SELECTOR = 'p, ul, ol, pre, h1, h2, h3, h4, h5, h6';
 const MAX_CONTEXT_ITEMS = 8;

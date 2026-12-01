@@ -5,6 +5,20 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { createWorkflowNode } from './constants';
+import {
+  CONTEXT_CARD_PLUGIN_ID,
+  CONTEXT_CARD_READ_ONLY_MESSAGE,
+  CONTEXT_CARD_TYPE,
+  contextCardWriteViolation,
+  isContextCardNode,
+} from './cardWriteGuards';
+export {
+  CONTEXT_CARD_PLUGIN_ID,
+  CONTEXT_CARD_READ_ONLY_MESSAGE,
+  CONTEXT_CARD_TYPE,
+  contextCardWriteViolation,
+  isContextCardNode,
+};
 import type {
   WorkflowContextCardMeta,
   WorkflowContextCardSource,
@@ -15,8 +29,6 @@ import type {
 import type { AssetItem } from '../../types';
 import { assetContentFingerprint, nodeContentFingerprint, sourceState, type SourceState } from '../../services/turnContext';
 
-export const CONTEXT_CARD_TYPE = 'plugin:context-card';
-export const CONTEXT_CARD_PLUGIN_ID = 'iris.context-card';
 export const CONTEXT_CARD_SIZE = { width: 320, height: 240 } as const;
 
 /**
@@ -42,10 +54,6 @@ export interface ContextCardSourceInput {
   kind: 'node' | 'asset';
   id: string;
   label: string;
-}
-
-export function isContextCardNode(node: Pick<WorkflowNode, 'type'> | undefined): boolean {
-  return node?.type === CONTEXT_CARD_TYPE;
 }
 
 function messageKey(message: ContextCardSourceMessage): string {
@@ -263,18 +271,3 @@ export function planContinueDiscussion(node: Pick<WorkflowNode, 'title' | 'metad
     }),
   };
 }
-
-/** 非 UI 来源（Agent / CLI / 外部宿主）不能新建、改写、删除或连线 Context Card：它是用户定稿的结论，只读。 */
-export function contextCardWriteViolation(source: string, operations: readonly WorkflowDocumentOperation[], nodes: readonly WorkflowNode[]): boolean {
-  if (source === 'ui' || source === 'promptbar') return false;
-  const cardIds = new Set(nodes.filter(isContextCardNode).map(node => node.id));
-  return operations.some(op => {
-    if (op.type === 'add_node' || op.type === 'create_connected_node') return isContextCardNode(op.node) || (op.type === 'create_connected_node' && cardIds.has(op.fromNodeId));
-    if (op.type === 'update_node') return cardIds.has(op.id);
-    if (op.type === 'delete_nodes') return op.ids.some(id => cardIds.has(id));
-    if (op.type === 'connect_nodes') return cardIds.has(op.fromNodeId) || cardIds.has(op.toNodeId);
-    return false;
-  });
-}
-
-export const CONTEXT_CARD_READ_ONLY_MESSAGE = 'Context Card 是用户定稿（Commit）的创作结论：只读，当作上下文阅读，不能连线、改写或删除。';

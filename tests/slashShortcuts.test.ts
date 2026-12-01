@@ -4,12 +4,12 @@ import { applyWorkflowOps } from '../components/workflow/ops';
 import {
   SLASH_SHORTCUTS,
   SlashShortcutError,
-  buildShortcutApplyOps,
   describeSlashShortcuts,
   filterSlashShortcuts,
   getSlashShortcut,
   resolveShortcutRequest,
 } from '../components/workflow/slashShortcuts';
+import { buildShortcutApplyOps } from '../services/workflowShortcutApply';
 import type { WorkflowConnection, WorkflowNode } from '../components/workflow/types';
 
 const image = (id: string, x = 0, media = true) => createWorkflowNode(id, 'image', { x, y: 0 }, media ? { href: `https://cdn.example.com/${id}.png`, storageKey: id, mimeType: 'image/png' } : {});

@@ -21,7 +21,7 @@
  */
 
 import type { AIProvider, ProductModelMode, UserApiKey } from '../types';
-import type { VideoAspectRatio } from './aiGateway';
+import type { VideoAspectRatio } from './aiGatewayTypes';
 import type { WorkflowGenerationCapability } from '../components/workflow/inputResolver';
 import type { WorkflowGenerationReferenceRole } from '../components/workflow/types';
 import {
@@ -31,11 +31,10 @@ import {
   type ModelAdapterCapability,
   type ScriptableModelAdapterSpec,
 } from './scriptableModelAdapter';
-import {
-  registerUserScriptProvider,
-  type UserScriptProviderDefinition,
-  type UserScriptValue,
-} from './userScriptProviderAdapter';
+import type {
+  UserScriptProviderDefinition,
+  UserScriptValue,
+} from './userScriptTypes';
 
 export const OPEN_MODEL_MANIFEST_SCHEMA = 'iris.open-model/1' as const;
 export const OPEN_MODEL_BUNDLE_SCHEMA = 'iris.open-model-bundle/1' as const;
@@ -724,17 +723,33 @@ class OpenModelRegistryStore {
     }
   }
 
+  private readonly compiledUserScripts = new Map<string, UserScriptProviderDefinition>();
+  private userScriptSyncSink: ((definition: UserScriptProviderDefinition) => void) | null = null;
+
+  attachUserScriptProviderSync(sink: (definition: UserScriptProviderDefinition) => void): void {
+    this.userScriptSyncSink = sink;
+    for (const definition of this.compiledUserScripts.values()) {
+      try { sink(definition); } catch { /* ignore loopback-only in strict userScript */ }
+    }
+  }
+
+  private emitUserScriptProvider(definition: UserScriptProviderDefinition): void {
+    this.compiledUserScripts.set(definition.id, definition);
+    if (!this.userScriptSyncSink) return;
+    try { this.userScriptSyncSink(definition); } catch { /* ignore loopback-only in strict userScript */ }
+  }
+
   /** Syncs Layer 4 execution adapters into BOTH `sharedModelAdapterRegistry` and `userScriptProviderAdapter`. */
   private syncRuntimeAdapters(manifest: OpenModelManifest): void {
     if (manifest.adapterSpec) {
       sharedModelAdapterRegistry.register(manifest.adapterSpec);
       const compiled = compileIrisAdapterToUserScript(manifest.adapterSpec, manifest);
       if (compiled) {
-        try { registerUserScriptProvider(compiled); } catch { /* ignore loopback-only in strict userScript */ }
+        this.emitUserScriptProvider(compiled);
       }
     }
     if (manifest.userScriptDefinition) {
-      try { registerUserScriptProvider(manifest.userScriptDefinition); } catch { /* ignore */ }
+      this.emitUserScriptProvider(manifest.userScriptDefinition);
     }
     if (Array.isArray(manifest.channelOverrides)) {
       for (const ov of manifest.channelOverrides) {
@@ -748,7 +763,7 @@ class OpenModelRegistryStore {
             maxAudioReferences: ov.maxAudioReferences ?? manifest.maxAudioReferences,
           });
           if (compiled) {
-            try { registerUserScriptProvider(compiled); } catch { /* ignore */ }
+            this.emitUserScriptProvider(compiled);
           }
         }
       }

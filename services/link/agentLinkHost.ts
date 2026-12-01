@@ -8,7 +8,7 @@ import type { CanvasRunnerRequest, CanvasRunnerRuntime, CanvasRunnerState, Canva
 import type { WorkflowAgentDisplayMessage } from '../../components/workflow/WorkflowAgentMessages';
 import type { AgentConfirmRequest, AgentSpendMandate } from '../agentSpendMandate';
 import type { AgentConfirmVerdict } from '../runApproval';
-import type { AgentAskRequest, AgentAskResult } from '../browserAgentKernel';
+import type { AgentAskRequest, AgentAskResult } from '../../components/agent/agentAskForm';
 import type { ApprovalContext } from '../agentToolPolicy';
 import type { ImageContent } from '@earendil-works/pi-ai';
 import type { TurnContextDraft } from '../turnContext';

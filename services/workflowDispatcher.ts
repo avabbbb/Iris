@@ -1,6 +1,12 @@
 import { estimateRunCost, planRunApproval } from './runApproval';
-import { CONTEXT_CARD_READ_ONLY_MESSAGE, CONTEXT_CARD_TYPE, contextCardWriteViolation } from '../components/workflow/contextCard';
-import { AGENT_SESSION_READ_ONLY_MESSAGE, AGENT_SESSION_TYPE, agentSessionWriteViolation } from '../components/workflow/agentSessionCard';
+import {
+  AGENT_SESSION_READ_ONLY_MESSAGE,
+  AGENT_SESSION_TYPE,
+  agentSessionWriteViolation,
+  CONTEXT_CARD_READ_ONLY_MESSAGE,
+  CONTEXT_CARD_TYPE,
+  contextCardWriteViolation,
+} from '../components/workflow/cardWriteGuards';
 import { terminalFromFailure, terminalFromRunResult, type WorkflowRunTerminal } from './workflowRunTerminal';
 import { planMentionPrunes, type MentionPrune } from '../components/workflow/promptReferenceAlignment';
 import { WORKFLOW_NODE_PATCH_FIELDS, WORKFLOW_OPERATION_FIELDS } from '../tools/iris/workflow-operation-schema.js';
@@ -26,7 +32,8 @@ import { buildWorkflowPromptDocument, promptDocumentMentions, workflowPromptMent
 import { buildScriptMaterializeOps, ScriptMaterializeError } from '../components/workflow/scriptMaterialize';
 import { checkGenerateInvariant, currentGenerateReferences, generateModeOf, listWorkflowModels, planWorkflowGenerate, WorkflowGenerateError } from './workflowGenerateCommand';
 import { WorkflowGroupError, buildGroupCreateOps, groupRunOrder, isGroupFrame } from '../components/workflow/canvasGroups';
-import { SLASH_SHORTCUTS, SlashShortcutError, buildShortcutApplyOps, describeSlashShortcuts, getSlashShortcut } from '../components/workflow/slashShortcuts';
+import { SLASH_SHORTCUTS, SlashShortcutError, describeSlashShortcuts, getSlashShortcut } from '../components/workflow/slashShortcuts';
+import { buildShortcutApplyOps } from './workflowShortcutApply';
 import type { UserApiKey } from '../types';
 import { planGenerationGate, seedancePreflightForNodes } from './generationPlan';
 import { describeSeedanceFailures } from './seedancePreflight';

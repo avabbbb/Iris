@@ -10,7 +10,7 @@ import type { TurnContextDraft } from '../../services/turnContext';
 import type { AgentConfirmRequest, AgentSpendMandate } from '../../services/agentSpendMandate';
 import { consumeSpendMandate, evaluateSpendMandate, planBlocked } from '../../services/agentSpendMandate';
 import type { AgentConfirmVerdict } from '../../services/runApproval';
-import type { AgentAskRequest, AgentAskResult } from '../../services/browserAgentKernel';
+import type { AgentAskRequest, AgentAskResult } from './agentAskForm';
 import type { WorkflowAgentDisplayMessage } from '../workflow/WorkflowAgentMessages';
 import type { AgentMessageReference } from './agentMessageRefs';
 import { applyTextDelta, applyThinkingDelta, carryLiveState, finishThinking } from './agentStreamMessages';

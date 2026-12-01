@@ -2,6 +2,20 @@
 // 卡片是 Session 的投影：节点只存 sessionId、绑定素材和最新一轮的 entryId + 摘录；正文、工具日志和审批都在 Drawer 的同一个会话里。
 // 创建 / 绑定 / 记录摘要都走 workflow.apply（source=ui），新卡片只放进空位，从不移动已有节点。
 import { createWorkflowNode } from './constants';
+import {
+  AGENT_SESSION_PLUGIN_ID,
+  AGENT_SESSION_READ_ONLY_MESSAGE,
+  AGENT_SESSION_TYPE,
+  agentSessionWriteViolation,
+  isAgentSessionNode,
+} from './cardWriteGuards';
+export {
+  AGENT_SESSION_PLUGIN_ID,
+  AGENT_SESSION_READ_ONLY_MESSAGE,
+  AGENT_SESSION_TYPE,
+  agentSessionWriteViolation,
+  isAgentSessionNode,
+};
 import { footprint, type Rect } from './batchAlternates';
 import type {
   WorkflowAgentSessionMeta,
@@ -13,8 +27,6 @@ import type {
 } from './types';
 import type { WorkflowApplyDispatch } from './contextCard';
 
-export const AGENT_SESSION_TYPE = 'plugin:agent-session';
-export const AGENT_SESSION_PLUGIN_ID = 'iris.agent-session';
 /**
  * 卡片尺寸（P1b）：标题 20 + 身份行 14 + 运行轨迹（思考 2 行 + 工具 3 行 / 审批行 / 摘录 4 行）+ 上下文 Chip 22 + 输入 / 继续问。
  * Chip 行同时放素材、本轮 Skill 和记忆，所以不再按有没有素材决定高度。
@@ -26,10 +38,6 @@ export function agentSessionCardSize(_referenceCount: number): { width: number; 
 /** 新卡片与已有节点之间至少留出的空隙。 */
 export const AGENT_SESSION_GAP = 32;
 export const AGENT_SESSION_EXCERPT_MAX = 280;
-
-export function isAgentSessionNode(node: Pick<WorkflowNode, 'type'> | undefined): boolean {
-  return node?.type === AGENT_SESSION_TYPE;
-}
 
 /* ── 就近布局：只找空位，不挪任何已有节点 ── */
 
@@ -313,18 +321,3 @@ export function agentSessionTurnReferences(meta: Pick<WorkflowAgentSessionMeta, 
   }
   return out;
 }
-
-/** 非 UI 来源（Agent / CLI / 外部宿主）不能新建、改写、删除或连线会话卡：它是 Session 的投影，由面板维护。 */
-export function agentSessionWriteViolation(source: string, operations: readonly WorkflowDocumentOperation[], nodes: readonly WorkflowNode[]): boolean {
-  if (source === 'ui' || source === 'promptbar') return false;
-  const cardIds = new Set(nodes.filter(isAgentSessionNode).map(node => node.id));
-  return operations.some(op => {
-    if (op.type === 'add_node' || op.type === 'create_connected_node') return isAgentSessionNode(op.node) || (op.type === 'create_connected_node' && cardIds.has(op.fromNodeId));
-    if (op.type === 'update_node') return cardIds.has(op.id);
-    if (op.type === 'delete_nodes') return op.ids.some(id => cardIds.has(id));
-    if (op.type === 'connect_nodes') return cardIds.has(op.fromNodeId) || cardIds.has(op.toNodeId);
-    return false;
-  });
-}
-
-export const AGENT_SESSION_READ_ONLY_MESSAGE = 'Agent 会话卡是会话的投影：只读，不能连线、改写或删除；在 Drawer 里继续这个会话。';

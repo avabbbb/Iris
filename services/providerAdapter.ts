@@ -1,6 +1,6 @@
 import type { AIProvider } from '../types';
 import type { UserApiKey } from '../types';
-import type { MultimodalSlot } from './aiGateway';
+import type { MultimodalSlot } from './aiGatewayTypes';
 
 export type ProviderTaskStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled' | 'not_found';
 

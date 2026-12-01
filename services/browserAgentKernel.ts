@@ -19,7 +19,7 @@ import { taskArgsHash } from '../agent/task-layer.js';
 import { withWorkflowHumanApproval, workflowCommandNeedsConfirmation } from './workflowDispatcher';
 import type { ProductionSkillAttachment } from './productionSkillCatalog';
 import { isUserSkillAttachment, skillSystemContext } from './userSkillContext';
-import { workflowConfirmRequest } from './workflowAgentBridge';
+import { workflowConfirmRequest } from './workflowConfirmRequest';
 import type { AgentConfirmRequest } from './agentSpendMandate';
 import { readConfirmVerdict, type AgentConfirmVerdict } from './runApproval';
 import { AGENT_BROWSER_COMMANDS } from '../tools/iris/agent-surface.js';
@@ -919,17 +919,8 @@ export function createBrowserAgentStream(
 // 工具：复用命令面（与本机 Agent / MCP / DSH 同源：tools/iris/agent-tools.js）
 // ---------------------------------------------------------------------------
 
-export interface AgentAskRequest {
-  /** 兼容旧契约（omp ask）：一个 HTML <form>，控件必须带 name。 */
-  html?: string;
-  /** 结构化提问（推荐）：宿主直接渲染成受控表单。 */
-  form?: AgentAskForm;
-}
-
-export type AgentAskResult =
-  | { ok: true; data: Record<string, unknown> }
-  | { ok: false; error: string }
-  | { ok: false; cancelled: true };
+import type { AgentAskRequest, AgentAskResult } from '../components/agent/agentAskForm';
+export type { AgentAskRequest, AgentAskResult };
 
 /** 自动转后台的运行先等多久（期间完成就照常返回结果）。 */
 export const BACKGROUND_INLINE_WAIT_MS = 20_000;

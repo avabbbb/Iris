@@ -2,8 +2,27 @@
 // 校验字节数与 SHA-256 后写入 workflowMediaStorage，再复用 createBrowserImportWorkflowMutation 落到当前 Workflow。
 // 本模块只有类型依赖，不引入 Tauri 或存储实现，便于在 node 环境测试。
 import type { WorkflowProject } from '../components/workflow/types';
-import type { BrowserImportReceipt } from './browserImports';
 import type { ExtensionBridge, ExtensionBridgeMessage } from './extensionBridge';
+
+export interface BrowserImportReceipt {
+  importId: string;
+  artifactId: string;
+  contentHash: string;
+  kind: 'image' | 'video';
+  name: string;
+  mimeType: string;
+  byteSize: number;
+  sourceUrl?: string | null;
+  sourcePageUrl?: string | null;
+  sourceTitle?: string | null;
+  naturalWidth?: number | null;
+  naturalHeight?: number | null;
+  status: 'pending' | 'consumed';
+  destinationProjectId?: string | null;
+  nodeId?: string | null;
+  createdAt: number;
+  consumedAt?: number | null;
+}
 
 const MAX_IMPORT_BYTES = 67_108_864; // 64 MiB，与插件侧上限一致
 const MAX_ACTIVE_TRANSFERS = 4;
