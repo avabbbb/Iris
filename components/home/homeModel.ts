@@ -131,6 +131,12 @@ export function latestProjectMedia(project: Pick<WorkflowProject, 'nodes'> | nul
   return null;
 }
 
+/** 项目里的素材数：有媒体（本地存储 / 链接 / 生成产物）的图片、视频、音频节点；失败的不算。首页信息卡用。 */
+export function homeProjectAssetCount(project: Pick<WorkflowProject, 'nodes'> | null | undefined): number {
+  return (project?.nodes || []).filter(node => (node.type === 'image' || node.type === 'video' || node.type === 'audio')
+    && node.metadata?.status !== 'error' && hasMedia(node)).length;
+}
+
 /** 项目里最近一条写过的提示词，用作首页输入框的预填建议（没有就留空，只显示占位）。 */
 export function latestProjectPrompt(project: Pick<WorkflowProject, 'nodes'> | null | undefined): string {
   const nodes = project?.nodes || [];

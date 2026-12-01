@@ -239,13 +239,15 @@
   padding: 0 4px;
   border-radius: var(--isl-r-xs);
   background: var(--isl-mint);
-  color: var(--isl-on-accent, var(--isl-card));
+  /* 浅色：墨色字压薄荷底（≈8:1，AA）——--isl-on-accent 在浅色是白色，压薄荷只有 ≈2:1；暗色：黑字压酸橙（≈15:1）。 */
+  color: var(--isl-ink);
   font-size: 10px;
   font-style: italic;
   font-weight: 700;
   line-height: 1;
   transform: skewX(var(--isl-skew, -10deg));
 }
+:root[data-theme='dark'] .project-sidebar__badge { color: var(--isl-on-accent); }
 .project-sidebar__empty { padding: 6px 8px; color: var(--isl-ink-soft); font-size: 11px; }
 
 .project-sidebar__user {

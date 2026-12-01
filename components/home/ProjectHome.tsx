@@ -2,6 +2,7 @@ import { ArrowRight, FolderOpen, Images, Loader2, Moon, MoreHorizontal, PanelLef
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { listBrowserAgentSessions } from '../../services/browserAgentKernel';
 import { requestUiConfirm } from '../../services/uiConfirm';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
 import type { ThemeMode } from '../../types';
@@ -20,6 +21,7 @@ import {
   homeProjects,
   homePrimaryLabel,
   homeProjectKey,
+  homeProjectAssetCount,
   latestProjectMedia,
   latestProjectPrompt,
   readHomeSelection,
@@ -105,6 +107,41 @@ function CardBody({ item, zh, busy, onUpload }: { item: HomeStripItem; zh: boole
           : (zh ? '空画布' : 'Empty canvas')}
       </span>
     </div>
+  );
+}
+
+/**
+ * 预览卡底部的信息小卡（参考 Inspora japan-trip-ui）：画布数、素材数、Agent 会话数、最近修改。
+ * 行高固定（CSS 预留），会话数异步读到之前显示「—」，所以数值到达时不跳动；按选择重新挂载，逐张错开淡入。
+ */
+export function HomeFacts({ project, zh }: { project: HomeProject; zh: boolean }) {
+  const canvasIds = project.canvasIds?.length ? project.canvasIds : [project.id];
+  const idsKey = canvasIds.join('|');
+  const [sessions, setSessions] = useState<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setSessions(null);
+    void Promise.all(canvasIds.map(id => listBrowserAgentSessions(id).catch(() => []))).then(lists => {
+      if (alive) setSessions(lists.reduce((sum, list) => sum + list.length, 0));
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsKey]);
+  const facts: Array<{ key: string; label: string; value: string; num?: boolean }> = [
+    { key: 'canvases', label: zh ? '画布' : 'Canvases', value: String(project.canvasCount || canvasIds.length), num: true },
+    { key: 'assets', label: zh ? '素材' : 'Assets', value: String(homeProjectAssetCount(project)), num: true },
+    { key: 'sessions', label: zh ? 'Agent 会话' : 'Agent sessions', value: sessions === null ? '—' : String(sessions), num: true },
+    { key: 'edited', label: zh ? '最近修改' : 'Last edit', value: timelineRelativeTime(project.updatedAt || project.createdAt, zh ? 'zho' : 'en') },
+  ];
+  return (
+    <ul className={'iris-home__facts'} aria-label={zh ? '项目概况' : 'Project facts'} data-testid={'home-facts'}>
+      {facts.map((fact, index) => (
+        <li key={fact.key} className={'iris-home__fact'} style={{ '--i': index } as CSSProperties} data-fact={fact.key}>
+          <span className={'iris-home__fact-label'}>{fact.label}</span>
+          <strong className={'iris-home__fact-value' + (fact.num ? ' isl-num' : '')}>{fact.value}</strong>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -531,6 +568,7 @@ export function ProjectHome({ language, theme, themeMode, onSetThemeMode, onOpen
               return (
                 <div key={layer.key} className={'iris-home__layer' + (layer.leaving ? ' is-leaving' : '')} data-testid={layer.leaving ? undefined : 'home-card-layer'} aria-hidden={layer.leaving ? 'true' : undefined}>
                   <CardBody item={item} zh={zh} busy={busy} onUpload={() => fileRef.current?.click()} />
+                  {item.kind === 'project' && item.project && !layer.leaving && <HomeFacts project={item.project as HomeProject} zh={zh} />}
                 </div>
               );
             })}

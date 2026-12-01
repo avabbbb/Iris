@@ -416,6 +416,65 @@
 .iris-home__drop strong { color: var(--isl-ink); font-size: 13px; font-weight: 600; }
 .iris-home__drop:hover strong { color: var(--isl-mint-deep); }
 
+/* ── 预览卡信息小卡（参考 Inspora japan-trip-ui）：卡片底部一排圆角小卡，叠在卡内（不改布局）。
+   行高固定 46px 预留，异步数值用「—」占位不跳动；不透明实底（不加玻璃层），逐张 60ms 错开淡入上移，减弱动效直接出现。 */
+.iris-home__facts {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  height: 46px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.iris-home__fact {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r);
+  background: color-mix(in srgb, var(--isl-card) 92%, transparent);
+  box-shadow: var(--isl-shadow-sm);
+  animation: iris-home-fact-in var(--motion-slow, 320ms) var(--ease-soft-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms + 120ms);
+}
+.iris-home__fact-label {
+  overflow: hidden;
+  color: var(--isl-ink-soft);
+  font-size: 10px;
+  line-height: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iris-home__fact-value {
+  overflow: hidden;
+  color: var(--isl-ink);
+  font-size: 14px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iris-home__fact[data-fact='edited'] .iris-home__fact-value { font-size: 12px; font-weight: 600; }
+@keyframes iris-home-fact-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .iris-home__fact { animation: none; }
+}
+@container iris-home (max-width: 600px) {
+  .iris-home__facts { right: 6px; bottom: 6px; left: 6px; gap: 4px; height: 40px; }
+  .iris-home__fact { padding: 0 6px; border-radius: var(--isl-r-sm); }
+  .iris-home__fact-value { font-size: 12px; line-height: 16px; }
+  .iris-home__fact[data-fact='edited'] .iris-home__fact-value { font-size: 10px; }
+}
+
 .iris-home__connector {
   width: 1px;
   height: 28px;

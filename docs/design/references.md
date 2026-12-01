@@ -40,3 +40,4 @@
 | 首页项目文件夹卡：选中 / 悬停扇出画布缩略图 | `components/home/ProjectHome.tsx`、`styles/projectHome.css` | https://www.inspora.design/posts/interactive-folder-cards | 磨砂文件夹、悬停时卡片扇形展开、关闭控件 | 扇面在前后片之间、最多 4 张、`--spring-snappy`，只用 token | 减弱动效无过渡；减弱透明度前片实底 |
 | 聊天拖放卡（立体文件夹 + 描边高光） | `components/agent/AgentDropCard.tsx`、`styles/chatComposerPlus.css` | https://www.inspora.design/posts/file-upload-card · Dawood | 分层文件夹插画、拖入时的边缘高光、一句松手后会发生什么 | 上传进度条与文件列表（Iris 松手即入画布 / 附件托盘，不另做上传流程）；原作的彩色渐变（改用薄荷单色混出层次） | 2026-12-01 |
 | 首页背景：选中项目输出的全幅模糊副本 + 交叉淡化 | `components/home/ProjectHome.tsx`、`styles/projectHome.css` | https://www.inspora.design/posts/wafer-page | 清晰卡片后面是同一内容的大面积模糊副本 | 复用预览卡淡化层；`--app-bg` 渐隐保证可读；无输出时只剩底色 | 减弱动效直接切换；减弱透明度不显示模糊层 |
+| 首页预览卡信息小卡（画布 / 素材 / 会话 / 最近修改） | `components/home/ProjectHome.tsx`、`styles/projectHome.css` | https://www.inspora.design/posts/japan-trip-ui | 图片卡底部一排圆角信息小卡、轻柔错开入场 | 叠在卡内不改布局；实底不加玻璃；只用 token | 减弱动效直接出现 |
