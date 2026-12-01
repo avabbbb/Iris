@@ -56,6 +56,10 @@
     "2026-11-28": {
       "count": 24,
       "uniques": 17
+    },
+    "2026-11-29": {
+      "count": 8,
+      "uniques": 5
     }
   },
   "clones": {
@@ -114,6 +118,10 @@
     "2026-11-28": {
       "count": 80,
       "uniques": 31
+    },
+    "2026-11-29": {
+      "count": 53,
+      "uniques": 28
     }
   },
   "snapshots": [
@@ -1617,12 +1625,12 @@
   "updatedAt": "2026-11-30T08:39:02.214Z",
   "window14": {
     "views": {
-      "count": 186,
+      "count": 178,
       "uniques": 100
     },
     "clones": {
-      "count": 3450,
-      "uniques": 643
+      "count": 2981,
+      "uniques": 609
     }
   }
 }
