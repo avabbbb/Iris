@@ -179,6 +179,7 @@
 .agent-connections-page__header {
   padding: clamp(16px, 2.5vw, 24px);
   border-bottom: 1px solid var(--isl-border-strong);
+  border-radius: calc(var(--isl-r-lg) - 1px) calc(var(--isl-r-lg) - 1px) 0 0; /* follow the surface corners */
   background: var(--isl-surface-2);
 }
 
