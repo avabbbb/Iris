@@ -1,4 +1,4 @@
-import { ArrowRight, FolderOpen, Images, Loader2, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings, Sparkles, Sun, Trash2, Upload, X } from 'lucide-react';
+import { ArrowRight, FolderOpen, Images, Loader2, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings, Sparkles, Sun, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -33,6 +33,7 @@ import {
   type HomeProjectMedia,
   type HomeStripItem,
 } from './homeModel';
+import { HomeDropFolder } from './HomeDropFolder';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
 import '../../styles/projectHome.css';
 
@@ -74,13 +75,13 @@ function HomeMedia({ media, className }: { media: HomeProjectMedia; className: s
   return <img className={className} src={source.url} alt={media.name || ''} draggable={false} />;
 }
 
-function CardBody({ item, zh, busy, onUpload }: { item: HomeStripItem; zh: boolean; busy: string; onUpload: () => void }) {
+function CardBody({ item, zh, busy, dragOver, onUpload }: { item: HomeStripItem; zh: boolean; busy: string; dragOver: boolean; onUpload: () => void }) {
   if (item.kind === 'blank') {
     return (
       <button type={'button'} className={'iris-home__drop'} onClick={onUpload} disabled={Boolean(busy)} data-testid={'home-dropzone'}>
-        {busy ? <Loader2 size={22} className={'animate-spin'} /> : <Upload size={22} />}
-        <strong>{busy || (zh ? '把图片或视频拖到这里' : 'Drop an image or video here')}</strong>
-        {!busy && <span>{zh ? '或点击上传' : 'or click to upload'}</span>}
+        {busy ? <Loader2 size={22} className={'animate-spin'} /> : <HomeDropFolder active={dragOver} />}
+        <strong>{busy || (dragOver ? (zh ? '松手新建项目' : 'Release to start a project') : (zh ? '把图片或视频拖到这里' : 'Drop an image or video here'))}</strong>
+        {!busy && <span>{dragOver ? (zh ? '图片和视频会放进一张新画布' : 'Images and videos land on a new canvas') : (zh ? '或点击上传' : 'or click to upload')}</span>}
       </button>
     );
   }
@@ -559,7 +560,7 @@ export function ProjectHome({ language, theme, themeMode, onSetThemeMode, onOpen
             className={'iris-home__card' + (selected?.kind === 'blank' ? ' is-drop' : '') + (dragOver ? ' is-dragover' : '')}
             data-testid={'home-card'}
             onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragOver(true); } }}
-            onDragLeave={() => setDragOver(false)}
+            onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false); }}
             onDrop={onDrop}
           >
             {layers.map(layer => {
@@ -567,11 +568,18 @@ export function ProjectHome({ language, theme, themeMode, onSetThemeMode, onOpen
               if (!item) return null;
               return (
                 <div key={layer.key} className={'iris-home__layer' + (layer.leaving ? ' is-leaving' : '')} data-testid={layer.leaving ? undefined : 'home-card-layer'} aria-hidden={layer.leaving ? 'true' : undefined}>
-                  <CardBody item={item} zh={zh} busy={busy} onUpload={() => fileRef.current?.click()} />
+                  <CardBody item={item} zh={zh} busy={busy} dragOver={dragOver} onUpload={() => fileRef.current?.click()} />
                   {item.kind === 'project' && item.project && !layer.leaving && <HomeFacts project={item.project as HomeProject} zh={zh} />}
                 </div>
               );
             })}
+            {dragOver && selected?.kind !== 'blank' && !busy && (
+              <div className={'iris-home__drop-overlay'} data-testid={'home-drop-overlay'} aria-hidden={'true'}>
+                <HomeDropFolder active />
+                <strong>{zh ? '松手新建项目' : 'Release to start a project'}</strong>
+                <span>{zh ? '图片和视频会放进一张新画布' : 'Images and videos land on a new canvas'}</span>
+              </div>
+            )}
           </div>
           <span className={'iris-home__connector'} aria-hidden={'true'} />
           <div className={'iris-home__strip'} ref={stripRef}>

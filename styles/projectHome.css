@@ -332,7 +332,12 @@
   box-shadow: var(--isl-shadow-lg);
 }
 .iris-home__card.is-drop { border-style: dashed; border-color: var(--isl-border-strong); }
-.iris-home__card.is-dragover { border-color: var(--isl-mint); background: var(--isl-mint-bg); }
+.iris-home__card.is-dragover {
+  border-color: var(--isl-mint);
+  background: var(--isl-mint-bg);
+  /* 拖入时的边缘高光（参考 Inspora file-upload-card）：外圈强调色光晕 + 内描边。 */
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--isl-mint) 28%, transparent), inset 0 0 0 1px var(--isl-mint), var(--isl-shadow-lg);
+}
 .iris-home__layer {
   position: absolute;
   inset: 0;
@@ -415,6 +420,59 @@
 }
 .iris-home__drop strong { color: var(--isl-ink); font-size: 13px; font-weight: 600; }
 .iris-home__drop:hover strong { color: var(--isl-mint-deep); }
+
+/* ── 拖放目标的立体文件夹（参考 Inspora file-upload-card）：后片 / 两张素材纸 / 前片。
+   静止：素材收在夹里；拖入（data-active）：素材抽出上浮、前片后仰（scaleY + skew 模拟），--spring-snappy。减弱动效无过渡、不浮动。 */
+.iris-home__dropfolder { width: 112px; height: 86px; overflow: visible; }
+.iris-home__dropfolder-back { fill: color-mix(in srgb, var(--isl-mint) 26%, var(--isl-surface-2)); }
+.iris-home__dropfolder-sheet {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out));
+}
+.iris-home__dropfolder-sheet rect { fill: var(--isl-card); stroke: color-mix(in srgb, var(--isl-ink) 18%, transparent); stroke-width: 1; }
+.iris-home__dropfolder-sheet path { fill: none; stroke: var(--isl-mint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.iris-home__dropfolder-sheet circle { fill: var(--isl-mint); }
+.iris-home__dropfolder-sheet.is-b { transform: translateY(8px) rotate(-6deg); opacity: 0.85; }
+.iris-home__dropfolder-sheet.is-a { transform: translateY(10px); transition-delay: 30ms; }
+.iris-home__dropfolder-front {
+  fill: color-mix(in srgb, var(--isl-mint) 42%, var(--isl-card));
+  stroke: color-mix(in srgb, var(--isl-mint) 70%, var(--isl-ink));
+  stroke-width: 0.8;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out));
+}
+.iris-home__dropfolder-lip { fill: none; stroke: color-mix(in srgb, var(--isl-card) 60%, transparent); stroke-width: 1.2; transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out)); }
+.iris-home__drop:hover .iris-home__dropfolder-sheet.is-a { transform: translateY(4px); }
+.iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-b { transform: translateY(-6px) rotate(-10deg); }
+.iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-a { transform: translateY(-10px) rotate(4deg); animation: iris-home-sheet-float 1.6s var(--ease-standard, ease-in-out) 330ms infinite alternate; }
+.iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-front { transform: scaleY(0.88) skewX(-4deg); }
+.iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-lip { transform: translateY(6px); }
+@keyframes iris-home-sheet-float { from { transform: translateY(-10px) rotate(4deg); } to { transform: translateY(-14px) rotate(2deg); } }
+.iris-home__drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: color-mix(in srgb, var(--isl-card) 95%, var(--isl-mint));
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  pointer-events: none;
+  animation: iris-home-fade-in var(--motion-fast, 160ms) var(--ease-soft-out) both;
+}
+.iris-home__drop-overlay strong { color: var(--isl-ink); font-size: 13px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .iris-home__dropfolder-sheet,
+  .iris-home__dropfolder-front,
+  .iris-home__dropfolder-lip { transition: none; }
+  .iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-a,
+  .iris-home__drop-overlay { animation: none; }
+}
 
 /* ── 预览卡信息小卡（参考 Inspora japan-trip-ui）：卡片底部一排圆角小卡，叠在卡内（不改布局）。
    行高固定 46px 预留，异步数值用「—」占位不跳动；不透明实底（不加玻璃层），逐张 60ms 错开淡入上移，减弱动效直接出现。 */
