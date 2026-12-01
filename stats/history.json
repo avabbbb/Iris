@@ -1111,10 +1111,10 @@
     },
     {
       "date": "2026-12-01",
-      "stars": 148,
+      "stars": 147,
       "forks": 37,
       "watchers": 0,
-      "releases": 12,
+      "releases": 14,
       "downloads": 87
     }
   ],
@@ -1256,6 +1256,48 @@
       "name": "iris-ubuntu-22.04-sbom.spdx.json",
       "downloads": 2,
       "updatedAt": "2026-11-22T16:58:44Z"
+    },
+    {
+      "release": "nightly-318-c545a39",
+      "name": "Iris_0.1.1_aarch64.dmg",
+      "downloads": 0,
+      "updatedAt": "2026-12-01T09:52:15Z"
+    },
+    {
+      "release": "nightly-318-c545a39",
+      "name": "Iris_0.1.1_x64-setup.exe",
+      "downloads": 0,
+      "updatedAt": "2026-12-01T09:49:28Z"
+    },
+    {
+      "release": "nightly-318-c545a39",
+      "name": "Iris_aarch64.app.tar.gz",
+      "downloads": 0,
+      "updatedAt": "2026-12-01T09:52:18Z"
+    },
+    {
+      "release": "nightly-318-c545a39",
+      "name": "Iris_0.1.1_amd64.AppImage",
+      "downloads": 0,
+      "updatedAt": "2026-12-01T09:49:48Z"
+    },
+    {
+      "release": "nightly-318-c545a39",
+      "name": "Iris_0.1.1_amd64.deb",
+      "downloads": 0,
+      "updatedAt": "2026-12-01T09:49:29Z"
+    },
+    {
+      "release": "nightly-318-c545a39",
+      "name": "Iris_0.1.1_x64.dmg",
+      "downloads": 0,
+      "updatedAt": "2026-12-01T09:59:26Z"
+    },
+    {
+      "release": "nightly-318-c545a39",
+      "name": "Iris_x64.app.tar.gz",
+      "downloads": 0,
+      "updatedAt": "2026-12-01T09:59:30Z"
     },
     {
       "release": "nightly-317-f182b1d",
@@ -1630,7 +1672,7 @@
       "updatedAt": "2026-11-20T02:10:39Z"
     }
   ],
-  "updatedAt": "2026-12-01T00:01:53.180Z",
+  "updatedAt": "2026-12-01T16:14:29.739Z",
   "window14": {
     "views": {
       "count": 178,
