@@ -1,13 +1,8 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { getBrowserWorkflowBinding } from './browserWorkflowBinding';
+import { getBrowserWorkflowBinding, type ManagedAgentConnection } from './browserWorkflowBinding';
 import { loadDockConnection } from './dockCrewClient';
 
-export interface ManagedAgentConnection {
-  state: 'ready';
-  url: string;
-  token: string;
-  managed: boolean;
-}
+export type { ManagedAgentConnection };
 
 interface ManagedAgentDiscoveryOptions {
   isTauri?: boolean;

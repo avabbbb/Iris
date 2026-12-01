@@ -1,6 +1,11 @@
 import { PanelRightClose } from "lucide-react";
-import { createContext, useContext } from "react";
-import type { StudioDrawerTab } from "./StudioRightDrawer";
+import { createContext, useContext, type ReactNode } from "react";
+
+export interface StudioDrawerTab {
+  id: string;
+  label: string;
+  icon: ReactNode;
+}
 
 // 右侧抽屉的标签与收起按钮。抽屉把它们交给子级顶栏渲染，整个头部只占一行；未提供时为 null，两个组件都不渲染。
 export interface DrawerChrome {

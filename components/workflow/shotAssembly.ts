@@ -1,7 +1,13 @@
 // P2 把片子做完：长视频拆镜、按镜号拼接前的就绪检查、失败后的有限次改写重试。
 // 纯函数：不碰网络与画布；拼接复用 video.merge@1（executeVideoMerge 已按 shot.index 排序），
 // 重试分类复用 WorkflowExecutionError.code。
-import type { ProductionBible } from './productionBible';
+
+export interface AssemblyShotLike {
+  index: number;
+  nodeId: string;
+  hasMedia: boolean;
+  durationSec?: number;
+}
 
 /** 常见视频模型单段上限（Seedance / Kling 等多为 5–15s）；调用方可按模型覆盖。 */
 export const DEFAULT_MAX_SEGMENT_SEC = 15;
@@ -52,7 +58,7 @@ export interface AssemblyPlan {
 }
 
 /** 拼接前检查：所有镜头都有媒体、镜号无重复、至少 2 段才可拼接。 */
-export function planAssembly(bible: Pick<ProductionBible, 'shots'>): AssemblyPlan {
+export function planAssembly(bible: { shots: ReadonlyArray<AssemblyShotLike> }): AssemblyPlan {
   const shots = [...bible.shots].sort((left, right) => left.index - right.index);
   const blockers: string[] = [];
   const seen = new Set<number>();

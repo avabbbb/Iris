@@ -1,12 +1,15 @@
 import { getWorkflowOperationCapability } from './operationRegistry';
 import type {
   WorkflowConnection,
+  WorkflowLegacyOperationSnapshot,
   WorkflowNode,
   WorkflowNodeMetadata,
   WorkflowOperationRecord,
   WorkflowOperationTake,
   WorkflowOperationTakeMedia,
 } from './types';
+
+export type { WorkflowLegacyOperationSnapshot };
 
 /**
  * v6：去掉 operation 中间节点，输入直接连到结果节点。
@@ -19,18 +22,6 @@ import type {
  * 迁移不删除任何结果节点；原 O 整份保存在结果节点的 metadata.legacyOperationNode，
  * revertWorkflowDirectOutputMigration 可逐项目还原。
  */
-
-export interface WorkflowLegacyOperationSnapshot {
-  /** 迁移前的 operation 节点（含完整生成记录）。 */
-  node: WorkflowNode;
-  /** 迁移前与 O 相关的全部连线（进 O、出 O）。 */
-  connections: WorkflowConnection[];
-  /** 并入时结果节点 R 迁移前的样子（原位转换时为空）。 */
-  resultNodeBefore?: WorkflowNode;
-  /** 迁移时把 sourceOperationNodeId 从 O 改到 R 的输出节点。 */
-  reownedNodeIds: string[];
-  migratedAt: string;
-}
 
 type ResultType = 'image' | 'video' | 'audio';
 

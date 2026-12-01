@@ -15,7 +15,66 @@
  */
 import { parse as parseYaml } from 'yaml';
 import type { ProductModelMode } from '../types';
-import type { RouteCapabilitySchema, RouteMediaSpec, RouteParamSpec } from './runningHubRouteCatalog';
+
+export type RouteParamType = 'string' | 'number' | 'boolean';
+
+export interface RouteParamSpec {
+    field: string;
+    type: RouteParamType;
+    default?: string | number | boolean;
+    required?: boolean;
+    /** 数值参数的官方约束（来自 RunningHub 文档 OpenAPI schema）。 */
+    minimum?: number;
+    maximum?: number;
+    multipleOf?: number;
+}
+
+export type RouteMediaMapping =
+    | 'all_references'
+    | 'first_last_frame'
+    | 'first_frame_only'
+    | 'reference_images'
+    | 'multimodal';
+
+export interface RouteMediaSpec {
+    field: string;
+    kind: 'image' | 'video' | 'audio';
+    serialization: 'array' | 'single';
+    max: number;
+    min?: number;
+    required?: boolean;
+    mapping: RouteMediaMapping;
+    /** first_last_frame 映射下该字段承载首帧还是尾帧；缺省时按 firstFrameUrl / lastFrameUrl 推断。 */
+    role?: 'first' | 'last';
+}
+
+export interface RouteCapabilitySchema {
+    routeId: string;
+    productModelId: string;
+    modes: ProductModelMode[];
+    channelTier: 'low-price' | 'official' | 'official-stable';
+    promptField: string;
+    aspectRatioField: string | null;
+    aspectRatioValues?: string[];
+    durationType: 'string' | 'number' | null;
+    durationValues?: (string | number)[];
+    durationDefault?: string | number;
+    resolutionDefault?: string;
+    /** 官方 resolution 枚举（动态文档解析得到；静态兜底种子可省略）。 */
+    resolutionValues?: string[];
+    params: RouteParamSpec[];
+    media: RouteMediaSpec[];
+    officialEvidence: string;
+    /** 'docs' = 从 RunningHub 官方文档解析；'fallback' = 离线兜底种子；'inferred' 不会出现在已核验目录里。 */
+    source?: 'docs' | 'fallback' | 'inferred';
+    /** 同一模型家族（去掉模式后缀的 endpoint），兄弟线路按模式切换。 */
+    family?: string;
+    capability?: 'image' | 'video';
+    site?: 'cn' | 'ai';
+    title?: string;
+    vendor?: string;
+    description?: string;
+}
 
 export type RunningHubDocSite = 'cn' | 'ai';
 

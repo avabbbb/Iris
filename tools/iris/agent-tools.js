@@ -2,7 +2,7 @@
 // 参数名与必填性来自 canonical command registry（command-registry.v1.json），这里只叠加描述 / 枚举 / 结构；
 // 网页内置 Agent、本机 Agent、MCP、DSH 四个宿主都从 getAgentToolSpecs(host) 生成工具，不再各写一份。
 import { AGENT_OPERATION_DEFINITIONS } from './agent-surface.js';
-import { COMMAND_REGISTRY } from './core.js';
+import { CANONICAL_COMMAND_REGISTRY as COMMAND_REGISTRY } from './registry.js';
 import { WORKFLOW_APPLY_GUIDE, WORKFLOW_OPERATIONS_SCHEMA } from './workflow-operation-schema.js';
 
 export const AGENT_TOOL_HOSTS = Object.freeze(['builtin', 'local', 'mcp', 'dsh']);

@@ -1,4 +1,9 @@
-import type { ManagedAgentConnection } from './managedAgentConnection';
+export interface ManagedAgentConnection {
+  state: 'ready';
+  url: string;
+  token: string;
+  managed: boolean;
+}
 
 type BindingListener = () => void;
 

@@ -1,12 +1,8 @@
 import { History, MessageSquare, PanelRightClose, SlidersHorizontal } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
-import { DrawerChromeContext } from './drawerChrome';
+import { DrawerChromeContext, type StudioDrawerTab } from './drawerChrome';
 
-export interface StudioDrawerTab {
-  id: string;
-  label: string;
-  icon: React.ReactNode;
-}
+export type { StudioDrawerTab };
 
 export interface StudioRightDrawerProps {
   open: boolean;

@@ -307,6 +307,18 @@ export interface SeedanceReferences {
   audioRefs: string[];
 }
 
+export interface WorkflowLegacyOperationSnapshot {
+  /** 迁移前的 operation 节点（含完整生成记录）。 */
+  node: WorkflowNode;
+  /** 迁移前与 O 相关的全部连线（进 O、出 O）。 */
+  connections: WorkflowConnection[];
+  /** 并入时结果节点 R 迁移前的样子（原位转换时为空）。 */
+  resultNodeBefore?: WorkflowNode;
+  /** 迁移时把 sourceOperationNodeId 从 O 改到 R 的输出节点。 */
+  reownedNodeIds: string[];
+  migratedAt: string;
+}
+
 export interface WorkflowNodeMetadata {
   /** Spatial Context Card（plugin:context-card）：用户 Commit 的创作结论；标题 / 正文就是节点 title / content。 */
   contextCard?: WorkflowContextCardMeta;
@@ -394,7 +406,7 @@ export interface WorkflowNodeMetadata {
   /** 生成记录：能力、配方、takes 与选中。挂在结果节点（image / video / audio）上；旧版 operation 节点在 v6 迁移时挪过来。 */
   operation?: WorkflowOperationRecord;
   /** v6 迁移时保存的原 operation 节点与连线，供 revertWorkflowDirectOutputMigration 还原。 */
-  legacyOperationNode?: import('./directOutputMigration').WorkflowLegacyOperationSnapshot;
+  legacyOperationNode?: WorkflowLegacyOperationSnapshot;
   /** 媒体结果反向定位其来源 Operation 与 Take。 */
   sourceOperationNodeId?: string;
   operationTakeId?: string;

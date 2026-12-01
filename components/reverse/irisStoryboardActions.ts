@@ -1,8 +1,8 @@
 // Iris 故事版的写入：全部落到当前 Workflow 项目的真节点上，经同一条 draft-authority 提交路径（可撤销、有回执）。
-// commitWorkflowProjectPatch 在 WorkflowWorkspace 里（画布 chunk 懒加载），这里按需动态导入，不复制第二份提交实现。
 import { nanoid } from 'nanoid';
 import { createWorkflowNode } from '../workflow/constants';
 import { discardWorkflowMediaRecord, fitWorkflowMediaSize, ingestWorkflowMedia, releaseWorkflowMediaRecord, type WorkflowMediaRecord } from '../workflow/media';
+import { commitWorkflowProjectPatch } from '../workflow/projectPatchCommit';
 import { useWorkflowStore } from '../workflow/store';
 import type { WorkflowNode, WorkflowNodeMetadata } from '../workflow/types';
 import { layoutStoryboardNodes, withStoryboardTag, type StoryboardTag } from './irisStoryboard';
@@ -10,7 +10,6 @@ import { layoutStoryboardNodes, withStoryboardTag, type StoryboardTag } from './
 export interface StoryboardWriteResult { ok: boolean; error?: string; nodeIds?: string[] }
 
 async function commit(projectId: string, nodes: WorkflowNode[], intent: string, selectedNodeIds?: string[]): Promise<StoryboardWriteResult> {
-  const { commitWorkflowProjectPatch } = await import('../workflow/WorkflowWorkspace');
   const result = commitWorkflowProjectPatch(projectId, { nodes, ...(selectedNodeIds ? { selectedNodeIds } : {}) }, intent);
   return result.ok ? { ok: true } : { ok: false, error: result.error };
 }
