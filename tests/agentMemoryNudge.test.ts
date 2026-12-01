@@ -12,6 +12,11 @@ const sse = (chunks: unknown[]) => new Response(chunks.map(chunk => `data: ${JSO
 const reply = (text: string) => sse([{ choices: [{ delta: { content: text } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }]);
 const isSummaryRequest = (body: Body) => JSON.stringify(body.messages[0]?.content ?? '').includes('context summarization assistant');
 const systemOf = (body: Body) => String(body.messages[0]?.role === 'system' ? body.messages[0].content : '');
+const lastUserOf = (body: Body) => {
+  const user = [...body.messages].reverse().find(message => message.role === 'user');
+  if (!user) return '';
+  return typeof user.content === 'string' ? user.content : JSON.stringify(user.content);
+};
 const catalog: AgentSkillCatalog = { list: () => [], read: async () => null };
 
 describe('memory nudges', () => {
@@ -43,12 +48,14 @@ describe('memory nudges', () => {
     await kernel.openSession();
     await kernel.send('帮我想三个分镜');
     expect(systemOf(bodies.at(-1)!)).not.toContain('## 记忆提醒');
+    expect(lastUserOf(bodies.at(-1)!)).not.toContain('## 记忆提醒');
     await kernel.send('就用第二个');
-    expect(systemOf(bodies.at(-1)!)).toContain('用户这条消息像是在确认一个决定');
-    // 把上下文撑过压缩阈值：压缩后的那一轮仍带项目记忆，并说明刚压缩过。
+    // L0–L3 Prompt Cache：易变的单轮记忆提醒在尾部 <iris_turn_context>，不污染 systemPrompt 前缀
+    expect(lastUserOf(bodies.at(-1)!)).toContain('用户这条消息像是在确认一个决定');
+    // 把上下文撑过压缩阈值：压缩后的那一轮仍带项目记忆（L1 systemPrompt），并在当轮尾包说明刚压缩过。
     for (let index = 0; index < 4; index += 1) await kernel.send(`第 ${index + 1} 段 ` + 'z'.repeat(18_000));
-    const systems = bodies.map(systemOf);
-    expect(systems.some(text => text.includes('上下文刚被压缩'))).toBe(true);
-    expect(systems.filter(text => text.includes('上下文刚被压缩')).every(text => text.includes('画幅统一 9:16'))).toBe(true);
+    const postCompactBodies = bodies.filter(body => lastUserOf(body).includes('上下文刚被压缩') || systemOf(body).includes('上下文刚被压缩'));
+    expect(postCompactBodies.length).toBeGreaterThan(0);
+    expect(postCompactBodies.every(body => systemOf(body).includes('画幅统一 9:16'))).toBe(true);
   });
 });

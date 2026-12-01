@@ -87,6 +87,7 @@ Layer 4 · Execution Adapter iris.adapter/1 + UserScriptProviderDefinition 统�
 1. **`providerGenerationAdapter.ts` 的隐式 `else` 兜底陷阱**：旧代码 `capabilityForMode` 在判断完原有 6 种模式后，最后一句直接 `return 'first-last-frame'`。新增 `image-inpaint`、`image-layer-split`、`video-edit` 等 5 种模式后，如果不把这里和 `inputResolver.ts`、`referenceConstraints.ts`、`tools/iris/contracts/service-manifest.js` 同步补齐，任何新模式都会被悄悄当成「首尾帧」并强制要求 2 张图片！
 2. **`productModelCatalog.ts` 里的 `Math.max(1, maxImg)` 吞掉了显式 `0`**：当中转站 A 在 `channelOverrides` 里明确声明「仅文生图、`maxImageReferences: 0`」时，旧逻辑 `Math.max(1, maxImg)` 硬把 `0` 抬成了 `1`。修复为优先尊重渠道覆写的显式 `0` 与模式白名单。
 3. **`browserAgentKernel.ts` 漏传 `promptCacheKey`**：如第二节所述，离线基准测试因只调引擎类没走内核流函数而漏测，端到端复查时立刻补齐。
+4. **全量 CI（3,461 条单测）暴露的 4 份老单测未同步（事后复盘与修复）**：推送后 GitHub Actions 在 3,461 条全量单测中定位出 4 份遗留单测（9 条用例）仍绑定旧行为——`tests/agentConfirmAndNodeTool.test.ts` 未显式传 `includeCutTools: true`、`tests/agentMemoryNudge.test.ts` 与 `tests/browserAgentHarness.test.ts` 仍在 `systemPrompt` 而非每轮 `<iris_turn_context>` 尾包里断言易变提示、`tests/modelManifestFixture.test.ts` 与 `tests/fixtures/builtinModelDeclarations.v1.json` 尚未同步 `flovart:seedream-5.5` / `seedream-5-pro`（10 图）/ `seedream-4.5`（图生图）。本次已同步修复 4 份测试与冻结快照，并在 `browserAgentHarness.test.ts` 顺手加了跨轮 `systemPrompt` 字节级不变断言。
 
 ---
 

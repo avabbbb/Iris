@@ -290,6 +290,65 @@
     {
       "legacyProvider": "volcengine",
       "declaration": {
+        "id": "flovart:seedream-5.5",
+        "upstreamId": "doubao-seedream-5-5",
+        "displayName": "Seedream 5.5",
+        "vendor": "ByteDance",
+        "description": "Seedream 5.5，支持文生图、单图编辑、多参考图（最多 10 张）、局部编辑与图层拆分；可按不同中转站自由覆写开放能力",
+        "nodeTypes": [
+          "image"
+        ],
+        "modes": [
+          "text-to-image",
+          "image-to-image",
+          "image-inpaint",
+          "image-layer-split"
+        ],
+        "inputs": {
+          "maxImageRefs": 10,
+          "maxVideoRefs": 0,
+          "maxAudioRefs": 0
+        },
+        "params": {
+          "aspectRatios": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3",
+            "21:9"
+          ],
+          "resolutions": [
+            "1K",
+            "2K",
+            "4K"
+          ],
+          "qualities": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "counts": [
+            1,
+            2,
+            4
+          ],
+          "durations": [],
+          "audio": "none",
+          "seed": false,
+          "webSearch": false,
+          "realPersonCheck": false
+        },
+        "pricing": {
+          "basis": "unknown"
+        }
+      }
+    },
+    {
+      "legacyProvider": "volcengine",
+      "declaration": {
         "id": "flovart:seedream-5-pro",
         "upstreamId": "seedream-5.0-pro",
         "displayName": "Seedream Pro",
@@ -303,7 +362,7 @@
           "image-to-image"
         ],
         "inputs": {
-          "maxImageRefs": 8,
+          "maxImageRefs": 10,
           "maxVideoRefs": 0,
           "maxAudioRefs": 0
         },
@@ -411,10 +470,11 @@
           "image"
         ],
         "modes": [
-          "text-to-image"
+          "text-to-image",
+          "image-to-image"
         ],
         "inputs": {
-          "maxImageRefs": 0,
+          "maxImageRefs": 4,
           "maxVideoRefs": 0,
           "maxAudioRefs": 0
         },

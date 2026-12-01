@@ -42,7 +42,7 @@ describe('Agent confirmation copy', () => {
 describe('Cut approval through the built-in Agent guard', () => {
   it('asks once per delete and never touches Cut when the user declines', async () => {
     const confirm = vi.fn(async (_summary: string, _request?: unknown) => false);
-    const tools = createBrowserAgentTools({ projectId: 'p', confirm, activeChangeSetId: 'turn', getApproval: () => ({ mode: 'yolo' }) });
+    const tools = createBrowserAgentTools({ projectId: 'p', confirm, activeChangeSetId: 'turn', includeCutTools: true, getApproval: () => ({ mode: 'yolo' }) });
     const edit = tools.find(item => item.name === 'iris_cut_edit')!;
     await expect(edit.execute('call', { operations: [{ op: 'delete_clips', clipIds: ['c1'] }] } as never, undefined as never)).rejects.toThrow();
     expect(confirm).toHaveBeenCalledTimes(1);
@@ -54,7 +54,7 @@ describe('Cut approval through the built-in Agent guard', () => {
 
   it('refuses Cut writes in a read-only delegated turn without asking', async () => {
     const confirm = vi.fn(async () => true);
-    const tools = createBrowserAgentTools({ projectId: 'p', confirm, activeChangeSetId: 'turn', getApproval: () => ({ mode: 'always-ask', headless: true, maxTier: 'read', userPolicy: { iris_cut_edit: 'allow' } }) });
+    const tools = createBrowserAgentTools({ projectId: 'p', confirm, activeChangeSetId: 'turn', includeCutTools: true, getApproval: () => ({ mode: 'always-ask', headless: true, maxTier: 'read', userPolicy: { iris_cut_edit: 'allow' } }) });
     const edit = tools.find(item => item.name === 'iris_cut_edit')!;
     await expect(edit.execute('call', { operations: [{ op: 'move_clip', clipId: 'c1', start: 2 }] } as never, undefined as never)).rejects.toThrow('权限上限');
     expect(confirm).not.toHaveBeenCalled();

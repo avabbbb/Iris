@@ -21,6 +21,11 @@ const toolCall = (name: string, args: Record<string, unknown>) => sse([
 ]);
 const isSummaryRequest = (body: Body) => JSON.stringify(body.messages[0]?.content ?? '').includes('context summarization assistant');
 const systemOf = (body: Body) => String(body.messages[0]?.role === 'system' ? body.messages[0].content : '');
+const lastUserOf = (body: Body) => {
+  const user = [...body.messages].reverse().find(message => message.role === 'user');
+  if (!user) return '';
+  return typeof user.content === 'string' ? user.content : JSON.stringify(user.content);
+};
 
 const LONG_SKILL = ['---', 'name: demo', 'description: 演示技能：纸艺拼贴短片。', '---', ...Array.from({ length: 300 }, (_, index) => `规则 ${index + 1}：保持纸张撕边与阴影一致。`), '最后一行：结尾用品牌色。'].join('\n');
 const catalog: AgentSkillCatalog = {
@@ -58,7 +63,7 @@ describe('browser agent harness', () => {
     expect(system).toContain('SYS');
     expect(system).toContain('- demo：演示技能');
     expect(system).not.toContain('- iris：');
-    expect(system).toContain('强制使用');
+    expect(lastUserOf(bodies[0])).toContain('[本轮指定技能] demo');
     expect(system).toContain('主角叫小林');
     expect(system).not.toContain('规则 1：');
     const request = JSON.stringify(bodies[0].messages);
@@ -71,7 +76,8 @@ describe('browser agent harness', () => {
     await kernel.send('再来一版', [], attachment);
     const toolMessages = bodies[1].messages.filter(message => message.role === 'tool');
     expect(toolMessages).toHaveLength(1); // 第二轮不再重复注入
-    expect(systemOf(bodies[1])).toContain('本会话已读技能：demo');
+    expect(lastUserOf(bodies[1])).toContain('[会话已读技能] demo');
+    expect(systemOf(bodies[1])).toBe(system);
   });
 
   it('puts a bound user Skill (not in the catalog) into the system prompt instead of a forced read', async () => {
@@ -131,7 +137,7 @@ describe('browser agent harness', () => {
     expect(lastTool.text).toContain('已读过');
     expect(lastTool.text).toContain('压缩');
     expect(lastTool.text).not.toContain('# 参考 A');
-    expect(systemOf(bodies.at(-1)!)).toContain('本会话已读技能：demo');
+    expect(lastUserOf(bodies.at(-1)!)).toContain('[会话已读技能] demo');
     const retried = bodies.at(-2)!;
     expect(JSON.stringify(retried.messages)).toContain('## 摘要');
   });

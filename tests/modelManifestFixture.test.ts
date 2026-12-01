@@ -13,7 +13,7 @@ import {
 describe('modelManifestFixture', () => {
   it('declares exactly the built-in catalog models, in catalog order', () => {
     expect(BUILTIN_MODEL_IDS).toEqual(PRODUCT_MODEL_CATALOG.map(model => model.id));
-    expect(BUILTIN_MODEL_IDS).toHaveLength(19);
+    expect(BUILTIN_MODEL_IDS).toHaveLength(20);
     expect(new Set([...getProductModels('image'), ...getProductModels('video')].map(model => model.id))).toEqual(new Set(BUILTIN_MODEL_IDS));
   });
 

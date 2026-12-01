@@ -996,6 +996,8 @@ export interface BrowserAgentToolDependencies {
   getApproval?: () => ApprovalContext;
   /** 自动转后台的运行先等多久再交回 taskId（测试用；缺省 BACKGROUND_INLINE_WAIT_MS）。 */
   backgroundInlineWaitMs?: number;
+  /** Cut 剪辑页已从主入口退役：仅显式传 true 时才挂载 11 个 iris_cut_* 工具。 */
+  includeCutTools?: boolean;
 }
 
 const FAIL_CLOSED_APPROVAL: ApprovalContext = { mode: 'always-ask' };
@@ -1217,7 +1219,7 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
   if (dependencies.ask) extraTools.push(gateReadOnlyTool(createAskTool(dependencies.ask)));
   if (dependencies.getNodes) extraTools.push(gateReadOnlyTool(createMediaViewTool(dependencies.getNodes)));
   // Cut 剪辑页已从主入口退役：仅在显式 includeCutTools=true 时才挂载，避免默认每轮携带 11 个冗余工具与 Prompt。
-  if ((dependencies as { includeCutTools?: boolean }).includeCutTools === true) {
+  if (dependencies.includeCutTools === true) {
     extraTools.push(...createCutAgentTools({ projectId: dependencies.projectId }).map(tool => gateTool(tool, guard)));
   }
   // 确定性创作、兼容转码与质检工具（$0 毫秒级：分镜拆解、抠图质检、零漂移局部修复、素材分诊、兼容转码/白模、画布血缘记忆、宿主上下文）。
