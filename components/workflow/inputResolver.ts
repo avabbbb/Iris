@@ -625,10 +625,14 @@ function canonicalRole(reference: GenerationReference, index: number, mode: Work
 function canonicalCapability(mode: WorkflowGenerationMode, submode: ProductModelMode | undefined, references: WorkflowMediaResource[]): WorkflowGenerationCapability {
   if (mode === 'text') return 'text-generate';
   if (mode === 'audio') return 'audio-generate';
-  if (mode === 'image') return submode === 'image-to-image' || references.length > 0 ? 'image-edit' : 'text-to-image';
+  if (mode === 'image') {
+    return submode === 'image-to-image' || submode === 'image-inpaint' || submode === 'image-layer-split' || references.length > 0
+      ? 'image-edit'
+      : 'text-to-image';
+  }
   if (submode === 'first-last-frame') return 'first-last-frame';
   if (submode === 'video-extension') return 'video-extension';
-  if (submode === 'reference-to-video') return 'reference-to-video';
+  if (submode === 'reference-to-video' || submode === 'video-edit' || submode === 'camera-control' || submode === 'motion-transfer') return 'reference-to-video';
   if (submode === 'image-to-video') return 'image-to-video';
   return references.length > 0 ? (references.some(resource => resource.kind !== 'image') || references.filter(resource => resource.kind === 'image').length > 1 ? 'reference-to-video' : 'image-to-video') : 'text-to-video';
 }

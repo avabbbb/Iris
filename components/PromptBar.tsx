@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { motion, Reorder } from 'motion/react';
 import { KeyRound, Maximize2, Minimize2 } from 'lucide-react';
+import { openModelRegistry } from '../services/openModelRegistry';
 import type {
     AssetFolder,
     AssetLibrary,
@@ -142,6 +143,9 @@ export interface PromptBarProps {
     /** 放大编辑：右上角切换按钮；放大后的位置与尺寸由宿主决定 */
     expanded?: boolean;
     onToggleExpanded?: () => void;
+    /** Schema 驱动的模型扩展动态参数（由开放模型清单声明，如运镜预设、编辑强度等） */
+    dynamicParams?: Record<string, string | number | boolean>;
+    onDynamicParamsChange?: (next: Record<string, string | number | boolean>) => void;
 }
 
 type ExpandPanel = 'model' | 'submode' | 'parameters' | 'more' | 'batch' | null;
@@ -163,11 +167,16 @@ const PROMPT_SNIPPET_GROUPS: Record<'image' | 'video', Array<{ id: string; zho: 
 const PRODUCT_MODE_LABELS: Record<ProductModelMode, { zho: string; en: string }> = {
     'text-to-image': { zho: '文生图', en: 'Text to image' },
     'image-to-image': { zho: '图生图', en: 'Image to image' },
+    'image-inpaint': { zho: '局部编辑', en: 'Inpaint edit' },
+    'image-layer-split': { zho: '图层拆分', en: 'Layer split' },
     'text-to-video': { zho: '文生视频', en: 'Text to video' },
     'image-to-video': { zho: '图生视频', en: 'Image to video' },
     'reference-to-video': { zho: '全能参考', en: 'Reference to video' },
     'first-last-frame': { zho: '首尾帧', en: 'First / last frame' },
     'video-extension': { zho: '视频扩展', en: 'Video extension' },
+    'video-edit': { zho: '视频编辑', en: 'Video edit' },
+    'camera-control': { zho: '运镜控制', en: 'Camera control' },
+    'motion-transfer': { zho: '动作迁移', en: 'Motion transfer' },
 };
 
 const productModeLabel = (mode: ProductModelMode, language: 'en' | 'zho') => PRODUCT_MODE_LABELS[mode][language];
@@ -362,6 +371,8 @@ export const PromptBar: React.FC<PromptBarProps> = ({
     onSelectAsset,
     expanded = false,
     onToggleExpanded,
+    dynamicParams,
+    onDynamicParamsChange,
 }) => {
     const ui = useCallback((zho: string, en: string) => language === 'zho' ? zho : en, [language]);
     // 放大态按 Esc 收起；提及菜单等已消费 Esc（defaultPrevented）时不抢。
@@ -469,6 +480,19 @@ export const PromptBar: React.FC<PromptBarProps> = ({
         return result;
     }, [assetItems, editorReferenceItems, referenceItems]);
 
+    const openModelsVersion = useSyncExternalStore(
+        cb => openModelRegistry.subscribe(cb),
+        () => openModelRegistry.getVersion(),
+        () => openModelRegistry.getVersion(),
+    );
+    const [localDynamicParams, setLocalDynamicParams] = useState<Record<string, string | number | boolean>>({});
+    const effectiveDynamicParams = dynamicParams ?? localDynamicParams;
+    const setDynamicParamValue = useCallback((key: string, value: string | number | boolean) => {
+        const next = { ...effectiveDynamicParams, [key]: value };
+        if (onDynamicParamsChange) onDynamicParamsChange(next);
+        else setLocalDynamicParams(next);
+    }, [effectiveDynamicParams, onDynamicParamsChange]);
+
     /** 当前生效的比例 setter：图片用 imageAspectRatio，视频用 videoAspectRatio */
     const activeRatio = generationMode === 'image' ? imageAspectRatio : videoAspectRatio;
     const setActiveRatio = (ratio: VideoAspectRatio) => {
@@ -480,10 +504,10 @@ export const PromptBar: React.FC<PromptBarProps> = ({
         textModelOptions, imageModelOptions, videoModelOptions, userApiKeys, generationSubmode,
         imageReferenceChips, modelCapabilityFilter, activeModelFamily, generationQuality,
         videoResolution, activeRatio, videoDurationSec, batchCount, preserveReferenceAspectRatio,
-    }), [activeModelFamily, activeRatio, batchCount, generationMode, generationQuality, generationSubmode, imageReferenceChips, imageModelOptions, modelCapabilityFilter, preserveReferenceAspectRatio, selectedImageModel, selectedTextModel, selectedVideoModel, textModelOptions, userApiKeys, videoDurationSec, videoModelOptions, videoResolution]);
+    }), [activeModelFamily, activeRatio, batchCount, generationMode, generationQuality, generationSubmode, imageReferenceChips, imageModelOptions, modelCapabilityFilter, openModelsVersion, preserveReferenceAspectRatio, selectedImageModel, selectedTextModel, selectedVideoModel, textModelOptions, userApiKeys, videoDurationSec, videoModelOptions, videoResolution]);
     const {
         videoLikeMode, activeModel, activeProductModel, activeSubmode, activeRoute, activeRouteContext,
-        activeCapabilities, productModels, productModelGroups, modelCapabilityFilters, filteredProductModelGroups, displayedModelGroup,
+        activeCapabilities, dynamicParameters, productModels, productModelGroups, modelCapabilityFilters, filteredProductModelGroups, displayedModelGroup,
         paramSummary, effectiveResolution, isSeedanceVideoModel, isSeedanceFastModel, routedVideoModes, routedImageModes, activeKey,
         estimatedCostLabel, mentionedReferences, mentionedImageCount, effectiveReferenceLimits, videoInputRequirement,
         paramDisabledReason, currentModelOptions,
@@ -1132,7 +1156,10 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                                 <div data-testid="prompt-video-mode-panel" data-density="compact">
                                     <div className="mb-2 px-1 text-xs font-extrabold" style={{ color: 'var(--isl-ink)' }}>{ui('生成方式', 'Generation mode')}</div>
                                     <div className="flex flex-col gap-1 px-0.5 pb-0.5">
-                                        {PROMPT_VIDEO_MODE_ORDER.map(mode => {
+                                        {PROMPT_VIDEO_MODE_ORDER.filter(mode => {
+                                            const core = mode === 'text-to-video' || mode === 'image-to-video' || mode === 'reference-to-video' || mode === 'first-last-frame' || mode === 'video-extension';
+                                            return core || activeSubmode === mode || routedVideoModes.includes(mode) || Boolean(activeProductModel?.capabilities.modes.includes(mode));
+                                        }).map(mode => {
                                             const supported = !!activeProductModel && routedVideoModes.includes(mode);
                                             const reason = !activeProductModel
                                                 ? ui('请先选择视频模型', 'Choose a video model first')
@@ -1157,6 +1184,9 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                                         {activeSubmode === 'reference-to-video' && ui('图片、视频或音频作为主体与风格参考，不当作首帧。', 'Images, video, and audio guide subject and style; they are not treated as the first frame.')}
                                         {activeSubmode === 'first-last-frame' && ui('按引用顺序使用前两张图片作为首帧和尾帧。', 'The first two image references are used as the first and last frames.')}
                                         {activeSubmode === 'video-extension' && ui('使用上游视频作为扩展输入。', 'Use the upstream video as the extension input.')}
+                                        {activeSubmode === 'video-edit' && ui('使用上游视频与提示词进行视频级局部重绘或编辑。', 'Edit an upstream video guided by the text prompt and optional references.')}
+                                        {activeSubmode === 'camera-control' && ui('按声明的运镜参数或控制信号生成镜头运动。', 'Drive camera movement using the model camera-control parameters.')}
+                                        {activeSubmode === 'motion-transfer' && ui('将参考视频的动作轨迹迁移到目标主体。', 'Transfer motion from a reference video onto the target subject.')}
                                         {activeSubmode === 'text-to-video' && ui('只使用文字提示生成视频。', 'Generate video from the text prompt only.')}
                                         {localizedVideoInputRequirement && <div className="mt-1 font-bold text-[var(--isl-coral-deep)]">{localizedVideoInputRequirement}</div>}
                                     </div>
@@ -1166,7 +1196,10 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                                 <div data-testid="prompt-image-mode-panel" data-density="compact">
                                     <div className="mb-2 px-1 text-xs font-extrabold" style={{ color: 'var(--isl-ink)' }}>{ui('生成方式', 'Generation mode')}</div>
                                     <div className="flex flex-col gap-1 px-0.5 pb-0.5">
-                                        {PROMPT_IMAGE_MODE_ORDER.map(mode => {
+                                        {PROMPT_IMAGE_MODE_ORDER.filter(mode => {
+                                            const core = mode === 'text-to-image' || mode === 'image-to-image';
+                                            return core || activeSubmode === mode || routedImageModes.includes(mode) || Boolean(activeProductModel?.capabilities.modes.includes(mode));
+                                        }).map(mode => {
                                             const supported = !!activeProductModel && routedImageModes.includes(mode);
                                             const reason = !activeProductModel
                                                 ? ui('请先选择图片模型', 'Choose an image model first')
@@ -1188,6 +1221,8 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                                     </div>
                                     <div className="mt-1.5 rounded-[10px] bg-[var(--isl-surface-2)] px-2.5 py-2 text-[10px] leading-4 text-[var(--isl-ink-soft)]">
                                         {activeSubmode === 'image-to-image' && ui('按引用顺序上传参考图，最多 10 张；不写 @ 引用则不发送。', 'References are sent in order, up to 10 images. Only referenced items are sent.')}
+                                        {activeSubmode === 'image-inpaint' && ui('基于参考图与局部遮罩/提示词进行像素级局部编辑。', 'Edit a localized region of the reference image using mask and prompt.')}
+                                        {activeSubmode === 'image-layer-split' && ui('将参考图拆分为可独立编辑的前景、背景或透明图层。', 'Split the reference image into editable foreground, background, or alpha layers.')}
                                         {activeSubmode === 'text-to-image' && ui('只使用文字提示生成图片，不读取参考图。', 'Generate from the text prompt only; references are ignored.')}
                                     </div>
                                 </div>
@@ -1363,6 +1398,69 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                                                         <button key={count} type="button" aria-pressed={batchCount === count} onClick={() => onBatchCountChange(count)} title={count === 1 ? ui('单张方案', 'One variation') : ui(`输出 ${count} 张方案`, `Generate ${count} variations`)} className={`h-7 rounded-[6px] px-2 text-[11px] font-medium ${batchCount === count ? 'isl-chip--active' : 'isl-chip'}`}>{generationMode === 'video' ? ui(`${count} 个`, `${count}`) : ui(`${count} 张`, `${count}`)}</button>
                                                     ))}
                                                 </div>
+                                            </div>
+                                        )}
+                                        {dynamicParameters.length > 0 && (
+                                            <div className="space-y-2 border-t border-[var(--isl-border)] pt-2" data-testid="prompt-dynamic-params">
+                                                <div className="prompt-seglabel">{ui('模型扩展参数', 'Model schema parameters')}</div>
+                                                {dynamicParameters.map(param => {
+                                                    if (param.showWhen) {
+                                                        const depVal = effectiveDynamicParams[param.showWhen.key]
+                                                            ?? dynamicParameters.find(item => item.key === param.showWhen?.key)?.default;
+                                                        if (depVal !== param.showWhen.equals) return null;
+                                                    }
+                                                    const currentVal = effectiveDynamicParams[param.key] ?? param.default;
+                                                    if (param.type === 'boolean') {
+                                                        return (
+                                                            <label key={param.key} className="prompt-advanced-row" title={param.description}>
+                                                                <span>{param.label}</span>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    role="switch"
+                                                                    checked={Boolean(currentVal)}
+                                                                    onChange={event => setDynamicParamValue(param.key, event.target.checked)}
+                                                                />
+                                                            </label>
+                                                        );
+                                                    }
+                                                    if (param.type === 'enum' && param.options?.length) {
+                                                        return (
+                                                            <div key={param.key}>
+                                                                <div className="prompt-seglabel">{param.label}</div>
+                                                                <div className="prompt-seg">
+                                                                    {param.options.map(option => (
+                                                                        <button
+                                                                            key={String(option.value)}
+                                                                            type="button"
+                                                                            aria-pressed={currentVal === option.value}
+                                                                            onClick={() => setDynamicParamValue(param.key, option.value)}
+                                                                            className={`h-7 rounded-[6px] px-2 text-[11px] font-medium ${currentVal === option.value ? 'isl-chip--active' : 'isl-chip'}`}
+                                                                        >
+                                                                            {option.label || String(option.value)}
+                                                                        </button>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    }
+                                                    return (
+                                                        <label key={param.key} className="flex items-center justify-between gap-2 text-[11px] text-[var(--isl-ink-soft)]" title={param.description}>
+                                                            <span className="shrink-0 font-medium">{param.label}</span>
+                                                            <input
+                                                                type={param.type === 'number' ? 'number' : 'text'}
+                                                                min={param.min}
+                                                                max={param.max}
+                                                                step={param.step}
+                                                                value={currentVal === undefined ? '' : String(currentVal)}
+                                                                onChange={event => setDynamicParamValue(
+                                                                    param.key,
+                                                                    param.type === 'number' ? Number(event.target.value) : event.target.value,
+                                                                )}
+                                                                className="isl-well h-7 w-28 px-2 text-xs text-[var(--isl-ink)] outline-none"
+                                                            />
+                                                        </label>
+                                                    );
+                                                })}
                                             </div>
                                         )}
                                         {(activeCapabilities.supportsWebSearch || activeCapabilities.supportsRealPersonCheck) && (

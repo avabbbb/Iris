@@ -22,6 +22,8 @@ import { applyReferenceTranscodes, planReferenceTranscodes, type ReferenceTransc
 import { deriveProductMode } from './generationPlan';
 import { requestUiConfirm } from './uiConfirm';
 import { resolveProviderGenerationExtension } from './userScriptProviderAdapter';
+import { openModelRegistry } from './openModelRegistry';
+import { sharedAssetPartitionStore } from './agentAssetLineage';
 import { displayError } from './displayError';
 import { fetchRemoteMediaBlob } from './desktopNetwork';
 
@@ -373,17 +375,18 @@ export async function runWorkflowGeneration(project: WorkflowProject, nodeId: st
       runtime.confirmRouteFallback,
     );
     const providerExtension = resolveProviderGenerationExtension(resolved.key);
+    const hasOpenModelAdapter = Boolean(openModelRegistry.resolveAdapterForKey(resolved.key, selectionRef, resolved.routeId, productMode));
     if (providerExtension.kind === 'official' && mode === 'video' && productModel && config.submode) {
-      const routedModes = getRoutedVideoModes(productModel.id, resolved.key.provider, resolved.routeId);
+      const routedModes = getRoutedVideoModes(productModel.id, resolved.key.provider, resolved.routeId, resolved.key.id);
       if (!routedModes.includes(config.submode as ProductModelMode)) {
-        const label = config.submode === 'first-last-frame' ? '首尾帧' : config.submode === 'reference-to-video' ? '全能参考' : config.submode === 'image-to-video' ? '图生视频' : '文生视频';
+        const label = config.submode === 'first-last-frame' ? '首尾帧' : config.submode === 'reference-to-video' ? '全能参考' : config.submode === 'image-to-video' ? '图生视频' : config.submode === 'video-edit' ? '视频编辑' : '文生视频';
         throw new Error(`当前 API 线路不支持${label}，请更换生成方式或重新映射支持该能力的 Provider。`);
       }
     }
     if (providerExtension.kind === 'official' && mode === 'image' && productModel && config.submode) {
-      const routedModes = getRoutedImageModes(productModel.id, resolved.key.provider, resolved.routeId);
+      const routedModes = getRoutedImageModes(productModel.id, resolved.key.provider, resolved.routeId, resolved.key.id);
       if (!routedModes.includes(config.submode as ProductModelMode)) {
-        const label = config.submode === 'image-to-image' ? '图生图' : '文生图';
+        const label = config.submode === 'image-to-image' ? '图生图' : config.submode === 'image-inpaint' ? '局部编辑' : config.submode === 'image-layer-split' ? '图层拆分' : '文生图';
         throw new Error(`当前 API 线路不支持${label}，请更换生成方式或重新映射支持该能力的 Provider。`);
       }
     }
@@ -466,7 +469,7 @@ export async function runWorkflowGeneration(project: WorkflowProject, nodeId: st
       productModelId: selectionRef,
     };
     let referenceOverrides: Map<string, string> | undefined;
-    if (mode !== 'text') {
+    if (mode !== 'text' && !hasOpenModelAdapter) {
       let providerValidation = providerExtension.generation.validate(canonicalInput, providerContext);
       const transcodePlan = providerValidation.ok ? null : planReferenceTranscodes(canonicalInput, providerValidation.errors);
       if (transcodePlan && await (runtime.confirmReferenceTranscode || defaultConfirmReferenceTranscode)({ items: transcodePlan })) {
@@ -822,6 +825,25 @@ export async function runWorkflowGeneration(project: WorkflowProject, nodeId: st
       const dataUrl = historyBlob ? await (runtime.encodeDataUrl || toDataUrl)(historyBlob).catch(() => '') : '';
       if (!stillActive()) throw abortError();
       preparedHistory.push({ name: mode === 'video' ? '生成视频' : '生成图片', dataUrl, mimeType: mode === 'video' ? 'image/jpeg' : record.mimeType, ...historySize, prompt: effectivePrompt, mediaType: mode });
+      // 自动回流到统一「Agent 资产」双分区账本（Chat / Canvas / 外部 Agent 共享同一资产空间，刷新后保留）。
+      sharedAssetPartitionStore.ingest({
+        projectId: source.id,
+        partition: 'agent',
+        origin: runtime.runId ? 'canvas-agent' : 'chat',
+        kind: mode === 'video' ? 'video' : 'image',
+        filename: record.name || (mode === 'video' ? `${nodeId}.mp4` : `${nodeId}.png`),
+        mimeType: record.mimeType,
+        bytes: record.bytes,
+        storageKey: record.storageKey,
+        lineage: {
+          prompt: effectivePrompt,
+          model: selectionRef,
+          parentNodeIds: resolvedInputs.references
+            .map(ref => ref.resource.sourceNodeId)
+            .filter((id): id is string => Boolean(id)),
+        },
+      });
+      void sharedAssetPartitionStore.persistToStorage();
     }
 
     // 原位替换时源节点是批次第 0 张（折叠样式的封面），新结果从 1 开始编号。

@@ -76,6 +76,11 @@ import {
   type ScriptableModelAdapterSpec,
 } from './scriptableModelAdapter';
 import {
+  importOpenApiModelSchema,
+  openModelRegistry,
+  type OpenModelManifest,
+} from './openModelRegistry';
+import {
   globalProgressiveRegistry,
   ProgressiveSessionActivator,
   type HarnessCapabilityLayer,
@@ -963,8 +968,8 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
 
   const mediaCompatibilityTool: AgentTool = {
     name: 'iris_media_compatibility',
-    label: '媒体兼容转码与模型脚本校验',
-    description: '检测 10-bit/4:2:2 视频并生成 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 缩尺寸与压缩方案，或干跑校验/登记/列出用户或 Agent 编写的 BYOK 模型适配脚本（iris.adapter/1，严禁明文密钥）。',
+    label: '媒体兼容转码与开放模型适配管理',
+    description: '检测 10-bit/4:2:2 视频并生成 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 缩尺寸与压缩方案，或干跑校验/登记/导入 OpenAPI/导出/回滚用户或 Agent 编写的开放模型映射与 BYOK 模型适配脚本（iris.open-model/1 + iris.adapter/1，严禁明文密钥）。',
     parameters: Type.Object({
       action: Type.Union([
         Type.Literal('audit_video'),
@@ -972,6 +977,11 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         Type.Literal('dry_run_model_adapter'),
         Type.Literal('register_model_adapter'),
         Type.Literal('list_model_adapters'),
+        Type.Literal('register_open_model'),
+        Type.Literal('import_openapi_model'),
+        Type.Literal('list_open_models'),
+        Type.Literal('export_open_models'),
+        Type.Literal('rollback_open_model'),
       ]),
       video: Type.Optional(Type.Object({
         filename: Type.String(),
@@ -993,6 +1003,19 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         maxBytes: Type.Optional(Type.Number()),
       })),
       adapterSpec: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+      openModelManifest: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+      openApiSchema: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+      openApiMeta: Type.Optional(Type.Object({
+        id: Type.String(),
+        name: Type.String(),
+        capability: Type.Union([Type.Literal('image'), Type.Literal('video')]),
+        company: Type.Optional(Type.String()),
+        modelId: Type.Optional(Type.String()),
+        endpointUrl: Type.Optional(Type.String()),
+        secretRef: Type.Optional(Type.String()),
+      })),
+      modelId: Type.Optional(Type.String()),
+      targetVersion: Type.Optional(Type.Number()),
       capability: Type.Optional(Type.String()),
       samplePrompt: Type.Optional(Type.String()),
       sampleResponseJson: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
@@ -1027,6 +1050,30 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
       if (action === 'list_model_adapters') {
         const cap = typeof params.capability === 'string' ? (params.capability as ModelAdapterCapability) : undefined;
         return jsonText({ ok: true, adapters: sharedModelAdapterRegistry.list(cap) });
+      }
+      if (action === 'register_open_model') {
+        const manifest = params.openModelManifest as unknown as OpenModelManifest;
+        const res = openModelRegistry.upsert(manifest);
+        return jsonText(res);
+      }
+      if (action === 'import_openapi_model') {
+        const schema = params.openApiSchema as Record<string, unknown> | undefined;
+        const meta = params.openApiMeta as Parameters<typeof importOpenApiModelSchema>[1] | undefined;
+        if (!schema || !meta) throw new Error('import_openapi_model 需要提供 openApiSchema 与 openApiMeta');
+        const manifest = importOpenApiModelSchema(schema, meta);
+        const res = openModelRegistry.upsert(manifest);
+        return jsonText(res);
+      }
+      if (action === 'list_open_models') {
+        return jsonText({ ok: true, models: openModelRegistry.list() });
+      }
+      if (action === 'export_open_models') {
+        return jsonText({ ok: true, bundle: openModelRegistry.exportBundle() });
+      }
+      if (action === 'rollback_open_model') {
+        const id = String(params.modelId || '');
+        const restored = openModelRegistry.rollback(id, typeof params.targetVersion === 'number' ? params.targetVersion : undefined);
+        return jsonText(restored ? { ok: true, manifest: restored } : { ok: false, error: '没有可回滚的版本记录' });
       }
       throw new Error(`未知 action: ${action}`);
     },

@@ -27,13 +27,18 @@ export const MODEL_NODE_TYPES = /** @type {const} */ (['text', 'image', 'video',
 export const MODEL_MODES = /** @type {const} */ ([
   'text-to-image',
   'image-to-image',
+  'image-inpaint',
+  'image-layer-split',
   'text-to-video',
   'image-to-video',
   'reference-to-video',
   'first-last-frame',
   'video-extension',
+  'video-edit',
+  'camera-control',
+  'motion-transfer',
 ]);
-const IMAGE_MODES = new Set(['text-to-image', 'image-to-image']);
+const IMAGE_MODES = new Set(['text-to-image', 'image-to-image', 'image-inpaint', 'image-layer-split']);
 
 /** 协议词表 = 代码里已有的请求适配器（线协议知识，不是模型映射）。 */
 export const SERVICE_PROTOCOLS = /** @type {const} */ ([

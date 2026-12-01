@@ -259,7 +259,7 @@ function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknow
     case 'iris_media_compatibility': {
       const act = String(args.action || '');
       if (act === 'execute_model_adapter') return spend();
-      if (act === 'register_model_adapter') return { tier: 'write' };
+      if (act === 'register_model_adapter' || act === 'register_open_model' || act === 'import_openapi_model' || act === 'rollback_open_model') return { tier: 'write' };
       return { tier: 'read' };
     }
     case 'iris_canvas_lineage':

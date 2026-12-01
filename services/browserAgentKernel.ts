@@ -617,7 +617,11 @@ function withSystemPrompt(messages: Array<Record<string, unknown>>, systemPrompt
   return prompt ? [{ role: 'system', content: prompt }, ...messages] : messages;
 }
 
-export function createBrowserAgentStream(route: BrowserAgentTextRoute, deepseekHooks: DeepSeekStreamHooks = {}): StreamFn {
+export function createBrowserAgentStream(
+  route: BrowserAgentTextRoute,
+  deepseekHooks: DeepSeekStreamHooks = {},
+  getPromptCacheKey?: () => string | undefined,
+): StreamFn {
   const limits = { ...BROWSER_AGENT_STREAM_DEFAULTS, ...(route.timeouts || {}) };
   return async (model, context, options) => {
     const stream = createAssistantMessageEventStream();
@@ -674,7 +678,13 @@ export function createBrowserAgentStream(route: BrowserAgentTextRoute, deepseekH
                 wantTitle: Boolean(deepseekHooks.wantTitle?.()),
               }) : undefined;
               sentExtensions = Boolean(deepseek && hasDeepSeekExtensions(deepseek));
-              const body = buildBrowserAgentRequestBody(route, context as never, level, { textOnly, maxTokens, deepseek });
+              const promptCacheKey = getPromptCacheKey?.();
+              const body = buildBrowserAgentRequestBody(route, context as never, level, {
+                textOnly,
+                maxTokens,
+                deepseek,
+                ...(promptCacheKey ? { promptCacheKey } : {}),
+              });
               sentImages = !textOnly && hasImageParts(body.messages as Array<Record<string, unknown>>);
               return fetchStreamWithUsageOptIn(`${route.baseUrl}/chat/completions`, {
                 method: 'POST',
@@ -1685,6 +1695,8 @@ export class BrowserAgentKernel {
   private readonly loopGuard = new AgentLoopGuard();
   /** DeepSeek 服务端会话标题（只对 api.deepseek.com 生效，见 deepseekExtensions）。 */
   private readonly titler: DeepSeekSessionTitler;
+  /** 最近一次编译出的前缀稳定缓存键，随请求传给支持 prompt_cache_key 的线路。 */
+  private lastPromptCacheKey = '';
 
   constructor(options: BrowserAgentKernelOptions) {
     this.projectId = options.projectId;
@@ -1835,6 +1847,7 @@ export class BrowserAgentKernel {
         boundUserSkill: userSkill,
       },
     );
+    this.lastPromptCacheKey = compiled.promptCacheKey;
     return compiled.stableSystemPrompt;
   }
 
@@ -1871,7 +1884,7 @@ export class BrowserAgentKernel {
     this.unsubscribe?.();
     this.unsubscribe = null;
     const thinkingLevel = this.currentThinkingLevel();
-    this.streamFn = createBrowserAgentStream(this.route, this.titler.hooks());
+    this.streamFn = createBrowserAgentStream(this.route, this.titler.hooks(), () => this.lastPromptCacheKey || undefined);
     this.agent = new Agent({
       initialState: {
         thinkingLevel,

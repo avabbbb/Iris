@@ -10,6 +10,12 @@ import { getRouteCatalog, getRouteDurations, getRouteSchema, type RouteCapabilit
 import { familyDisplayName, getRunningHubRoutesVersion, modeFromEndpoint, runningHubDocSite } from './runningHubDynamicRoutes';
 import { PRODUCT_MODEL_ENTRIES } from '../tools/iris/product-models.js';
 import { resolveRouteMapping } from './routeMapping';
+import {
+  isImageProductMode,
+  openModelRegistry,
+  type OpenModelDynamicParam,
+  type OpenModelManifest,
+} from './openModelRegistry';
 
 export type ProductModelCapability = {
   modes: ProductModelMode[];
@@ -29,6 +35,8 @@ export type ProductModelCapability = {
   referenceVideoPixelRange?: { min: number; max: number };
   // 参考视频时长/体积/宽高比硬限制；未声明则不做前置校验。
   referenceVideoLimits?: ReferenceVideoLimits;
+  /** Schema-driven 动态参数（由 OpenModelManifest / OpenAPI Schema 声明，Canvas UI 自动渲染）。 */
+  dynamicParameters?: readonly OpenModelDynamicParam[];
 };
 
 export type ReferenceVideoLimits = {
@@ -57,6 +65,7 @@ export type ProductModelDefinition = {
 
 export type ProductRouteContext = {
   provider?: AIProvider;
+  keyId?: string;
   routeId?: string;
 };
 
@@ -116,10 +125,10 @@ const CAPABILITY_BY_ID: Record<string, ProductModelCapability> = {
   'flovart:gemini-3.1-flash-image': { ...baseImage, aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16', '4:3', '3:4', '4:5', '5:4', '1:4', '4:1', '1:8', '8:1', '21:9', '9:21'], resolutions: ['512', '1K', '2K', '4K'], supportsWebSearch: true, maxImageReferences: 14 },
   'flovart:gemini-3.1-flash-lite-image': { ...baseImage, aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16', '4:3', '3:4'], resolutions: ['512', '1K', '2K'], supportsWebSearch: true, maxImageReferences: 14 },
   'flovart:imagen-4': { ...baseImage, modes: ['text-to-image'], aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4'], resolutions: ['1K', '2K', '4K'], maxImageReferences: 0 },
-  'flovart:seedream-5-pro': { ...baseImage, supportsWebSearch: true, supportsRealPersonCheck: true },
-  // 模式与参考图上限不在此硬编码：由 RunningHub 官方文档解析出的 seedream-v5-flash 家族线路（文生图 + 图生图，最多 10 张）合并而来。
-  'flovart:seedream-5-flash': { ...baseImage, modes: ['text-to-image'], aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9'], resolutions: ['1K', '2K'], maxImageReferences: 0 },
-  'flovart:seedream-4.5': { ...baseImage, modes: ['text-to-image'], resolutions: ['2K', '4K'], maxImageReferences: 0 },
+  'flovart:seedream-5.5': { ...baseImage, modes: ['text-to-image', 'image-to-image', 'image-inpaint', 'image-layer-split'], aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9'], resolutions: ['1K', '2K', '4K'], maxImageReferences: 10 },
+  'flovart:seedream-5-pro': { ...baseImage, supportsWebSearch: true, supportsRealPersonCheck: true, maxImageReferences: 10 },
+  'flovart:seedream-5-flash': { ...baseImage, modes: ['text-to-image', 'image-to-image'], aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9'], resolutions: ['1K', '2K'], maxImageReferences: 10 },
+  'flovart:seedream-4.5': { ...baseImage, modes: ['text-to-image', 'image-to-image'], resolutions: ['2K', '4K'], maxImageReferences: 4 },
   'flovart:midjourney-v8-1': { ...baseImage, modes: ['text-to-image'], qualities: ['low', 'medium', 'high'], maxImageReferences: 1 },
   'flovart:seedance-2': { ...baseVideo, modes: ['text-to-video', 'image-to-video', 'reference-to-video', 'first-last-frame'], aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'adaptive'], durations: [-1, 4, 5, 6, 8, 10, 12, 15], resolutions: ['480p', '720p', '1080p'], audioControl: 'optional', supportsRealPersonCheck: true, supportsSeed: true, maxImageReferences: 9, maxVideoReferences: 3, maxAudioReferences: 3, referenceVideoPixelRange: SEEDANCE_2_REFERENCE_VIDEO_PIXELS, referenceVideoLimits: SEEDANCE_2_REFERENCE_VIDEO_LIMITS },
   'flovart:seedance-2-fast': { ...baseVideo, modes: ['text-to-video', 'image-to-video', 'reference-to-video'], aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'adaptive'], durations: [-1, 4, 5, 6, 8, 10, 12, 15], resolutions: ['480p', '720p'], audioControl: 'optional', supportsRealPersonCheck: true, supportsSeed: true, maxImageReferences: 9, maxVideoReferences: 3, maxAudioReferences: 3, referenceVideoPixelRange: SEEDANCE_2_REFERENCE_VIDEO_PIXELS, referenceVideoLimits: SEEDANCE_2_REFERENCE_VIDEO_LIMITS },
@@ -149,8 +158,14 @@ const normalize = (value?: string) => value?.trim().toLowerCase() || '';
 // 兜底种子已绑定到静态产品卡的家族（Seedream 5 Flash、Seedance、Veo …）则把线路模式合并进该静态卡。
 
 const KNOWN_RATIOS: VideoAspectRatio[] = ['1:1', '3:2', '2:3', '16:9', '9:16', '4:3', '3:4', '4:5', '5:4', '1:4', '4:1', '1:8', '8:1', '21:9', '9:21', 'adaptive'];
-const MODE_ORDER: ProductModelMode[] = ['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'reference-to-video', 'first-last-frame', 'video-extension'];
-const MEDIA_MODES = new Set<ProductModelMode>(['image-to-image', 'image-to-video', 'reference-to-video', 'first-last-frame', 'video-extension']);
+const MODE_ORDER: ProductModelMode[] = [
+  'text-to-image', 'image-to-image', 'image-inpaint', 'image-layer-split',
+  'text-to-video', 'image-to-video', 'reference-to-video', 'first-last-frame', 'video-extension', 'video-edit', 'camera-control', 'motion-transfer',
+];
+const MEDIA_MODES = new Set<ProductModelMode>([
+  'image-to-image', 'image-inpaint', 'image-layer-split',
+  'image-to-video', 'reference-to-video', 'first-last-frame', 'video-extension', 'video-edit', 'camera-control', 'motion-transfer',
+]);
 
 function routeMediaMax(routes: RouteCapabilitySchema[], kind: 'image' | 'video' | 'audio'): number {
   return routes
@@ -198,37 +213,86 @@ function shortLabel(name: string): string {
   return name.length <= 16 ? name : `${name.slice(0, 15)}…`;
 }
 
-type ProductRegistry = { version: number; dynamic: ProductModelDefinition[]; byId: Map<string, ProductModelDefinition>; all: ProductModelDefinition[] };
+function manifestToProductModel(manifest: OpenModelManifest, base?: ProductModelDefinition): ProductModelDefinition {
+  const defaultCaps = manifest.capability === 'video' ? baseVideo : baseImage;
+  const fallbackCaps = base?.capabilities || defaultCaps;
+  const modes = MODE_ORDER.filter(m => manifest.modes.includes(m));
+  const extraModes = manifest.modes.filter(m => !modes.includes(m));
+  return {
+    id: manifest.id,
+    name: manifest.name || base?.name || manifest.id,
+    shortName: manifest.shortName || base?.shortName || shortLabel(manifest.name || manifest.id),
+    company: manifest.company || base?.company || 'Custom',
+    capability: manifest.capability,
+    provider: manifest.provider || base?.provider || 'custom',
+    officialModelIds: manifest.officialModelIds ? [...manifest.officialModelIds] : [...(base?.officialModelIds || [])],
+    aliases: [...new Set([...(base?.aliases || []), ...(manifest.aliases || []), ...(manifest.officialModelIds || [])])],
+    badge: manifest.badge || base?.badge || '自定义',
+    status: 'available',
+    description: manifest.description || base?.description || `${manifest.name}（用户开放模型映射）`,
+    capabilities: {
+      ...fallbackCaps,
+      modes: [...modes, ...extraModes],
+      aspectRatios: manifest.aspectRatios?.length ? [...manifest.aspectRatios] : [...fallbackCaps.aspectRatios],
+      resolutions: manifest.resolutions?.length ? [...manifest.resolutions] : [...fallbackCaps.resolutions],
+      durations: manifest.durations?.length ? [...manifest.durations] : [...fallbackCaps.durations],
+      qualities: manifest.qualities ? [...manifest.qualities] : [...fallbackCaps.qualities],
+      counts: manifest.counts?.length ? [...manifest.counts] : [...fallbackCaps.counts],
+      audioControl: manifest.audioControl ?? fallbackCaps.audioControl,
+      supportsWebSearch: manifest.supportsWebSearch ?? fallbackCaps.supportsWebSearch,
+      supportsRealPersonCheck: manifest.supportsRealPersonCheck ?? fallbackCaps.supportsRealPersonCheck,
+      supportsSeed: manifest.supportsSeed ?? fallbackCaps.supportsSeed,
+      maxImageReferences: manifest.maxImageReferences ?? fallbackCaps.maxImageReferences,
+      maxVideoReferences: manifest.maxVideoReferences ?? fallbackCaps.maxVideoReferences,
+      maxAudioReferences: manifest.maxAudioReferences ?? fallbackCaps.maxAudioReferences,
+      dynamicParameters: openModelRegistry.getDynamicParameters(manifest.id),
+    },
+  };
+}
+
+type ProductRegistry = { versionKey: string; dynamic: ProductModelDefinition[]; byId: Map<string, ProductModelDefinition>; all: ProductModelDefinition[] };
 let registryMemo: ProductRegistry | null = null;
 
 function productRegistry(): ProductRegistry {
-  const version = getRunningHubRoutesVersion();
-  if (registryMemo?.version === version) return registryMemo;
+  const versionKey = `${getRunningHubRoutesVersion()}:${openModelRegistry.getVersion()}`;
+  if (registryMemo?.versionKey === versionKey) return registryMemo;
   const routesByProduct = new Map<string, RouteCapabilitySchema[]>();
   for (const route of getRouteCatalog()) {
     routesByProduct.set(route.productModelId, [...(routesByProduct.get(route.productModelId) || []), route]);
   }
-  // 静态卡：合并家族线路的模式与参考上限（不改动比例 / 分辨率等产品级选项，线路级限制由 getEffectiveProductModelCapabilities 收窄）。
+  const userManifests = openModelRegistry.list();
+  const userById = new Map(userManifests.map(m => [m.id, m]));
+  const consumedUserIds = new Set<string>();
+
+  // 静态卡：合并家族线路的模式与参考上限，并优先叠加用户的 OpenModelManifest 覆写（绝不被后续升级静默覆盖）。
   const statics = PRODUCT_MODEL_CATALOG.map(model => {
     const routes = routesByProduct.get(model.id);
-    if (!routes?.length) return model;
-    const modes = MODE_ORDER.filter(mode => model.capabilities.modes.includes(mode) || routes.some(route => route.modes.includes(mode) && (MODE_ORDER.indexOf(mode) < 2) === (model.capability === 'image')));
-    const maxImageReferences = Math.max(model.capabilities.maxImageReferences, routeMediaMax(routes, 'image'));
-    const maxVideoReferences = Math.max(model.capabilities.maxVideoReferences, routeMediaMax(routes, 'video'));
-    const maxAudioReferences = Math.max(model.capabilities.maxAudioReferences, routeMediaMax(routes, 'audio'));
-    const unchanged = modes.length === model.capabilities.modes.length
-      && maxImageReferences === model.capabilities.maxImageReferences
-      && maxVideoReferences === model.capabilities.maxVideoReferences
-      && maxAudioReferences === model.capabilities.maxAudioReferences;
-    return unchanged ? model : { ...model, capabilities: { ...model.capabilities, modes, maxImageReferences, maxVideoReferences, maxAudioReferences } };
+    let merged = model;
+    if (routes?.length) {
+      const modes = MODE_ORDER.filter(mode => model.capabilities.modes.includes(mode) || routes.some(route => route.modes.includes(mode) && isImageProductMode(mode) === (model.capability === 'image')));
+      const maxImageReferences = Math.max(model.capabilities.maxImageReferences, routeMediaMax(routes, 'image'));
+      const maxVideoReferences = Math.max(model.capabilities.maxVideoReferences, routeMediaMax(routes, 'video'));
+      const maxAudioReferences = Math.max(model.capabilities.maxAudioReferences, routeMediaMax(routes, 'audio'));
+      const unchanged = modes.length === model.capabilities.modes.length
+        && maxImageReferences === model.capabilities.maxImageReferences
+        && maxVideoReferences === model.capabilities.maxVideoReferences
+        && maxAudioReferences === model.capabilities.maxAudioReferences;
+      if (!unchanged) merged = { ...model, capabilities: { ...model.capabilities, modes, maxImageReferences, maxVideoReferences, maxAudioReferences } };
+    }
+    const override = userById.get(model.id);
+    if (override) {
+      consumedUserIds.add(model.id);
+      merged = manifestToProductModel(override, merged);
+    }
+    return merged;
   });
   const dynamic: ProductModelDefinition[] = [];
   for (const [productModelId, routes] of routesByProduct) {
     if (!productModelId.startsWith('rh:')) continue;
-    const capability = routes[0].capability || (routes[0].modes.some(mode => mode === 'text-to-image' || mode === 'image-to-image') ? 'image' : 'video');
+    const capability = routes[0].capability || (routes[0].modes.some(mode => isImageProductMode(mode)) ? 'image' : 'video');
     const family = routes[0].family || productModelId.slice(3).replace(/@(image|video)$/, '');
     const name = familyDisplayName(routes.map(route => route.title || ''), family);
-    dynamic.push({
+    let card: ProductModelDefinition = {
       id: productModelId,
       name,
       shortName: shortLabel(name),
@@ -241,10 +305,21 @@ function productRegistry(): ProductRegistry {
       status: 'available',
       description: routes.find(route => route.description)?.description || `RunningHub ${family}`,
       capabilities: capabilitiesFromRoutes(capability, routes),
-    });
+    };
+    const override = userById.get(productModelId);
+    if (override) {
+      consumedUserIds.add(productModelId);
+      card = manifestToProductModel(override, card);
+    }
+    dynamic.push(card);
+  }
+  // 用户自由添加/导入的全新模型（如 MAGI-2 或任意未来新模型）：无需改 Iris 源码即可直接进入画布与 Agent 目录！
+  for (const manifest of userManifests) {
+    if (consumedUserIds.has(manifest.id)) continue;
+    dynamic.push(manifestToProductModel(manifest));
   }
   const all = [...statics, ...dynamic];
-  registryMemo = { version, dynamic, byId: new Map(all.map(model => [model.id, model])), all };
+  registryMemo = { versionKey, dynamic, byId: new Map(all.map(model => [model.id, model])), all };
   return registryMemo;
 }
 
@@ -282,24 +357,38 @@ export function getProductModelsByCompany(capability: 'image' | 'video'): { comp
   return groups;
 }
 
-export const VIDEO_MODE_ORDER: ProductModelMode[] = ['text-to-video', 'image-to-video', 'reference-to-video', 'first-last-frame', 'video-extension'];
-export const IMAGE_MODE_ORDER: ProductModelMode[] = ['text-to-image', 'image-to-image'];
+export const VIDEO_MODE_ORDER: ProductModelMode[] = [
+  'text-to-video', 'image-to-video', 'reference-to-video', 'first-last-frame', 'video-extension', 'video-edit', 'camera-control', 'motion-transfer',
+];
+export const IMAGE_MODE_ORDER: ProductModelMode[] = [
+  'text-to-image', 'image-to-image', 'image-inpaint', 'image-layer-split',
+];
 
-/** 固定产品能力与当前 BYOK 线路实际已实现的请求适配器取交集，避免 PromptBar 展示“能选但发不出去”的模式。 */
-export function getRoutedVideoModes(productModelId: string, provider?: AIProvider, routeId = ''): ProductModelMode[] {
+/** 固定产品能力与当前 BYOK 线路实际已实现的请求适配器取交集；若用户为该渠道配置了 OpenModelManifest / channelOverride，则严格按渠道声明开放。 */
+export function getRoutedVideoModes(productModelId: string, provider?: AIProvider, routeId = '', keyId?: string): ProductModelMode[] {
   const product = getProductModel(productModelId);
   if (!product || product.capability !== 'video') return [];
+  const channelOverride = openModelRegistry.resolveChannelOverride(product.id, { provider, keyId, routeId });
+  if (channelOverride) {
+    return channelOverride.modes.filter(m => !isImageProductMode(m));
+  }
+  const openManifest = openModelRegistry.get(product.id);
+  if (openManifest && (provider === 'custom' || provider === 'openai_compatible' || !provider || openManifest.adapterSpec || openManifest.userScriptDefinition)) {
+    return openManifest.modes.filter(m => !isImageProductMode(m));
+  }
   const supported = (() => {
     if (!provider || provider === 'volcengine') return VIDEO_MODE_ORDER;
     if (provider === 'google') return ['text-to-video', 'image-to-video', 'reference-to-video', 'first-last-frame'];
     if (provider === 'xai') return ['text-to-video', 'image-to-video', 'video-extension'];
-    if (provider === 'keling' || provider === 'minimax' || provider === 'custom' || provider === 'openai_compatible') return ['text-to-video', 'image-to-video'];
+    if (provider === 'keling' || provider === 'minimax') return ['text-to-video', 'image-to-video'];
+    if (provider === 'custom' || provider === 'openai_compatible') return VIDEO_MODE_ORDER;
     if (provider === 'runningHub') {
       const schema = getRouteSchema(routeId);
       if (schema) return schema.modes;
       const endpoint = routeId.toLowerCase();
       if (/reference-to-video|multimodal-video|omni-reference/.test(endpoint)) return ['reference-to-video'];
       if (/start-end-to-video|first-last-frame/.test(endpoint)) return ['first-last-frame'];
+      if (/video-edit/.test(endpoint)) return ['video-edit'];
       if (/image-to-video/.test(endpoint)) return ['image-to-video'];
       if (/text-to-video/.test(endpoint)) return ['text-to-video'];
       return ['text-to-video', 'image-to-video'];
@@ -309,13 +398,21 @@ export function getRoutedVideoModes(productModelId: string, provider?: AIProvide
   return product.capabilities.modes.filter(mode => supported.includes(mode));
 }
 
-/** 图片产品模型与当前 BYOK 线路实际已实现的请求适配器取交集。RunningHub 路由名带 /text-to-image 或 /image-to-image 决定支持的模式；非 RunningHub Provider 默认仅 text-to-image，OpenAI GPT Image 系列支持 image-to-image。 */
-export function getRoutedImageModes(productModelId: string, provider?: AIProvider, routeId = ''): ProductModelMode[] {
+/** 图片产品模型与当前 BYOK 线路能力取交集；若存在渠道覆写（例如中转站 A 仅文生图、中转站 B 开放图生图+图层拆分），严格按渠道声明返回。 */
+export function getRoutedImageModes(productModelId: string, provider?: AIProvider, routeId = '', keyId?: string): ProductModelMode[] {
   const product = getProductModel(productModelId);
   if (!product || product.capability !== 'image') return [];
+  const channelOverride = openModelRegistry.resolveChannelOverride(product.id, { provider, keyId, routeId });
+  if (channelOverride) {
+    return channelOverride.modes.filter(m => isImageProductMode(m));
+  }
+  const openManifest = openModelRegistry.get(product.id);
+  if (openManifest && (provider === 'custom' || provider === 'openai_compatible' || !provider || openManifest.adapterSpec || openManifest.userScriptDefinition)) {
+    return openManifest.modes.filter(m => isImageProductMode(m));
+  }
   const supported = (() => {
-    if (!provider) return IMAGE_MODE_ORDER;
-    if (provider === 'openai_compatible' || provider === 'openai' || provider === 'custom') return ['text-to-image', 'image-to-image'];
+    if (!provider || provider === 'volcengine') return IMAGE_MODE_ORDER;
+    if (provider === 'openai_compatible' || provider === 'openai' || provider === 'custom') return IMAGE_MODE_ORDER;
     if (provider === 'google') return ['text-to-image', 'image-to-image'];
     if (provider === 'runningHub') {
       const schema = getRouteSchema(routeId);
@@ -367,6 +464,22 @@ export function getEffectiveProductModelCapabilities(
   const product = getProductModel(productModelId);
   if (!product) return undefined;
   const base = product.capabilities;
+  const channelOverride = openModelRegistry.resolveChannelOverride(product.id, context);
+  const dynamicParameters = openModelRegistry.getDynamicParameters(product.id, mode, context);
+  if (channelOverride) {
+    return {
+      ...base,
+      modes: [...channelOverride.modes],
+      aspectRatios: channelOverride.aspectRatios?.length ? [...channelOverride.aspectRatios] : [...base.aspectRatios],
+      resolutions: channelOverride.resolutions?.length ? [...channelOverride.resolutions] : [...base.resolutions],
+      durations: channelOverride.durations?.length ? [...channelOverride.durations] : [...base.durations],
+      audioControl: channelOverride.audioControl ?? base.audioControl,
+      maxImageReferences: channelOverride.maxImageReferences ?? base.maxImageReferences,
+      maxVideoReferences: channelOverride.maxVideoReferences ?? base.maxVideoReferences,
+      maxAudioReferences: channelOverride.maxAudioReferences ?? base.maxAudioReferences,
+      dynamicParameters,
+    };
+  }
   const schema = mappedRouteSchema(product.id, mode, context);
   if (schema) {
     const sizedByWidthHeight = schema.params.some(param => param.field === 'width') && schema.params.some(param => param.field === 'height');
@@ -395,7 +508,8 @@ export function getEffectiveProductModelCapabilities(
     ...base,
     aspectRatios: providerRatios ? base.aspectRatios.filter(ratio => providerRatios.includes(ratio)) : [...base.aspectRatios],
     durations: product.id.startsWith('flovart:veo-3.1') && (mode === 'reference-to-video' || mode === 'video-extension') ? [8] : [...base.durations],
-    audioControl: product.capability === 'video' && ['keling', 'minimax', 'custom', 'openai_compatible'].includes(context?.provider || '') ? 'none' : base.audioControl,
+    audioControl: product.capability === 'video' && ['keling', 'minimax'].includes(context?.provider || '') ? 'none' : base.audioControl,
+    dynamicParameters,
   };
 }
 
@@ -408,6 +522,10 @@ export function getEffectiveReferenceLimits(
   const empty = { image: 0, video: 0, audio: 0 };
   const product = getProductModel(productModelId);
   if (!product) return empty;
+  const channelOverride = openModelRegistry.resolveChannelOverride(product.id, context);
+  const maxImg = channelOverride?.maxImageReferences ?? product.capabilities.maxImageReferences;
+  const maxVid = channelOverride?.maxVideoReferences ?? product.capabilities.maxVideoReferences;
+  const maxAud = channelOverride?.maxAudioReferences ?? product.capabilities.maxAudioReferences;
   const schema = mappedRouteSchema(product.id, mode, context);
   if (schema) {
     return schema.media.reduce<ProductReferenceLimits>((limits, spec) => ({
@@ -415,18 +533,27 @@ export function getEffectiveReferenceLimits(
       [spec.kind]: limits[spec.kind] + spec.max,
     }), empty);
   }
+  if (channelOverride && !channelOverride.modes.includes(mode)) {
+    return empty;
+  }
   if (product.capability === 'image') {
-    return mode === 'image-to-image' ? { ...empty, image: product.capabilities.maxImageReferences } : empty;
+    if (mode === 'text-to-image') return empty;
+    return {
+      ...empty,
+      image: channelOverride?.maxImageReferences !== undefined ? Math.max(0, maxImg) : Math.max(1, maxImg),
+    };
   }
   if (mode === 'image-to-video') return { ...empty, image: 1 };
   if (mode === 'first-last-frame') return { ...empty, image: 2 };
   if (mode === 'video-extension') return { ...empty, video: 1 };
+  if (mode === 'video-edit' || mode === 'motion-transfer') return { image: maxImg, video: Math.max(1, maxVid), audio: maxAud };
+  if (mode === 'camera-control') return { image: Math.max(1, maxImg), video: maxVid, audio: 0 };
   if (mode !== 'reference-to-video') return empty;
-  if (context?.provider === 'google') return { ...empty, image: Math.min(3, product.capabilities.maxImageReferences) };
+  if (context?.provider === 'google') return { ...empty, image: Math.min(3, maxImg) };
   return {
-    image: product.capabilities.maxImageReferences,
-    video: product.capabilities.maxVideoReferences,
-    audio: product.capabilities.maxAudioReferences,
+    image: maxImg,
+    video: maxVid,
+    audio: maxAud,
   };
 }
 
@@ -521,11 +648,13 @@ export function suggestProductRouteMappings(key: UserApiKey): RouteMappingBindin
     return [...best.values()].map(({ route, mode }) => ({ target: { kind: 'product-mode', productModelId: route.productModelId, mode }, routeId: route.routeId, order: 0 }));
   }
   const candidates = keyModels(key);
-  return PRODUCT_MODEL_CATALOG.filter(model => keySupportsProduct(key, model)).flatMap(model => {
+  return productRegistry().all.filter(model => keySupportsProduct(key, model)).flatMap(model => {
     const ids = [...model.officialModelIds, ...model.aliases].map(normalize);
     const routeId = candidates.find(candidate => ids.includes(normalize(candidate)));
     if (!routeId) return [];
-    const modes = model.capability === 'video' ? getRoutedVideoModes(model.id, key.provider, routeId) : model.capabilities.modes;
+    const modes = model.capability === 'video'
+      ? getRoutedVideoModes(model.id, key.provider, routeId, key.id)
+      : getRoutedImageModes(model.id, key.provider, routeId, key.id);
     return modes.map(mode => ({ target: { kind: 'product-mode', productModelId: model.id, mode }, routeId, order: 0 }));
   });
 }
@@ -569,17 +698,17 @@ export function getResolvableVideoModes(productModelId: string, keys: UserApiKey
   if (!product || product.capability !== 'video') return [];
   return product.capabilities.modes.filter(mode => {
     const route = resolveProductModelRoute(productModelId, mode, keys);
-    return !!route && getRoutedVideoModes(productModelId, route.key.provider, route.routeId).includes(mode);
+    return !!route && getRoutedVideoModes(productModelId, route.key.provider, route.routeId, route.key.id).includes(mode);
   });
 }
 
-/** 同 getResolvableVideoModes，图片侧：解决文生图线路下图生图按钮点不动的问题。 */
+/** 同 getResolvableVideoModes，图片侧：解决文生图线路下图生图/局部编辑/图层拆分按钮点不动的问题。 */
 export function getResolvableImageModes(productModelId: string, keys: UserApiKey[]): ProductModelMode[] {
   const product = getProductModel(productModelId);
   if (!product || product.capability !== 'image') return [];
   return product.capabilities.modes.filter(mode => {
     const route = resolveProductModelRoute(productModelId, mode, keys);
-    return !!route && getRoutedImageModes(productModelId, route.key.provider, route.routeId).includes(mode);
+    return !!route && getRoutedImageModes(productModelId, route.key.provider, route.routeId, route.key.id).includes(mode);
   });
 }
 

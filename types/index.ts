@@ -151,11 +151,16 @@ export type ModelThinkingLevel = 'off' | 'minimal' | 'low' | 'medium' | 'high' |
 export type ProductModelMode =
   | 'text-to-image'
   | 'image-to-image'
+  | 'image-inpaint'
+  | 'image-layer-split'
   | 'text-to-video'
   | 'image-to-video'
   | 'reference-to-video'
   | 'first-last-frame'
-  | 'video-extension';
+  | 'video-extension'
+  | 'video-edit'
+  | 'camera-control'
+  | 'motion-transfer';
 
 export type RuntimeRouteCapability =
   | 'prompt-enhancement'

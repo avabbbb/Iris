@@ -136,10 +136,10 @@ const ALL_REFERENCE_ROLES: WorkflowGenerationReferenceRole[] = [
 
 function capabilityForMode(mode: ProductModelMode): WorkflowGenerationCapability {
   if (mode === 'text-to-image') return 'text-to-image';
-  if (mode === 'image-to-image') return 'image-edit';
+  if (mode === 'image-to-image' || mode === 'image-inpaint' || mode === 'image-layer-split') return 'image-edit';
   if (mode === 'text-to-video') return 'text-to-video';
   if (mode === 'image-to-video') return 'image-to-video';
-  if (mode === 'reference-to-video') return 'reference-to-video';
+  if (mode === 'reference-to-video' || mode === 'video-edit' || mode === 'camera-control' || mode === 'motion-transfer') return 'reference-to-video';
   if (mode === 'video-extension') return 'video-extension';
   return 'first-last-frame';
 }
@@ -158,9 +158,9 @@ function modeForCapability(capability: WorkflowGenerationCapability): ProductMod
 function rolesForMode(mode?: ProductModelMode): WorkflowGenerationReferenceRole[] {
   if (mode === 'first-last-frame') return ['first_frame', 'last_frame'];
   if (mode === 'image-to-video') return ['first_frame', 'reference', 'character', 'style'];
-  if (mode === 'reference-to-video') return ALL_REFERENCE_ROLES;
+  if (mode === 'reference-to-video' || mode === 'video-edit' || mode === 'camera-control' || mode === 'motion-transfer') return ALL_REFERENCE_ROLES;
   if (mode === 'video-extension') return ['source_video'];
-  if (mode === 'image-to-image') return ['reference', 'character', 'style', 'mask'];
+  if (mode === 'image-to-image' || mode === 'image-inpaint' || mode === 'image-layer-split') return ['reference', 'character', 'style', 'mask'];
   return [];
 }
 

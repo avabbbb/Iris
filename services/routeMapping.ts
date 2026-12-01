@@ -1,5 +1,6 @@
 import type { RouteMappingTarget, UserApiKey } from '../types';
 import { isVerifiedRoute } from './runningHubRouteCatalog';
+import { isImageProductMode } from './openModelRegistry';
 
 export type RouteMappingResolution =
   | { status: 'ready'; routeId: string; key: UserApiKey }
@@ -28,7 +29,7 @@ const keyExposesRoute = (key: UserApiKey, routeId: string) => {
 
 const keySupportsTarget = (key: UserApiKey, target: RouteMappingTarget) => {
   if (target.kind === 'runtime-capability') return key.capabilities.includes('text');
-  const capability = target.mode === 'text-to-image' || target.mode === 'image-to-image' ? 'image' : 'video';
+  const capability = isImageProductMode(target.mode) ? 'image' : 'video';
   return key.capabilities.includes(capability);
 };
 

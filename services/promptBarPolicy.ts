@@ -22,23 +22,43 @@ import { estimateApiCost } from '../utils/usageMonitor';
 import { resolveRouteMapping } from './routeMapping';
 import { modelRefLabel, modelRefModelId, modelRefProvider } from '../utils/modelRefs';
 import type { ProductModelCapability } from './productModelCatalog';
+import { openModelRegistry } from './openModelRegistry';
 
 export type { VideoAspectRatio } from './aiGateway';
 
-export const PROMPT_VIDEO_MODE_ORDER: ProductModelMode[] = ['text-to-video', 'image-to-video', 'reference-to-video', 'first-last-frame', 'video-extension'];
-export const PROMPT_IMAGE_MODE_ORDER: ProductModelMode[] = ['text-to-image', 'image-to-image'];
+export const PROMPT_VIDEO_MODE_ORDER: ProductModelMode[] = [
+  'text-to-video',
+  'image-to-video',
+  'reference-to-video',
+  'first-last-frame',
+  'video-extension',
+  'video-edit',
+  'camera-control',
+  'motion-transfer',
+];
+export const PROMPT_IMAGE_MODE_ORDER: ProductModelMode[] = [
+  'text-to-image',
+  'image-to-image',
+  'image-inpaint',
+  'image-layer-split',
+];
 
 export function promptProductModeLabel(mode: ProductModelMode) {
   const labels: Record<ProductModelMode, string> = {
     'text-to-image': '文生图',
     'image-to-image': '图生图',
+    'image-inpaint': '局部编辑',
+    'image-layer-split': '图层拆分',
     'text-to-video': '文生视频',
     'image-to-video': '图生视频',
     'reference-to-video': '全能参考',
     'first-last-frame': '首尾帧',
     'video-extension': '视频扩展',
+    'video-edit': '视频编辑',
+    'camera-control': '运镜控制',
+    'motion-transfer': '动作迁移',
   };
-  return labels[mode];
+  return labels[mode] || mode;
 }
 
 // 不在产品目录里的模型（旧节点遗留 id、自定义模型）使用通用参数，保证参数面板始终可用；实际支持以供应商为准。
@@ -105,10 +125,13 @@ export function createPromptBarGenerationPolicy(input: {
     : input.generationMode === 'text'
       ? resolveRouteMapping({ kind: 'runtime-capability', capability: 'agent-text' }, input.userApiKeys)
       : null;
-  const activeRouteContext = { provider: activeRoute?.key.provider, routeId: activeRoute?.routeId };
+  const activeRouteContext = { provider: activeRoute?.key.provider, keyId: activeRoute?.key.id, routeId: activeRoute?.routeId };
   const activeCapabilities = activeProductModel
     ? getEffectiveProductModelCapabilities(activeProductModel.id, activeSubmode, activeRouteContext)
     : input.generationMode === 'text' ? undefined : videoLikeMode ? GENERIC_VIDEO_CAPABILITIES : GENERIC_IMAGE_CAPABILITIES;
+  const dynamicParameters = activeProductModel
+    ? openModelRegistry.getDynamicParameters(activeProductModel.id, activeSubmode, activeRouteContext)
+    : [];
   const productModels = input.generationMode === 'text' ? [] : getProductModels(videoLikeMode ? 'video' : 'image');
   const productModelGroups = [...productModels.reduce((groups, product) => {
     const family = productFamily(product);
@@ -179,7 +202,7 @@ export function createPromptBarGenerationPolicy(input: {
     return (probe[kind] as string | number) === value ? null : '当前模式下此选项不可用';
   };
   return {
-    videoLikeMode, activeModel, activeProductModel, activeSubmode, activeRoute, activeRouteContext, activeCapabilities,
+    videoLikeMode, activeModel, activeProductModel, activeSubmode, activeRoute, activeRouteContext, activeCapabilities, dynamicParameters,
     productModels, productModelGroups, modelCapabilityFilters, filteredProductModelGroups, displayedModelGroup,
     paramSummary, effectiveResolution, isSeedanceVideoModel, isSeedanceFastModel, routedVideoModes, routedImageModes, activeKey,
     estimatedCostLabel, mentionedReferences, mentionedImageCount, effectiveReferenceLimits, referenceCompatibilityIssue,

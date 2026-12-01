@@ -20,6 +20,7 @@ export type ModelAdapterCapability =
   | 't2i'
   | 'i2i'
   | 'omni-ref'
+  | 't2v'
   | 'i2v'
   | 'first-last-frame'
   | 'video-depth';
@@ -81,6 +82,7 @@ const VALID_CAPABILITIES = new Set<ModelAdapterCapability>([
   't2i',
   'i2i',
   'omni-ref',
+  't2v',
   'i2v',
   'first-last-frame',
   'video-depth',

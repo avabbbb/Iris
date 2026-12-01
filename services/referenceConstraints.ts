@@ -52,9 +52,13 @@ const KIND_LABEL: Record<ReferenceKind | 'total', string> = { image: '图片', v
 
 const MODE_MIN: Partial<Record<ProductModelMode, Partial<Record<ReferenceKind, number>> & { total?: number }>> = {
   'image-to-image': { image: 1 },
+  'image-inpaint': { image: 1 },
+  'image-layer-split': { image: 1 },
   'image-to-video': { image: 1 },
   'first-last-frame': { image: 2 },
   'video-extension': { video: 1 },
+  'video-edit': { video: 1 },
+  'motion-transfer': { total: 1 },
   'reference-to-video': { total: 1 },
 };
 

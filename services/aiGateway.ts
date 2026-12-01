@@ -15,6 +15,8 @@ import type { CanonicalGenerationInput, WorkflowGenerationCapability } from '../
 import type { ProviderMaterializedReference } from './providerGenerationAdapter';
 import { validateLegacyProviderRequest } from './providerGenerationAdapter';
 import { executeUserScriptProvider, getUserScriptProviderForKey } from './userScriptProviderAdapter';
+import { openModelRegistry } from './openModelRegistry';
+import { executeScriptableModelAdapter } from './scriptableModelAdapter';
 import { loadWorkflowMediaBlob } from '../components/workflow/media';
 import { loadRuntimeArtifactBlob } from './runtimeArtifacts';
 import { displayError } from './displayError';
@@ -4101,6 +4103,9 @@ export async function executeUnifiedIgnition(input: UnifiedIgnitionInput): Promi
     const capability = mediaCapabilityForGeneration(input.generationCapability) || inferCapabilityFromModelName(input.modelId);
     const prompt = input.prompt.trim();
     const userScriptProvider = getUserScriptProviderForKey(input.apiKeyPayload);
+    const openAdapterSpec = !userScriptProvider
+        ? openModelRegistry.resolveAdapterForKey(input.apiKeyPayload, input.productModelId, input.modelId, input.generationSubmode)
+        : undefined;
 
     if (!prompt) {
         return { ok: false, elementId: input.elementId, capability, errorMessage: '请输入提示词后再点火。' };
@@ -4131,7 +4136,9 @@ export async function executeUnifiedIgnition(input: UnifiedIgnitionInput): Promi
             };
             const providerValidation = userScriptProvider && input.canonicalInput
                 ? userScriptProvider.validate(input.canonicalInput, providerContext)
-                : validateLegacyProviderRequest({
+                : openAdapterSpec
+                    ? { ok: true as const, errors: [] }
+                    : validateLegacyProviderRequest({
                     capability: input.generationCapability,
                     generationSubmode: params.mode,
                     references: (input.references || [])
@@ -4197,6 +4204,65 @@ export async function executeUnifiedIgnition(input: UnifiedIgnitionInput): Promi
             const image = imageResult.startsWith('data:')
                 ? decodeDataUrlImage(imageResult)
                 : await fetchImageUrlToBase64(imageResult);
+            return { ok: true, elementId: input.elementId, mediaUrl: `data:${image.newImageMimeType};base64,${image.newImageBase64}`, mimeType: image.newImageMimeType, capability };
+        }
+        if (openAdapterSpec) {
+            const refImages = (input.references || [])
+                .filter((r): r is IgnitionReference & { href: string } => r.type === 'image' && Boolean(r.href))
+                .map(r => r.href);
+            const firstFrame = (input.references || []).find(r => r.slotRole === 'first_frame' && r.href)?.href || refImages[0];
+            const lastFrame = (input.references || []).find(r => r.slotRole === 'last_frame' && r.href)?.href || refImages[1];
+            const sourceVideo = (input.references || []).find(r => r.type === 'video' && r.href)?.href;
+            const liveResult = await executeScriptableModelAdapter(
+                openAdapterSpec,
+                {
+                    prompt: effectivePrompt,
+                    aspectRatio: params.aspectRatio,
+                    durationSec: params.durationSec,
+                    referenceImages: refImages,
+                    firstFrameUrl: firstFrame,
+                    lastFrameUrl: lastFrame,
+                    sourceVideoUrl: sourceVideo,
+                    params: (input.canonicalInput?.parameters as Record<string, unknown> | undefined) || {},
+                },
+                {
+                    // executeUnifiedIgnition is invoked ONLY after workflow human/mandate spend approval.
+                    spendApproved: true,
+                    resolveSecret: () => input.apiKeyPayload?.key || null,
+                    signal: input.signal,
+                    ...(input.videoPollTimeoutMs !== undefined
+                        ? { pollIntervalMs: Math.min(1500, Math.max(5, Math.floor(input.videoPollTimeoutMs / 4))) }
+                        : {}),
+                },
+            );
+            if (!liveResult.ok) {
+                return {
+                    ok: false,
+                    elementId: input.elementId,
+                    capability,
+                    errorMessage: liveResult.error?.message || `自定义模型适配器 ${openAdapterSpec.name} 执行失败。`,
+                };
+            }
+            const resolvedUrl = liveResult.outputUrl || (liveResult.outputBase64
+                ? `data:${capability === 'video' ? 'video/mp4' : 'image/png'};base64,${liveResult.outputBase64}`
+                : '');
+            if (!resolvedUrl) {
+                return { ok: false, elementId: input.elementId, capability, errorMessage: `自定义模型适配器 ${openAdapterSpec.name} 未返回媒体地址。` };
+            }
+            if (capability === 'video') {
+                if (resolvedUrl.startsWith('data:')) {
+                    const parsed = parseDataUrl(resolvedUrl, 'video/mp4');
+                    const blob = createBlobFromBase64(parsed.base64, parsed.mimeType);
+                    return { ok: true, elementId: input.elementId, mediaUrl: URL.createObjectURL(blob), mimeType: parsed.mimeType, capability };
+                }
+                const response = await fetch(resolvedUrl, { signal: input.signal });
+                if (!response.ok) throw new Error(`自定义适配器视频结果下载失败 (${response.status})`);
+                const videoBlob = await response.blob();
+                return { ok: true, elementId: input.elementId, mediaUrl: URL.createObjectURL(videoBlob), mimeType: videoBlob.type || 'video/mp4', capability };
+            }
+            const image = resolvedUrl.startsWith('data:')
+                ? decodeDataUrlImage(resolvedUrl)
+                : await fetchImageUrlToBase64(resolvedUrl);
             return { ok: true, elementId: input.elementId, mediaUrl: `data:${image.newImageMimeType};base64,${image.newImageBase64}`, mimeType: image.newImageMimeType, capability };
         }
         if (capability === 'video') {

@@ -21,6 +21,15 @@ import { fetchModelsWithCache, type FetchedModel } from '../services/modelFetche
 import { fetchedModelToItem, refreshModelCapabilityFields } from '../services/modelThinkingLevels';
 import { normalizeProviderBaseUrl } from '../services/baseUrl';
 import { getProductModel, getProductModels, suggestProductRouteMappings } from '../services/productModelCatalog';
+import {
+    buildOpenModelCodingAgentPrompt,
+    importOpenApiModelSchema,
+    isImageProductMode,
+    openModelRegistry,
+    OPEN_MODEL_MANIFEST_SCHEMA,
+    type OpenModelChannelOverride,
+    type OpenModelManifest,
+} from '../services/openModelRegistry';
 import { getKeyModelIds } from '../utils/modelRefs';
 import { getIrisRuntimeApi } from '../services/irisRuntime';
 import { UserScriptAdapterSection } from './settings/UserScriptAdapterSection';
@@ -97,11 +106,31 @@ const CREATIVE_CAPABILITIES: AICapability[] = ['text', 'image', 'video'];
 const productModeLabelKeys: Record<ProductModelMode, string> = {
     'text-to-image': 'settingsExtra.productMode.text-to-image',
     'image-to-image': 'settingsExtra.productMode.image-to-image',
+    'image-inpaint': 'settingsExtra.productMode.image-inpaint',
+    'image-layer-split': 'settingsExtra.productMode.image-layer-split',
     'text-to-video': 'settingsExtra.productMode.text-to-video',
     'image-to-video': 'settingsExtra.productMode.image-to-video',
     'reference-to-video': 'settingsExtra.productMode.reference-to-video',
     'first-last-frame': 'settingsExtra.productMode.first-last-frame',
     'video-extension': 'settingsExtra.productMode.video-extension',
+    'video-edit': 'settingsExtra.productMode.video-edit',
+    'camera-control': 'settingsExtra.productMode.camera-control',
+    'motion-transfer': 'settingsExtra.productMode.motion-transfer',
+};
+
+const PRODUCT_MODE_FALLBACK_LABELS: Record<ProductModelMode, string> = {
+    'text-to-image': '文生图',
+    'image-to-image': '图生图',
+    'image-inpaint': '局部编辑',
+    'image-layer-split': '图层拆分',
+    'text-to-video': '文生视频',
+    'image-to-video': '图生视频',
+    'reference-to-video': '全能参考',
+    'first-last-frame': '首尾帧',
+    'video-extension': '视频扩展',
+    'video-edit': '视频编辑',
+    'camera-control': '运镜控制',
+    'motion-transfer': '动作迁移',
 };
 
 const RUNTIME_TARGETS: RuntimeRouteCapability[] = [
@@ -128,7 +157,32 @@ const keyRouteOptions = (key: UserApiKey, capability: 'text' | 'image' | 'video'
     return [...ids, ...verified];
 };
 
-const ROUTE_MODES = ['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'reference-to-video', 'first-last-frame', 'video-extension'] as const;
+const ROUTE_MODES = [
+    'text-to-image',
+    'image-to-image',
+    'image-inpaint',
+    'image-layer-split',
+    'text-to-video',
+    'image-to-video',
+    'reference-to-video',
+    'first-last-frame',
+    'video-extension',
+    'video-edit',
+    'camera-control',
+    'motion-transfer',
+] as const;
+
+const IMAGE_PRODUCT_MODES: readonly ProductModelMode[] = ['text-to-image', 'image-to-image', 'image-inpaint', 'image-layer-split'];
+const VIDEO_PRODUCT_MODES: readonly ProductModelMode[] = [
+    'text-to-video',
+    'image-to-video',
+    'reference-to-video',
+    'first-last-frame',
+    'video-extension',
+    'video-edit',
+    'camera-control',
+    'motion-transfer',
+];
 
 function runtimeRouteMode(route: { productModel?: string; mode?: string }): ProductModelMode {
     const mode = route.mode as ProductModelMode | undefined;
@@ -165,12 +219,33 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
     runtimeProviders?: RuntimeProviderStatus[] | null;
     t: SettingsPanelProps['t'];
 }) {
+    const openModelsVersion = React.useSyncExternalStore(
+        cb => openModelRegistry.subscribe(cb),
+        () => openModelRegistry.getVersion(),
+        () => openModelRegistry.getVersion(),
+    );
     const capabilityLabel = (capability: AICapability) => t(capabilityLabelKeys[capability]);
-    const productModeLabel = (mode: ProductModelMode) => t(productModeLabelKeys[mode]);
+    const productModeLabel = (mode: ProductModelMode) => {
+        const key = productModeLabelKeys[mode];
+        const translated = t(key);
+        return !translated || translated === key ? (PRODUCT_MODE_FALLBACK_LABELS[mode] || mode) : translated;
+    };
     const [productModelId, setProductModelId] = React.useState('');
     const [productMode, setProductMode] = React.useState<ProductModelMode>('text-to-image');
     const [routeChoice, setRouteChoice] = React.useState('');
     const [expandedTargets, setExpandedTargets] = React.useState<ReadonlySet<string>>(new Set());
+    // 开放模型与能力覆写编辑器状态（Schema 驱动、不含任何 Key）
+    const [studioSelectedId, setStudioSelectedId] = React.useState('');
+    const [studioDraftId, setStudioDraftId] = React.useState('');
+    const [studioDraftName, setStudioDraftName] = React.useState('');
+    const [studioDraftCapability, setStudioDraftCapability] = React.useState<'image' | 'video'>('video');
+    const [studioChannelKeyId, setStudioChannelKeyId] = React.useState('');
+    const [studioDraftModes, setStudioDraftModes] = React.useState<ProductModelMode[]>(['text-to-video', 'image-to-video']);
+    const [studioMaxImageRefs, setStudioMaxImageRefs] = React.useState(4);
+    const [studioMaxVideoRefs, setStudioMaxVideoRefs] = React.useState(1);
+    const [studioMaxAudioRefs, setStudioMaxAudioRefs] = React.useState(1);
+    const [studioImportText, setStudioImportText] = React.useState('');
+    const [studioNotice, setStudioNotice] = React.useState<{ ok: boolean; text: string } | null>(null);
     const toggleTarget = (targetKey: string) => setExpandedTargets(current => {
         const next = new Set(current);
         if (next.has(targetKey)) next.delete(targetKey); else next.add(targetKey);
@@ -183,7 +258,7 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
         return suggestProductRouteMappings(key)
             .filter(suggestion => !existing.some(mapping => routeTargetKey(mapping.target) === routeTargetKey(suggestion.target) && mapping.routeId === suggestion.routeId))
             .map(suggestion => ({ key, suggestion }));
-    }), [userApiKeys]);
+    }), [userApiKeys, openModelsVersion]);
 
     const runtimeSuggestions = React.useMemo(
         () => runtimeRouteSuggestions(runtimeProviders || []),
@@ -197,7 +272,7 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
 
     const capabilityForTarget = (target: RouteMappingTarget): 'text' | 'image' | 'video' => target.kind === 'runtime-capability'
         ? 'text'
-        : target.mode === 'text-to-image' || target.mode === 'image-to-image'
+        : isImageProductMode(target.mode)
             ? 'image'
             : 'video';
 
@@ -319,7 +394,179 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
             targetBody(target, title));
     };
 
-    const allProducts = [...getProductModels('image'), ...getProductModels('video')];
+    const allProducts = React.useMemo(
+        () => [...getProductModels('image'), ...getProductModels('video')],
+        [openModelsVersion],
+    );
+    const openModelEntries = React.useMemo(() => openModelRegistry.list(), [openModelsVersion]);
+
+    const loadModelIntoStudio = (id: string, channelKeyId = '') => {
+        setStudioSelectedId(id);
+        setStudioChannelKeyId(channelKeyId);
+        setStudioNotice(null);
+        const existingProduct = getProductModel(id);
+        const existingManifest = openModelRegistry.get(id);
+        const channelKey = channelKeyId ? userApiKeys.find(k => k.id === channelKeyId) : undefined;
+        const channelOv = channelKey
+            ? openModelRegistry.resolveChannelOverride(id, { provider: channelKey.provider, keyId: channelKey.id })
+            : undefined;
+        if (existingProduct) {
+            setStudioDraftId(existingProduct.id);
+            setStudioDraftName(existingProduct.name);
+            setStudioDraftCapability(existingProduct.capability);
+            setStudioDraftModes([...(channelOv?.modes || existingManifest?.modes || existingProduct.capabilities.modes)]);
+            setStudioMaxImageRefs(channelOv?.maxImageReferences ?? existingManifest?.maxImageReferences ?? existingProduct.capabilities.maxImageReferences ?? 0);
+            setStudioMaxVideoRefs(channelOv?.maxVideoReferences ?? existingManifest?.maxVideoReferences ?? existingProduct.capabilities.maxVideoReferences ?? 0);
+            setStudioMaxAudioRefs(channelOv?.maxAudioReferences ?? existingManifest?.maxAudioReferences ?? existingProduct.capabilities.maxAudioReferences ?? 0);
+        }
+    };
+
+    const toggleStudioMode = (mode: ProductModelMode) => {
+        setStudioDraftModes(prev => (prev.includes(mode) ? (prev.length > 1 ? prev.filter(m => m !== mode) : prev) : [...prev, mode]));
+    };
+
+    const saveStudioModel = () => {
+        const cleanId = studioDraftId.trim();
+        const cleanName = studioDraftName.trim();
+        if (!cleanId || !cleanName || studioDraftModes.length === 0) {
+            setStudioNotice({ ok: false, text: '请填写模型 ID、显示名称，并至少勾选一个生成模式。' });
+            return;
+        }
+        const existing = openModelRegistry.get(cleanId);
+        const builtIn = getProductModel(cleanId);
+        const channelKey = studioChannelKeyId ? userApiKeys.find(k => k.id === studioChannelKeyId) : undefined;
+        let nextChannelOverrides: OpenModelChannelOverride[] | undefined = existing?.channelOverrides ? [...existing.channelOverrides] : undefined;
+        if (channelKey) {
+            const ov: OpenModelChannelOverride = {
+                provider: channelKey.provider,
+                keyId: channelKey.id,
+                label: channelKey.name || channelKey.provider,
+                modes: studioDraftModes,
+                maxImageReferences: studioMaxImageRefs,
+                ...(studioDraftCapability === 'video' ? { maxVideoReferences: studioMaxVideoRefs, maxAudioReferences: studioMaxAudioRefs } : {}),
+            };
+            nextChannelOverrides = [...(nextChannelOverrides || []).filter(item => item.keyId !== channelKey.id), ov];
+        }
+        const manifest: OpenModelManifest = {
+            ...(existing || {}),
+            schemaVersion: OPEN_MODEL_MANIFEST_SCHEMA,
+            id: cleanId,
+            name: cleanName,
+            company: existing?.company || builtIn?.company || 'Custom',
+            capability: studioDraftCapability,
+            modes: channelKey ? (existing?.modes || builtIn?.capabilities.modes || studioDraftModes) : studioDraftModes,
+            maxImageReferences: channelKey ? (existing?.maxImageReferences ?? builtIn?.capabilities.maxImageReferences ?? studioMaxImageRefs) : studioMaxImageRefs,
+            ...(studioDraftCapability === 'video'
+                ? {
+                    maxVideoReferences: channelKey ? (existing?.maxVideoReferences ?? builtIn?.capabilities.maxVideoReferences ?? studioMaxVideoRefs) : studioMaxVideoRefs,
+                    maxAudioReferences: channelKey ? (existing?.maxAudioReferences ?? builtIn?.capabilities.maxAudioReferences ?? studioMaxAudioRefs) : studioMaxAudioRefs,
+                }
+                : {}),
+            ...(nextChannelOverrides ? { channelOverrides: nextChannelOverrides } : {}),
+        };
+        const res = openModelRegistry.upsert(manifest);
+        if (res.ok === true) {
+            setStudioSelectedId(cleanId);
+            setStudioNotice({
+                ok: true,
+                text: channelKey
+                    ? `已保存渠道「${channelKey.name || channelKey.provider}」的专属能力覆写（v${res.version}）。`
+                    : `已保存模型「${cleanName}」能力配置（v${res.version}），画布与 Agent ToolSearch 已即时同步。`,
+            });
+        } else {
+            setStudioNotice({ ok: false, text: res.errors.map(err => err.message).join('；') });
+        }
+    };
+
+    const cloneStudioModel = () => {
+        const baseId = studioDraftId.trim() || studioSelectedId;
+        if (!baseId) return;
+        const suffix = `copy-${Date.now().toString(36).slice(-4)}`;
+        const clonedId = baseId.startsWith('custom:') ? `${baseId}-${suffix}` : `custom:${baseId.replace(/^[^:]+:/, '')}-${suffix}`;
+        const clonedName = `${studioDraftName.trim() || baseId} (自定义副本)`;
+        const existing = openModelRegistry.get(baseId);
+        const res = openModelRegistry.upsert({
+            ...(existing || {}),
+            schemaVersion: OPEN_MODEL_MANIFEST_SCHEMA,
+            id: clonedId,
+            name: clonedName,
+            capability: studioDraftCapability,
+            modes: studioDraftModes,
+            maxImageReferences: studioMaxImageRefs,
+            ...(studioDraftCapability === 'video' ? { maxVideoReferences: studioMaxVideoRefs, maxAudioReferences: studioMaxAudioRefs } : {}),
+        });
+        if (res.ok) {
+            loadModelIntoStudio(clonedId);
+            setStudioNotice({ ok: true, text: `已克隆为独立模型「${clonedName}」（${clonedId}），原模型配置不受影响。` });
+        }
+    };
+
+    const handleImportOpenModelText = () => {
+        const raw = studioImportText.trim();
+        if (!raw) {
+            setStudioNotice({ ok: false, text: '请先粘贴 iris.open-model/1 清单 JSON 或 OpenAPI 3.x / Replicate Schema。' });
+            return;
+        }
+        try {
+            const parsed = JSON.parse(raw) as Record<string, unknown>;
+            if (parsed && typeof parsed === 'object' && (parsed.openapi || (parsed.components && typeof parsed.components === 'object'))) {
+                const importedManifest = importOpenApiModelSchema(parsed, {
+                    id: studioDraftId.trim() || `custom:imported-${Date.now().toString(36).slice(-4)}`,
+                    name: studioDraftName.trim() || 'OpenAPI 导入模型',
+                    capability: studioDraftCapability,
+                });
+                const res = openModelRegistry.upsert(importedManifest);
+                if (res.ok === true) {
+                    loadModelIntoStudio(importedManifest.id);
+                    setStudioImportText('');
+                    setStudioNotice({ ok: true, text: `已从 OpenAPI Schema 自动推导 ${importedManifest.modes.length} 种模式并注册「${importedManifest.name}」。` });
+                } else {
+                    setStudioNotice({ ok: false, text: res.errors.map(err => err.message).join('；') });
+                }
+                return;
+            }
+        } catch {
+            // Fall through to importBundle error reporting
+        }
+        const result = openModelRegistry.importBundle(raw);
+        if (result.imported.length > 0) {
+            loadModelIntoStudio(result.imported[0].id);
+            setStudioImportText('');
+            setStudioNotice({
+                ok: true,
+                text: `成功导入 ${result.imported.length} 个开放模型（${result.imported.map(m => m.name).join('、')}）${result.rejected.length ? `；另有 ${result.rejected.length} 条未通过校验` : ''}。`,
+            });
+        } else {
+            const reason = result.rejected.flatMap(item => item.errors.map(err => err.message)).join('；');
+            setStudioNotice({ ok: false, text: reason || '导入失败：请检查 JSON 格式或确认未包含明文 API Key。' });
+        }
+    };
+
+    const handleExportOpenModels = async () => {
+        const bundle = openModelRegistry.exportBundle();
+        const json = JSON.stringify(bundle, null, 2);
+        setStudioImportText(json);
+        try {
+            await saveBlob(new Blob([json], { type: 'application/json' }), 'iris-open-models.json');
+            setStudioNotice({ ok: true, text: `已导出 ${bundle.models.length} 个模型定义（不含任何 API Key）。` });
+        } catch {
+            setStudioNotice({ ok: true, text: `已生成 ${bundle.models.length} 个模型定义 JSON（不含 API Key），可直接从下方文本框复制。` });
+        }
+    };
+
+    const handleCopyCodingAgentBrief = async () => {
+        const promptText = buildOpenModelCodingAgentPrompt(studioDraftName.trim() || studioDraftId.trim() || '新模型');
+        try {
+            await navigator.clipboard?.writeText(promptText);
+            setStudioNotice({ ok: true, text: '已复制 Coding Agent 适配说明，直接发给 Codex / Claude Code 或内置 Chat 即可生成可导入清单。' });
+        } catch {
+            setStudioImportText(promptText);
+            setStudioNotice({ ok: true, text: '已将 Coding Agent 适配说明填入下方文本框，复制后附上模型 API 文档发送即可。' });
+        }
+    };
+
+    const activeStudioEntry = studioSelectedId ? openModelRegistry.getEntry(studioSelectedId) : undefined;
+    const studioModeOptions = studioDraftCapability === 'image' ? IMAGE_PRODUCT_MODES : VIDEO_PRODUCT_MODES;
     const renderProductSection = (capability: 'image' | 'video') => {
         const title = t(capability === 'image' ? 'settingsExtra.mapping.imageModels' : 'settingsExtra.mapping.videoModels');
         const detail = t(capability === 'image' ? 'settingsExtra.mapping.imageModelsDetails' : 'settingsExtra.mapping.videoModelsDetails');
@@ -392,6 +639,191 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
                 <button type="button" disabled={!product || !routeChoice} onClick={() => { addRoute({ kind: 'product-mode', productModelId, mode: productMode }, routeChoice); setRouteChoice(''); }} className="isl-chip px-3 text-xs disabled:opacity-40">{t('settingsExtra.mapping.add')}</button>
             </div>
         </div>
+        {collapsibleCard(
+            'open-model-studio',
+            '开放模型与能力适配（BYO Model & Adapter）',
+            openModelEntries.length > 0 ? `${openModelEntries.length} 项自定义` : '免发版接入新模型',
+            openModelEntries.length > 0,
+            <div className="space-y-3" data-testid="open-model-studio-body">
+                <p className="m-0 text-[11px] leading-4 text-[var(--isl-ink-soft)]">
+                    修改任意内置模型能力（如 Seedream 5.5 多图编辑 / 图层拆分）、按中转站渠道分别覆写能力，或导入全新模型（如 MAGI-2）的 JSON / OpenAPI Schema。导出不含 API Key。
+                </p>
+                <div className="grid gap-2 md:grid-cols-[1.2fr_1fr_auto]">
+                    <select
+                        aria-label="选择要编辑或覆写的模型"
+                        value={studioSelectedId}
+                        onChange={event => {
+                            if (!event.target.value) {
+                                setStudioSelectedId('');
+                                return;
+                            }
+                            loadModelIntoStudio(event.target.value, studioChannelKeyId);
+                        }}
+                        className="isl-well h-8 px-2 text-xs text-[var(--isl-ink)] outline-none"
+                    >
+                        <option value="">选择已有模型以编辑 / 覆写…</option>
+                        {allProducts.map(model => (
+                            <option key={model.id} value={model.id}>{model.name} ({model.id})</option>
+                        ))}
+                    </select>
+                    <select
+                        aria-label="渠道作用域"
+                        value={studioChannelKeyId}
+                        onChange={event => {
+                            const nextKeyId = event.target.value;
+                            if (studioSelectedId) loadModelIntoStudio(studioSelectedId, nextKeyId);
+                            else setStudioChannelKeyId(nextKeyId);
+                        }}
+                        className="isl-well h-8 px-2 text-xs text-[var(--isl-ink)] outline-none"
+                    >
+                        <option value="">全渠道默认能力</option>
+                        {userApiKeys.map(key => (
+                            <option key={key.id} value={key.id}>仅此渠道：{key.name || PROVIDER_LABELS[key.provider] || key.provider}</option>
+                        ))}
+                    </select>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setStudioSelectedId('');
+                            setStudioChannelKeyId('');
+                            setStudioDraftId('custom:new-model');
+                            setStudioDraftName('自定义新模型');
+                            setStudioDraftCapability('video');
+                            setStudioDraftModes(['text-to-video', 'image-to-video', 'first-last-frame', 'reference-to-video']);
+                            setStudioMaxImageRefs(4);
+                            setStudioMaxVideoRefs(1);
+                            setStudioMaxAudioRefs(1);
+                            setStudioNotice(null);
+                        }}
+                        className="isl-chip h-8 px-2.5 text-xs"
+                    >
+                        新建模型
+                    </button>
+                </div>
+                <div className="grid gap-2 md:grid-cols-[1.2fr_1.2fr_0.8fr]">
+                    <input
+                        aria-label="模型 ID"
+                        placeholder="模型 ID，如 custom:magi-2"
+                        value={studioDraftId}
+                        onChange={event => setStudioDraftId(event.target.value)}
+                        className="isl-well h-8 px-2.5 text-xs text-[var(--isl-ink)] outline-none"
+                    />
+                    <input
+                        aria-label="显示名称"
+                        placeholder="显示名称，如 MAGI-2"
+                        value={studioDraftName}
+                        onChange={event => setStudioDraftName(event.target.value)}
+                        className="isl-well h-8 px-2.5 text-xs text-[var(--isl-ink)] outline-none"
+                    />
+                    <select
+                        aria-label="媒体类型"
+                        value={studioDraftCapability}
+                        onChange={event => {
+                            const cap = event.target.value as 'image' | 'video';
+                            setStudioDraftCapability(cap);
+                            setStudioDraftModes(cap === 'image' ? ['text-to-image', 'image-to-image'] : ['text-to-video', 'image-to-video']);
+                        }}
+                        className="isl-well h-8 px-2 text-xs text-[var(--isl-ink)] outline-none"
+                    >
+                        <option value="image">图片模型</option>
+                        <option value="video">视频模型</option>
+                    </select>
+                </div>
+                <div className="space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--isl-ink-ghost)]">支持模式</div>
+                    <div className="flex flex-wrap gap-1.5">
+                        {studioModeOptions.map(mode => {
+                            const active = studioDraftModes.includes(mode);
+                            return (
+                                <button
+                                    key={mode}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => toggleStudioMode(mode)}
+                                    className={`h-7 rounded-lg px-2.5 text-[11px] font-medium ${active ? 'isl-chip--active' : 'isl-chip'}`}
+                                >
+                                    {productModeLabel(mode)}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+                <div className="grid gap-2 md:grid-cols-3">
+                    <label className="flex items-center justify-between gap-2 rounded-lg bg-[var(--isl-surface-2)] px-2.5 py-1.5 text-[11px] text-[var(--isl-ink-soft)]">
+                        <span>参考图上限</span>
+                        <input type="number" min={0} max={16} value={studioMaxImageRefs} onChange={event => setStudioMaxImageRefs(Math.max(0, Number(event.target.value) || 0))} className="isl-well h-6 w-14 px-1.5 text-xs text-[var(--isl-ink)] outline-none" />
+                    </label>
+                    {studioDraftCapability === 'video' && (
+                        <>
+                            <label className="flex items-center justify-between gap-2 rounded-lg bg-[var(--isl-surface-2)] px-2.5 py-1.5 text-[11px] text-[var(--isl-ink-soft)]">
+                                <span>参考视频上限</span>
+                                <input type="number" min={0} max={8} value={studioMaxVideoRefs} onChange={event => setStudioMaxVideoRefs(Math.max(0, Number(event.target.value) || 0))} className="isl-well h-6 w-14 px-1.5 text-xs text-[var(--isl-ink)] outline-none" />
+                            </label>
+                            <label className="flex items-center justify-between gap-2 rounded-lg bg-[var(--isl-surface-2)] px-2.5 py-1.5 text-[11px] text-[var(--isl-ink-soft)]">
+                                <span>参考音频上限</span>
+                                <input type="number" min={0} max={8} value={studioMaxAudioRefs} onChange={event => setStudioMaxAudioRefs(Math.max(0, Number(event.target.value) || 0))} className="isl-well h-6 w-14 px-1.5 text-xs text-[var(--isl-ink)] outline-none" />
+                            </label>
+                        </>
+                    )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={saveStudioModel} className="isl-chip isl-chip--active h-8 px-3 text-xs">保存能力配置</button>
+                    <button type="button" disabled={!studioDraftId.trim()} onClick={cloneStudioModel} className="isl-chip h-8 px-2.5 text-xs disabled:opacity-40">克隆为新模型</button>
+                    {activeStudioEntry && activeStudioEntry.revisions.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const restored = openModelRegistry.rollback(studioSelectedId);
+                                if (restored) {
+                                    loadModelIntoStudio(restored.id, studioChannelKeyId);
+                                    setStudioNotice({ ok: true, text: `已回滚到 v${restored.version}。` });
+                                }
+                            }}
+                            className="isl-chip h-8 px-2.5 text-xs"
+                        >
+                            回滚上一版
+                        </button>
+                    )}
+                    {activeStudioEntry && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                openModelRegistry.remove(studioSelectedId);
+                                setStudioSelectedId('');
+                                setStudioNotice({ ok: true, text: '已移除自定义覆写并恢复内置默认配置。' });
+                            }}
+                            className="isl-chip h-8 px-2.5 text-xs text-red-500"
+                        >
+                            恢复默认
+                        </button>
+                    )}
+                </div>
+                <div className="space-y-1.5 border-t border-[var(--isl-border)] pt-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-[var(--isl-ink)]">JSON / OpenAPI 导入与分享</span>
+                        <div className="flex flex-wrap gap-1.5">
+                            <button type="button" onClick={handleImportOpenModelText} className="isl-chip h-7 px-2.5 text-[11px]">导入 JSON / OpenAPI</button>
+                            <button type="button" onClick={handleExportOpenModels} className="isl-chip h-7 px-2.5 text-[11px]">导出 JSON（不含 Key）</button>
+                            <button type="button" onClick={handleCopyCodingAgentBrief} className="isl-chip h-7 px-2.5 text-[11px]">复制 Agent 适配提示词</button>
+                        </div>
+                    </div>
+                    <textarea
+                        aria-label="开放模型 JSON 或 OpenAPI Schema"
+                        rows={4}
+                        value={studioImportText}
+                        onChange={event => setStudioImportText(event.target.value)}
+                        placeholder='粘贴 iris.open-model/1 清单、模型包 JSON，或 Replicate / OpenAPI 3.x Schema（严禁粘贴真实 API Key）'
+                        className="isl-well w-full resize-y p-2 font-mono text-[11px] text-[var(--isl-ink)] outline-none"
+                    />
+                    {studioNotice && (
+                        <div className={`rounded-lg px-2.5 py-1.5 text-[11px] ${studioNotice.ok ? 'bg-[var(--isl-mint-bg)] text-[var(--isl-mint-deep)]' : 'bg-red-500/10 text-red-500'}`}>
+                            {studioNotice.text}
+                        </div>
+                    )}
+                </div>
+            </div>,
+            'open-model-studio-card',
+        )}
         <div className="space-y-2"><div><div className="text-sm font-extrabold text-[var(--isl-ink)]">{t('settingsExtra.mapping.textAndAgent')}</div><div className="mt-0.5 text-xs text-[var(--isl-ink-soft)]">{t('settingsExtra.mapping.textAndAgentDetails')}</div></div>{RUNTIME_TARGETS.map(capability => renderTarget({ kind: 'runtime-capability', capability }, t(`settingsExtra.runtimeTarget.${capability}.label`)))}</div>
         {userApiKeys.length === 0 && runtimeSuggestions.length === 0 && <div className="rounded-2xl border border-dashed border-[var(--isl-border)] settings-elevated settings-elevated--soft p-5 text-center text-xs text-[var(--isl-ink-soft)]">{t('settingsExtra.addMappingFirst')}</div>}
     </section>;
@@ -1266,13 +1698,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     ))}
                 </nav>
 
-                <AnimatePresence mode="wait">
                 <motion.div
                     key={activeTab}
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
                     className={`settings-dialog__body space-y-6 ${mobileDetailOpen ? 'is-detail' : ''}`}
                 >
                 <button type="button" className="settings-dialog__mobile-back" onClick={() => setMobileDetailOpen(false)}>{t('settingsExtra.back')}</button>
@@ -1434,7 +1864,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 {activeTab === 'webdav' && <WebDavSettingsTab userApiKeys={userApiKeys} onUpdateApiKey={onUpdateApiKey} />}
                 {activeTab === 'storage' && <LocalStorageTab />}
                 </motion.div>
-                </AnimatePresence>
             </div>
 
             {/* API Key 添加/编辑弹窗（统一版） */}

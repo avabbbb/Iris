@@ -53,7 +53,20 @@ export type MappingMigrationReport = {
 
 export type MappingMigrationResult = { manifests: ServiceManifest[]; report: MappingMigrationReport };
 
-const MODE_ORDER: ProductModelMode[] = ['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'reference-to-video', 'first-last-frame', 'video-extension'];
+const MODE_ORDER: ProductModelMode[] = [
+  'text-to-image',
+  'image-to-image',
+  'image-inpaint',
+  'image-layer-split',
+  'text-to-video',
+  'image-to-video',
+  'reference-to-video',
+  'first-last-frame',
+  'video-extension',
+  'video-edit',
+  'camera-control',
+  'motion-transfer',
+];
 const UNITS_BY_TYPE: Record<'image' | 'video', ApiPricingRule['unit'][]> = { image: ['image', 'request'], video: ['video_second', 'request'] };
 
 /** Key id → 服务 id：能直接当文件名就原样用（secretRef 也指它），否则编码成安全段。 */
@@ -70,8 +83,8 @@ export function serviceIdForKey(keyId: string): string {
 
 function routedModes(productModelId: string, capability: 'image' | 'video', key: UserApiKey, routeId: string) {
   return capability === 'video'
-    ? getRoutedVideoModes(productModelId, key.provider, routeId)
-    : getRoutedImageModes(productModelId, key.provider, routeId);
+    ? getRoutedVideoModes(productModelId, key.provider, routeId, key.id)
+    : getRoutedImageModes(productModelId, key.provider, routeId, key.id);
 }
 
 /** 与 utils/usageMonitor.ts pricingRulesFor 同一作用域：产品规则 > 线路规则 > Key 通用规则（不含分辨率 / 质量筛选，它们原样保留在规则里）。 */

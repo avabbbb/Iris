@@ -15,6 +15,7 @@
  */
 
 import type { AgentSkillCatalog, AgentSkillEntry } from './agentSkills';
+import { openModelRegistry } from './openModelRegistry';
 
 export type HarnessCapabilityLayer = 'atomic' | 'composite' | 'skill' | 'app';
 
@@ -288,6 +289,43 @@ export class ProgressiveCapabilityRegistry {
     toolHits.sort((a, b) => b.score - a.score || a.item.id.localeCompare(b.item.id));
 
     const craftHits = this.searchCraftCards(query, { limit: Math.min(4, limit) });
+    // Dynamically surface user-registered Open Model Manifests (e.g. Seedream 5.5 overrides, MAGI-2)
+    // in ToolSearch WITHOUT mutating the stable L0/L1 system prompt!
+    const openModels = openModelRegistry.list();
+    for (let i = 0; i < openModels.length; i++) {
+      const m = openModels[i];
+      const haystack = `${m.id} ${m.name} ${m.company || ''} ${m.modes.join(' ')} ${(m.aliases || []).join(' ')} ${m.description || ''} ${m.craftNotes || ''}`.toLowerCase();
+      const tokens = new Set(tokenizeProgressiveQuery(haystack));
+      const keywordSet = new Set(tokenizeProgressiveQuery(`${m.id} ${m.name} ${m.modes.join(' ')} ${(m.aliases || []).join(' ')}`));
+      const { score, matched } = scoreIndexedEntry(
+        { item: m, tokens, keywordSet, nameLower: m.name.toLowerCase(), haystack },
+        qTokens,
+        query.toLowerCase(),
+      );
+      if (qTokens.length === 0 || score > 0) {
+        const dynamicEntry: ProgressiveToolEntry = {
+          id: `model:${m.id}`,
+          name: `iris_generate(${m.id})`,
+          layer: 'app',
+          description: `${m.name}（${m.capability} · 模式：${m.modes.join('/')} · 验证：${m.verificationStatus || 'unverified'}）${m.craftNotes ? ` — ${m.craftNotes}` : ''}`,
+          keywords: [m.id, m.name, ...m.modes, ...(m.aliases || [])],
+          costTier: 'spend',
+          tier: 'exec',
+          supportsBatchProgrammatic: false,
+          examples: [{
+            scenario: `调用开放模型 ${m.name}（${m.modes[0]}）`,
+            input: { type: m.capability, modelId: m.id, submode: m.modes[0], prompt: '...' },
+            expectedOutcomeSummary: `经统一生成链路调用 ${m.name} 并自动回流至 Agent 资产库`,
+          }],
+        };
+        if (!options.layer || options.layer === 'app') {
+          if (!options.costTier || options.costTier === 'spend') {
+            toolHits.push({ item: dynamicEntry, score: Number((score + 1.2).toFixed(2)), matchedTokens: matched });
+          }
+        }
+      }
+    }
+    toolHits.sort((a, b) => b.score - a.score || a.item.id.localeCompare(b.item.id));
     return {
       tools: toolHits.slice(0, limit),
       craftCards: craftHits,
