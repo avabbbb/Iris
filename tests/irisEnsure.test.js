@@ -24,7 +24,8 @@ describe('iris ensure', () => {
       .mockResolvedValueOnce({ ready: false, agent: { status: 'offline' }, browserConnected: false, frontend: { status: 'offline' } })
       .mockResolvedValueOnce({ ready: true, agent: { status: 'ready', url: 'http://127.0.0.1:17373' }, browserConnected: true, frontend: { status: 'ready', url: 'http://127.0.0.1:2818' }, projectId: 'project-1', revision: 42 });
     const startRunner = vi.fn().mockResolvedValue({ code: 0, stdout: JSON.stringify({ ok: true }), stderr: '' });
-    const result = await ensureIris({ statusReader, startRunner, cwd: process.cwd(), open: false });
+    const webLinkReader = vi.fn().mockResolvedValue(null);
+    const result = await ensureIris({ statusReader, webLinkReader, startRunner, cwd: process.cwd(), open: false });
     expect(result).toMatchObject({ ok: true, state: 'ready', frontend: 'ready', agent: 'ready', browser: 'ready' });
     expect(JSON.stringify(result)).not.toContain('17373');
     expect(startRunner).toHaveBeenCalledWith(expect.arrayContaining(['start', '--source', '--web', '--json', '--no-open']), expect.anything());
@@ -49,7 +50,8 @@ describe('iris ensure', () => {
       const elsewhere = mkdtempSync(join(tmpdir(), 'iris-ensure-'));
       const statusReader = vi.fn().mockResolvedValueOnce(frontendUp).mockResolvedValueOnce(allUp);
       const startRunner = vi.fn().mockResolvedValue({ code: 0, stdout: JSON.stringify({ ok: true }), stderr: '' });
-      const result = await ensureIris({ statusReader, startRunner, cwd: elsewhere, open: false, web: true });
+      const webLinkReader = vi.fn().mockResolvedValue(null);
+      const result = await ensureIris({ statusReader, webLinkReader, startRunner, cwd: elsewhere, open: false, web: true });
       expect(result).toMatchObject({ ok: true, agent: 'ready', frontend: 'ready' });
       const [args, options] = startRunner.mock.calls[0];
       // 旧实现：cwd 不是源码仓库 → `start --json --no-open` 走 toolkit 模式，Agent 起不来

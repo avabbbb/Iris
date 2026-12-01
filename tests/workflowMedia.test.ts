@@ -179,9 +179,14 @@ describe('workflow media', () => {
   });
 
   it('reports a missing durable media file instead of using a fallback href', async () => {
-    const { result } = renderHook(() => useWorkflowMediaUrl('missing-key', 'https://example.com/fallback.png'));
-    await waitFor(() => expect(result.current.error).toBe('媒体文件不存在，请重新选择文件'));
-    expect(result.current.url).toBeNull();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline in test'));
+    try {
+      const { result } = renderHook(() => useWorkflowMediaUrl('missing-key', 'https://example.com/fallback.png'));
+      await waitFor(() => expect(result.current.error).toBe('媒体文件不存在，请重新选择文件'));
+      expect(result.current.url).toBeNull();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   // 2026-11-16 内置 Agent 实测 P1-3：生成结果被清理时不应让用户「重新选择文件」。

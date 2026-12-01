@@ -237,12 +237,6 @@
 .iris-home__row.is-selected .iris-home__row-dot { background: var(--isl-mint); }
 .iris-home__row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iris-home__row.is-selected .iris-home__row-title { color: var(--isl-mint-deep); font-weight: 600; }
-.iris-home__row-count {
-  flex: 0 0 auto;
-  color: var(--isl-ink-soft);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
 .iris-home__row-time {
   flex: 0 0 auto;
   color: var(--isl-ink-soft);
@@ -496,48 +490,38 @@
 /* ── 拖放目标的立体文件夹（参考 Inspora file-upload-card）：后片 / 两张素材纸 / 前片。
    静止：素材收在夹里；拖入（data-active）：素材抽出上浮、前片后仰（scaleY + skew 模拟），--spring-snappy。减弱动效无过渡、不浮动。 */
 .iris-home__dropfolder { width: 112px; height: 86px; overflow: visible; }
-.iris-home__dropfolder-back { fill: color-mix(in srgb, var(--isl-mint) 26%, var(--isl-surface-2)); }
+.iris-home__dropfolder-back {
+  fill: var(--isl-surface-sunk, var(--isl-surface-2));
+  stroke: var(--isl-border);
+  stroke-width: 1;
+}
 .iris-home__dropfolder-sheet {
   transform-box: fill-box;
   transform-origin: 50% 100%;
   transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out));
 }
-.iris-home__dropfolder-sheet rect { fill: var(--isl-card); stroke: color-mix(in srgb, var(--isl-ink) 18%, transparent); stroke-width: 1; }
+.iris-home__dropfolder-sheet rect { fill: var(--isl-card); stroke: var(--isl-border-strong); stroke-width: 1; }
 .iris-home__dropfolder-sheet path { fill: none; stroke: var(--isl-mint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .iris-home__dropfolder-sheet circle { fill: var(--isl-mint); }
 .iris-home__dropfolder-sheet.is-b { transform: translateY(8px) rotate(-6deg); opacity: 0.85; }
 .iris-home__dropfolder-sheet.is-a { transform: translateY(10px); transition-delay: 30ms; }
 .iris-home__dropfolder-front {
-  fill: color-mix(in srgb, var(--isl-mint) 42%, var(--isl-card));
-  stroke: color-mix(in srgb, var(--isl-mint) 70%, var(--isl-ink));
-  stroke-width: 0.8;
+  fill: var(--isl-raised, var(--isl-card));
+  stroke: var(--isl-border-strong);
+  stroke-width: 1;
   transform-box: fill-box;
   transform-origin: 50% 100%;
   transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out));
 }
-.iris-home__dropfolder-lip { fill: none; stroke: color-mix(in srgb, var(--isl-card) 60%, transparent); stroke-width: 1.2; transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out)); }
-/* 暗色 ZZZ 硬件质感：深炭金属机身 + 锐利酸绿折口线，避免绿黑混出浑浊泥绿色。 */
-:root[data-theme='dark'] .iris-home__dropfolder-back {
-  fill: var(--isl-surface-sunk);
-  stroke: rgba(255, 255, 255, 0.14);
-  stroke-width: 1;
-}
-:root[data-theme='dark'] .iris-home__dropfolder-sheet rect {
-  fill: var(--isl-card);
-  stroke: rgba(255, 255, 255, 0.20);
-}
-:root[data-theme='dark'] .iris-home__dropfolder-front {
-  fill: var(--isl-surface-2);
-  stroke: rgba(255, 255, 255, 0.22);
-  stroke-width: 1;
-}
-:root[data-theme='dark'] .iris-home__dropfolder-lip {
+.iris-home__dropfolder-lip {
+  fill: none;
   stroke: var(--isl-mint);
   stroke-width: 2;
   stroke-linecap: round;
+  transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out));
 }
-:root[data-theme='dark'] .iris-home__drop:hover .iris-home__dropfolder-front {
-  stroke: rgba(58, 217, 201, 0.55);
+.iris-home__drop:hover .iris-home__dropfolder-front {
+  stroke: color-mix(in srgb, var(--isl-mint) 55%, transparent);
 }
 .iris-home__drop:hover .iris-home__dropfolder-sheet.is-a { transform: translateY(4px); }
 .iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-b { transform: translateY(-6px) rotate(-10deg); }
