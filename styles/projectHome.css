@@ -649,7 +649,6 @@
   opacity: 0.72;
 }
 .iris-home__edge.is-left { left: 18%; }
-.iris-home__edge.is-right { right: 18%; }
 .iris-home__track {
   display: flex;
   align-items: flex-end;

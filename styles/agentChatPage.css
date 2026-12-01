@@ -329,3 +329,6 @@
   .iris-chat-page .agent-conversation--page .workflow-agent__message-actions,
   .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer { transition: none !important; }
 }
+
+/* 计数（节点数、资产数）：两套主题都是斜体粗数字，暗色在 zzz.css 里再微斜。 */
+.chat-side__num { color: var(--isl-ink); font-style: italic; font-weight: 800; font-variant-numeric: tabular-nums; }

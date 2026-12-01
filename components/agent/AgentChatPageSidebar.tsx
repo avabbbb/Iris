@@ -1,5 +1,6 @@
 // 顶栏「聊天」视图的左栏：一列可扫一眼的小卡片（2026-12-01，参照 Hark 聊天页）。
 // 只放 Iris 的真实状态：AI 服务、当前项目、Agent 资产、连接。没有可显示的内容就不渲染那张卡，不放假数据。
+// 暗色 ZZZ（styles/zzz.css）：卡片切角 + 发丝线、计数是斜体微斜数字（.chat-side__num），主操作是 sticker。
 import { ArrowUpRight, Boxes, KeyRound, Link2, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { resolveBrowserAgentTextRoute } from '../../services/browserAgentKernel';
@@ -103,7 +104,7 @@ export function AgentChatPageSidebar({ language, project, userApiKeys, onOpenSet
           <header><PanelsTopLeft size={13} aria-hidden="true" /><strong>{L('当前项目', 'Current project')}</strong></header>
           <p className="chat-side__value" title={project.title}>{project.title || L('未命名工作流', 'Untitled workflow')}</p>
           <p className="chat-side__meta">
-            {L(`${project.nodes.length} 个节点`, `${project.nodes.length} node${project.nodes.length === 1 ? '' : 's'}`)}
+            <b className="chat-side__num">{project.nodes.length}</b>{L(' 个节点', ` node${project.nodes.length === 1 ? '' : 's'}`)}
             {edited && <> · {L(`${edited}编辑`, `edited ${edited}`)}</>}
           </p>
           <button type="button" className="chat-side__action" onClick={onOpenCanvas}>{L('打开画布', 'Open canvas')}<ArrowUpRight size={13} aria-hidden="true" /></button>
@@ -115,7 +116,7 @@ export function AgentChatPageSidebar({ language, project, userApiKeys, onOpenSet
         {agentAssets.length > 0 ? (
           <>
             <p className="chat-side__meta">
-              {L(`已汇聚 ${agentAssets.length} 件 Agent 产物`, `${agentAssets.length} synced Agent asset${agentAssets.length === 1 ? '' : 's'}`)}
+              {L('已汇聚 ', '')}<b className="chat-side__num">{agentAssets.length}</b>{L(' 件 Agent 产物', ` synced Agent asset${agentAssets.length === 1 ? '' : 's'}`)}
             </p>
             <dl className="chat-side__facts">
               {agentAssets.slice(0, 4).map(item => (
