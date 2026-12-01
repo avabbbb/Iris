@@ -2,6 +2,7 @@
 
 > 状态：**Current truth**（2026-11-24 按代码重写）。本文是 Iris **唯一**的视觉与动效设计文档：颜色、字体、间距、圆角、层级与玻璃、组件、奶蛙、Canvas / Cut / Agent 布局、动效与弹性布局。交互与行为（状态、流程、出口、谁能做什么）见 [01 交互设计](01-interaction.md)，本文给数值，01 引用数值。
 > 来源：数值全部取自当前代码——`styles/index.css`（主题 token）、`styles/motion.css` + `components/studio/motionTokens.ts`（动效）、`styles/glass.css` / `skillHub.css` / `studioHub.css` / `ambientGlass.css`（玻璃与磨砂）、`styles/workflow.css` / `adaptive.css` / `fluid.css`（画布与布局）、`styles/cut.css` / `irisStoryboard.css`（Cut）、`styles/naiwaThinking.css` + `components/brand/`（奶蛙）。标 **待收敛** 的是代码里仍存在、但不再新增的写法；改 token 时同步改本文。
+> 主题（2026-12-01 用户决定）：**暗色是默认设计语言**——在 Iris 原有的黑 + 绿上做 ZZZ 风（组件细节以 zenless.tools 为主、ZZZ Studio 为辅，§17）；**布局不变**（用户自己的布局），只改组件样式。浅色 Apple glass 保留为备选。
 > 方向：2026-11-24 起产品转为 **Canvas-first**（人与 Agent 共同创作的无限画布）。§0–§16 描述**当前代码**；Agent 进入画布的对象、交互与 Workbench 见文末「Canvas-first Agent（规划中）」，均为设计目标。
 > 历史：2026-11-13 版本里的“多 Agent 光标 / 子 Agent 色”“Iris 对话首页 display 字号”属于已归档的 Personal Agent 方案（[archive/2026-11-24-agentos-alignment](../archive/2026-11-24-agentos-alignment/)），代码里没有实现，已从本文移除；需要时见 Git 历史。
 
@@ -13,14 +14,16 @@ Iris 的界面首先服务于**看懂素材、审查 Agent 的改动、比较版
 - **卡片即内容**（规划中，见文末 D）：画布卡片默认不显示徽标、模型名、时间戳、版本、来源列表、按钮行，选中 / 悬停才出现。
 - **审片与提案**（目标）：用户看得见原版/候选、变更范围、Diff、费用和批准/拒绝；失败有定位、查询或恢复动作。工具日志按需展开，不抢素材画面的空间。
 - **按任务出现的 UI**（目标）：镜头并排、帧段定位、字幕波形、审核卡只在需要时出现，结束后收拢为产物与回执；不加第四个导航入口。
-- **视觉约束**：沿用本文 `--isl-*`、Apple glass 冷中性浅色 / 薄荷色、现有 `motion` 与弹性布局。素材优先、浅底高信息密度、避免装饰性图、重复标题和泛化营销文案。
+- **视觉约束**：沿用本文 `--isl-*`；默认暗色 ZZZ（近黑底、炭黑层、酸性青柠强调、§17 细节），浅色为 Apple glass 冷中性 / 薄荷；现有 `motion` 与弹性布局。素材优先、高信息密度、避免装饰性图、重复标题和泛化营销文案。
 - **状态透明**：明确区分 Done / Failed / Pending / Unknown，以及已实现/设计目标，不用动画制造假的进行中或成功。
 
 §1–§16 定义视觉 token、数字、响应式规则与布局；标 **目标** 的条目尚未实现。产品状态和入口职责见 [00](00-overview.md)、[11](11-iris.md)。
 
 ## 1. Mood
 
-Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。浅色主题是 **Apple glass**（2026-12-01 起取代暖纸面）——安静、紧凑、可信：冷中性浅灰底（`#f5f5f7`，极淡的冷色环境光）、`#1d1d1f` / `#6e6e73` 中性灰字，只有一抹薄荷绿标记“可以按 / 正在进行 / 已选中”；浮在内容之上的面板与卡片是半透明白色玻璃（`blur(24px) saturate(180%)`、发丝描边、内高光、柔和分层阴影），内容层保持实底；控件是**圆角矩形，不是胶囊**（§10）；暗色主题沿用原有炭黑配色，只跟随圆角变化；动作短促、有弹性但不炫技。作品和画布永远比界面更显眼。Agent 的存在感来自一只托腮思考的**奶蛙**，而不是霓虹、流光或拟人化的大头像。
+**默认暗色（2026-12-01 起）**：近黑页面 `#0a0a0b`（4% 半调点纹理）→ 面 `#141518` → 抬起 `#1c1e22`，卡片是炭黑渐变 `#1a1c20 → #141518`，1px 白色发丝线（9–16%），字 `#f2f3f5` / `#a8adb8`。唯一的强调色是 zenless.tools 式**酸性青柠** `#c6f432`（hover / 按下 `#a6d11e`）：主操作 = 青柠底 + **黑字**，绝不在黑底上用小号青柠正文。ZZZ 细节（斜体微斜数字、大写字距眉标、等宽时间码、一个切角、斜平行四边形缩略框、sticker 主按钮、细白环图标、› 面包屑、圆角矩形开关、左标签右值的行、机械感动效）只在组件层出现，见 §17。**形状仍是圆角矩形、不是胶囊**（zenless.tools 到处是胶囊，这一点不学）。
+
+Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。**备选浅色**主题是 **Apple glass**（2026-12-01 起取代暖纸面）——安静、紧凑、可信：冷中性浅灰底（`#f5f5f7`，极淡的冷色环境光）、`#1d1d1f` / `#6e6e73` 中性灰字，只有一抹薄荷绿标记“可以按 / 正在进行 / 已选中”；浮在内容之上的面板与卡片是半透明白色玻璃（`blur(24px) saturate(180%)`、发丝描边、内高光、柔和分层阴影），内容层保持实底；控件是**圆角矩形，不是胶囊**（§10）；动作短促、有弹性但不炫技。作品和画布永远比界面更显眼。Agent 的存在感来自一只托腮思考的**奶蛙**，而不是霓虹、流光或拟人化的大头像。
 
 例外有两处，都是有意为之、范围受限：Canvas 右侧 Agent 对话面板的**环境光磨砂**（§9.4），以及 Cut / 故事版的**蓝紫玻璃色板**（§16.3）。
 
@@ -28,9 +31,9 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 
 | 角色 | 值 | Token |
 | --- | --- | --- |
-| Accent | 薄荷 `#19c8b9`（暗 `#3ad9c9`），深 `#12a89b` | `--isl-mint`、`--isl-mint-deep` |
-| Canvas | `#f5f5f7`（暗 `#15140f`），24px 点阵 / 线格 | `--canvas-bg`、`.workflow-bg--dots/--lines` |
-| App | `#f5f5f7` + 极淡冷色环境光 `--app-ambient`（暗 `#131210`，无环境光） | `--app-bg`、`--app-ambient` |
+| Accent | 暗（默认）酸性青柠 `#c6f432`，深 `#a6d11e`；亮 薄荷 `#19c8b9`，深 `#12a89b`；强调底上的字 `--isl-on-accent`（暗黑 / 亮白） | `--isl-mint`、`--isl-mint-deep`、`--isl-on-accent` |
+| Canvas | `#f5f5f7`（暗 `#0a0a0b`），24px 点阵 / 线格 | `--canvas-bg`、`.workflow-bg--dots/--lines` |
+| App | `#f5f5f7` + 极淡冷色环境光 `--app-ambient`（暗 `#0a0a0b` + 4% 半调点，无环境光） | `--app-bg`、`--app-ambient` |
 | Palette | 面 `#f5f5f7` / `#ffffff`、正文 `#1d1d1f`、次要灰 `#6e6e73`、发丝线 `#e5e5ea`、阳光 `#f5c31c`、珊瑚 `#e8615a` | `--isl-*` |
 | Font | `"Inter", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif`（未打包字体文件，按系统回退） | `--isl-font` |
 | Density | 正文 12px，控件 11px，行高 28–32px | — |
@@ -38,9 +41,10 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 | Motion | 三档弹簧 snappy / smooth / expressive（§14），CSS 与 JS 同值 | `--spring-*` + `*-duration`、`SPRING`（`motionTokens.ts`） |
 | Glass | Apple glass：半透明白 + `blur(24px) saturate(180%)`，`.flv-glass` | `--isl-glass-*` → `--glass-*`（§9.2） |
 | Frost / Scrim | 浮层磨砂与模态遮罩 | `--flv-frost-*`、`--flv-scrim`（§9.3） |
+| ZZZ details | 斜度 `-7deg`、缩略框 `9deg`、切角 14px、半调 4%、机械缓动 `cubic-bezier(0.2,0,0,1)`（§17） | `--isl-skew`、`--isl-slant`、`--isl-cut`、`--isl-halftone-opacity`、`--isl-mech-ease`（`styles/zzz.css`） |
 | Mascot | 奶蛙（Naiwa），20 / 32px 思考动画 | `NaiwaThinking`、`AgentWorkingOrb`（§16.4） |
 
-主题：`:root[data-theme='light' | 'dark']` 覆盖同名变量；`ThemeMode = 'light' | 'dark' | 'system'`（`types/index.ts`）。DSH 内嵌时 `:root[data-dsh-embed]` 把变量映射到宿主的 `--dsw-*`（`styles/dshEmbed.css`）。
+主题：`:root[data-theme='light' | 'dark']` 覆盖同名变量；**默认 `dark`**（`DEFAULT_THEME_MODE`，`stores/useWorkspaceStore.ts`；`index.html` 首帧即 `data-theme="dark"`），用户存过的选择优先；持久化 v5 把旧存档里当年默认写入的 `system` 收成 `dark`，明确选过的 light / dark 原样保留。`ThemeMode = 'light' | 'dark' | 'system'`（`types/index.ts`）。DSH 内嵌时 `:root[data-dsh-embed]` 把变量映射到宿主的 `--dsw-*`（`styles/dshEmbed.css`）。
 
 ## 3. Typography
 
@@ -57,27 +61,28 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 | numeric | 同所在角色 | 同 | `font-variant-numeric: tabular-nums`：进度、计时、费用、版本号、时间码 |
 | code | `ui-monospace` 10.5px | 400 | 命令、JSON；底 `--isl-surface-sunk`，圆角 4px |
 
-规则：标题 600、正文 400；`font-extrabold` 只留给 `.isl-go`（**待收敛** 14 处）；中英混排不加字距；不使用斜体。画布上的文本层（用户 / Agent 写的标题字）是内容字体，不受 UI 字体约束。
+规则：标题 600、正文 400；`font-extrabold` 只留给 `.isl-go`（**待收敛** 14 处）；中英混排不加字距（眉标例外，§17）；正文不用斜体——斜体 + 微斜只给数字、计数、徽标与主按钮标签（暗色，§17）。画布上的文本层（用户 / Agent 写的标题字）是内容字体，不受 UI 字体约束。
 
 ## 4. Color roles
 
 | 角色 | 亮 | 暗 | Token |
 | --- | --- | --- | --- |
-| App 底 | `#f5f5f7` | `#131210` | `--app-bg` |
-| 画布底 | `#f5f5f7` | `#15140f` | `--canvas-bg` |
-| 面板 / 输入底 | `#f5f5f7` | `#1a1917` | `--isl-surface` |
-| 次级填充 / hover | `#eeeef1` | `#232220` | `--isl-surface-2` |
-| 凹陷槽 | `#f2f2f5` | `#151412` | `--isl-surface-sunk` |
-| 卡片 / 节点 / 弹层 | `#ffffff` | `#201f1d` | `--isl-card` |
-| 正文 | `#1d1d1f` | `#f4f2ec` | `--isl-ink` |
-| 次要文字 / 图标 | `#6e6e73` | `#b4b0a8` | `--isl-ink-soft` |
-| 占位 / 禁用 | `#a1a1a6` | `#76726b` | `--isl-ink-ghost` |
-| 发丝线 | `#e5e5ea` | `#3a3834` | `--isl-border` |
-| 强边框 | `#d2d2d7` | `#4c4944` | `--isl-border-strong` |
-| 连线 / 连线（选中）/ 连线（错误） | `#d8d8dd` / `#0f9a8f` / `#b83f3a` | `#100f0e` / `#0c8479` / `#b8463f` | `--isl-edge`、`--isl-edge-mint`、`--isl-edge-coral` |
-| 强调 · 主操作 · 进度 · 成功 | `#19c8b9` | `#3ad9c9` | `--isl-mint` |
-| 强调深 · 链接 · hover | `#12a89b` | `#1fb8a9` | `--isl-mint-deep` |
-| 选中底 | `#e3f7f4` | `rgba(58,217,201,.14)` | `--isl-mint-bg` |
+| App 底 | `#f5f5f7` | `#0a0a0b`（+ 4% 半调点 `--isl-halftone-opacity`，§17） | `--app-bg` |
+| 画布底 | `#f5f5f7` | `#0a0a0b` | `--canvas-bg` |
+| 面板 / 输入底 | `#f5f5f7` | `#141518` | `--isl-surface` |
+| 次级填充 / hover / 抬起 | `#eeeef1` | `#1c1e22` | `--isl-surface-2`、`--isl-raised` |
+| 凹陷槽 | `#f2f2f5` | `#0f1012` | `--isl-surface-sunk` |
+| 卡片 / 节点 / 弹层 | `#ffffff` | `#1a1c20`；炭黑渐变 `#1a1c20 → #141518`（`--isl-card-grad`） | `--isl-card`、`--isl-card-grad` |
+| 正文 | `#1d1d1f` | `#f2f3f5` | `--isl-ink` |
+| 次要文字 / 图标 | `#6e6e73` | `#a8adb8` | `--isl-ink-soft` |
+| 占位 / 禁用 | `#a1a1a6` | `#737884` | `--isl-ink-ghost` |
+| 发丝线 | `#e5e5ea` | `rgba(255,255,255,.09)` | `--isl-border` |
+| 强边框 | `#d2d2d7` | `rgba(255,255,255,.16)` | `--isl-border-strong` |
+| 连线 / 连线（选中）/ 连线（错误） | `#d8d8dd` / `#0f9a8f` / `#b83f3a` | `#3a3e46` / `#8db31a` / `#b8463f` | `--isl-edge`、`--isl-edge-mint`、`--isl-edge-coral` |
+| 强调 · 主操作 · 进度 · 成功 | `#19c8b9` | 酸性青柠 `#c6f432`（zenless.tools） | `--isl-mint` |
+| 强调深 · 链接 · hover / 按下 | `#12a89b` | `#a6d11e` | `--isl-mint-deep` |
+| 选中底 | `#e3f7f4` | `rgba(198,244,50,.12)` | `--isl-mint-bg` |
+| 强调底上的字（主按钮标签） | `#ffffff` | **黑** `#0a0a0b`（15.4:1） | `--isl-on-accent` |
 | 警示 · 待确认 · 费用 | `#f5c31c` | `#f7d04a` | `--isl-sun` |
 | 失败 · 破坏性 | `#e8615a` | `#f07a72` | `--isl-coral` |
 | 失败文字 | `#cf4b45` | `#e8615a` | `--isl-coral-deep` |
@@ -88,7 +93,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 
 | 维度 | 规格 |
 | --- | --- |
-| Mood | Apple glass 冷中性浅色、单一薄荷、玻璃浮层 + 实底内容、圆角矩形、紧凑密度（§1） |
+| Mood | 默认暗色 ZZZ（近黑 + 炭黑层 + 酸性青柠、§17 细节）；备选 Apple glass 冷中性浅色 + 薄荷；玻璃浮层 + 实底内容、圆角矩形、紧凑密度（§1） |
 | Layout | 顶栏三个 surface **聊天｜画布｜连接**（Chat · Canvas · Connections）+ 下方主工作区；布局细节见 §16 |
 | Content width | 页面型内容 `--content-max: 1280px`；表单 `--form-max: 680px`；侧栏 `--sidebar-width: clamp(220px, 24vw, 320px)`；宿主面板 280–480px |
 | Grid | 画布 24px 点阵（`.workflow-bg--dots`，墨 16%）或线格（`--lines`，13%），可开关；吸附网格同 24px；页面用 `--space-*` 而非列栅格 |
@@ -99,7 +104,8 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 
 | 类型 | 类 | 规格 |
 | --- | --- | --- |
-| Primary | `.isl-go` | 底 `--isl-mint`、字白（暗色字 `#131210`）、圆角 10px（`--isl-r-control`）、高 28–32px、字重 800；hover `--isl-mint-deep`；禁用底 `--isl-border-strong` 字 `--isl-card`；一个视图只有一个 |
+| Primary | `.isl-go` | 底 `--isl-mint`、字 `--isl-on-accent`（亮白 / **暗黑** `#0a0a0b`）、圆角 10px（`--isl-r-control`）、高 28–32px、字重 800；暗色标签斜体（§17）；hover `--isl-mint-deep` + 抬 2px（暗色），按下 1px + 强调闪；禁用底 `--isl-surface-2` 字 `--isl-ink-ghost`；一个视图只有一个 |
+| Sticker CTA | `.isl-sticker`（首页主按钮在暗色自动套用） | 青柠底、2px 黑描边、硬偏移阴影（暗色偏移为 `#f2f3f5` 亮印）、黑字斜体 800；**每屏只给最主要的一个动作**（§17） |
 | Chip / Toggle | `.isl-chip`、`--active` | 1px `--isl-border-strong`、底 `--isl-surface`、圆角 8px（`--isl-r-sm`）、字重 600；hover 边框与字转 mint；激活底 `--isl-mint-bg` + mint 边框 + `--isl-mint-deep` 字；计数 tabular 放右侧 |
 | Ghost / Secondary | — | 1px `--isl-border`、底 `--isl-surface`、hover `--isl-surface-2` |
 | Icon button | `.agent-new-chat-btn.is-icon` 等 | 28px 方形、圆角 8px（`--isl-r-sm`）、图标 14–15px、hover 底 `--isl-surface-2`；必须有 `aria-label` 与 tooltip |
@@ -267,7 +273,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 | 节点与面板**正文**实底；面板**外壳**按 §9.2 用玻璃 | 给节点加抬起；左右面板各用一套外壳 |
 | 玻璃只给浮动 chrome，且可退化 | 对话正文、trace、表格放在玻璃上 |
 | 状态 = 图标 + 文字 + 颜色 | 只靠颜色区分失败 / 运行 |
-| hover 换背景 | hover `translateY` / `scale` |
+| hover 换背景；暗色交互件用 §17 的机械动效（抬 2px、边框变亮、强调下划线滑入） | hover `scale`、弹跳过冲 |
 | 用三档弹簧，可打断 | 自定义 cubic-bezier 过冲、对宽高做弹簧 |
 | 结果由模糊到清晰揭示一次（`flv-gen-reveal`） | 霓虹流光（`#00ff88`）、无限呼吸、彩纸粒子 |
 | 奶蛙只表示“Agent 在想 / 在做” | 把奶蛙当装饰贴满界面、改造型或给它加身体 |
@@ -309,7 +315,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 
 ### 14.4 Hover
 
-只换颜色 / 背景 / 边框，`--motion-fast`。**待收敛**：`.motion-surface:hover`（`translateY(-1px) scale(var(--scale-hover))`）、`.workspace-pill:hover`、`.storyboard-shot-card:hover translateY(-2px)`。
+只换颜色 / 背景 / 边框，`--motion-fast`。暗色（默认）的主按钮、首页缩略框与 `.isl-mech` 是机械动效：hover 抬 2–3px + 边框变亮 + 强调下划线滑入，按下下沉 1px + 180ms 强调闪，`--isl-mech-ease` 无过冲；减弱动效时全部静止（§17）。**待收敛**：`.motion-surface:hover`（`translateY(-1px) scale(var(--scale-hover))`）、`.workspace-pill:hover`、`.storyboard-shot-card:hover translateY(-2px)`。
 
 ### 14.5 Scroll
 
@@ -410,6 +416,32 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
   - 尺寸只有两档（`AgentWorkingOrb`）：**20px** 行内（运行中的工具行、输入框“运行中”，不带气泡）、**32px** 工作胶囊（带气泡）；小于 20px 认不出，不提供。
   - 工作胶囊（`.agent-orb-pill`，`--isl-r-sm` 圆角矩形，2026-12-01 起不再是 999px）：奶蛙 + 静态阶段标签，状态全部来自真实事件（`agentWorkingPhase`）；动效只在奶蛙身上，字不扫光、不打字机；换阶段时旧胶囊模糊 + 右滑 + 淡出（`--motion-medium`），新胶囊淡入。
   - 减弱动效时奶蛙与气泡静止（气泡点全亮）。暗色主题下气泡底色另行适配。
+
+## 17. ZZZ 细节词汇（暗色默认，2026-12-01）
+
+来源：zenless.tools 为主、ZZZ Studio 为辅（研究笔记登记在项目 notes）。原则：**只改组件样式，不动布局**；token 与共享类在 `styles/zzz.css`（`appMain.tsx` 最后引入），可选类两套主题都能用，文件末尾的暗色块把它们映射到已有共享类名上，所以默认主题不用改组件结构就带上这套样子。守卫 `tests/themeZzzDetails.test.ts`、`tests/themeZzzDark.test.ts`。
+
+| 细节 | 类 / token | 规格 | 暗色已映射到 |
+| --- | --- | --- | --- |
+| 斜体 + 微斜数字 | `.isl-num`，`--isl-skew: -7deg` | italic 800、tabular-nums、`skewX(-7deg)`；**正文保持直立** | 首页 / 侧栏计数与徽标、主按钮标签（italic） |
+| 眉标 | `.isl-eyebrow` | 10px / 700、大写、字距 `0.14em`、`--isl-ink-soft` | 首页与侧栏分区标题 |
+| 等宽数字 | `.isl-mono`，`--isl-mono` | 时间码、费用、修订号、缩放比 | 侧栏 / 首页时间、画布修订号与缩放 |
+| 一个切角 | `.isl-cut`，`--isl-cut: 14px` | 右上角 `clip-path` 切掉，切边补一条发丝线 | 首页预览卡、连接页分区面板 |
+| 斜平行四边形缩略框 | `.isl-slant`，`--isl-slant: 9deg` | 框 `skewX(-9deg)`、内容反斜回正（媒体放大 1.18 填满） | 首页选择带的项目 / 画布缩略 |
+| 半调纹理 | `--isl-halftone-opacity` | 暗 4%（6px 点阵），亮 0；减弱透明度 / 高对比时为 0 | `#root` 背景 |
+| Sticker 主按钮 | `.isl-sticker` | 青柠底、2px 黑描边、硬偏移阴影（暗色为亮印）、黑字斜体；**每屏一个** | 首页主按钮 |
+| 细白环图标 | `.isl-ring` | 24px 圆、1px 70% 白环、透明底（圆只给头像 / 点 / 圆形图标） | 侧栏账号头像 |
+| › 标点 | `.isl-crumbs`、`.isl-chevron` | 面包屑与菜单项之间用 `›`，`--isl-ink-ghost` | （可选类） |
+| ON/OFF 开关 | `.isl-switch`（`role="switch"` + `aria-checked`） | **圆角矩形轨道**（`--isl-r-xs`）+ 4px 圆角方块滑钮；ON 青柠底黑字 | Skill Hub 开关改为圆角矩形 |
+| 左标签右值的行 | `.isl-kv` | 两列网格、行间发丝线、值右对齐加粗 | 聊天左栏「连接」卡 |
+| 机械动效 | `.isl-mech`，`--isl-lift: -2px`、`--isl-mech-ease` | hover 抬 2px + 边框变亮 + 强调下划线从左滑入（160ms）；按下 1px + 180ms 强调闪；无弹跳 | 主按钮、首页缩略框、顶栏视图标签下划线 |
+
+规则：
+- **圆角矩形，不是胶囊**——zenless.tools 的胶囊不学；`.isl-ring` 之外这一层不出现 999 / 50% 圆角（守卫）。
+- 强调色只做填充、选中、进度与细线；青柠底上的字一律 `--isl-on-accent`（黑）；**不在黑底上用小号青柠正文**。文字对比度全部 ≥ AA（守卫逐层计算）。
+- Sticker 只给每屏最主要的一个动作；其余主操作是普通 `.isl-go`。
+- 尊重 `prefers-reduced-motion`（抬起 / 下沉 / 闪 / 下划线全部关闭）与 `prefers-reduced-transparency`（关掉半调）。
+- 奶蛙仍是唯一的吉祥物；ZZZ 风不引入角色立绘或其他吉祥物。
 
 ## Canvas-first Agent（规划中）
 
