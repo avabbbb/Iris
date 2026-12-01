@@ -51,6 +51,18 @@ export const LINK_SCOPE_LABELS = Object.freeze({
   'tools.invoke': { zho: '直接调用画布工具（照常走审批与预算）', en: 'Invoke canvas tools directly (approvals and budgets still apply)' },
 });
 
+/** 画布只读命令的唯一权威清单：workflowDispatcher、web-workspace、agentToolPolicy 全部由此派生，防止漂移。 */
+export const WORKFLOW_READ_COMMAND_LIST = Object.freeze([
+  'workflow.project.list',
+  'workflow.inspect',
+  'workflow.selection.get',
+  'workflow.models.list',
+  'workflow.shortcut.list',
+  'workflow.nodes.search',
+  'workflow.cost.estimate',
+  'workflow.node.tool.list',
+]);
+
 /** 走 link 的命令（标签页里执行）。名字沿用 COMMAND_REGISTRY 的点分风格。 */
 export const LINK_COMMANDS = Object.freeze({
   'link.status': { scope: 'agent.read', write: false },

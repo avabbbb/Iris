@@ -4,6 +4,7 @@ import { AGENT_SESSION_READ_ONLY_MESSAGE, AGENT_SESSION_TYPE, agentSessionWriteV
 import { terminalFromFailure, terminalFromRunResult, type WorkflowRunTerminal } from './workflowRunTerminal';
 import { planMentionPrunes, type MentionPrune } from '../components/workflow/promptReferenceAlignment';
 import { WORKFLOW_NODE_PATCH_FIELDS, WORKFLOW_OPERATION_FIELDS } from '../tools/iris/workflow-operation-schema.js';
+import { WORKFLOW_READ_COMMAND_LIST } from '../tools/iris/link/protocol.js';
 import { nanoid } from 'nanoid';
 import { WORKFLOW_MUTATION_COMMANDS, workflowCommandSummary } from '../components/workflow/agentOps';
 import { createWorkflowNode } from '../components/workflow/constants';
@@ -195,7 +196,7 @@ const DOCUMENT_MUTATION_COMMANDS = new Set([
   'workflow.apply', 'workflow.node.create', 'workflow.node.create-connected', 'workflow.node.update',
   'workflow.node.delete', 'workflow.node.move', 'workflow.node.resize', 'workflow.connect', 'workflow.disconnect',
 ]);
-export const WORKFLOW_READ_COMMANDS: ReadonlySet<string> = new Set(['workflow.project.list', 'workflow.inspect', 'workflow.selection.get', 'workflow.models.list', 'workflow.shortcut.list', 'workflow.nodes.search', 'workflow.cost.estimate', 'workflow.node.tool.list']);
+export const WORKFLOW_READ_COMMANDS: ReadonlySet<string> = new Set(WORKFLOW_READ_COMMAND_LIST);
 const SENSITIVE_KEY = /(?:api.?key|authorization|token|secret|password|storage.?key|file.?path|local.?path|data.?url)/i;
 const MEDIA_KEY = /^(?:href|poster|src|url)$/i;
 const LOCAL_PATH = /^(?:[a-z]:\\|\\\\|\/home\/|\/Users\/|\/tmp\/)/i;

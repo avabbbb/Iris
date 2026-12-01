@@ -9,7 +9,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { COMMAND_REGISTRY } from '../core.js';
 import { followRunTrace } from './agent-commands.js';
 import { linkFilePath, readLink } from './link-store.js';
-import { LINK_ERROR, LINK_MAX_MEDIA_BYTES, LINK_MEDIA_CHUNK_BYTES } from './protocol.js';
+import { LINK_ERROR, LINK_MAX_MEDIA_BYTES, LINK_MEDIA_CHUNK_BYTES, WORKFLOW_READ_COMMAND_LIST } from './protocol.js';
 import { createWebTransport } from './transports.js';
 import { LinkClientError, WebLinkClient } from './web-link-client.js';
 
@@ -42,14 +42,7 @@ const CLI_WRAPPER_KEYS = new Set([
 
 export const WEB_LINK_READ_COMMANDS = new Set([
   'provider.status',
-  'workflow.project.list',
-  'workflow.inspect',
-  'workflow.selection.get',
-  'workflow.models.list',
-  'workflow.shortcut.list',
-  'workflow.nodes.search',
-  'workflow.cost.estimate',
-  'workflow.node.tool.list',
+  ...WORKFLOW_READ_COMMAND_LIST,
 ]);
 
 const MIME_BY_EXT = {
@@ -250,10 +243,11 @@ function unwrapLegacyInvokeResult(result) {
 
 async function followExecRun(transport, command, runId, options = {}) {
   const progress = options.progress || (() => {});
+  const externalOnEvent = options.followOptions?.onEvent;
   let doneEvent = null;
   const final = await followRunTrace(transport, runId, {
     ...(options.followOptions || {}),
-    onEvent: event => {
+    onEvent: async (event, view) => {
       if (event.type === 'done') doneEvent = event;
       if (event.type === 'approval.pending') {
         const hint = event.cliApprovable
@@ -261,6 +255,7 @@ async function followExecRun(transport, command, runId, options = {}) {
           : '等待你在 Iris 页面上批准（付费或删除操作仅能在页面确认）';
         progress(`${hint} — ${event.summary || command}`);
       }
+      if (externalOnEvent) await externalOnEvent({ ...event, runId }, view);
     },
   });
   if (final.phase !== 'done') {

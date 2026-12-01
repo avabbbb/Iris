@@ -258,6 +258,10 @@ describe('Iris Link commands in the tab', () => {
     useWorkflowStore.setState({ projects: [{ ...createWorkflowProject('x'), id: 'p0' }], activeProjectId: 'p0' } as never);
     expect((await call('agent.send', { prompt: 'x' }, READ, 'k')).error.code).toBe('SCOPE_DENIED');
     expect((await call('agent.send', { prompt: 'x' }, RUN, 'k')).error.code).toBe('AGENT_PANEL_CLOSED');
+    // 只读查询 agent.sessions 不再要求打开右侧 Agent 面板，可直读持久化会话目录。
+    const closedSessions = await call('agent.sessions', {}, READ);
+    expect(closedSessions.ok).toBe(true);
+    expect(closedSessions.data).toMatchObject({ projectId: 'p0', agentReady: false, sessions: [], runs: [] });
     expect((await call('workflow.apply', {}, LOCAL_LINK_SCOPES)).error.code).toBe('UNKNOWN_COMMAND');
     expect((await call('agent.trace', { runId: 'nope' }, READ)).error.code).toBe('UNKNOWN_RUN');
   });
@@ -267,6 +271,9 @@ describe('Iris Link commands in the tab', () => {
     const list = await call('agent.tools.list', {}, READ);
     const byName = Object.fromEntries(list.data.tools.map((tool: any) => [tool.name, tool]));
     expect(byName.iris_workflow_inspect).toMatchObject({ command: 'workflow.inspect', tier: 'read', policy: 'allow' });
+    expect(byName.iris_workflow_media_view).toMatchObject({ command: 'workflow.media.view', tier: 'read', policy: 'allow' });
+    expect(byName.iris_task_get).toMatchObject({ command: 'agent.task.get', tier: 'read', policy: 'allow' });
+    expect(byName.iris_workflow_history).toMatchObject({ command: 'workflow.history', tier: 'write', policy: 'prompt' });
     expect(byName.iris_workflow_node_run).toMatchObject({ command: 'workflow.node.run', tier: 'exec', hardGate: 'spend', policy: 'prompt' });
     const dry = await call('agent.tools.invoke', { tool: 'iris_workflow_node_run', args: { nodeId: 'n1' } }, READ);
     expect(dry.data).toMatchObject({ mode: 'dry-run', paid: true, policy: 'prompt', valid: true });
@@ -370,17 +377,20 @@ describe('web link host (tab ↔ relay WebSocket)', () => {
     expect(socket.protocols).toEqual(['iris-link.v1', 'bearer.ilk_t_' + 'r'.repeat(32) + '_' + 's'.repeat(40)]);
     socket.emit('open', {});
     expect(JSON.parse(socket.sent[0])).toMatchObject({ t: 'hello' });
+    // 画布切换活跃项目后，宿主自动补发 HELLO 让中继同步最新 projectId。
+    useWorkflowStore.setState({ projects: [{ ...createWorkflowProject('Live'), id: 'p-live' }], activeProjectId: 'p-live' } as never);
+    expect(JSON.parse(socket.sent[1])).toMatchObject({ t: 'hello', tab: { projectId: 'p-live', title: 'Live' } });
     expect(host.getSnapshot().pairings[0]).toMatchObject({ status: 'online', clientName: 'cli' });
     expect(JSON.stringify(host.getSnapshot())).not.toContain('ilk_t_');
     // 中继附带了 agent.approve，但标签页自己的记录没有：取交集。
     socket.emit('message', { data: JSON.stringify({ t: 'req', id: 's1:1', cmd: 'agent.sessions', args: {}, grant: { scopes: ['agent.read', 'agent.approve'] } }) });
-    await until(() => socket.sent.length > 1, 'response');
-    expect(JSON.parse(socket.sent[1])).toEqual({ t: 'res', id: 's1:1', ok: true, data: { command: 'agent.sessions', scopes: ['agent.read'] } });
+    await until(() => socket.sent.length > 2, 'response');
+    expect(JSON.parse(socket.sent[2])).toEqual({ t: 'res', id: 's1:1', ok: true, data: { command: 'agent.sessions', scopes: ['agent.read'] } });
     // 超大的结果改成 FRAME_TOO_LARGE，而不是让中继拒收。
     handle.mockResolvedValueOnce({ ok: true, data: { blob: 'x'.repeat(LINK_MAX_FRAME_BYTES) } } as never);
     socket.emit('message', { data: JSON.stringify({ t: 'req', id: 's1:2', cmd: 'agent.sessions', args: {}, grant: { scopes: ['agent.read'] } }) });
-    await until(() => socket.sent.length > 2, 'big response');
-    expect(JSON.parse(socket.sent[2]).error.code).toBe('FRAME_TOO_LARGE');
+    await until(() => socket.sent.length > 3, 'big response');
+    expect(JSON.parse(socket.sent[3]).error.code).toBe('FRAME_TOO_LARGE');
     socket.emit('close', { code: LINK_CLOSE.REVOKED });
     expect(readLinkPairings(store)).toEqual([]);
     host.stop();

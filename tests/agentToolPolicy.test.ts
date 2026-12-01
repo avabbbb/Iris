@@ -239,3 +239,20 @@ describe('Cut tool approvals', () => {
     expect(resolveToolApproval({ mode: 'always-ask', tool: 'iris_cut_edit', decision: toolApprovalFor('iris_cut_edit', { operations: [{ op: 'split', time: 1 }] }) }).action).toBe('prompt');
   });
 });
+
+describe('read-only command Single Source of Truth', () => {
+  it('keeps workflow read commands, media view, task polling, and history read aligned in Tool Policy', async () => {
+    const { WORKFLOW_READ_COMMAND_LIST } = await import('../tools/iris/link/protocol.js');
+    const { WORKFLOW_READ_COMMANDS } = await import('../services/workflowDispatcher');
+    const { WEB_LINK_READ_COMMANDS } = await import('../tools/iris/link/web-workspace.js');
+    for (const cmd of WORKFLOW_READ_COMMAND_LIST) {
+      expect(WORKFLOW_READ_COMMANDS.has(cmd)).toBe(true);
+      expect(WEB_LINK_READ_COMMANDS.has(cmd)).toBe(true);
+      expect(toolApprovalFor(cmd).tier).toBe('read');
+    }
+    expect(toolApprovalFor('workflow.media.view').tier).toBe('read');
+    expect(toolApprovalFor('agent.task.get').tier).toBe('read');
+    expect(toolApprovalFor('workflow.history', { action: 'list_snapshots' }).tier).toBe('read');
+    expect(toolApprovalFor('workflow.history', { action: 'undo' }).tier).toBe('write');
+  });
+});

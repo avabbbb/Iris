@@ -6,6 +6,7 @@
 // 再结合审批模式、用户的按工具策略和会话授权，算出 allow / prompt / deny。
 import type { WorkflowDocumentOperation } from '../components/workflow/types';
 import { isWorkflowNodeTool, isWorkflowNodeToolCommand, workflowNodeToolIsPaid } from '../components/workflow/nodeToolCatalog';
+import { WORKFLOW_READ_COMMAND_LIST } from '../tools/iris/link/protocol.js';
 
 export type ToolTier = 'read' | 'write' | 'exec';
 export type ToolPolicy = 'allow' | 'deny' | 'prompt';
@@ -184,18 +185,14 @@ function resolveInteractive(input: ApprovalContext & { tool: string; decision: u
 
 const READ_COMMANDS = new Set([
   'status',
-  'workflow.inspect',
-  'workflow.selection.get',
-  'workflow.project.list',
+  ...WORKFLOW_READ_COMMAND_LIST,
   'workflow.projection.get',
-  'workflow.models.list',
   // 导出只读文档，保存位置由用户在另存为里决定。
   'workflow.export',
-  'workflow.shortcut.list',
-  'workflow.nodes.search',
-  'workflow.cost.estimate',
-  'workflow.node.tool.list',
+  'workflow.media.view',
   'iris_workflow_media_view',
+  'agent.task.get',
+  'iris_task_get',
   'iris_asset_triage',
   'iris_web_search',
   'iris_grep',
@@ -278,6 +275,7 @@ function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknow
     case 'iris_code_project':
       return String(args.action || '') === 'diff' ? { tier: 'read' } : { tier: 'write' };
     case 'iris_workflow_history':
+    case 'workflow.history':
       return String(args.action || '') === 'list_snapshots' ? { tier: 'read' } : { tier: 'write' };
     case 'iris_studio_host_context': {
       const act = String(args.action || '');

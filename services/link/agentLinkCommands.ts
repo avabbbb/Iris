@@ -18,7 +18,7 @@ import { createAgentSessionCard, selectionBounds } from '../../components/workfl
 import { workflowCommandSummary } from '../../components/workflow/agentOps';
 import { buildWorkflowExportPayload, planWorkflowExport, WorkflowExportError } from '../../components/workflow/nodeExport';
 import { readApprovalMode, readUserToolPolicy, resolveToolApproval, toolApprovalFor, type ApprovalContext } from '../agentToolPolicy';
-import { createBrowserAgentTools } from '../browserAgentKernel';
+import { createBrowserAgentTools, listBrowserAgentSessions } from '../browserAgentKernel';
 import { consumeSpendMandate, evaluateSpendMandate, planBlocked, type AgentConfirmRequest } from '../agentSpendMandate';
 import { workflowConfirmRequest } from '../workflowAgentBridge';
 import {
@@ -109,15 +109,16 @@ function linkStatus(ctx: AgentLinkCommandContext) {
 
 async function sessions(args: Record<string, unknown>) {
   const projectId = activeProjectId(args);
-  const host = requireHost(projectId);
+  const host = getAgentLinkHost(projectId);
   const manager = agentLinkRunManager(projectId);
   const own = manager.ownRunners();
-  const list = await host.listSessions();
+  const list = host ? await host.listSessions() : await listBrowserAgentSessions(projectId);
   const runs = [...manager.runs.values()];
   return {
     projectId,
+    agentReady: Boolean(host),
     sessions: list.map(item => {
-      const running = host.isSessionBusy(item.id) || host.canvasRunners.isRunningSession(item.id) || Boolean(own?.isRunningSession(item.id));
+      const running = Boolean(host && (host.isSessionBusy(item.id) || host.canvasRunners.isRunningSession(item.id))) || Boolean(own?.isRunningSession(item.id));
       const run = runs.filter(entry => entry.sessionId === item.id).sort((a, b) => b.createdAt - a.createdAt)[0];
       return { id: item.id, title: item.title, updatedAt: item.updatedAt, running, ...(run ? { lastRunId: run.runId } : {}) };
     }),

@@ -161,19 +161,49 @@ export class WebLinkHost {
   private readonly storage: Storage | null;
   private readonly handle: typeof handleAgentLinkCommand;
   private onStorage = (event: StorageEvent) => { if (event.key === LINK_PAIRINGS_KEY) this.sync(); };
+  private unsubscribeWorkflow: (() => void) | null = null;
+  private lastHelloKey = '';
 
   constructor(private readonly options: WebLinkHostOptions = {}) {
     this.storage = options.storage === undefined ? defaultStorage() : options.storage;
     this.handle = options.handle || handleAgentLinkCommand;
   }
 
+  private currentTabHello(): { title: string; projectId: string | null } {
+    const state = useWorkflowStore.getState();
+    const project = state.projects.find(item => item.id === state.activeProjectId);
+    return {
+      title: project?.title || (typeof document !== 'undefined' ? document.title : ''),
+      projectId: project?.id ?? null,
+    };
+  }
+
+  private broadcastHelloIfChanged() {
+    const tab = this.currentTabHello();
+    const key = `${tab.projectId ?? ''}\u0000${tab.title}`;
+    if (key === this.lastHelloKey) return;
+    this.lastHelloKey = key;
+    for (const connection of this.connections.values()) {
+      if (connection.status === 'online' && connection.socket) {
+        this.send(connection, { t: LINK_FRAME.HELLO, tab });
+      }
+    }
+  }
+
   start() {
     if (typeof window !== 'undefined') window.addEventListener('storage', this.onStorage);
+    if (!this.unsubscribeWorkflow) {
+      const initial = this.currentTabHello();
+      this.lastHelloKey = `${initial.projectId ?? ''}\u0000${initial.title}`;
+      this.unsubscribeWorkflow = useWorkflowStore.subscribe(() => this.broadcastHelloIfChanged());
+    }
     this.sync();
   }
 
   stop() {
     if (typeof window !== 'undefined') window.removeEventListener('storage', this.onStorage);
+    this.unsubscribeWorkflow?.();
+    this.unsubscribeWorkflow = null;
     for (const connection of this.connections.values()) this.stopConnection(connection);
     this.connections.clear();
     this.emit();
@@ -255,9 +285,9 @@ export class WebLinkHost {
       connection.attempt = 0;
       connection.status = 'online';
       this.emit();
-      const state = useWorkflowStore.getState();
-      const project = state.projects.find(item => item.id === state.activeProjectId);
-      this.send(connection, { t: LINK_FRAME.HELLO, tab: { title: project?.title || (typeof document !== 'undefined' ? document.title : ''), projectId: project?.id ?? null } });
+      const tab = this.currentTabHello();
+      this.lastHelloKey = `${tab.projectId ?? ''}\u0000${tab.title}`;
+      this.send(connection, { t: LINK_FRAME.HELLO, tab });
     });
     socket.addEventListener('message', event => void this.onMessage(connection, (event as MessageEvent).data));
     socket.addEventListener('close', event => {

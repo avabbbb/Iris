@@ -45,8 +45,13 @@ export async function runLinkCli(command, rest, io = {}) {
       if (mode === 'device') {
         progress(`在任意已打开 Iris 的浏览器里访问 ${pairing.verificationUrl}，输入配对码 ${pairing.code} 并确认。`);
       } else {
-        progress(`正在打开 ${pairing.verificationUrlComplete} —— 在 Iris 页面上核对配对码后点「允许」。`);
-        if (args.open !== false && args['no-open'] !== true) (io.openUrl || (await import('../skill-commands.js')).openUrlNative)(pairing.verificationUrlComplete);
+        const shouldOpen = args.open !== false && args['no-open'] !== true;
+        if (shouldOpen) {
+          progress(`正在打开 ${pairing.verificationUrlComplete} —— 在 Iris 页面上核对配对码后点「允许」（如画布在其他浏览器请手动打开此链接）。`);
+          (io.openUrl || (await import('../skill-commands.js')).openUrlNative)(pairing.verificationUrlComplete);
+        } else {
+          progress(`配对页地址：${pairing.verificationUrlComplete} —— 请在已打开 Iris 画布的浏览器里打开并核对配对码后点「允许」。`);
+        }
       }
       // 机器可读的一行：沙箱 / 外部 Agent 可以把它转给用户。
       print({ ok: true, command, event: 'pairing', data: { code: pairing.code, verificationUrl: pairing.verificationUrl, verificationUrlComplete: pairing.verificationUrlComplete, expiresIn: pairing.expiresIn, mode } });
