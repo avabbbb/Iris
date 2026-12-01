@@ -269,8 +269,55 @@
   min-width: 140px;
   padding: 4px;
 }
-.iris-home__menu .isl-opt { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 12px; }
+.iris-home__menu .isl-opt { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; font-size: 12px; }
 .iris-home__danger { color: var(--isl-coral-deep); }
+
+/* ── 「飞出」下拉菜单（参考 Inspora flying-dropdown-menu）：触发器是圆角矩形（--isl-r-sm，不是胶囊），
+   打开时列表从触发器方向（右上）飞出、逐项 25ms 错开落位，触发器周围迸出一小撮方形像素；关闭时收回 160ms 并再迸一次。
+   减弱动效：无像素、无飞行、直接开合。 */
+.iris-flymenu__trigger { position: relative; overflow: visible; border: 1px solid transparent; border-radius: var(--isl-r-sm); }
+.iris-flymenu__trigger[aria-expanded='true'] { border-color: var(--isl-border-strong); background: var(--isl-surface-2); color: var(--isl-ink); }
+.iris-flymenu__pixels { position: absolute; top: 50%; left: 50%; width: 0; height: 0; pointer-events: none; }
+.iris-flymenu__pixels i {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 0.5px;
+  background: var(--isl-mint);
+  opacity: 0;
+  animation: iris-flymenu-pixel 320ms var(--ease-soft-out) var(--d, 0ms) both;
+}
+.iris-flymenu__pixels i.is-soft { background: var(--isl-ink-soft); }
+@keyframes iris-flymenu-pixel {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  70% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.5); }
+}
+.iris-home__menu.iris-flymenu {
+  border-radius: var(--isl-r);
+  transform-origin: 100% 0;
+  animation: iris-flymenu-in 240ms var(--spring-snappy, var(--ease-soft-out)) both;
+}
+.iris-home__menu.iris-flymenu.is-closing { pointer-events: none; animation: iris-flymenu-out 160ms var(--ease-standard) both; }
+.iris-flymenu__item { justify-content: flex-start; animation: iris-flymenu-item 220ms var(--ease-soft-out) both; animation-delay: calc(var(--i, 0) * 25ms + 40ms); }
+.iris-flymenu.is-closing .iris-flymenu__item { animation: none; }
+@keyframes iris-flymenu-in {
+  from { opacity: 0; transform: translate(10px, -12px) scale(0.86); clip-path: inset(0 0 100% 30% round var(--isl-r)); }
+  to { opacity: 1; transform: none; clip-path: inset(0 0 0 0 round var(--isl-r)); }
+}
+@keyframes iris-flymenu-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate(8px, -10px) scale(0.9); }
+}
+@keyframes iris-flymenu-item { from { opacity: 0; transform: translate(6px, -4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .iris-flymenu__pixels { display: none; }
+  .iris-home__menu.iris-flymenu,
+  .iris-home__menu.iris-flymenu.is-closing,
+  .iris-flymenu__item { animation: none; }
+}
 .iris-home__empty { padding: 6px 8px; color: var(--isl-ink-soft); font-size: 11px; }
 
 .iris-home__foot {

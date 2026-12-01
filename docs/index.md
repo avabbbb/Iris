@@ -51,6 +51,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-01 首页飞出菜单：圆角矩形触发器与一小撮像素](blog/2026-12-01-home-flying-menu.md)：为什么不用胶囊、像素为什么是确定性的、收回期间如何不挡交互
   - [2026-12-01 拒绝在 `main` 上造第二套轮子：Hark 式受控本地执行、外部 Personal Agent 委派与真正的 DAG Coordinator 收敛复盘](blog/2026-12-01-hark-local-exec-external-agents-and-dag-coordinator.md)：零重复嫁接主干四层开放模型与 `sharedAssetPartitionStore`、Tier 2 受控本地执行（`/exec/run` 真实 `ffmpeg` + 目录沙箱 + 密钥清洗 + 自动回收）、Tier 3 外部 `codex`/`claude` 委派、真正 DAG 多 Agent Coordinator（动态限流 / Self-QA 策略切换 / 空间在场 / `amendGoal`）与 Resolve/AE 共享连接器
   - [2026-12-01 首页拖放目标：一个会张开的文件夹](blog/2026-12-01-home-drop-folder.md)：静止 / 拖入两种姿态、为什么不在 SVG 里做真 3D、拖离闪烁的修复
   - [2026-12-01 首页信息小卡：四个数字，叠在卡里，不挪布局](blog/2026-12-01-home-info-cards.md)：为什么叠在预览卡内而不是卡下、会话数异步占位、「新」徽标的浅色对比度修复

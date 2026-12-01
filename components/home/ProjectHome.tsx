@@ -34,6 +34,7 @@ import {
   type HomeStripItem,
 } from './homeModel';
 import { HomeDropFolder } from './HomeDropFolder';
+import { PixelScatter, useFlyingMenu } from './FlyingMenu';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
 import '../../styles/projectHome.css';
 
@@ -244,18 +245,25 @@ function ProjectRow({ project, selected, zh, onSelect, onOpen }: { project: Work
   const renameProject = useWorkflowStore(state => state.renameProject);
   const deleteProjectGroup = useWorkflowStore(state => state.deleteProjectGroup);
   const canvasCount = (project as { canvasCount?: number }).canvasCount || 1;
-  const [menuOpen, setMenuOpen] = useState(false);
+  // 「更多」菜单（参考 Inspora flying-dropdown-menu）：圆角矩形触发器，列表飞出 + 像素迸散，收回 160ms；减弱动效直接开合。
+  const menu = useFlyingMenu();
+  const menuOpen = menu.isOpen;
+  const setMenuOpen = (next: boolean | ((open: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(menu.isOpen) : next;
+    if (value) menu.open(); else menu.close();
+  };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(project.title);
   const rootRef = useRef<HTMLLIElement>(null);
+  const closeMenu = menu.close;
   useEffect(() => {
     if (!menuOpen) return;
-    const close = (event: MouseEvent) => { if (!rootRef.current?.contains(event.target as Node)) setMenuOpen(false); };
-    const esc = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    const close = (event: MouseEvent) => { if (!rootRef.current?.contains(event.target as Node)) closeMenu(); };
+    const esc = (event: KeyboardEvent) => { if (event.key === 'Escape') closeMenu(); };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
-  }, [menuOpen]);
+  }, [menuOpen, closeMenu]);
   const title = project.title || (zh ? '未命名工作流' : 'Untitled workflow');
   const commit = () => {
     if (draft.trim() && draft.trim() !== project.title) renameProject(project.id, draft);
@@ -298,15 +306,20 @@ function ProjectRow({ project, selected, zh, onSelect, onOpen }: { project: Work
         </button>
       )}
       {!editing && (
-        <button type={'button'} className={'iris-home__icon iris-home__row-more'} aria-label={zh ? '更多操作' : 'More actions'} aria-haspopup={'menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>
+        <button type={'button'} className={'iris-home__icon iris-home__row-more iris-flymenu__trigger'} aria-label={zh ? '更多操作' : 'More actions'} aria-haspopup={'menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)} data-testid={'home-row-more'}>
           <MoreHorizontal size={14} />
+          <PixelScatter burst={menu.burst} />
         </button>
       )}
-      {menuOpen && (
-        <div role={'menu'} className={'isl-pop iris-home__menu'}>
-          <button type={'button'} role={'menuitem'} className={'isl-opt'} onClick={() => { setMenuOpen(false); onOpen(); }}><ArrowRight size={13} />{zh ? '打开' : 'Open'}</button>
-          <button type={'button'} role={'menuitem'} className={'isl-opt'} onClick={() => { setMenuOpen(false); setDraft(project.title); setEditing(true); }}><Pencil size={13} />{zh ? '重命名' : 'Rename'}</button>
-          <button type={'button'} role={'menuitem'} className={'isl-opt iris-home__danger'} onClick={() => void remove()}><Trash2 size={13} />{zh ? '删除' : 'Delete'}</button>
+      {menu.mounted && (
+        <div role={'menu'} className={'isl-pop iris-home__menu iris-flymenu' + (menu.state === 'closing' ? ' is-closing' : '')} data-state={menu.state} data-testid={'home-row-menu'} aria-hidden={menu.state === 'closing' ? 'true' : undefined}>
+          {[
+            { key: 'open', icon: <ArrowRight size={13} />, label: zh ? '打开' : 'Open', run: () => { setMenuOpen(false); onOpen(); } },
+            { key: 'rename', icon: <Pencil size={13} />, label: zh ? '重命名' : 'Rename', run: () => { setMenuOpen(false); setDraft(project.title); setEditing(true); } },
+            { key: 'delete', icon: <Trash2 size={13} />, label: zh ? '删除' : 'Delete', run: () => void remove(), danger: true },
+          ].map((entry, index) => (
+            <button key={entry.key} type={'button'} role={'menuitem'} tabIndex={menu.state === 'closing' ? -1 : undefined} className={'isl-opt iris-flymenu__item' + (entry.danger ? ' iris-home__danger' : '')} style={{ '--i': index } as CSSProperties} onClick={entry.run}>{entry.icon}{entry.label}</button>
+          ))}
         </div>
       )}
     </li>
