@@ -25,6 +25,7 @@ import { DualAssetPartitionStore, sharedAssetPartitionStore } from '../services/
 import { buildBrowserAgentRequestBody } from '../services/browserAgentKernel';
 import { toolApprovalFor } from '../services/agentToolPolicy';
 import { MODEL_ADAPTER_SCHEMA } from '../services/scriptableModelAdapter';
+import { getUserScriptProvider, registerUserScriptProvider, unregisterUserScriptProvider } from '../services/userScriptProviderAdapter';
 
 function fakeRuntimeKey(id: string, provider: UserApiKey['provider'], routeMappings: UserApiKey['routeMappings'] = [], name?: string): UserApiKey {
   const token = ['iris', 'test', 'runtime', id].join('_');
@@ -475,5 +476,74 @@ describe('4-Layer Open Model Capability & Adapter Architecture + Unified Loop', 
     const sysBlocks = anthropicMsgs[0]?.content as Array<Record<string, unknown>>;
     expect(Array.isArray(sysBlocks)).toBe(true);
     expect(sysBlocks[0]?.cache_control).toEqual({ type: 'ephemeral' });
+  });
+
+  it('prunes compiled user-script providers on manifest upsert replacement, remove, and clear without resurrection', () => {
+    const scriptA = {
+      id: 'script.lifecycle.v1',
+      name: 'Lifecycle V1',
+      endpoint: 'https://api.lifecycle.example/v1/images',
+      capabilities: ['text-to-image'] as const,
+      supportedReferenceKinds: ['image'] as const,
+      supportedReferenceRoles: [] as const,
+      maxReferences: { image: 1, video: 0, audio: 0 },
+      request: {
+        method: 'POST' as const,
+        body: { prompt: { $path: 'input.prompt' } },
+      },
+      response: { kind: 'image' as const, mediaUrlPath: 'url' },
+    };
+    const scriptB = { ...scriptA, id: 'script.lifecycle.v2', name: 'Lifecycle V2' };
+
+    const manifestBase: OpenModelManifest = {
+      schemaVersion: OPEN_MODEL_MANIFEST_SCHEMA,
+      id: 'custom:lifecycle-model',
+      name: 'Lifecycle Model',
+      capability: 'image',
+      modes: ['text-to-image'],
+      userScriptDefinition: scriptA,
+    };
+
+    expect(openModelRegistry.upsert(manifestBase).ok).toBe(true);
+    expect(getUserScriptProvider('script.lifecycle.v1')).toBeDefined();
+
+    // Replacing scriptA with scriptB prunes scriptA
+    expect(openModelRegistry.upsert({ ...manifestBase, userScriptDefinition: scriptB }).ok).toBe(true);
+    expect(getUserScriptProvider('script.lifecycle.v1')).toBeUndefined();
+    expect(getUserScriptProvider('script.lifecycle.v2')).toBeDefined();
+
+    // Removing manifest prunes scriptB and re-attaching sync does NOT resurrect it
+    expect(openModelRegistry.remove('custom:lifecycle-model')).toBe(true);
+    expect(getUserScriptProvider('script.lifecycle.v2')).toBeUndefined();
+
+    const replayed: string[] = [];
+    openModelRegistry.attachUserScriptProviderSync({
+      register: def => {
+        replayed.push(def.id);
+        registerUserScriptProvider(def);
+      },
+      unregister: id => {
+        unregisterUserScriptProvider(id);
+      },
+    });
+    expect(replayed).toEqual([]);
+
+    // Re-add then clear() also leaves 0 buffered scripts
+    expect(openModelRegistry.upsert(manifestBase).ok).toBe(true);
+    expect(getUserScriptProvider('script.lifecycle.v1')).toBeDefined();
+    openModelRegistry.clear();
+    expect(getUserScriptProvider('script.lifecycle.v1')).toBeUndefined();
+
+    const replayedAfterClear: string[] = [];
+    openModelRegistry.attachUserScriptProviderSync({
+      register: def => {
+        replayedAfterClear.push(def.id);
+        registerUserScriptProvider(def);
+      },
+      unregister: id => {
+        unregisterUserScriptProvider(id);
+      },
+    });
+    expect(replayedAfterClear).toEqual([]);
   });
 });

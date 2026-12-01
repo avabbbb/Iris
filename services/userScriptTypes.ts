@@ -1,7 +1,8 @@
 import type { WorkflowGenerationCapability } from '../components/workflow/inputResolver';
 import type { WorkflowGenerationReferenceRole } from '../components/workflow/types';
+import type { MultimodalSlotKind } from './aiGatewayTypes';
 
-export type UserScriptReferenceKind = 'image' | 'video' | 'audio';
+export type UserScriptReferenceKind = MultimodalSlotKind;
 
 /**
  * User Provider 的“脚本”是受限 JSON mapping，而不是任意 JavaScript。

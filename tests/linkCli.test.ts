@@ -208,11 +208,27 @@ describe('login web / logout against a fake relay', () => {
     expect(log[0].body).toMatchObject({ clientName: 'box', mode: 'device', scopes: ['agent.read', 'agent.run'] });
   });
 
-  it('--open opens the confirm page; http is refused except loopback', async () => {
+  it('--open opens the confirm page; --no-open prints URL without opening; http is refused except loopback', async () => {
     const { fetchImpl } = relay();
     const opened: string[] = [];
     await runLinkCli('login.web', ['--open', '--url', 'https://iris.test'], { fetchImpl, storeOptions: { file: join(dir, 'l.json') }, stdout: () => undefined, progress: () => undefined, pollIntervalMs: 1, openUrl: url => opened.push(url) });
     expect(opened).toEqual(['https://iris.test/link?code=ABCD-2345']);
+
+    const noOpenOpened: string[] = [];
+    const noOpenProgress: string[] = [];
+    const noOpenCode = await runLinkCli('login.web', ['--no-open', '--url', 'https://iris.test'], {
+      fetchImpl: relay().fetchImpl,
+      storeOptions: { file: join(dir, 'l-no-open.json') },
+      stdout: () => undefined,
+      progress: line => noOpenProgress.push(line),
+      pollIntervalMs: 1,
+      openUrl: url => noOpenOpened.push(url),
+    });
+    expect(noOpenCode).toBe(0);
+    expect(noOpenOpened).toEqual([]);
+    expect(noOpenProgress.join('\n')).toContain('配对页地址：https://iris.test/link?code=ABCD-2345');
+    expect(noOpenProgress.join('\n')).not.toContain('正在打开');
+
     const lines: string[] = [];
     const code = await runLinkCli('login.web', ['--url', 'http://iris.example'], { fetchImpl, storeOptions: { file: join(dir, 'l2.json') }, stdout: line => lines.push(line), progress: () => undefined });
     expect(code).toBe(1);

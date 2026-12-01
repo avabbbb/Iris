@@ -125,14 +125,28 @@ describe('CLI workflow commands over Iris Link web transport (zero S3/R2)', () =
       },
     };
 
+    const forwardedEvents: Array<Record<string, unknown>> = [];
     const applied = await executeWorkspaceCommandOverWebLink('workflow.apply', {
       projectId: 'proj-1',
       expectedRevision: '4',
       mutationId: 'mut-1',
       operations: '[{"type":"move_node","nodeId":"n1","x":10,"y":20}]',
-    }, { transport, idempotencyKey: 'idem-apply', progress, followOptions: { waitMs: 0, pollMs: 1 } });
+    }, {
+      transport,
+      idempotencyKey: 'idem-apply',
+      progress,
+      followOptions: {
+        waitMs: 0,
+        pollMs: 1,
+        onEvent: (event: Record<string, unknown>) => { forwardedEvents.push(event); },
+      },
+    });
 
     expect(applied).toEqual({ ok: true, commandId: 'cmd-1', result: { projectId: 'proj-1', draftVersion: 5 } });
+    expect(forwardedEvents.map(event => [event.type, event.runId])).toEqual([
+      ['approval.pending', 'run-42'],
+      ['done', 'run-42'],
+    ]);
     expect(calls[0]).toMatchObject({
       cmd: 'workflow.exec',
       args: {

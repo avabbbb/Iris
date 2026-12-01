@@ -1,4 +1,5 @@
 import type { AIProvider, ProductModelMode } from '../types';
+import type { MultimodalSlotKind } from './aiGatewayTypes';
 import type {
   CanonicalGenerationInput,
   WorkflowGenerationCapability,
@@ -17,7 +18,7 @@ import {
   getRoutedVideoModes,
 } from './productModelCatalog';
 
-export type ProviderReferenceKind = 'image' | 'video' | 'audio';
+export type ProviderReferenceKind = MultimodalSlotKind;
 
 export interface ProviderAdapterContext {
   provider: AIProvider;

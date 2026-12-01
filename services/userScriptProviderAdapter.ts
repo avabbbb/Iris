@@ -547,6 +547,11 @@ export function clearUserScriptProviders(): void {
   providerGenerationExtensionRegistry.clear();
 }
 
-openModelRegistry.attachUserScriptProviderSync(definition => {
-  registerUserScriptProvider(definition);
+openModelRegistry.attachUserScriptProviderSync({
+  register: definition => {
+    registerUserScriptProvider(definition);
+  },
+  unregister: id => {
+    unregisterUserScriptProvider(id);
+  },
 });

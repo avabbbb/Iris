@@ -22,7 +22,7 @@
 
 [16 Agent 视频流水线](design/16-agent-video-pipeline.md) 已是归档存根（代码注释仍引用该路径），全文见 [archive/2026-11-24-agentos-alignment](archive/2026-11-24-agentos-alignment/16-agent-video-pipeline.md)。
 
-架构决策：[ADR · Cut 视频编辑器引擎](adr/cut-editor.md)（Mediabunny + OpenCut classic UX，2026-11-20 accepted）。
+架构决策：[ADR · Cut 视频编辑器引擎](adr/cut-editor.md)（Mediabunny + OpenCut classic UX，2026-11-20 accepted）；[ADR · 代码库架构降熵、分层边界与自动化门禁](adr/anti-entropy-architecture-governance.md)（0 循环依赖、分层门禁与读命令 SSoT，2026-12-02 accepted）。
 
 实现附录（在代码目录内）：[Resolve 21.1 Product & UI Spec](../integrations/studio/resolve/PRODUCT_UI_SPEC.md)、[Studio host packages](../integrations/studio/README.md) 与各宿主 `*_REAL_HOST_CHECKLIST.md`、[Workflow CLI](../skills/iris/commands/workflow.md)、[数据存储](content/docs/backend/backend-database.mdx)、[DSH 插件](../dsh-plugin/README.md)、[浏览器扩展](../extension/README.md)。
 

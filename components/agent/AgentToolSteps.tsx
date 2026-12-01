@@ -4,14 +4,12 @@
 // 原始数据（已脱敏）收在每行的「查看原始数据」里。
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronRight, Square, X } from 'lucide-react';
-import type { WorkflowAgentDisplayAttachment, WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
+import type { WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
 import { AgentOrbIcon } from './AgentWorkingOrb';
 import { agentWorkingPhase } from './agentWorkingPhase';
 import { formatToolDuration, skillReadContent, summarizeToolCall, toolRawText, toolStepsHeadline } from './agentToolSummary';
 import '../../styles/agentWorking.css';
 import '../../styles/chatComposerPlus.css';
-
-export type { WorkflowAgentDisplayAttachment, WorkflowAgentDisplayMessage };
 
 type Lang = 'en' | 'zho';
 

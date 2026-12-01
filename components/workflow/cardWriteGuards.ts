@@ -1,5 +1,24 @@
 import type { WorkflowDocumentOperation, WorkflowNode } from './types';
 
+function readOnlyCardWriteViolation(
+  source: string,
+  operations: readonly WorkflowDocumentOperation[],
+  nodes: readonly WorkflowNode[],
+  matches: (node: Pick<WorkflowNode, 'type'> | undefined) => boolean,
+): boolean {
+  if (source === 'ui' || source === 'promptbar') return false;
+  const cardIds = new Set(nodes.filter(matches).map(node => node.id));
+  return operations.some(op => {
+    if (op.type === 'add_node' || op.type === 'create_connected_node') {
+      return matches(op.node) || (op.type === 'create_connected_node' && cardIds.has(op.fromNodeId));
+    }
+    if (op.type === 'update_node') return cardIds.has(op.id);
+    if (op.type === 'delete_nodes') return op.ids.some(id => cardIds.has(id));
+    if (op.type === 'connect_nodes') return cardIds.has(op.fromNodeId) || cardIds.has(op.toNodeId);
+    return false;
+  });
+}
+
 export const CONTEXT_CARD_TYPE = 'plugin:context-card';
 export const CONTEXT_CARD_PLUGIN_ID = 'iris.context-card';
 export const CONTEXT_CARD_READ_ONLY_MESSAGE = 'Context Card 是用户定稿（Commit）的创作结论：只读，当作上下文阅读，不能连线、改写或删除。';
@@ -14,17 +33,7 @@ export function contextCardWriteViolation(
   operations: readonly WorkflowDocumentOperation[],
   nodes: readonly WorkflowNode[],
 ): boolean {
-  if (source === 'ui' || source === 'promptbar') return false;
-  const cardIds = new Set(nodes.filter(isContextCardNode).map(node => node.id));
-  return operations.some(op => {
-    if (op.type === 'add_node' || op.type === 'create_connected_node') {
-      return isContextCardNode(op.node) || (op.type === 'create_connected_node' && cardIds.has(op.fromNodeId));
-    }
-    if (op.type === 'update_node') return cardIds.has(op.id);
-    if (op.type === 'delete_nodes') return op.ids.some(id => cardIds.has(id));
-    if (op.type === 'connect_nodes') return cardIds.has(op.fromNodeId) || cardIds.has(op.toNodeId);
-    return false;
-  });
+  return readOnlyCardWriteViolation(source, operations, nodes, isContextCardNode);
 }
 
 export const AGENT_SESSION_TYPE = 'plugin:agent-session';
@@ -41,15 +50,5 @@ export function agentSessionWriteViolation(
   operations: readonly WorkflowDocumentOperation[],
   nodes: readonly WorkflowNode[],
 ): boolean {
-  if (source === 'ui' || source === 'promptbar') return false;
-  const cardIds = new Set(nodes.filter(isAgentSessionNode).map(node => node.id));
-  return operations.some(op => {
-    if (op.type === 'add_node' || op.type === 'create_connected_node') {
-      return isAgentSessionNode(op.node) || (op.type === 'create_connected_node' && cardIds.has(op.fromNodeId));
-    }
-    if (op.type === 'update_node') return cardIds.has(op.id);
-    if (op.type === 'delete_nodes') return op.ids.some(id => cardIds.has(id));
-    if (op.type === 'connect_nodes') return cardIds.has(op.fromNodeId) || cardIds.has(op.toNodeId);
-    return false;
-  });
+  return readOnlyCardWriteViolation(source, operations, nodes, isAgentSessionNode);
 }

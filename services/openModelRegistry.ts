@@ -724,32 +724,61 @@ class OpenModelRegistryStore {
   }
 
   private readonly compiledUserScripts = new Map<string, UserScriptProviderDefinition>();
-  private userScriptSyncSink: ((definition: UserScriptProviderDefinition) => void) | null = null;
+  private readonly manifestUserScriptIds = new Map<string, Set<string>>();
+  private userScriptSyncSink: {
+    register: (definition: UserScriptProviderDefinition) => void;
+    unregister?: (id: string) => void;
+  } | null = null;
 
-  attachUserScriptProviderSync(sink: (definition: UserScriptProviderDefinition) => void): void {
-    this.userScriptSyncSink = sink;
+  attachUserScriptProviderSync(
+    sink:
+      | ((definition: UserScriptProviderDefinition) => void)
+      | { register: (definition: UserScriptProviderDefinition) => void; unregister?: (id: string) => void },
+  ): void {
+    const normalized = typeof sink === 'function' ? { register: sink } : sink;
+    this.userScriptSyncSink = normalized;
     for (const definition of this.compiledUserScripts.values()) {
-      try { sink(definition); } catch { /* ignore loopback-only in strict userScript */ }
+      try { normalized.register(definition); } catch { /* ignore loopback-only in strict userScript */ }
     }
   }
 
   private emitUserScriptProvider(definition: UserScriptProviderDefinition): void {
     this.compiledUserScripts.set(definition.id, definition);
     if (!this.userScriptSyncSink) return;
-    try { this.userScriptSyncSink(definition); } catch { /* ignore loopback-only in strict userScript */ }
+    try { this.userScriptSyncSink.register(definition); } catch { /* ignore loopback-only in strict userScript */ }
+  }
+
+  private isScriptOwnedByOtherManifest(scriptId: string, excludeManifestId: string): boolean {
+    for (const [manifestId, ids] of this.manifestUserScriptIds.entries()) {
+      if (manifestId !== excludeManifestId && ids.has(scriptId)) return true;
+    }
+    return false;
+  }
+
+  private pruneOrphanedUserScripts(manifestId: string, keepIds: ReadonlySet<string>): void {
+    const prevIds = this.manifestUserScriptIds.get(manifestId);
+    if (!prevIds) return;
+    for (const oldId of prevIds) {
+      if (keepIds.has(oldId)) continue;
+      if (this.isScriptOwnedByOtherManifest(oldId, manifestId)) continue;
+      this.compiledUserScripts.delete(oldId);
+      try { this.userScriptSyncSink?.unregister?.(oldId); } catch { /* ignore */ }
+    }
+    if (keepIds.size === 0) {
+      this.manifestUserScriptIds.delete(manifestId);
+    }
   }
 
   /** Syncs Layer 4 execution adapters into BOTH `sharedModelAdapterRegistry` and `userScriptProviderAdapter`. */
   private syncRuntimeAdapters(manifest: OpenModelManifest): void {
+    const nextDefs: UserScriptProviderDefinition[] = [];
     if (manifest.adapterSpec) {
       sharedModelAdapterRegistry.register(manifest.adapterSpec);
       const compiled = compileIrisAdapterToUserScript(manifest.adapterSpec, manifest);
-      if (compiled) {
-        this.emitUserScriptProvider(compiled);
-      }
+      if (compiled) nextDefs.push(compiled);
     }
     if (manifest.userScriptDefinition) {
-      this.emitUserScriptProvider(manifest.userScriptDefinition);
+      nextDefs.push(manifest.userScriptDefinition);
     }
     if (Array.isArray(manifest.channelOverrides)) {
       for (const ov of manifest.channelOverrides) {
@@ -762,11 +791,17 @@ class OpenModelRegistryStore {
             maxVideoReferences: ov.maxVideoReferences ?? manifest.maxVideoReferences,
             maxAudioReferences: ov.maxAudioReferences ?? manifest.maxAudioReferences,
           });
-          if (compiled) {
-            this.emitUserScriptProvider(compiled);
-          }
+          if (compiled) nextDefs.push(compiled);
         }
       }
+    }
+    const nextIds = new Set(nextDefs.map(def => def.id));
+    this.pruneOrphanedUserScripts(manifest.id, nextIds);
+    if (nextIds.size > 0) {
+      this.manifestUserScriptIds.set(manifest.id, nextIds);
+    }
+    for (const def of nextDefs) {
+      this.emitUserScriptProvider(def);
     }
   }
 
@@ -847,6 +882,7 @@ class OpenModelRegistryStore {
     this.ensureLoaded();
     const removed = this.entries.delete(id);
     if (removed) {
+      this.pruneOrphanedUserScripts(id, new Set());
       this.persist();
       this.notify();
     }
@@ -854,7 +890,13 @@ class OpenModelRegistryStore {
   }
 
   clear(): void {
+    const ownedIds = [...this.compiledUserScripts.keys()];
     this.entries.clear();
+    this.compiledUserScripts.clear();
+    this.manifestUserScriptIds.clear();
+    for (const scriptId of ownedIds) {
+      try { this.userScriptSyncSink?.unregister?.(scriptId); } catch { /* ignore */ }
+    }
     this.loaded = true;
     this.persist();
     this.notify();
