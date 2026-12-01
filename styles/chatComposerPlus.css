@@ -160,8 +160,59 @@
   .agent-context-chip--conn .agent-context-chip__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
+/* 多步回合 = 紧凑清单：行距更紧、已完成行降为次要色；当前步在图标外一圈轻微的薄荷脉冲；头部给停止按钮 */
+.agent-steps[data-checklist] .agent-step { padding-block: 2px; }
+.agent-steps[data-checklist] .agent-step__row { min-height: 22px; }
+.agent-steps[data-checklist] .agent-step:not(:hover, :focus-within) .agent-step__raw:not([open]) {
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+.agent-steps[data-checklist] .agent-step[data-status='success'] .agent-step__name { color: var(--isl-ink-soft); font-weight: 500; }
+.agent-steps[data-checklist] .agent-step[data-current] .agent-step__name { color: var(--isl-ink); font-weight: 600; }
+.agent-steps[data-checklist] .agent-step[data-current] .agent-step__icon { position: relative; }
+.agent-steps[data-checklist] .agent-step[data-current] .agent-step__icon::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--isl-mint);
+  border-radius: var(--isl-r-round, 50%);
+  opacity: 0;
+  pointer-events: none;
+  animation: agentStepCurrent 1.8s var(--ease-soft-out, ease-out) infinite;
+}
+@keyframes agentStepCurrent {
+  0% { transform: scale(.85); opacity: .5; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+.agent-steps__stop {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  margin-left: var(--space-2, 8px);
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--isl-border) 85%, transparent);
+  border-radius: var(--isl-r-xs, var(--isl-r-sm));
+  color: var(--isl-ink-soft);
+  background: var(--isl-card);
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  cursor: pointer;
+  transition: color var(--motion-fast, 120ms) ease, border-color var(--motion-fast, 120ms) ease;
+}
+.agent-steps__state + .agent-steps__stop { margin-left: auto; }
+.agent-steps__stop > svg { fill: currentColor; }
+.agent-steps__stop:hover { color: var(--isl-ink); border-color: var(--isl-border-strong); }
+.agent-steps__stop:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+
 @media (prefers-reduced-motion: reduce) {
   .agent-voice-ribbon__line { animation: none; }
+  .agent-steps[data-checklist] .agent-step[data-current] .agent-step__icon::after { animation: none; opacity: .5; transform: none; }
+  .agent-steps__stop { transition: none; }
   .agent-approval-toggle,
   .agent-approval-toggle__seg { transition: none; }
 }

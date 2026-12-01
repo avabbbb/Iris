@@ -2223,6 +2223,7 @@ const userApiKeysRef = useRef(userApiKeys);
           pinDisabled={sending}
           renderTurnFooter={renderTurnPlans}
           compaction={compaction}
+          onStop={sending ? stop : undefined}
         /></div>
         <AgentTurnTimeline rootRef={messagesRef} turns={conversationTurns} language={uiLanguage} onJump={() => { stickToBottom.current = false; }} />
         <AgentScrollToLatest visible={awayFromBottom && hasMessages} language={uiLanguage} onClick={scrollToLatest} />

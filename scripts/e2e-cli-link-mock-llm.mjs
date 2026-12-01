@@ -30,6 +30,14 @@ const PLANS = {
   'parallel-a': [{ reasoning: '慢慢想：这是 A 会话，先把思路理清楚再回答，不需要任何工具。', text: 'A', slow: 3 }],
   'parallel-b': [{ reasoning: '慢慢想：这是 B 会话，和 A 同时在跑，同样不需要工具。', text: 'B', slow: 3 }],
   cancel: [{ reasoning: '先把整段节奏拆开：开场、建立、冲突、转折、收尾。每一段都要对照项目记忆里的色调和时长要求，逐个镜头估算秒数，再看哪些镜头可以合并，哪些需要补拍。这一步会非常久，一帧一帧地过，一直想下去，直到被停止为止。', text: '（这一轮应该已经被取消）', slow: 12 }],
+  // 「聊天」整页的多步演示（chat2 step 3 截图）：三次读取后写一条备注——手动模式下写入停在确认上，清单显示当前步与停止。
+  steps: [
+    { reasoning: '先读画布，再找色调相关的节点，最后把结论写成备注。', tool: { name: 'iris_workflow_inspect', args: { summary: true } } },
+    { tool: { name: 'iris_workflow_search_nodes', args: { query: '色调' } } },
+    { tool: { name: 'iris_workflow_focus_nodes', args: { nodeIds: ['note-tone'] } } },
+    { tool: { name: 'iris_note_write', args: { title: '分镜色调', text: '暖色、低饱和；第 3 镜雨天。' } } },
+    { text: '已把色调结论写成备注「分镜色调」。' },
+  ],
   canvas: [
     { reasoning: '在画布会话卡里回答：先看看画布。', tool: { name: 'iris_workflow_inspect', args: { summary: true } } },
     { text: '画布上有两个节点；这轮回答也落在了会话卡上。' },
@@ -55,7 +63,8 @@ function planFor(body) {
   const marker = /\[e2e:([\w-]+)\]/.exec(textOf(messages[start]))?.[1];
   // 没有标记时先看是不是「聊天」整页的演示对话（scripts/e2e-chat-demo.mjs），截图里不出现 [e2e:*]。
   const demo = marker ? undefined : chatDemoReply(textOf(messages[start]));
-  const plan = PLANS[marker] || (demo ? [{ reasoning: demo.reasoning, text: demo.text }] : [{ text: '好的。（mock 回复）' }]);
+  const stepsDemo = !marker && textOf(messages[start]).includes('按色调整理画布') ? PLANS.steps : undefined;
+  const plan = PLANS[marker] || stepsDemo || (demo ? [{ reasoning: demo.reasoning, text: demo.text }] : [{ text: '好的。（mock 回复）' }]);
   const toolResults = messages.slice(start + 1).filter(message => message.role === 'tool').length;
   return { marker: marker || (demo ? 'chat-demo' : 'none'), step: plan[Math.min(toolResults, plan.length - 1)] };
 }

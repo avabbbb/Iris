@@ -3,12 +3,13 @@
 // 当前行带浅色底。连续多个调用叠成一张卡，头部是步骤数、真实状态与总用时。没有进度条：总步数事先未知，不画假进度。
 // 原始数据（已脱敏）收在每行的「查看原始数据」里。
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Check, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronRight, Square, X } from 'lucide-react';
 import type { WorkflowAgentDisplayMessage } from '../workflow/WorkflowAgentMessages';
 import { AgentOrbIcon } from './AgentWorkingOrb';
 import { agentWorkingPhase } from './agentWorkingPhase';
 import { formatToolDuration, skillReadContent, summarizeToolCall, toolRawText, toolStepsHeadline } from './agentToolSummary';
 import '../../styles/agentWorking.css';
+import '../../styles/chatComposerPlus.css';
 
 type Lang = 'en' | 'zho';
 
@@ -31,30 +32,55 @@ function statusText(state: NonNullable<WorkflowAgentDisplayMessage['status']>, l
   return en ? 'Failed' : '执行失败';
 }
 
-export function AgentToolSteps({ tools, running, language = 'zho' }: { tools: WorkflowAgentDisplayMessage[]; running?: boolean; language?: Lang }) {
+/**
+ * 多步回合的「当前步」：运行中第一条还没结束的调用（chat2 step 3，参考 Inspora coding-agent 的 current-task 指示）。
+ * 不在运行或全部结束时为 -1。数据只来自已有的工具事件，不新建计划 / 运行时。
+ */
+export function currentToolStepIndex(statuses: ReadonlyArray<WorkflowAgentDisplayMessage['status']>, running: boolean): number {
+  if (!running) return -1;
+  return statuses.findIndex(status => (status || 'pending') === 'pending');
+}
+
+export function AgentToolSteps({ tools, running, language = 'zho', onStop }: {
+  tools: WorkflowAgentDisplayMessage[];
+  running?: boolean;
+  language?: Lang;
+  /** 停止这一轮：接现有的 stop / abort（IrisAgentPanel.stop）；只在多步清单运行中显示。 */
+  onStop?: () => void;
+}) {
   const live = Boolean(running) && tools.some(tool => (tool.status || 'pending') === 'pending');
+  const current = currentToolStepIndex(tools.map(tool => tool.status), Boolean(running));
+  const checklist = tools.length > 1;
   const now = useTicker(live);
   const headline = toolStepsHeadline(tools.map(tool => tool.status), Boolean(running), language);
   const starts = tools.map(tool => tool.startedAt).filter((value): value is number => value !== undefined);
   const ends = tools.map(tool => tool.endedAt).filter((value): value is number => value !== undefined);
   const total = starts.length ? (live ? now : Math.max(...ends, ...starts)) - Math.min(...starts) : undefined;
   return (
-    <section className="agent-steps" data-tone={headline.tone} data-testid="agent-tool-steps" aria-label={language === 'en' ? 'Tool calls' : '工具调用'}>
-      {tools.length > 1 && (
+    <section className="agent-steps" data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-testid="agent-tool-steps" aria-label={language === 'en' ? 'Tool calls' : '工具调用'}>
+      {checklist && (
         <header className="agent-steps__head">
           <span className="agent-steps__count">{headline.count}</span>
-          <span className="agent-steps__state"><i aria-hidden="true" />{headline.state}</span>
+          <span className="agent-steps__state"><i aria-hidden="true" />{current >= 0
+            ? (language === 'en' ? `Step ${current + 1} of ${tools.length}` : `第 ${current + 1} / ${tools.length} 步`)
+            : headline.state}</span>
           {total !== undefined && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
+          {live && onStop && (
+            <button type="button" className="agent-steps__stop" data-testid="agent-steps-stop" onClick={onStop}
+              aria-label={language === 'en' ? 'Stop this turn' : '停止这一轮'} title={language === 'en' ? 'Stop' : '停止'}>
+              <Square size={10} aria-hidden="true" /><span>{language === 'en' ? 'Stop' : '停止'}</span>
+            </button>
+          )}
         </header>
       )}
       <ol className="agent-steps__list">
-        {tools.map(tool => <ToolStep key={tool.id} tool={tool} running={running} now={(tool.status || 'pending') === 'pending' ? now : 0} language={language} single={tools.length === 1} />)}
+        {tools.map((tool, index) => <ToolStep key={tool.id} tool={tool} running={running} current={checklist && index === current} now={(tool.status || 'pending') === 'pending' ? now : 0} language={language} single={tools.length === 1} />)}
       </ol>
     </section>
   );
 }
 
-const ToolStep = memo(function ToolStep({ tool, running, now, language, single }: { tool: WorkflowAgentDisplayMessage; running?: boolean; now: number; language: Lang; single: boolean }) {
+const ToolStep = memo(function ToolStep({ tool, running, current, now, language, single }: { tool: WorkflowAgentDisplayMessage; running?: boolean; current?: boolean; now: number; language: Lang; single: boolean }) {
   const state = tool.status || 'pending';
   const live = state === 'pending' && Boolean(running);
   const en = language === 'en';
@@ -81,6 +107,8 @@ const ToolStep = memo(function ToolStep({ tool, running, now, language, single }
       className="agent-step"
       data-status={state}
       data-live={live ? '' : undefined}
+      data-current={current ? '' : undefined}
+      aria-current={current ? 'step' : undefined}
       data-testid="agent-tool-card"
       // 画布会话卡的轨迹行据此定位到这次工具调用（实时卡 id 是 tool-<callId>，快照里另带 toolCallId）。
       data-message-id={tool.id}

@@ -98,7 +98,7 @@ export function segmentTurnIndexes(segments: readonly MessageSegment[]): number[
   });
 }
 
-export function WorkflowAgentMessages({ messages, running, working, turnStartedAt, nodes, onOpenReference, language = 'zho', onCopyMessage, onBranchMessage, branchDisabled, onQuoteMessage, onPinMessage, pinDisabled, renderTurnFooter, compaction }: {
+export function WorkflowAgentMessages({ messages, running, working, turnStartedAt, nodes, onOpenReference, language = 'zho', onCopyMessage, onBranchMessage, branchDisabled, onQuoteMessage, onPinMessage, pinDisabled, renderTurnFooter, compaction, onStop }: {
   messages: WorkflowAgentDisplayMessage[];
   running?: boolean;
   /** 运行中胶囊的状态；不给就按消息推一个（只看本轮工具 / 正文）。 */
@@ -124,6 +124,8 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
   renderTurnFooter?: (turnIndex: number) => ReactNode;
   /** 正在进行 / 刚结束的上下文压缩：末尾显示实时压缩卡。 */
   compaction?: AgentCompactionLive | null;
+  /** 停止当前这一轮（现有 stop / abort）；多步清单运行中在头部给一个停止按钮。 */
+  onStop?: () => void;
 }) {
   const en = language === 'en';
   const compactingNow = compaction?.phase === 'running';
@@ -140,7 +142,7 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
         // 压缩记录不在历史里画任何东西：压缩过程只用末尾的奶蛙胶囊表示。
         if (segment.kind === 'message' && segment.message.compaction) return footer ? [<Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [];
         const body = segment.kind === 'tools'
-        ? <AgentToolSteps key={segment.key} tools={segment.tools} language={language} running={running} />
+        ? <AgentToolSteps key={segment.key} tools={segment.tools} language={language} running={running} onStop={onStop} />
         : ((message: WorkflowAgentDisplayMessage) => (
           <div
             key={message.id}

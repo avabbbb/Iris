@@ -384,6 +384,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 - **聊天输入框增强**（chat2，2026-12-01，参考 Inspora，见 references.md；样式 `styles/chatComposerPlus.css`，抽屉与整页共用）：只用 token，圆角矩形（`--isl-r-*`），不画胶囊；只有头像和圆点是圆的；减弱动效时全部静止。
   - 语音：录音时输入框顶部一条薄荷丝带波形（三条错相正弦、两端 mask 淡出，装饰性——Web Speech API 不给音量，不冒充电平表）+ 一行实时转写（`aria-live="polite"`，空时「正在聆听…」）；录音中麦克风是薄荷浅底圆角方块；浏览器没有 SpeechRecognition 时麦克风不显示。
   - 上下文条（输入框底部，整页里在发丝线下方）：左边 22px 高的克制 chip（发丝线、`--isl-r-xs`、`--isl-ink-soft` 字）——项目 / 画布名 + 节点数（有引用 / 附件时换成「N 项上下文」）、连接（圆点 + 扩展状态，只读）；右边审批三段开关 手动 / 智能 / 自动（`--isl-r-sm` 外框、`--isl-r-xs` 段，选中段 `--isl-card` + `--isl-shadow-sm`）；非手动时整体琥珀（`--isl-sun` 混色），≤560px 隐藏 chip 的计数。
+  - 步骤清单（`AgentToolSteps`，`data-checklist`）：一轮里 ≥2 次连续工具调用时，行距收紧、已完成行 `--isl-ink-soft`、原始数据只在悬停 / 聚焦时展开；运行中头部写「第 k / N 步」并在右侧给一个 `--isl-r-xs` 小「停止」按钮；当前步图标外 1px 薄荷圈 1.8s 淡出脉冲（减弱动效时静止、半透明）。
 - 主工作区按容器（`app-shell`、`workflow-space`）排版，不用 viewport inset 补丁。
 
 ### 16.2 Canvas
