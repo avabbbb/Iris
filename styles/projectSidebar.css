@@ -304,3 +304,6 @@
 @media (prefers-reduced-motion: reduce) {
   .project-sidebar__canvas-actions { transition: none; }
 }
+
+/* 画布上从 logo 菜单打开的项目侧栏浮层：与窄屏抽屉同一形态（覆盖内容 + 遮罩），不再占一列。 */
+.project-sidebar[data-overlay='true'] { margin-left: 8px; }

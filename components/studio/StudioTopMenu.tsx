@@ -7,6 +7,7 @@ import { useAgentConnectionStore } from '../../stores/useAgentConnectionStore';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { toLocalLinkPublicStatus } from '../../tools/iris/public-status';
 import { AuthModal } from '../auth/AuthModal';
+import { CanvasLogoMenu } from './CanvasLogoMenu';
 import type { ThemeMode } from '../../types';
 import '../../styles/studio.css';
 import { canvasSwitchOriginFromEvent, type CanvasSwitchOrigin } from './canvasSwitchTransition';
@@ -183,6 +184,8 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
       className="studio-top-menu theme-aware relative z-50 grid min-h-12 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-2 py-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-4"
     >
       <div className='studio-top-menu__leading flex min-w-0 items-center gap-2'>
+        {/* 画布视图：logo 是菜单（原项目侧栏图标栏的全部动作从这里展开，见 CanvasLogoMenu）；其他视图仍是返回首页。 */}
+        {canvasView === 'spatial' ? <CanvasLogoMenu language={language} /> : (
         <button
           type='button'
           className='flex shrink-0 items-center gap-2 rounded-lg p-0.5 transition hover:bg-black/5'
@@ -194,6 +197,7 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
           <img src={import.meta.env.BASE_URL + 'favicon.png'} alt='' className='h-7 w-7 rounded-lg' />
           <span className='hidden text-sm font-black tracking-[-0.03em] sm:inline' style={{ color: 'var(--isl-ink)' }}>Iris</span>
         </button>
+        )}
         <span className='hidden h-4 w-px sm:block' style={{ background: 'var(--isl-border)' }} />
         {canManageProjects ? (
           <div ref={projectMenuRef} className='relative flex min-w-0 items-center'>

@@ -159,7 +159,10 @@ idle → planning → awaiting_approval → queued → running → completed
 - 连接页（原 Agent 页）不放对话、不放 run 编辑（对话在「聊天」视图）；最多放只读的“最近 run”跳转（与 [16](16-agent-video-pipeline.md) §6 一致）。
 - 连接页是 Iris 的“供应方”：Iris 输入框的 Agent / 模型 chip 只读连接页的结果，配置入口跳回连接页。
 
-### 6.5.1 项目侧栏（画布 / 聊天视图）
+### 6.5.1 项目侧栏（聊天视图常驻；画布视图经 logo 菜单）
+
+- **画布视图没有左侧图标栏**（2026-12-01 用户决定：48px 图标栏没用、只占地方）。画布上不渲染 `ProjectSidebar`；图层 / 资产 / 本地面板贴左边缘。原图标栏自上而下的每个动作都在左上角 logo 菜单里（`components/studio/CanvasLogoMenu.tsx`，渐进展开）：返回项目首页 · 打开项目侧栏 · 新对话 · 搜索画布与对话 · 素材库 ·（画布分区）本项目每张画布（`menuitemradio`，当前项 `aria-checked`）· 新建画布 ·（分隔）账户 / 登录。原图标栏的动作都没有快捷键，菜单项因此只有图标 + 标签；已有快捷键全部不变。「打开项目侧栏」「搜索」把同一个侧栏以浮层打开（展开、覆盖内容 + 遮罩，与窄屏抽屉同形态），重命名 / 删除画布与各画布下的会话树仍在那里；Esc、遮罩、收起按钮、打开画布或会话后关闭。离开画布视图时浮层自动关。
+- logo 菜单按 WAI-ARIA menu button：触发器 `aria-haspopup="menu"` + `aria-expanded` + `aria-controls`；Enter / 空格 / ↓ 打开并聚焦第一项，↑ 打开并聚焦最后一项；菜单内 ↑/↓/Home/End 回绕、首字母跳转；Esc 与 Tab 关闭，Esc 与点外面关闭后焦点回到 logo（点到别的可聚焦元素时不抢焦点）。聊天、连接视图的 logo 仍是「返回首页」按钮。
 
 - 「新对话」「打开会话」只调用 `IrisAgentPanel` 现有的 `handleNewConversation` / `handleOpenSession`；在画布视图时顺带打开右侧抽屉，在聊天视图时直接换会话。窄屏点完自动收起。
 - 会话按最近更新排序；正在看的会话（抽屉可见且是当前会话）随时记为已读，其余会话在 Agent 回复后显示未读点，打开即清除。刷新页面后第一次看到的会话都算已读（未读不落盘）。

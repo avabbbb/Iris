@@ -109,7 +109,7 @@ describe('project home (logo → home)', () => {
 });
 
 describe('Iris logo and routes', () => {
-  it('the top-bar logo returns to the home', () => {
+  it('the top-bar logo returns to the home (on the canvas via the logo menu)', () => {
     const model: StudioMenuModel = {
       mode: 'workflow', title: 'P', themeMode: 'light', resolvedTheme: 'light', language: 'zho',
       status: { tone: 'ready', label: '就绪', detail: '' },
@@ -117,7 +117,9 @@ describe('Iris logo and routes', () => {
     };
     const Where = () => <span data-testid="where">{useLocation().pathname}</span>;
     render(<MemoryRouter initialEntries={['/app']}><Routes><Route path="*" element={<><StudioTopMenu model={model} /><Where /></>} /></Routes></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: '返回首页' }));
+    // 画布视图（默认）：logo 是菜单，「返回项目首页」在菜单里（原项目侧栏图标栏已移除）。
+    fireEvent.click(screen.getByRole('button', { name: 'Iris 菜单' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '返回项目首页' }));
     expect(screen.getByTestId('where').textContent).toBe('/home');
   });
 

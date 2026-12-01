@@ -52,6 +52,7 @@
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
   - [2026-12-01 审美纠偏与浏览器扩展重构：把「开发测试壳」做成真正的 ZZZ 漫画工业风创作台](blog/2026-12-01-zzz-frontend-and-extension-upgrade.md)：5 站实拍对标、画布起始页去双空侧栏与 `zenless.tools`/`zzz-studio.app` 硬件双框卡片重构、首页炭黑金属文件夹与设置页精修、浏览器扩展 ZZZ 暗色升级 + Companion/宿主遥测 + 右键菜单收敛 + 反推路由修复，附 [HTML 可视化验收页](blog/assets/2026-12-01-zzz-frontend-and-extension-upgrade/preview.html) 与真实录屏
+  - [2026-12-01 画布去掉左侧图标栏：功能从 logo 渐进展开](blog/2026-12-01-canvas-logo-menu.md)：为什么删栏而不是再收窄、八个动作如何一个不丢地进 logo 菜单、侧栏为什么改成浮层而不是删掉
   - [2026-12-01 首页飞出菜单：圆角矩形触发器与一小撮像素](blog/2026-12-01-home-flying-menu.md)：为什么不用胶囊、像素为什么是确定性的、收回期间如何不挡交互
   - [2026-12-01 拒绝在 `main` 上造第二套轮子：Hark 式受控本地执行、外部 Personal Agent 委派与真正的 DAG Coordinator 收敛复盘](blog/2026-12-01-hark-local-exec-external-agents-and-dag-coordinator.md)：零重复嫁接主干四层开放模型与 `sharedAssetPartitionStore`、Tier 2 受控本地执行（`/exec/run` 真实 `ffmpeg` + 目录沙箱 + 密钥清洗 + 自动回收）、Tier 3 外部 `codex`/`claude` 委派、真正 DAG 多 Agent Coordinator（动态限流 / Self-QA 策略切换 / 空间在场 / `amendGoal`）与 Resolve/AE 共享连接器
   - [2026-12-01 首页拖放目标：一个会张开的文件夹](blog/2026-12-01-home-drop-folder.md)：静止 / 拖入两种姿态、为什么不在 SVG 里做真 3D、拖离闪烁的修复

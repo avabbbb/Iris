@@ -17,6 +17,7 @@ import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
 import { useWorkflowStore } from '../workflow/store';
 import type { WorkflowProject } from '../workflow/types';
 import { timelineRelativeTime } from '../workflow/timeline';
+import { useProjectSidebarOverlay } from './projectSidebarOverlay';
 import '../../styles/projectSidebar.css';
 
 export const PROJECT_SIDEBAR_STORAGE_KEY = 'iris.projectSidebar.collapsed.v1';
@@ -31,15 +32,23 @@ function readCollapsed(): boolean {
  * 每张画布下嵌套它自己的 Agent 会话（会话按画布 id 存）。当前画布的会话
  * （会话目录由 IrisAgentPanel 投影，见 stores/useAgentSessionDirectoryStore.ts），每条一个奶蛙头像（按会话着色的外环）
  * 与未读点；底部是用户。只调用现有动作，不碰画布内部。
+ *
+ * overlay：画布视图不常驻这个侧栏（不再有 48px 图标栏）；左上角 logo 菜单（components/studio/CanvasLogoMenu.tsx）
+ * 的「项目侧栏 / 搜索」把它以展开的浮层打开，收起 = 关掉浮层（Esc、遮罩、收起按钮、打开画布或会话后都会关）。
  */
-export function ProjectSidebar({ language }: { language: 'en' | 'zho' }) {
+export function ProjectSidebar({ language, overlay = false }: { language: 'en' | 'zho'; overlay?: boolean }) {
   const zh = language === 'zho';
   const navigate = useNavigate();
-  const narrow = useMediaQuery('(max-width: 1023px)');
+  const narrowQuery = useMediaQuery('(max-width: 1023px)');
+  const hideOverlay = useProjectSidebarOverlay(state => state.hide);
+  const overlaySearch = useProjectSidebarOverlay(state => state.search);
+  // 浮层与窄屏抽屉同一种形态：覆盖在内容上、下面一层遮罩，收起即关闭。
+  const narrow = narrowQuery || overlay;
   const [wideCollapsed, setWideCollapsed] = useState(readCollapsed);
-  const [narrowOpen, setNarrowOpen] = useState(false);
-  const collapsed = narrow ? !narrowOpen : wideCollapsed;
+  const [narrowOpen, setNarrowOpen] = useState(overlay);
+  const collapsed = overlay ? false : narrow ? !narrowOpen : wideCollapsed;
   const setCollapsed = (next: boolean) => {
+    if (overlay) { if (next) hideOverlay(); return; }
     if (narrow) { setNarrowOpen(!next); return; }
     setWideCollapsed(next);
     try { localStorage.setItem(PROJECT_SIDEBAR_STORAGE_KEY, String(next)); } catch { /* storage may be unavailable */ }
@@ -82,7 +91,13 @@ export function ProjectSidebar({ language }: { language: 'en' | 'zho' }) {
     return () => { cancelled = true; };
   }, [activeProjectId, canvasIdsKey]);
 
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(overlay && overlaySearch);
+  useEffect(() => {
+    if (!overlay) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) hideOverlay(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [hideOverlay, overlay]);
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const matches = (title: string) => !q || (title || '').toLowerCase().includes(q);
@@ -93,7 +108,7 @@ export function ProjectSidebar({ language }: { language: 'en' | 'zho' }) {
   const newConversation = () => {
     void directory.handlers?.create();
     showConversation();
-    if (narrow) setNarrowOpen(false);
+    if (narrow) setCollapsed(true);
   };
   // 打开别的画布上的会话：先切画布，等面板为新画布投影出会话目录后再打开。
   const pendingOpen = useRef<{ projectId: string; sessionId: string } | null>(null);
@@ -112,11 +127,12 @@ export function ProjectSidebar({ language }: { language: 'en' | 'zho' }) {
       void directory.handlers?.open(id);
     }
     showConversation();
-    if (narrow) setNarrowOpen(false);
+    if (narrow) setCollapsed(true);
   };
   const openCanvas = (canvasId: string) => {
     if (canvasId !== activeProjectId) setActiveProject(canvasId);
     setCanvasView('spatial');
+    if (overlay) hideOverlay();
   };
   const newCanvas = () => {
     if (!activeProjectId) return;
@@ -146,7 +162,7 @@ export function ProjectSidebar({ language }: { language: 'en' | 'zho' }) {
   return (
     <>
       {narrow && !collapsed && <button type={'button'} className={'project-sidebar__scrim'} aria-label={zh ? '收起侧栏' : 'Collapse sidebar'} onClick={() => setCollapsed(true)} />}
-      <aside className={'project-sidebar'} data-collapsed={collapsed ? 'true' : 'false'} data-narrow={narrow ? 'true' : 'false'} aria-label={zh ? '项目侧栏' : 'Project sidebar'} data-testid={'project-sidebar'}>
+      <aside className={'project-sidebar'} data-overlay={overlay ? 'true' : undefined} data-collapsed={collapsed ? 'true' : 'false'} data-narrow={narrow ? 'true' : 'false'} aria-label={zh ? '项目侧栏' : 'Project sidebar'} data-testid={'project-sidebar'}>
         <div className={'project-sidebar__head'}>
           <button type={'button'} className={'project-sidebar__logo'} aria-label={zh ? '返回首页' : 'Back to home'} title={zh ? '返回首页' : 'Back to home'} onClick={() => navigate('/home')}>
             <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} />
@@ -160,7 +176,7 @@ export function ProjectSidebar({ language }: { language: 'en' | 'zho' }) {
         <nav className={'project-sidebar__nav'}>
           <button type={'button'} className={'project-sidebar__item'} onClick={newConversation} disabled={!directory.handlers} title={zh ? '新对话' : 'New chat'}><SquarePen size={14} /><span>{zh ? '新对话' : 'New chat'}</span></button>
           <button type={'button'} className={'project-sidebar__item' + (searchOpen ? ' is-active' : '')} aria-expanded={searchOpen} title={zh ? '搜索' : 'Search'} onClick={() => { if (collapsed) { setCollapsed(false); setSearchOpen(true); return; } setSearchOpen(open => !open); if (searchOpen) setQuery(''); }}><Search size={14} /><span>{zh ? '搜索' : 'Search'}</span></button>
-          <button type={'button'} className={'project-sidebar__item'} title={zh ? '素材库' : 'Library'} onClick={() => openHub('library')}><Library size={14} /><span>{zh ? '素材库' : 'Library'}</span></button>
+          <button type={'button'} className={'project-sidebar__item'} title={zh ? '素材库' : 'Library'} onClick={() => { openHub('library'); if (overlay) hideOverlay(); }}><Library size={14} /><span>{zh ? '素材库' : 'Library'}</span></button>
         </nav>
         {searchOpen && !collapsed && (
           <label className={'project-sidebar__search'}>

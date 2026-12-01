@@ -20,6 +20,7 @@ import { StudioRightDrawer } from './components/studio/StudioRightDrawer';
 import { useLocation, useNavigate } from 'react-router';
 import { ProjectHome } from './components/home/ProjectHome';
 import { ProjectSidebar } from './components/project/ProjectSidebar';
+import { useProjectSidebarOverlay } from './components/project/projectSidebarOverlay';
 import { homeProjectKey, writeHomeSelection } from './components/home/homeModel';
 import { requestWorkflowAgentDrawer } from './components/workflow/agentDrawerRequest';
 import { StudioMediaBrowser } from './components/studio/StudioMediaBrowser';
@@ -134,6 +135,9 @@ const App: React.FC = () => {
     const activeView = useWorkspaceStore(s => s.activeView);
     const setActiveView = useWorkspaceStore(s => s.setActiveView);
     const canvasView = useWorkspaceStore(s => s.canvasView);
+    const projectSidebarOverlayOpen = useProjectSidebarOverlay(s => s.open);
+    // 画布上的项目侧栏浮层（logo 菜单打开）只属于画布视图：离开画布就关掉。
+    useEffect(() => { if (canvasView !== 'spatial') useProjectSidebarOverlay.getState().hide(); }, [canvasView]);
     const setCanvasView = useWorkspaceStore(s => s.setCanvasView);
     const themeMode = useWorkspaceStore(s => s.themeMode);
     const setThemeMode = useWorkspaceStore(s => s.setThemeMode);
@@ -747,8 +751,10 @@ const App: React.FC = () => {
             data-drawer-docked={!mediumViewport ? 'true' : 'false'}
             data-view={canvasView}
         >
-            {/* 项目内左侧栏（TapNow 式）：画布与聊天视图显示，连接视图与首页不显示。 */}
-            {!onHome && canvasView !== 'connections' && <ProjectSidebar language={language} />}
+            {/* 项目内左侧栏（TapNow 式）：只在聊天视图常驻。画布视图不再渲染它（含 48px 图标栏，2026-12-01 用户决定），
+                它的动作都在左上角 logo 菜单（components/studio/CanvasLogoMenu.tsx）里，「项目侧栏 / 搜索」以浮层打开同一个侧栏。 */}
+            {!onHome && canvasView === 'chat' && <ProjectSidebar language={language} />}
+            {!onHome && canvasView === 'spatial' && projectSidebarOverlayOpen && <ProjectSidebar language={language} overlay />}
             <div className="studio-layout__surface relative flex h-full min-h-0 min-w-0 flex-1 flex-col" style={canvasView === 'chat' ? { display: 'none' } : undefined}>
                 {/* 聊天视图的内容就是下面铺满的抽屉，这里不渲染；连接 = 本地 Agent 连接页；画布 = Workflow。 */}
                 {onHome || canvasView === 'chat' ? null : canvasView === 'connections' ? (

@@ -1,0 +1,61 @@
+/* 画布视图左上角 logo 菜单（components/studio/CanvasLogoMenu.tsx）：取代画布上原 48px 项目侧栏图标栏。
+   触发器圆角矩形（--isl-r-sm），hover 是同形状的底色块，不是胶囊；菜单紧凑，复用 .iris-flymenu 的飞出 / 像素迸散。
+   只用 token；深色细节（切角、发丝线）沿用 .isl-pop。 */
+.canvas-logo-menu { position: relative; display: flex; flex: 0 0 auto; align-items: center; }
+.canvas-logo-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 2px 8px 2px 2px;
+  background: transparent;
+  color: var(--isl-ink);
+  cursor: pointer;
+  transition: background 120ms var(--ease-standard, ease), border-color 120ms var(--ease-standard, ease);
+}
+.canvas-logo-menu__trigger:hover { background: var(--isl-surface-2); border-color: var(--isl-border); }
+.canvas-logo-menu__trigger:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+.canvas-logo-menu__img { width: 28px; height: 28px; border-radius: var(--isl-r-sm); }
+.canvas-logo-menu__word { font-size: 14px; font-weight: 900; letter-spacing: -0.03em; }
+@media (max-width: 639px) { .canvas-logo-menu__word { display: none; } .canvas-logo-menu__trigger { padding-right: 2px; } }
+
+.canvas-logo-menu__list.iris-flymenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 90;
+  width: 248px;
+  max-width: calc(100vw - 16px);
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--isl-r);
+  transform-origin: 0 0;
+  animation: canvas-logo-menu-in 240ms var(--spring-snappy, var(--ease-soft-out)) both;
+}
+.canvas-logo-menu__list.iris-flymenu.is-closing { pointer-events: none; animation: canvas-logo-menu-out 160ms var(--ease-standard) both; }
+.canvas-logo-menu__item.isl-opt { justify-content: flex-start; gap: 8px; min-height: 30px; border-radius: var(--isl-r-sm); font-size: 12px; }
+.canvas-logo-menu__item.isl-opt:focus-visible { outline: none; background: var(--isl-surface-2); box-shadow: inset 0 0 0 1px var(--isl-mint); }
+.canvas-logo-menu__item.isl-opt:disabled { cursor: default; opacity: 0.45; }
+.canvas-logo-menu__item svg { flex: 0 0 auto; color: var(--isl-ink-soft); }
+.canvas-logo-menu__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.canvas-logo-menu__kbd { flex: 0 0 auto; color: var(--isl-ink-ghost); font-family: var(--isl-font); font-size: 10px; }
+.canvas-logo-menu__canvas.is-current { color: var(--isl-mint); font-weight: 700; }
+.canvas-logo-menu__canvas.is-current svg { color: var(--isl-mint); }
+.canvas-logo-menu__heading { padding: 6px 8px 2px; color: var(--isl-ink-ghost); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.canvas-logo-menu__sep { height: 1px; margin: 4px 6px; background: var(--isl-border); }
+
+@keyframes canvas-logo-menu-in {
+  from { opacity: 0; transform: translate(-10px, -12px) scale(0.86); clip-path: inset(0 30% 100% 0 round var(--isl-r)); }
+  to { opacity: 1; transform: none; clip-path: inset(0 0 0 0 round var(--isl-r)); }
+}
+@keyframes canvas-logo-menu-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate(-8px, -10px) scale(0.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas-logo-menu__trigger { transition: none; }
+  .canvas-logo-menu__list.iris-flymenu,
+  .canvas-logo-menu__list.iris-flymenu.is-closing { animation: none; }
+}
+
