@@ -215,7 +215,8 @@
 :root[data-theme='dark'] .isl-shell,
 :root[data-theme='dark'] .chat-side__card { background: var(--isl-card-grad); }
 
-/* Home: the main action is the sticker; the preview card gets the cut corner; thumbnails are slanted. */
+/* Home: the main action is the sticker; the preview card gets the cut corner; canvas thumbnails are slanted
+   (project folder cards keep their own layered folder shape). */
 :root[data-theme='dark'] .iris-home__primary.isl-go:not(:disabled),
 :root[data-theme='dark'] .iris-home__primary:not(:disabled) {
   border: 2px solid var(--isl-sticker-ink);
@@ -241,14 +242,14 @@
   background: linear-gradient(45deg, transparent calc(50% - 0.75px), var(--isl-border-strong) 50%, transparent calc(50% + 0.75px));
   pointer-events: none;
 }
-:root[data-theme='dark'] .iris-home__tile {
+:root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder) {
   transform: skewX(var(--isl-slant-back));
   transition: transform var(--isl-mech-ms) var(--isl-mech-ease), border-color var(--isl-mech-ms) var(--isl-mech-ease), box-shadow var(--isl-mech-ms) var(--isl-mech-ease);
 }
-:root[data-theme='dark'] .iris-home__tile > * { transform: skewX(var(--isl-slant)); }
-:root[data-theme='dark'] .iris-home__tile > .iris-home__tile-media { transform: skewX(var(--isl-slant)) scale(1.18); }
-:root[data-theme='dark'] .iris-home__tile:hover { transform: skewX(var(--isl-slant-back)) translateY(var(--isl-lift)); border-color: rgb(255 255 255 / 0.28); box-shadow: inset 0 -2px 0 var(--isl-mint); }
-:root[data-theme='dark'] .iris-home__tile:active { transform: skewX(var(--isl-slant-back)) translateY(1px); animation: isl-accent-flash 180ms linear; }
+:root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder) > * { transform: skewX(var(--isl-slant)); }
+:root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder) > .iris-home__tile-media { transform: skewX(var(--isl-slant)) scale(1.18); }
+:root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder):hover { transform: skewX(var(--isl-slant-back)) translateY(var(--isl-lift)); border-color: rgb(255 255 255 / 0.28); box-shadow: inset 0 -2px 0 var(--isl-mint); }
+:root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder):active { transform: skewX(var(--isl-slant-back)) translateY(1px); animation: isl-accent-flash 180ms linear; }
 :root[data-theme='dark'] .iris-home__tile-glyph { font-style: italic; font-weight: 800; }
 
 /* Connections: primary section panels get the charcoal gradient and the cut corner. */
@@ -330,13 +331,13 @@
 /* ── Accessibility ── */
 @media (prefers-reduced-motion: reduce) {
   .isl-sticker, .isl-mech, .isl-mech::after, .isl-switch, .isl-switch::after,
-  :root[data-theme='dark'] .isl-go, :root[data-theme='dark'] .iris-home__tile,
+  :root[data-theme='dark'] .isl-go, :root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder),
   :root[data-theme='dark'] .studio-top-menu__mode::after { transition: none; animation: none; }
   .isl-sticker:hover:not(:disabled), .isl-sticker:active:not(:disabled),
   .isl-mech:hover:not(:disabled), .isl-mech:active:not(:disabled),
   :root[data-theme='dark'] .isl-go:hover:not(:disabled), :root[data-theme='dark'] .isl-go:active:not(:disabled),
   :root[data-theme='dark'] .iris-home__primary:hover:not(:disabled), :root[data-theme='dark'] .iris-home__primary:active:not(:disabled) { transform: none; animation: none; }
-  :root[data-theme='dark'] .iris-home__tile:hover, :root[data-theme='dark'] .iris-home__tile:active { transform: skewX(var(--isl-slant-back)); animation: none; }
+  :root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder):hover, :root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder):active { transform: skewX(var(--isl-slant-back)); animation: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root, :root[data-theme='dark'] { --isl-halftone-opacity: 0; }

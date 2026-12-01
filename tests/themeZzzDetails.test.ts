@@ -73,6 +73,13 @@ describe('ZZZ details · tokens and primitives', () => {
     expect(home).toEqual(['.isl-sticker', ":root[data-theme='dark'] .iris-home__primary.isl-go:not(:disabled),\n:root[data-theme='dark'] .iris-home__primary:not(:disabled)"]);
   });
 
+  it('home slant hits canvas thumbnails only; project folder cards keep their layered folder shape', () => {
+    const css = zzz();
+    const slanted = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(m => /skewX\(var\(--isl-slant/.test(m[2]) && /iris-home__tile/.test(m[1]));
+    expect(slanted.length).toBeGreaterThan(0);
+    for (const m of slanted) for (const part of m[1].split(',')) if (/iris-home__tile(?!-)/.test(part)) expect(part.trim()).toMatch(/\.iris-home__tile:not\(\.iris-home__folder\)/);
+  });
+
   it('halftone texture sits at 3–5% in dark and is off in light', () => {
     const css = zzz();
     const dark = rule(css, ":root[data-theme='dark']");
