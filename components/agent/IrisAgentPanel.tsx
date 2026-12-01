@@ -28,6 +28,7 @@ import {
 } from '../../services/productionSkillCatalog';
 import { canvasSkillDraftPayload, canvasSkillId, createLocalSkillRegistry } from '../../services/localSkillRegistry';
 import { consumePendingProductionSkill } from '../../stores/useProductionSkillComposerStore';
+import { useAgentSessionDirectoryStore } from '../../stores/useAgentSessionDirectoryStore';
 import { BROWSER_DEFAULT_SYSTEM_PROMPT, resolveBrowserAgentTextRoute, type AgentAskRequest, type AgentAskResult } from '../../services/browserAgentKernel';
 import { BrowserAgentRuntime } from '../../services/browserAgentRuntime';
 import { loadAgentNodeMedia } from '../../services/agentMediaView';
@@ -986,6 +987,17 @@ const userApiKeysRef = useRef(userApiKeys);
     } catch { /* 会话列表读取失败时保持现状 */ }
   }, []);
 
+  // 项目侧栏的会话目录：只投影这里已读到的列表与当前会话；侧栏的「新对话 / 打开会话」回到下面两个现成的处理函数。
+  useEffect(() => {
+    useAgentSessionDirectoryStore.getState().publish({ projectId: project.id, sessions: sessionList, activeId: activeSessionId, busy: sending });
+  }, [project.id, sessionList, activeSessionId, sending]);
+  useEffect(() => () => useAgentSessionDirectoryStore.getState().clear(project.id), [project.id]);
+  const sessionDirectoryRef = useRef({ open: (_id: string) => undefined as void | Promise<void>, create: () => undefined as void | Promise<void> });
+  useEffect(() => useAgentSessionDirectoryStore.getState().register({
+    open: id => sessionDirectoryRef.current.open(id),
+    create: () => sessionDirectoryRef.current.create(),
+  }), []);
+
   const handleNewConversation = async () => {
     const kernel = kernelRef.current;
     if (!kernel) return;
@@ -1010,6 +1022,8 @@ const userApiKeysRef = useRef(userApiKeys);
       setMessages(items => [...items, { id: crypto.randomUUID(), role: 'error', text: errorMessage(error) }]);
     }
   };
+
+  sessionDirectoryRef.current = { open: handleOpenSession, create: handleNewConversation };
 
   /**
    * 手动压缩：/compact [聚焦说明] 或会话菜单「压缩上下文」。只对浏览器内置内核可用，运行中不压缩。

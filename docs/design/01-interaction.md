@@ -159,6 +159,12 @@ idle → planning → awaiting_approval → queued → running → completed
 - 连接页（原 Agent 页）不放对话、不放 run 编辑（对话在「聊天」视图）；最多放只读的“最近 run”跳转（与 [16](16-agent-video-pipeline.md) §6 一致）。
 - 连接页是 Iris 的“供应方”：Iris 输入框的 Agent / 模型 chip 只读连接页的结果，配置入口跳回连接页。
 
+### 6.5.1 项目侧栏（画布 / 聊天视图）
+
+- 「新对话」「打开会话」只调用 `IrisAgentPanel` 现有的 `handleNewConversation` / `handleOpenSession`；在画布视图时顺带打开右侧抽屉，在聊天视图时直接换会话。窄屏点完自动收起。
+- 会话按最近更新排序；正在看的会话（抽屉可见且是当前会话）随时记为已读，其余会话在 Agent 回复后显示未读点，打开即清除。刷新页面后第一次看到的会话都算已读（未读不落盘）。
+- 搜索只筛选会话标题，Esc 清空并收起。
+
 ### 6.6 首次使用
 
 需要时才配置：先让用户看到并编辑内容，第一次生成或第一次在 Iris 发送时才要求配置 AI 服务（Provider + Key），配置完成后回到原操作继续，不丢输入、不丢附件。空态设计见 §17。

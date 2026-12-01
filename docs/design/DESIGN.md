@@ -372,6 +372,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
   - 中栏最宽 680px：Agent 消息是 16px 圆角卡（`--isl-card`、发丝线、`--isl-shadow-sm`），用户消息右对齐气泡（`--isl-surface-2`，18/18/6/18 圆角）；角色小字不显示，消息操作悬停 / 聚焦时浮出。
   - 输入框：底部居中一条胶囊（24px 圆角，「给 Iris 发消息」），+、Skill / 模型小 chip、审批、语音、发送都在胶囊内，不另起工具条；≤560px 时 Skill / 模型只留图标。
   - 左栏可见（≥900px）时对话里的设置提示卡隐藏（左栏 AI 服务卡已给出「添加 API Key」）。减弱动效时关掉过渡。头像只用奶蛙（§16.4）。
+- **项目侧栏**（`components/project/ProjectSidebar.tsx`、`styles/projectSidebar.css`，2026-12-01）：画布与聊天视图左侧的停靠面板（§9.2 玻璃外壳、`--isl-r-lg` 圆角；连接视图与首页不显示）。头部 logo（返回首页）+ 项目名 + 收起（宽屏收成 48px 图标栏并记在 `iris.projectSidebar.collapsed.v1`；≤1023px 默认收起、展开时覆盖内容 + 遮罩）；新对话 / 搜索（筛选会话标题）/ 素材库；「画布」分区下嵌套本画布的 Agent 会话：每行奶蛙头像（按会话 id 稳定取 `--isl-*` 色作外环）、单行省略的标题（`minmax(0, 1fr)` 列 + ellipsis，时间列不收缩）、相对时间或「进行中」，Agent 在用户没看时回复了 → 7px 薄荷未读点。会话目录由 `IrisAgentPanel` 投影到 `stores/useAgentSessionDirectoryStore.ts`（只读投影，不存消息、不落盘；未读状态只在内存）。底部是账号。
 - 主工作区按容器（`app-shell`、`workflow-space`）排版，不用 viewport inset 补丁。
 
 ### 16.2 Canvas

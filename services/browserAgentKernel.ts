@@ -144,7 +144,8 @@ function deriveTitle(entries: unknown[]): string {
     if (entry?.type === 'message' && entry.message?.role === 'user') {
       const raw = (entry.message.content || []).filter(block => block.type === 'text').map(block => block.text || '').join('\n\n');
       // 只取用户自己写的段落：引用 / 附件 / 画面这类系统附注不进标题。
-      const text = raw.split(/\n{2,}/).map(part => part.trim())
+      // <iris_turn_context> 只写给模型（promptCacheEngine），不能成为会话标题。
+      const text = raw.replace(/<iris_turn_context>[\s\S]*?<\/iris_turn_context>/g, '').split(/\n{2,}/).map(part => part.trim())
         .filter(part => part && !/^(引用上下文：|本轮附带的本地媒体|已附带画面：|注意：本轮附带的本地媒体)/.test(part))
         .join(' ').trim();
       if (text) return text.slice(0, 24) || '新对话';

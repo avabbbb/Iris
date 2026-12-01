@@ -19,6 +19,7 @@ import { runCanvasSwitch, type CanvasSwitchOrigin } from './components/studio/ca
 import { StudioRightDrawer } from './components/studio/StudioRightDrawer';
 import { useLocation, useNavigate } from 'react-router';
 import { ProjectHome } from './components/home/ProjectHome';
+import { ProjectSidebar } from './components/project/ProjectSidebar';
 import { homeProjectKey, writeHomeSelection } from './components/home/homeModel';
 import { requestWorkflowAgentDrawer } from './components/workflow/agentDrawerRequest';
 import { StudioMediaBrowser } from './components/studio/StudioMediaBrowser';
@@ -746,6 +747,8 @@ const App: React.FC = () => {
             data-drawer-docked={!mediumViewport ? 'true' : 'false'}
             data-view={canvasView}
         >
+            {/* 项目内左侧栏（TapNow 式）：画布与聊天视图显示，连接视图与首页不显示。 */}
+            {!onHome && canvasView !== 'connections' && <ProjectSidebar language={language} />}
             <div className="studio-layout__surface relative flex h-full min-h-0 min-w-0 flex-1 flex-col" style={canvasView === 'chat' ? { display: 'none' } : undefined}>
                 {/* 聊天视图的内容就是下面铺满的抽屉，这里不渲染；连接 = 本地 Agent 连接页；画布 = Workflow。 */}
                 {onHome || canvasView === 'chat' ? null : canvasView === 'connections' ? (
