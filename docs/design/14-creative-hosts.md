@@ -71,7 +71,7 @@ Agent 活动条（仅 Agent 工作时）→ Connection → Current Clip → Tool
 
 已补齐（2026-11-30）：`Open in Iris` 现已传递白名单 opaque clip locator（`host/label/kind/loc.*`）、放行官方线上站 `https://iris.avabbbb.com` 并在冷启动空画布自动建工程挂载节点与底部 Host Strip；新增本机认证双向 `CreativeHostBridge`（`agent/creative-host-bridge.js`）与网页端实时面板/Canvas 状态徽章（已在真实 Node 子进程 + 真实 Chrome + Bootstrap Session Token 端到端验证通过，0 console error）；Pi Agent 可通过 `iris_studio_host_context` 读取画布与实时宿主上下文、执行 Rec.709 多镜头曝光一致性分析、安全派发有界动作并登记 `Media Pool` 回传候选。
 
-剩余缺口（当前开发机未安装 Resolve / AE，商业宿主真机认证为 `NOT_RUN locally`）：面板生产 controller 注入未验证（`installStudioBrowserLink()` 只有测试调用）；Resolve/AE 插件入口尚未接入实际心跳上报与轮询循环；Resolve 导入后是否复制媒体与真实 Resolve Studio 21.1 硬件实机认证尚未完成。
+剩余缺口（当前开发机未安装 Resolve / AE / 剪映，商业宿主真机认证严格标注为 `NOT_RUN locally`）：虽已补齐零依赖共享宿主心跳与有界动作轮询连接器（`integrations/studio/shared/bridge-heartbeat.js` 的 `createStudioBridgeConnector`）并完成与真实 `agent/index.js` 的双宿主往返测试，但面板生产 controller 注入与 Resolve Studio 21.1 / AE CEP 硬件实机认证尚未完成。
 
 ## 6. 验证
 

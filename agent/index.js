@@ -19,6 +19,8 @@ import { CreativeHostBridge, CreativeHostBridgeError } from './creative-host-bri
 import { OneWorkspaceDiskStore, WorkspaceStoreError } from './workspace-store.js';
 import { AgentAssetInboxStore } from './agent-inbox-watcher.js';
 import { listJianyingDrafts, readJianyingDraftById } from './jianying-draft-reader.js';
+import { LocalExecError, probeLocalExecRuntimes, runControlledLocalExec } from './local-exec-runner.js';
+import { delegateToExternalAgent, probeExternalAgents } from './external-agent-bridge.js';
 
 const { discoverAgentHosts } = await importIrisModule('host-discovery');
 const { getAgentIdentity } = await importIrisModule('host-registry');
@@ -217,6 +219,48 @@ export function startHttpServer() {
       try { session.emit('agent_inbox_ingested', { asset }); } catch { /* ignore */ }
     },
   });
+  const ingestIntoAgentInbox = body => {
+    const filename = String(body.filename || '').trim();
+    const kind = String(body.kind || 'image');
+    if (!filename || !['image', 'video', 'audio', 'document'].includes(kind)) {
+      return { ok: false, error: { code: 'INVALID_ASSET', message: '需要有效的 filename 与 kind (image/video/audio/document)。' } };
+    }
+    const projectId = String(body.projectId || 'default');
+    const sha256 = typeof body.sha256 === 'string' ? body.sha256.trim().toLowerCase() : '';
+    const dedupKey = sha256 ? `sha:${sha256}` : `meta:${projectId}:${filename}:${Number(body.bytes) || 0}`;
+    const existing = agentAssetInbox.get(dedupKey);
+    if (existing) {
+      return { ok: true, deduplicated: true, asset: existing };
+    }
+    const asset = {
+      assetId: typeof body.assetId === 'string' && body.assetId.trim()
+        ? body.assetId.trim()
+        : (sha256.length >= 12 ? `asset_${sha256.slice(0, 16)}` : `asset_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`),
+      partition: 'agent',
+      origin: String(body.origin || 'external-cli'),
+      projectId,
+      kind,
+      filename,
+      mimeType: typeof body.mimeType === 'string' ? body.mimeType : undefined,
+      bytes: Number(body.bytes) || undefined,
+      sha256: sha256 || undefined,
+      relativePath: typeof body.relativePath === 'string' ? body.relativePath : undefined,
+      lineage: body.lineage && typeof body.lineage === 'object' ? {
+        prompt: typeof body.lineage.prompt === 'string' ? body.lineage.prompt.slice(0, 2000) : undefined,
+        model: typeof body.lineage.model === 'string' ? body.lineage.model.slice(0, 120) : undefined,
+        parentNodeIds: Array.isArray(body.lineage.parentNodeIds) ? body.lineage.parentNodeIds.map(String).slice(0, 20) : [],
+        agentId: typeof body.lineage.agentId === 'string' ? body.lineage.agentId.slice(0, 80) : undefined,
+      } : undefined,
+      createdAt: typeof body.createdAt === 'string' ? body.createdAt : new Date().toISOString(),
+    };
+    agentAssetInbox.set(dedupKey, asset);
+    if (agentAssetInbox.size > MAX_AGENT_INBOX_ITEMS) {
+      const oldest = agentAssetInbox.keys().next().value;
+      if (oldest !== undefined) agentAssetInbox.delete(oldest);
+    }
+    session.emit('agent_inbox_ingested', { asset });
+    return { ok: true, deduplicated: false, asset };
+  };
   // /crew/protocol 仍是对外 readiness 握手（local-agent.js inspectLocalAgent
   // 与 CLI bootstrap/status 路径依赖）。Crew/Director 业务面已移除，这里只保留
   // 协议版本与 Registry Hash 的自报能力。
@@ -586,46 +630,59 @@ export function startHttpServer() {
           return json(response, 200, { ok: true, ...summary });
         }
         if (request.method === 'POST' && url.pathname === '/agent-inbox/ingest') {
-          const body = await readBody(request);
-          const filename = String(body.filename || '').trim();
-          const kind = String(body.kind || 'image');
-          if (!filename || !['image', 'video', 'audio', 'document'].includes(kind)) {
-            return json(response, 400, { ok: false, error: { code: 'INVALID_ASSET', message: '需要有效的 filename 与 kind (image/video/audio/document)。' } });
-          }
-          const projectId = String(body.projectId || 'default');
-          const sha256 = typeof body.sha256 === 'string' ? body.sha256.trim().toLowerCase() : '';
-          const dedupKey = sha256 ? `sha:${sha256}` : `meta:${projectId}:${filename}:${Number(body.bytes) || 0}`;
-          const existing = agentAssetInbox.get(dedupKey);
-          if (existing) {
-            return json(response, 200, { ok: true, deduplicated: true, asset: existing });
-          }
-          const asset = {
-            assetId: sha256.length >= 12 ? `asset_${sha256.slice(0, 16)}` : `asset_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-            partition: 'agent',
-            origin: String(body.origin || 'external-cli'),
-            projectId,
-            kind,
-            filename,
-            mimeType: typeof body.mimeType === 'string' ? body.mimeType : undefined,
-            bytes: Number(body.bytes) || undefined,
-            sha256: sha256 || undefined,
-            lineage: body.lineage && typeof body.lineage === 'object' ? {
-              prompt: typeof body.lineage.prompt === 'string' ? body.lineage.prompt.slice(0, 2000) : undefined,
-              model: typeof body.lineage.model === 'string' ? body.lineage.model.slice(0, 120) : undefined,
-              parentNodeIds: Array.isArray(body.lineage.parentNodeIds) ? body.lineage.parentNodeIds.map(String).slice(0, 20) : [],
-              agentId: typeof body.lineage.agentId === 'string' ? body.lineage.agentId.slice(0, 80) : undefined,
-            } : undefined,
-            createdAt: new Date().toISOString(),
-          };
-          agentAssetInbox.set(dedupKey, asset);
-          if (agentAssetInbox.size > MAX_AGENT_INBOX_ITEMS) {
-            const oldest = agentAssetInbox.keys().next().value;
-            if (oldest !== undefined) agentAssetInbox.delete(oldest);
-          }
-          session.emit('agent_inbox_ingested', { asset });
-          return json(response, 200, { ok: true, deduplicated: false, asset });
+          const ingested = ingestIntoAgentInbox(await readBody(request));
+          if (!ingested.ok) return json(response, 400, ingested);
+          return json(response, 200, ingested);
         }
         return json(response, 405, { ok: false, error: 'method not allowed' });
+      }
+      // ── Tier 2: Controlled Local Execution (Approval-Gated, Directory-Scoped FFmpeg / Node / Python) ──
+      if (url.pathname === '/exec/capabilities' || url.pathname === '/exec/run') {
+        try {
+          if (request.method === 'GET' && url.pathname === '/exec/capabilities') {
+            return json(response, 200, { ok: true, runtimes: probeLocalExecRuntimes(), serverTime: new Date().toISOString() });
+          }
+          if (request.method === 'POST' && url.pathname === '/exec/run') {
+            const body = await readBody(request);
+            const result = await runControlledLocalExec(body);
+            const registered = [];
+            for (const artifact of result.artifacts || []) {
+              const saved = ingestIntoAgentInbox(artifact);
+              if (saved.ok && saved.asset) registered.push(saved.asset);
+            }
+            return json(response, 200, { ...result, artifacts: registered });
+          }
+          return json(response, 405, { ok: false, error: 'method not allowed' });
+        } catch (error) {
+          if (error instanceof LocalExecError) {
+            return json(response, error.status, { ok: false, error: error.toJSON() });
+          }
+          throw error;
+        }
+      }
+      // ── Tier 3: External Personal Agent Bridge (OpenAI Codex / Claude Code Delegation & Auto-Harvest) ──
+      if (url.pathname === '/external-agents/status' || url.pathname === '/external-agents/delegate') {
+        try {
+          if (request.method === 'GET' && url.pathname === '/external-agents/status') {
+            return json(response, 200, { ok: true, agents: probeExternalAgents(), serverTime: new Date().toISOString() });
+          }
+          if (request.method === 'POST' && url.pathname === '/external-agents/delegate') {
+            const body = await readBody(request);
+            const result = await delegateToExternalAgent(body);
+            const registered = [];
+            for (const artifact of result.artifacts || []) {
+              const saved = ingestIntoAgentInbox(artifact);
+              if (saved.ok && saved.asset) registered.push(saved.asset);
+            }
+            return json(response, 200, { ...result, artifacts: registered });
+          }
+          return json(response, 405, { ok: false, error: 'method not allowed' });
+        } catch (error) {
+          if (error instanceof LocalExecError) {
+            return json(response, error.status, { ok: false, error: error.toJSON() });
+          }
+          throw error;
+        }
       }
       if (request.method === 'GET' && url.pathname === '/crew/protocol') {
         return json(response, 200, { ok: true, ...protocolDescriptor() });

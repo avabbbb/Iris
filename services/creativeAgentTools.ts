@@ -69,6 +69,7 @@ import {
   sharedAssetPartitionStore,
   type AgentAssetOrigin,
 } from './agentAssetLineage';
+import { getManagedAgentConnection } from './managedAgentConnection';
 import {
   dryRunModelAdapter,
   sharedModelAdapterRegistry,
@@ -167,6 +168,24 @@ function commitNodesViaAuthority(
   const res = applyWorkflowDraftChangeSet(project, { actor: 'agent', intent, ops });
   if (res.ok === false) throw new Error(res.error.message);
   useWorkflowStore.getState().updateProject(projectId, res.project);
+  if (nodes.length > 0) {
+    for (const node of nodes) {
+      const meta = (node.metadata || {}) as Record<string, unknown>;
+      const kind = node.type === 'video' ? 'video' : node.type === 'audio' ? 'audio' : node.type === 'image' ? 'image' : 'document';
+      sharedAssetPartitionStore.ingest({
+        projectId,
+        partition: 'agent',
+        origin: 'local-tool',
+        kind,
+        filename: String(meta.name || node.title || `${node.id}.${kind === 'image' ? 'png' : kind === 'video' ? 'mp4' : 'json'}`),
+        mimeType: typeof meta.mimeType === 'string' ? meta.mimeType : undefined,
+        bytes: typeof meta.bytes === 'number' ? meta.bytes : undefined,
+        storageKey: typeof meta.storageKey === 'string' ? meta.storageKey : undefined,
+        lineage: { prompt: intent, parentNodeIds: [node.id] },
+      });
+    }
+    void sharedAssetPartitionStore.persistToStorage();
+  }
   return res.project;
 }
 
@@ -1089,7 +1108,10 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         Type.Literal('analyze_brush_region'),
         Type.Literal('list_agent_assets'),
         Type.Literal('ingest_agent_asset'),
+        Type.Literal('sync_bridge_assets'),
+        Type.Literal('promote_agent_asset_to_canvas'),
       ]),
+      assetId: Type.Optional(Type.String({ description: 'promote_agent_asset_to_canvas 时要推上画布的 Agent 资产 ID' })),
       brushRect: Type.Optional(Type.Object({
         x: Type.Number(),
         y: Type.Number(),
@@ -1134,6 +1156,51 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         });
         void sharedAssetPartitionStore.persistToStorage();
         return jsonText({ ok: true, ...res });
+      }
+      if (action === 'sync_bridge_assets') {
+        const connection = await getManagedAgentConnection().catch(() => null);
+        const synced = await sharedAssetPartitionStore.syncFromLocalInbox(connection, project.id);
+        const assets = sharedAssetPartitionStore.list({ projectId: project.id, partition: 'agent' });
+        return jsonText({ ok: true, bridgeOnline: Boolean(connection), ...synced, count: assets.length, assets });
+      }
+      if (action === 'promote_agent_asset_to_canvas') {
+        const targetId = String(params.assetId || '').trim();
+        if (!targetId) throw new Error('promote_agent_asset_to_canvas 需要提供 assetId');
+        const asset = sharedAssetPartitionStore.list({ projectId: project.id }).find(it => it.assetId === targetId)
+          || sharedAssetPartitionStore.list({}).find(it => it.assetId === targetId);
+        if (!asset) return jsonText({ ok: false, isError: true, error: `找不到 Agent 资产：${targetId}` });
+        const nodeType: WorkflowNode['type'] = asset.kind === 'video' ? 'video' : asset.kind === 'audio' ? 'audio' : asset.kind === 'image' ? 'image' : 'text';
+        const node = createWorkflowNode(`node_${nanoid(8)}`, nodeType, nextNodePos(project));
+        node.title = asset.filename;
+        node.metadata = {
+          ...node.metadata,
+          name: asset.filename,
+          mimeType: asset.mimeType,
+          bytes: asset.bytes,
+          storageKey: asset.storageKey,
+          ...(asset.lineage?.prompt ? { prompt: asset.lineage.prompt } : {}),
+          ...(asset.kind === 'document' ? { content: `Agent Asset: ${asset.filename}\nOrigin: ${asset.origin}\nAssetId: ${asset.assetId}${asset.relativePath ? `\nPath: ${asset.relativePath}` : ''}` } : {}),
+          ...(asset.kind !== 'document' ? {
+            artifactRef: {
+              taskId: `agent-asset:${asset.assetId}`,
+              artifactId: asset.assetId,
+              kind: asset.kind,
+              mimeType: asset.mimeType,
+              sha256: asset.sha256,
+              byteSize: asset.bytes,
+            },
+          } : {}),
+          status: 'success',
+          origin: 'agent',
+        };
+        const updated = applyWorkflowDraftChangeSet(project, {
+          actor: 'agent',
+          intent: `将 Agent 资产 ${asset.filename}（来源：${asset.origin}）引入画布`,
+          ops: [{ type: 'add_node', node }],
+        });
+        if (updated.ok === false) return jsonText({ ok: false, isError: true, error: updated.error.message });
+        useWorkflowStore.getState().updateProject(project.id, updated.project);
+        return jsonText({ ok: true, nodeId: node.id, nodeTitle: node.title, assetId: asset.assetId, draftVersion: updated.project.draftVersion });
       }
       const agentAssets = sharedAssetPartitionStore.list({ projectId: project.id, partition: 'agent' });
       return jsonText({ ok: true, lineage: exportCanvasLineageMemory(project, agentAssets) });

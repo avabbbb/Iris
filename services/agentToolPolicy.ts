@@ -264,8 +264,10 @@ function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknow
       if (act === 'register_model_adapter' || act === 'register_open_model' || act === 'import_openapi_model' || act === 'rollback_open_model') return { tier: 'write' };
       return { tier: 'read' };
     }
-    case 'iris_canvas_lineage':
-      return String(args.action || '') === 'ingest_agent_asset' ? { tier: 'write' } : { tier: 'read' };
+    case 'iris_canvas_lineage': {
+      const act = String(args.action || '');
+      return act === 'ingest_agent_asset' || act === 'promote_agent_asset_to_canvas' ? { tier: 'write' } : { tier: 'read' };
+    }
     case 'iris_delegate_subagent': {
       const tasks = Array.isArray(args.tasks) ? (args.tasks as Array<{ maxTier?: string; operations?: Array<{ type?: string }> }>) : [];
       const hasDelete = tasks.some(t => Array.isArray(t?.operations) && t.operations.some(op => DELETE_OPERATION_TYPES.has(String(op?.type || ''))));
