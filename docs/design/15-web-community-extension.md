@@ -21,7 +21,9 @@
 
 ## 4. 浏览器导入扩展与 Web-First 轻桥接
 
-- 产品主线（2026-11-30 确认）：**线上版 `https://iris.avabbbb.com`（Canvas + 内置 `Cut`）+ 轻量 Iris Connect Bridge / 浏览器扩展覆盖 ~99% 日常创作能力**；仅在浏览器物理硬上限（超大 RAW/ProRes 离线硬解、无浏览器后台常驻长任务等）才引导使用本地桌面版。
+- 产品主线（2026-12-01 收敛）：**线上版 `https://iris.avabbbb.com`（首页 + 聊天 + 画布 + 连接）+ 轻量浏览器扩展 / Companion 覆盖 ~99% 日常创作能力**；仅在浏览器物理硬上限（超大 RAW/ProRes 离线硬解、无浏览器后台常驻长任务等）才引导使用本机伴随件。
+- **Web ⇄ 扩展 ⇄ 本机 Companion 双向同步与宿主转发（2026-12-01 已实现并单测验证）**：
+  - `extension/background/bridge-heartbeat.js`（`ExtensionBridgeSyncHub`：`bridge.heartbeat` / `bridge.sync.pull` / `bridge.sync.push`，支持 revision 向量、SHA-256 去重与密钥拦截）+ `extension/background/companion-bridge.js`（`companion.invoke` 白名单转发）+ `agent/companion-native-host.js`（Chrome Native Messaging 4 字节小端 stdio 帧、安全 FFmpeg 8-bit yuv420p 白名单、`.iris/agent-inbox/` 扫描、Resolve/AE/PR/PS 宿主转发与剪映只读草稿查询）+ `services/companionExtensionClient.ts`（`syncTwoWayWithExtensionBridge` / `invokeCompanionViaBridge`，未安装扩展时无报错降级为 `pure-web-unavailable`）。
 - One Workspace 统一数据管理：
   - **已实现 & 已验证（本机 Bridge + 浏览器目录直写）**：`services/oneWorkspace.ts` 与 `agent/workspace-store.js` 落地 `iris.workspace/1` 统一工作区契约、内容寻址 Hybrid Asset ID 与离线诚实边界（`online | proxy_only | offline_other_device | missing`）、`expectedRevision` 乐观锁与逐项目确定性冲突合并（`409 REVISION_CONFLICT` 自动合入）、API Key 禁入守卫（`400 SECRET_IN_WORKSPACE`），并在 Agent「外部连接」页提供本机共享工作区双向同步与 Chrome/Edge 本地目录直写（`workspace.v1.json`，零安装可用）。大体积本地 4K 原素材按引用留在硬盘，不强迫上云或重复拷贝。
   - **仍属规划中**：账号级云端项目元数据同步与跨设备 Proxy 上传（当前线上保持纯静态 + 无状态 Worker，无服务端业务数据库）。

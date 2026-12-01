@@ -4,6 +4,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-01 | [打穿最后一公里：渐进式 ToolSearch / SkillSearch、零 Eval 高速 TS 沙箱、100 并发子 Agent 派发与扩展-宿主双向同步复盘](2026-12-01-progressive-tool-search-ts-sandbox-subagent-and-companion-sync.md) | 4 层渐进式工具与 Skill 检索 + 模型工艺能力卡、零 Eval TypedArray 高速 TS 沙箱（114.44 MPix/s）与 100→1 PTC、总台 `iris_delegate_subagent` 与 100-Agent 并发接线、无损 98.24× 内存压缩、Web ⇄ 扩展 ⇄ Companion 双向同步与剪映只读草稿、Agent 资产实时汇聚与 `iris.adapter/1` 实盘执行 |
 | 2026-12-01 | [画布 Batch C：让工具退到作品后面](2026-12-01-canvas-batch-c-tools-that-get-out-of-the-way.md) | 节点图标工具条与截取当前帧、翻面提示词、圈画标注、画布偏好卡、多 Agent 奶蛙在场 |
 | 2026-12-01 | [把 Prompt Cache 从 0% 拉到 100%，让 100 个 Agent 在同一张画布上零活锁并发：Iris 纯后端高并发引擎复盘](2026-12-01-prompt-cache-and-100-agent-canvas-concurrency.md) | L0–L3 单调前缀 Prompt Cache（0%→100% 前缀稳定、本地 97.6× 提速）、100-Agent 不相交写集自动 Rebase + 微批合并（100× 写放大削减 / 104.4× 提速）、10-bit 4:2:2 兼容引擎、Agent 资产血缘与 `iris.adapter/1` |
 | 2026-12-01 | [顶栏改成「聊天 · 画布 · 连接」：为什么聊天页不是第二个聊天，而是同一个面板换了位置](2026-12-01-chat-canvas-connections-one-panel.md) | 同一个 `IrisAgentPanel` 实例在抽屉 / 整页间切换（不重连、不打断回复）、旧视图值迁移、顶栏标签对比度 |

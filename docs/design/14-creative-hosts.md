@@ -65,7 +65,7 @@ Agent 活动条（仅 Agent 工作时）→ Connection → Current Clip → Tool
 | 位置 | 内容 |
 | --- | --- |
 | `integrations/studio/resolve/` | Inspector 面板（中英文）、候选导入状态、Electron userData 内容寻址存储、只读时间线快照 IPC（`flovart:timeline-context`）与 `Open in Iris` 白名单 locator 交接（`canvas-url.js` 现放行 loopback 与 `https://iris.avabbbb.com`，拦截非受信域名） |
-| `agent/creative-host-bridge.js`、`services/studio/liveHostBridgeClient.ts`、`components/agent/LiveCreativeHostsPanel.tsx` | 认证双向本机宿主桥（heartbeat TTL、OS 路径脱敏、4 项有界动作白名单、`expectedDocumentId` 工程锁、幂等去重、SSE 事件）+ Agent 实时宿主面板 + Canvas 底部 Live Host Strip |
+| `agent/creative-host-bridge.js`、`agent/jianying-draft-reader.js`、`services/studio/liveHostBridgeClient.ts`、`components/agent/LiveCreativeHostsPanel.tsx` | 认证双向本机宿主桥（Resolve / AE / PR / PS：heartbeat TTL、OS 路径脱敏、4 项有界动作白名单、`expectedDocumentId` 工程锁、幂等去重、SSE 事件）+ **剪映 / CapCut 严格只读草稿解析器**（`jianying-draft-reader.js` 仅解析明文 `draft_content.json` / `draft_meta_info.json`，自动脱敏 OS 绝对路径，bridge 硬拒绝任何写入 `READ_ONLY_HOST`）+ Agent 实时宿主面板 |
 | `integrations/studio/shared/`、`services/studio/` | 共享 adapter、`StudioWorkflowController`，以及画布宿主上下文摘要（`components/workflow/hostLink.ts`）与内置 Agent `iris_studio_host_context` 工具（含 `dispatch_host_action`） |
 | `integrations/studio/after-effects/` | CEP 面板、只读合成/图层/色域上下文（`getCompContext()`）与 C++ 效果源码 |
 
@@ -79,14 +79,13 @@ Agent 活动条（仅 Agent 工作时）→ Connection → Current Clip → Tool
 
 ## 7. Iris 宿主上下文连接器（设计目标）
 
-Iris 通过现有 Canvas Assistant Drawer 与 Cut 编辑器独立完成日常创作。宿主连接器是**可选增强**：用户明确授权后，按当前真实 API 能力读取剪辑软件上下文，带回同一个创作工程与 Agent Turn；不连接 Resolve 也能使用 Canvas/Cut。原独立 Personal Agent tab 方案见历史归档，当前职责见 [11 Cut / Creative AgentOS](11-iris.md)。
+Iris 通过现有画布与聊天视图独立完成日常创作（原 Cut 视图已于 2026-12-01 收起无入口）。宿主连接器是**可选增强**：用户明确授权后，按当前真实 API 能力读取剪辑软件上下文，带回同一个创作工程与 Agent Turn；不连接 Resolve 或剪映也能完整使用网页版画布与聊天。原独立 Personal Agent tab 方案见历史归档，当前职责见 [11 Cut / Creative AgentOS](11-iris.md)。
 
 | 顺序 | 宿主 | 通道 | 起步能力 | 状态 |
 | --- | --- | --- | --- | --- |
-| 1 | DaVinci Resolve Studio 21.1 | 官方 native MCP 或同一 Iris Resolve adapter 下经真实 API 验证的 Workflow Integration / Scripting 路径 | 只读：当前项目、时间线、选择、Media Pool 素材、标记 | 设计目标；底层 native MCP 连接是 Experimental（见 SUPPORT_MATRIX） |
-| 2 | Premiere Pro | 当期官方 UXP | 只读：序列、选择、素材、标记 | Planned |
-| 3 | CapCut 国际版 | 本地草稿文件 | 只读草稿结构；草稿是否明文**待验证** | Planned |
-| 3 | 剪映（中国版） | 本地草稿文件 | 剪映 6.0+ 草稿加密（**待验证**；有说法称 11.7 起外部完全不可读，**待验证**）。不做破解或逆向加密；读不到时只走导出文件 / 上传 | Blocked（待验证） |
+| 1 | DaVinci Resolve Studio 21.1 | 官方 native MCP 或同一 Iris Resolve adapter 下经真实 API 验证的 Workflow Integration / Scripting 路径（严禁解析私有 `.drp`/`.drx`/`Project.db`） | 只读：当前项目、时间线、选择、Media Pool 素材、标记；P0 写回仅 Media Pool `ImportMedia` | Experimental（真实软件实机认证 `NOT_RUN locally`） |
+| 2 | Adobe AE / PR / PS | CEP / UXP + 本机认证 `CreativeHostBridge` | 读取合成/时间线上下文 + 白名单有界动作 | Experimental（实机认证 `NOT_RUN locally`） |
+| 3 | CapCut / 剪映（明文草稿） | 本地 `agent/jianying-draft-reader.js` + `GET /studio-hosts/jianying/*` + `iris_studio_host_context(action="inspect_jianying_drafts")` | **严格只读**草稿轨道/片段/分辨率/帧率/时长解析与路径脱敏；桥接层硬拒绝一切写操作（`READ_ONLY_HOST`）；对加密版本（如剪映 6.0+ 加密草稿）**绝不破解或逆向**，读不到时提示用户走导出文件/上传 | 已实现明文草稿只读解析与单测验证；加密版保持不破解 |
 
 规则：
 - **只读起步**：连接器先只读上下文；Iris 的产物先落到画布比较、选定，写回宿主仍走 §3 的分级（Resolve P0 只 Add to Media Pool，P1 新轨道，P2 Replace / Commit）。
