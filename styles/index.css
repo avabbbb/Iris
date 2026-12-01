@@ -85,34 +85,35 @@
 
 :root[data-theme='dark'] {
     color-scheme: dark;
-    /* Charcoal-paper warm dark (aligned with --isl-* dark tokens) */
-    --app-bg: #131210;
+    /* ZZZ dark (default theme since 2026-12-01): near-black page, charcoal layers, acid-lime accent.
+       Aligned with the --isl-* dark tokens below; DESIGN.md §2 / §4. */
+    --app-bg: #0a0a0b;
     --app-ambient: none;
-    --panel-bg: rgba(32, 31, 29, 0.94);
-    --panel-strong: #201f1d;
-    --panel-soft: #232220;
-    --panel-muted: #2b2a27;
-    --border-color: #3a3834;
-    --border-strong: #4c4944;
-    --text-primary: #f4f2ec;
-    --text-secondary: #d7d3ca;
-    --text-muted: #b4b0a8;
-    --text-subtle: #76726b;
-    --toolbar-bg: rgba(26, 25, 23, 0.94);
-    --toolbar-border: #3a3834;
-    --toolbar-icon: #b4b0a8;
-    --toolbar-icon-active-bg: #3ad9c9;
-    --toolbar-icon-active-text: #131210;
-    --primary-bg: #3ad9c9;
-    --primary-text: #131210;
-    --input-bg: rgba(21, 20, 18, 0.92);
-    --canvas-bg: #15140f;
-    --shadow-panel: 0 16px 40px rgba(0, 0, 0, 0.54);
-    --shadow-soft: 0 6px 18px rgba(0, 0, 0, 0.46);
-    --accent-bg: rgba(58, 217, 201, 0.16);
-    --accent-text: #3ad9c9;
-    --ui-bg-color: rgba(32, 31, 29, 0.94);
-    --button-bg-color: #3ad9c9;
+    --panel-bg: rgba(20, 21, 24, 0.94);
+    --panel-strong: #1a1c20;
+    --panel-soft: #1c1e22;
+    --panel-muted: #23262b;
+    --border-color: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text-primary: #f2f3f5;
+    --text-secondary: #d4d7dd;
+    --text-muted: #a8adb8;
+    --text-subtle: #737884;
+    --toolbar-bg: rgba(20, 21, 24, 0.94);
+    --toolbar-border: rgba(255, 255, 255, 0.09);
+    --toolbar-icon: #a8adb8;
+    --toolbar-icon-active-bg: #c6f432;
+    --toolbar-icon-active-text: #0a0a0b;
+    --primary-bg: #c6f432;
+    --primary-text: #0a0a0b;
+    --input-bg: rgba(15, 16, 18, 0.92);
+    --canvas-bg: #0a0a0b;
+    --shadow-panel: 0 16px 40px rgba(0, 0, 0, 0.6);
+    --shadow-soft: 0 6px 18px rgba(0, 0, 0, 0.5);
+    --accent-bg: rgba(198, 244, 50, 0.12);
+    --accent-text: #c6f432;
+    --ui-bg-color: rgba(20, 21, 24, 0.94);
+    --button-bg-color: #c6f432;
     --iris-panel-bg: rgba(18, 20, 26, 0.92);
     --iris-panel-border: rgba(39, 39, 42, 0.8);
     --iris-text-primary: #f4f4f5;
@@ -1424,6 +1425,8 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-surface-2: #eeeef1;
   --isl-surface-sunk: #f2f2f5;
   --isl-card: #ffffff;
+  --isl-raised: #ffffff;
+  --isl-card-grad: none;
 
   /* Ink: Apple label greys */
   --isl-ink: #1d1d1f;
@@ -1434,6 +1437,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-mint: #19c8b9;
   --isl-mint-deep: #12a89b;
   --isl-mint-bg: #e3f7f4;
+  --isl-on-accent: #ffffff; /* label on an accent fill (black in dark) */
   --isl-sun: #f5c31c;
   --isl-coral: #e8615a;
   --isl-coral-deep: #cf4b45;
@@ -1473,38 +1477,43 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 }
 
 :root[data-theme='dark'] {
-  /* Charcoal paper dark mapping �?ink-on-slate */
-  --isl-surface: #1a1917;
-  --isl-surface-2: #232220;
-  --isl-surface-sunk: #151412;
-  --isl-card: #201f1d;
+  /* ZZZ dark (default since 2026-12-01): page #0a0a0b → surface #141518 → raised #1c1e22,
+     charcoal card gradient, 1px white hairlines, acid-lime accent with a black label on fills. */
+  --isl-surface: #141518;
+  --isl-surface-2: #1c1e22;
+  --isl-surface-sunk: #0f1012;
+  --isl-card: #1a1c20;
+  --isl-raised: #1c1e22;
+  --isl-card-grad: linear-gradient(180deg, #1a1c20 0%, #141518 100%);
 
-  --isl-ink: #f4f2ec;
-  --isl-ink-soft: #b4b0a8;
-  --isl-ink-ghost: #76726b;
+  --isl-ink: #f2f3f5;
+  --isl-ink-soft: #a8adb8;
+  --isl-ink-ghost: #737884;
 
-  --isl-mint: #3ad9c9;
-  --isl-mint-deep: #1fb8a9;
-  --isl-mint-bg: rgba(58, 217, 201, 0.14);
+  /* Accent: acid lime-chartreuse (zenless.tools). Fill + black label; deep = hover / pressed. */
+  --isl-mint: #c6f432;
+  --isl-mint-deep: #a6d11e;
+  --isl-mint-bg: rgba(198, 244, 50, 0.12);
+  --isl-on-accent: #0a0a0b;
   --isl-sun: #f7d04a;
   --isl-coral: #f07a72;
   --isl-coral-deep: #e8615a;
 
-  --isl-border: #3a3834;
-  --isl-border-strong: #4c4944;
-  --isl-edge: #100f0e;
-  --isl-edge-mint: #0c8479;
+  --isl-border: rgba(255, 255, 255, 0.09);
+  --isl-border-strong: rgba(255, 255, 255, 0.16);
+  --isl-edge: #3a3e46;
+  --isl-edge-mint: #8db31a;
   --isl-edge-coral: #b8463f;
 
-  --isl-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --isl-shadow: 0 2px 8px rgba(0, 0, 0, 0.34);
-  --isl-shadow-lg: 0 6px 18px rgba(0, 0, 0, 0.4);
+  --isl-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --isl-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  --isl-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
 
-  --isl-glass-bg: color-mix(in srgb, #201f1d 66%, transparent);
-  --isl-glass-bg-thick: color-mix(in srgb, #201f1d 84%, transparent);
+  --isl-glass-bg: color-mix(in srgb, #141518 72%, transparent);
+  --isl-glass-bg-thick: color-mix(in srgb, #141518 88%, transparent);
   --isl-glass-filter: blur(20px) saturate(140%);
   --isl-glass-stroke: rgba(255, 255, 255, 0.09);
-  --isl-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --isl-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 /* Apple glass solid fallback (DESIGN §9): --isl-glass-* 一律落回实底卡片色，所有用 token 的玻璃面自动跟随。 */
@@ -1578,7 +1587,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   border-radius: var(--isl-r-control);
   border: none;
   background: var(--isl-mint);
-  color: #fff;
+  color: var(--isl-on-accent);
   font-family: var(--isl-font);
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -1699,7 +1708,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 
 .isl-bubble--user {
   background: var(--isl-mint);
-  color: #fff;
+  color: var(--isl-on-accent);
   box-shadow: none;
   border-bottom-right-radius: 8px;
 }
@@ -1793,7 +1802,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 
 .isl-row--active {
   background: var(--isl-mint);
-  color: #fff;
+  color: var(--isl-on-accent);
   border-color: var(--isl-mint);
   box-shadow: none;
 }

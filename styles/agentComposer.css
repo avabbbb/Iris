@@ -157,7 +157,7 @@
   width: 32px !important;
   height: 32px !important;
   border-radius: 11px !important;
-  color: #fff !important;
+  color: var(--isl-on-accent, #fff) !important;
   background: var(--isl-mint) !important;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 4px 12px -4px color-mix(in srgb, var(--isl-mint) 70%, transparent);
   transition: transform .15s ease, background .15s ease, box-shadow .15s ease, opacity .15s ease;

@@ -79,9 +79,9 @@ describe('theme · Apple glass light palette', () => {
     expect(indexCss).toMatch(/@media \(prefers-reduced-transparency: reduce\)[^@]*--isl-glass-filter: none/);
   });
 
-  it('dark theme keeps its own colours', () => {
+  it('dark theme keeps its own colours (ZZZ dark, tests/themeZzzDark.test.ts)', () => {
     const dark = block(indexCss, ":root[data-theme='dark']");
-    expect(token(dark, '--app-bg')).toBe('#131210');
+    expect(token(dark, '--app-bg')).toBe('#0a0a0b');
     expect(token(dark, '--app-ambient')).toBe('none');
   });
 });

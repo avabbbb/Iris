@@ -16,6 +16,11 @@ interface UISlice {
 
 export const DEFAULT_WORKSPACE_LANGUAGE = 'zho' as const;
 
+/** 首次打开（没有存过主题）默认暗色（2026-12-01 用户决定：暗色 ZZZ 风为主，浅色 Apple glass 为备选）。 */
+export const DEFAULT_THEME_MODE: ThemeMode = 'dark';
+
+const isThemeMode = (value: unknown): value is ThemeMode => value === 'light' || value === 'dark' || value === 'system';
+
 export function detectWorkspaceLanguage(locale?: string): 'en' | 'zho' {
   const value = locale ?? (typeof navigator !== 'undefined' ? navigator.language : '');
   if (!value) return DEFAULT_WORKSPACE_LANGUAGE;
@@ -40,9 +45,9 @@ const createUISlice = (set: any): UISlice => ({
   themeMode: (() => {
     try {
       const saved = localStorage.getItem('themeMode.v1');
-      return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+      return isThemeMode(saved) ? saved : DEFAULT_THEME_MODE;
     } catch {
-      return 'system' as ThemeMode;
+      return DEFAULT_THEME_MODE;
     }
   })(),
   setThemeMode: (mode) => set({ themeMode: mode }),
@@ -60,14 +65,17 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
     }),
     {
       name: 'iris-workspace',
-      version: 4,
-      migrate: (persisted) => {
+      version: 5,
+      migrate: (persisted, version) => {
         // v1 把 'table' 存为顶层视图；v3 删除 Table surface；v4（2026-12-01）顶栏改为 聊天 · 画布 · 连接：
         // 旧 'agent' → 'connections'，旧 'reverse' / 'cut' / 'table' → 'spatial'（Cut 与故事版已无入口）。
         const raw: Record<string, unknown> = persisted && typeof persisted === 'object' ? persisted as Record<string, unknown> : {};
         const activeView: WorkspaceView = raw.activeView === 'agent' ? 'agent' : 'workflow';
         const canvasView: CanvasView = raw.activeView === 'table' ? 'spatial' : normalizeCanvasView(raw.canvasView);
-        const themeMode: ThemeMode = raw.themeMode === 'light' || raw.themeMode === 'dark' || raw.themeMode === 'system' ? raw.themeMode : 'system';
+        // v5（2026-12-01）暗色成为默认：v4 及以前每份存档都带着当时的默认值 'system'，分不清是不是用户选的，
+        // 所以旧存档的 'system' 收成新默认 'dark'；用户明确选过的 'light' / 'dark' 原样保留。
+        const savedTheme = isThemeMode(raw.themeMode) ? raw.themeMode : undefined;
+        const themeMode: ThemeMode = savedTheme === undefined || (savedTheme === 'system' && version < 5) ? DEFAULT_THEME_MODE : savedTheme;
         const language: 'en' | 'zho' = raw.language === 'en' ? 'en' : 'zho';
         return { activeView, canvasView, themeMode, language };
       },

@@ -31,7 +31,7 @@ describe('top view switch: 聊天 · 画布 · 连接', () => {
 
   it('migrates a v3 persisted workspace (Cut / Agent) to the new views', async () => {
     const options = (useWorkspaceStore as unknown as { persist: { getOptions: () => { version?: number; migrate?: (s: unknown, v: number) => unknown } } }).persist.getOptions();
-    expect(options.version).toBe(4);
+    expect(options.version).toBe(5);
     const migrate = options.migrate!;
     expect(await migrate({ canvasView: 'reverse', activeView: 'workflow' }, 3)).toMatchObject({ canvasView: 'spatial' });
     expect(await migrate({ canvasView: 'agent', activeView: 'workflow' }, 3)).toMatchObject({ canvasView: 'connections' });

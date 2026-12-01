@@ -73,7 +73,7 @@
   height: 30px; padding: 0 14px; border-radius: var(--isl-r-control);
   border: 1px solid var(--isl-border); background: transparent; color: var(--isl-ink); font-weight: 600; cursor: pointer;
 }
-.iris-confirm__actions button[data-tone] { background: var(--isl-mint); border-color: var(--isl-mint); color: #fff; }
+.iris-confirm__actions button[data-tone] { background: var(--isl-mint); border-color: var(--isl-mint); color: var(--isl-on-accent, #fff); }
 .iris-confirm__actions button[data-tone='danger'] { background: var(--isl-coral); border-color: var(--isl-coral); }
 .iris-confirm__actions button:focus-visible { outline: 2px solid var(--isl-mint-deep); outline-offset: 2px; }
 .iris-confirm button:disabled { opacity: 0.45; cursor: not-allowed; }
