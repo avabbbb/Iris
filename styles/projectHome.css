@@ -512,16 +512,16 @@
 .iris-home__dropfolder-lip { fill: none; stroke: color-mix(in srgb, var(--isl-card) 60%, transparent); stroke-width: 1.2; transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out)); }
 /* 暗色 ZZZ 硬件质感：深炭金属机身 + 锐利酸绿折口线，避免绿黑混出浑浊泥绿色。 */
 :root[data-theme='dark'] .iris-home__dropfolder-back {
-  fill: #121419;
+  fill: var(--isl-surface-sunk);
   stroke: rgba(255, 255, 255, 0.14);
   stroke-width: 1;
 }
 :root[data-theme='dark'] .iris-home__dropfolder-sheet rect {
-  fill: #191c23;
+  fill: var(--isl-card);
   stroke: rgba(255, 255, 255, 0.20);
 }
 :root[data-theme='dark'] .iris-home__dropfolder-front {
-  fill: #1e2129;
+  fill: var(--isl-surface-2);
   stroke: rgba(255, 255, 255, 0.22);
   stroke-width: 1;
 }
