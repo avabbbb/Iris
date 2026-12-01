@@ -51,6 +51,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-01 新模型零等待：Iris 四层开放模型能力与适配架构，以及一次诚实的 Prompt Cache 验证复盘](blog/2026-12-01-open-model-capability-and-adapter-architecture.md)：记录 4 层开放模型能力与适配注册表（`services/openModelRegistry.ts`）、Seedream 5.5 能力修复与多渠道解耦、MAGI-2 OpenAPI 3.x 零代码导入、Schema 驱动动态 UI、`aiGateway` 实盘执行 + Agent Assets 自动回流，以及 `promptCacheKey` 接线修复与真 API 探针（`scripts/verify-live-prompt-cache.mjs`）
   - [2026-12-01 打穿最后一公里：渐进式 ToolSearch / SkillSearch、零 Eval 高速 TS 沙箱、100 并发子 Agent 派发与扩展-宿主双向同步复盘](blog/2026-12-01-progressive-tool-search-ts-sandbox-subagent-and-companion-sync.md)：记录 4 层渐进式工具/Skill 发现与模型工艺能力卡、114.44 MPix/s 零 Eval TS 沙箱与 100→1 PTC、总台 `iris_delegate_subagent` 与 100-Agent 并发接线、98.24× 无损内存压缩、Web ⇄ 扩展 ⇄ Companion 双向同步、剪映只读草稿、Agent 资产实时汇聚与 `iris.adapter/1` 实盘执行
   - [2026-12-01 画布 Batch C：让工具退到作品后面](blog/2026-12-01-canvas-batch-c-tools-that-get-out-of-the-way.md)：节点图标工具条 + 截取当前帧（子节点在下方、连线、Artifact Registry）、翻面提示词、圈画标注、偏好卡、多 Agent 在场
   - [2026-12-01 把 Prompt Cache 从 0% 拉到 100%，让 100 个 Agent 在同一张画布上零活锁并发：Iris 纯后端高并发引擎复盘](blog/2026-12-01-prompt-cache-and-100-agent-canvas-concurrency.md)：记录 L0–L3 单调前缀 Prompt Cache、100-Agent 微批合并与不相交自动 Rebase、10-bit/RAW 兼容引擎、Agent 资产血缘收件箱与脚本化 BYOK 适配器（`eval/perf-benchmark.mjs` 实测证据）
