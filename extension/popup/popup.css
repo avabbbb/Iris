@@ -1,4 +1,5 @@
-/* Iris 扩展弹窗：ZZZ 暗色漫画工业风默认（zenless.tools 双框层次 + ZZZ Studio 酸绿顶带 + 圆角矩形控件）。 */
+/* Iris 扩展弹窗与设置页：只有暗色（与 Iris 同一套：页 #0a0a0b、面 #141518、抬起 #1c1e22、字 #f2f3f5 / #a8adb8、薄荷青强调 + 黑字），
+   不跟随系统浅色。zenless.tools 双框层次 + ZZZ Studio 顶带 + 圆角矩形控件。 */
 :root {
   color-scheme: dark;
   --isl-font: "Inter", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
