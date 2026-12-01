@@ -62,7 +62,7 @@ describe('ZZZ details · tokens and primitives', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('sticker CTA: accent fill, black 2px outline, hard offset shadow, black label; used for the home main action only', () => {
+  it('sticker CTA: accent fill, black 2px outline, hard offset shadow, black label; used for the home main action and the chat page primary actions only', () => {
     const css = zzz();
     const sticker = rule(css, '.isl-sticker');
     expect(sticker).toMatch(/border: 2px solid var\(--isl-sticker-ink\)/);
@@ -70,7 +70,12 @@ describe('ZZZ details · tokens and primitives', () => {
     expect(sticker).toMatch(/box-shadow: 3px 3px 0 0 var\(--isl-sticker-offset\)/);
     expect(token(css, '--isl-sticker-ink')).toBe('#0a0a0b');
     const home = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(m => /box-shadow: 3px 3px 0 0 var\(--isl-sticker-offset\)/.test(m[2])).map(m => m[1].trim());
-    expect(home).toEqual(['.isl-sticker', ":root[data-theme='dark'] .iris-home__primary.isl-go:not(:disabled),\n:root[data-theme='dark'] .iris-home__primary:not(:disabled)"]);
+    expect(home).toEqual([
+      '.isl-sticker',
+      ":root[data-theme='dark'] .iris-home__primary.isl-go:not(:disabled),\n:root[data-theme='dark'] .iris-home__primary:not(:disabled)",
+      ":root[data-theme='dark'] .chat-side__action.is-primary",
+      ":root[data-theme='dark'] .agent-conversation .agent-composer .agent-composer__send:not(.agent-composer__send--stop):not(:disabled):hover",
+    ]);
   });
 
   it('home slant hits canvas thumbnails only; project folder cards keep their layered folder shape', () => {
@@ -108,7 +113,7 @@ describe('ZZZ details · tokens and primitives', () => {
   it('body text stays upright: italic only on numerals, badges, eyebrows-free labels and primaries', () => {
     const css = zzz();
     const italic = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(m => /font-style: italic/.test(m[2])).map(m => m[1].trim());
-    for (const sel of italic) expect(sel, sel).toMatch(/isl-num|isl-sticker|isl-switch|isl-go|__primary|__count|__badge|tile-glyph/);
+    for (const sel of italic) expect(sel, sel).toMatch(/isl-num|isl-sticker|isl-switch|isl-go|__primary|is-primary|__count|__badge|tile-glyph/);
     expect(css).not.toMatch(/(?:^|[\s,}])(?:body|html|#root|p|\.isl-shell)\s*\{[^}]*font-style: italic/);
   });
 });

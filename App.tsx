@@ -78,7 +78,7 @@ const THEME_PALETTES: Record<'light' | 'dark', ThemePalette> = {
     dark: {
         appBackground: '#0a0a0b',
         uiBgColor: 'rgba(20, 21, 24, 0.94)',
-        buttonBgColor: '#c6f432',
+        buttonBgColor: '#3ad9c9',
     },
 };
 

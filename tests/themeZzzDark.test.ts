@@ -75,7 +75,7 @@ describe('theme · dark is the default', () => {
   });
 });
 
-describe('theme · ZZZ dark palette and acid-lime accent', () => {
+describe('theme · ZZZ dark palette and mint-green accent', () => {
   it('layers: page #0a0a0b, surface #141518, raised #1c1e22, charcoal card gradient, white hairlines', () => {
     const app = appDark(); const isl = islDark();
     expect(token(app, '--app-bg')).toBe('#0a0a0b');
@@ -90,12 +90,13 @@ describe('theme · ZZZ dark palette and acid-lime accent', () => {
     expect(token(isl, '--isl-ink-soft')).toBe('#a8adb8');
   });
 
-  it('accent is the zenless.tools lime with a darker hover/pressed variant', () => {
+  it('accent is the Iris mint-green #3ad9c9 (lime reverted) with a darker hover/pressed variant', () => {
     const isl = islDark();
-    expect(token(isl, '--isl-mint')).toBe('#c6f432');
-    expect(token(isl, '--isl-mint-deep')).toBe('#a6d11e');
-    expect(token(appDark(), '--primary-bg')).toBe('#c6f432');
-    expect(read('App.tsx')).toMatch(/dark: \{\s*appBackground: '#0a0a0b'[\s\S]*?buttonBgColor: '#c6f432'/);
+    expect(token(isl, '--isl-mint')).toBe('#3ad9c9');
+    expect(token(isl, '--isl-mint-deep')).toBe('#1fb8a9');
+    expect(token(appDark(), '--primary-bg')).toBe('#3ad9c9');
+    expect(token(appDark(), '--accent-bg')).toBe('rgba(58, 217, 201, 0.16)');
+    expect(read('App.tsx')).toMatch(/dark: \{\s*appBackground: '#0a0a0b'[\s\S]*?buttonBgColor: '#3ad9c9'/);
   });
 
   it('text and accents pass WCAG AA on the dark layers', () => {

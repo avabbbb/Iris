@@ -328,15 +328,93 @@
 :root[data-theme='dark'] .skill-hub__switch > span,
 :root[data-theme='dark'] .skill-hub__switch > span::after { border-radius: var(--isl-r-xs); }
 
+/* ════ Chat view (2026-12-01): same vocabulary as Home — cut corners, italic numerals, sticker + hard offset ════
+   Styling only. The composer keeps its glass material; Naiwa animations (AgentWorkingOrb / AgentCompaction) untouched. */
+
+/* Left info cards (AI 服务 / 当前项目 / Agent 资产 / 连接): charcoal gradient, one cut corner with a hairline. */
+:root[data-theme='dark'] .chat-side__card {
+  position: relative;
+  clip-path: polygon(0 0, calc(100% - var(--isl-cut)) 0, 100% var(--isl-cut), 100% 100%, 0 100%);
+}
+:root[data-theme='dark'] .chat-side__card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--isl-cut);
+  height: var(--isl-cut);
+  background: linear-gradient(45deg, transparent calc(50% - 0.75px), var(--isl-border-strong) 50%, transparent calc(50% + 0.75px));
+  pointer-events: none;
+}
+:root[data-theme='dark'] .chat-side__card > header strong { font-weight: 800; letter-spacing: 0.04em; }
+:root[data-theme='dark'] .chat-side__card > header > svg { color: var(--isl-mint); }
+:root[data-theme='dark'] .chat-side__num { display: inline-block; margin-right: 1px; transform: skewX(var(--isl-skew)); }
+/* Secondary card actions: mechanical lift; the one primary action (添加 API Key) is the sticker. */
+:root[data-theme='dark'] .chat-side__action {
+  transition: transform var(--isl-mech-ms) var(--isl-mech-ease), background var(--isl-mech-ms) var(--isl-mech-ease);
+}
+:root[data-theme='dark'] .chat-side__action:hover { transform: translateY(var(--isl-lift)); }
+:root[data-theme='dark'] .chat-side__action:active { transform: translateY(1px); }
+:root[data-theme='dark'] .chat-side__action.is-primary {
+  margin: 0 4px 4px 0;
+  border: 2px solid var(--isl-sticker-ink);
+  background: var(--isl-mint);
+  color: var(--isl-on-accent);
+  font-style: italic;
+  font-weight: 800;
+  box-shadow: 3px 3px 0 0 var(--isl-sticker-offset);
+}
+:root[data-theme='dark'] .chat-side__action.is-primary:hover { background: var(--isl-mint); transform: translate(-1px, -2px); box-shadow: 4px 5px 0 0 var(--isl-sticker-offset); }
+:root[data-theme='dark'] .chat-side__action.is-primary:active { background: var(--isl-mint-deep); transform: translate(2px, 2px); box-shadow: 1px 1px 0 0 var(--isl-sticker-offset); }
+
+/* Send button: sticker in miniature (accent fill, black outline, light hard offset). Stop keeps its neutral ring. */
+:root[data-theme='dark'] .agent-conversation .agent-composer .agent-composer__send:not(.agent-composer__send--stop):not(:disabled) {
+  border: 2px solid var(--isl-sticker-ink) !important;
+  border-radius: 9px !important;
+  color: var(--isl-on-accent) !important;
+  box-shadow: 2px 2px 0 0 var(--isl-sticker-offset) !important;
+  transition: transform var(--isl-mech-ms) var(--isl-mech-ease), box-shadow var(--isl-mech-ms) var(--isl-mech-ease), background var(--isl-mech-ms) var(--isl-mech-ease);
+}
+:root[data-theme='dark'] .agent-conversation .agent-composer .agent-composer__send:not(.agent-composer__send--stop):not(:disabled):hover { background: var(--isl-mint) !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 var(--isl-sticker-offset) !important; }
+:root[data-theme='dark'] .agent-conversation .agent-composer .agent-composer__send:not(.agent-composer__send--stop):not(:disabled):active { background: var(--isl-mint-deep) !important; transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 var(--isl-sticker-offset) !important; }
+:root[data-theme='dark'] .agent-conversation .agent-composer .agent-composer__send:disabled { border-radius: 9px !important; }
+
+/* Top tabs (聊天 / 画布 / 连接): the selected tab is a small charcoal plate with a hairline outline, an italic heavy
+   label (upright: labels are body text) and a hard accent offset — the sticker vocabulary at nav weight. Hover keeps the slid-in underline. */
+:root[data-theme='dark'] .studio-top-menu__modes { padding: 2px 4px 4px 2px; }
+:root[data-theme='dark'] .studio-top-menu__mode[aria-selected='true'] {
+  background: var(--isl-surface-2);
+  box-shadow: inset 0 0 0 1px var(--isl-border-strong), 2px 2px 0 0 var(--isl-mint);
+  font-weight: 800;
+}
+:root[data-theme='dark'] .studio-top-menu__mode[aria-selected='true']::after { transform: scaleX(0); }
+
+/* Left sidebar: the active row reads like Home's selected project row (accent tint + accent title + 2px bar). */
+:root[data-theme='dark'] .project-sidebar__session.is-active,
+:root[data-theme='dark'] .project-sidebar__item.project-sidebar__canvas.is-current {
+  background: var(--isl-mint-bg);
+  box-shadow: inset 2px 0 0 var(--isl-mint);
+  font-weight: 700;
+}
+:root[data-theme='dark'] .project-sidebar__session.is-active::before { display: none; }
+:root[data-theme='dark'] .project-sidebar__session.is-active .project-sidebar__session-title,
+:root[data-theme='dark'] .project-sidebar__item.project-sidebar__canvas.is-current > span { color: var(--isl-mint); }
+:root[data-theme='dark'] .project-sidebar__canvas.is-open:not(.is-current) { color: var(--isl-mint); font-weight: 700; }
+
 /* ── Accessibility ── */
 @media (prefers-reduced-motion: reduce) {
   .isl-sticker, .isl-mech, .isl-mech::after, .isl-switch, .isl-switch::after,
   :root[data-theme='dark'] .isl-go, :root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder),
-  :root[data-theme='dark'] .studio-top-menu__mode::after { transition: none; animation: none; }
+  :root[data-theme='dark'] .studio-top-menu__mode::after,
+  :root[data-theme='dark'] .chat-side__action,
+  :root[data-theme='dark'] .agent-conversation .agent-composer .agent-composer__send { transition: none; animation: none; }
   .isl-sticker:hover:not(:disabled), .isl-sticker:active:not(:disabled),
   .isl-mech:hover:not(:disabled), .isl-mech:active:not(:disabled),
   :root[data-theme='dark'] .isl-go:hover:not(:disabled), :root[data-theme='dark'] .isl-go:active:not(:disabled),
-  :root[data-theme='dark'] .iris-home__primary:hover:not(:disabled), :root[data-theme='dark'] .iris-home__primary:active:not(:disabled) { transform: none; animation: none; }
+  :root[data-theme='dark'] .iris-home__primary:hover:not(:disabled), :root[data-theme='dark'] .iris-home__primary:active:not(:disabled),
+  :root[data-theme='dark'] .chat-side__action:hover, :root[data-theme='dark'] .chat-side__action:active,
+  :root[data-theme='dark'] .agent-conversation .agent-composer .agent-composer__send:not(.agent-composer__send--stop):not(:disabled):hover,
+  :root[data-theme='dark'] .agent-conversation .agent-composer .agent-composer__send:not(.agent-composer__send--stop):not(:disabled):active { transform: none; animation: none; }
   :root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder):hover, :root[data-theme='dark'] .iris-home__tile:not(.iris-home__folder):active { transform: skewX(var(--isl-slant-back)); animation: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

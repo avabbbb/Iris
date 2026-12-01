@@ -597,7 +597,6 @@ export function ProjectHome({ language, theme, themeMode, onSetThemeMode, onOpen
           <span className={'iris-home__connector'} aria-hidden={'true'} />
           <div className={'iris-home__strip'} ref={stripRef}>
             {hasProjects && <span className={'iris-home__edge is-left'}>{zh ? '最近项目' : 'Recent'}</span>}
-            <span className={'iris-home__edge is-right'}>{zh ? '示例' : 'Sample'}</span>
             <div
               ref={trackRef}
               role={'listbox'}

@@ -8,11 +8,11 @@ const root = resolve(__dirname, '..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
 describe('docs · dark-first ZZZ theme', () => {
-  it('DESIGN.md is dark-first with the lime accent, black label and the §17 detail vocabulary', () => {
+  it('DESIGN.md is dark-first with the mint-green accent, black label and the §17 detail vocabulary', () => {
     const design = read('docs/design/DESIGN.md');
     expect(design).toMatch(/暗色是默认设计语言/);
     expect(design).toMatch(/默认 `dark`[^\n]*DEFAULT_THEME_MODE/);
-    expect(design).toMatch(/\| 强调 · 主操作 · 进度 · 成功 \| `#19c8b9` \| 酸性青柠 `#c6f432`/);
+    expect(design).toMatch(/\| 强调 · 主操作 · 进度 · 成功 \| `#19c8b9` \| 薄荷青 `#3ad9c9`/);
     expect(design).toMatch(/`--isl-on-accent`/);
     expect(design).toMatch(/## 17\. ZZZ 细节词汇/);
     for (const cls of ['.isl-num', '.isl-eyebrow', '.isl-mono', '.isl-cut', '.isl-slant', '.isl-sticker', '.isl-ring', '.isl-crumbs', '.isl-switch', '.isl-kv', '.isl-mech']) {

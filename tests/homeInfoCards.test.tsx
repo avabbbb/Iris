@@ -65,7 +65,7 @@ describe('「新」 badge contrast (AA in both themes)', () => {
   const token = (block: string, name: string) => block.match(new RegExp(`${name}: (#[0-9a-f]{6})`, 'i'))?.[1] as string;
   const lightInk = index.match(/--isl-ink: (#[0-9a-f]{6})/i)?.[1] as string;
 
-  it('light: ink on mint; dark: on-accent on lime; both ≥ 4.5:1', () => {
+  it('light: ink on mint; dark: on-accent on mint; both ≥ 4.5:1', () => {
     const css = readFileSync('styles/projectSidebar.css', 'utf8');
     expect(css).toMatch(/\.project-sidebar__badge \{[^}]*background: var\(--isl-mint\);[^}]*color: var\(--isl-ink\);/);
     expect(css).toMatch(/:root\[data-theme='dark'\] \.project-sidebar__badge \{ color: var\(--isl-on-accent\); \}/);
