@@ -385,7 +385,7 @@ async function setBridgeStatus(state, message, receipt = null) {
   const badge = state === 'importing' || state === 'connecting' ? '…' : state === 'error' ? '!' : state === 'imported' ? '✓' : '';
   await chrome.action.setBadgeText({ text: badge });
   if (badge) {
-    await chrome.action.setBadgeBackgroundColor({ color: state === 'error' ? '#e8615a' : '#c6f432' });
+    await chrome.action.setBadgeBackgroundColor({ color: state === 'error' ? '#e8615a' : '#3ad9c9' });
     await chrome.action.setBadgeTextColor?.({ color: state === 'error' ? '#ffffff' : '#0a0a0b' }).catch(() => {});
   }
   return status;

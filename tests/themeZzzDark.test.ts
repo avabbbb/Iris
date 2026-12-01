@@ -99,6 +99,12 @@ describe('theme · ZZZ dark palette and mint-green accent', () => {
     expect(read('App.tsx')).toMatch(/dark: \{\s*appBackground: '#0a0a0b'[\s\S]*?buttonBgColor: '#3ad9c9'/);
   });
 
+  it('no lime (#c6f432 / rgba(198, 244, 50)) is left in shipped styles or the extension', () => {
+    const files = ['styles/index.css', 'styles/zzz.css', 'styles/projectHome.css', 'styles/workflow.css',
+      'extension/popup/popup.css', 'extension/background/service-worker.js'];
+    for (const f of files) expect(read(f), f).not.toMatch(/c6f432|a6d11e|198,\s*244,\s*50/i);
+  });
+
   it('text and accents pass WCAG AA on the dark layers', () => {
     const isl = islDark();
     const bg = ['#0a0a0b', token(isl, '--isl-surface')!, token(isl, '--isl-card')!, token(isl, '--isl-raised')!];

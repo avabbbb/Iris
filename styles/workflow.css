@@ -766,7 +766,7 @@
 :root[data-theme='dark'] .workflow-start {
   background:
     radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.038) 1px, transparent 1.4px) 0 0 / 6px 6px,
-    radial-gradient(62% 38% at 50% 0%, rgba(198, 244, 50, 0.06), transparent 72%),
+    radial-gradient(62% 38% at 50% 0%, rgba(58, 217, 201, 0.06), transparent 72%),
     var(--app-bg);
 }
 .workflow-start__stage {
@@ -798,8 +798,8 @@
   text-transform: uppercase;
 }
 :root[data-theme='dark'] .workflow-start__eyebrow {
-  border-color: rgba(198, 244, 50, 0.34);
-  background: rgba(198, 244, 50, 0.07);
+  border-color: rgba(58, 217, 201, 0.34);
+  background: rgba(58, 217, 201, 0.07);
   color: var(--isl-mint);
   transform: skewX(-7deg);
 }
@@ -987,7 +987,7 @@
 }
 :root[data-theme='dark'] .workflow-start-zerokey__card:hover:not(:disabled),
 :root[data-theme='dark'] .workflow-start-zerokey__card.is-active {
-  box-shadow: 0 0 0 1px #000, inset 0 -2px 0 var(--isl-mint), 0 14px 28px -16px rgba(198, 244, 50, 0.22);
+  box-shadow: 0 0 0 1px #000, inset 0 -2px 0 var(--isl-mint), 0 14px 28px -16px rgba(58, 217, 201, 0.22);
 }
 .workflow-start-zerokey__card:disabled { opacity: 0.65; cursor: progress; }
 
