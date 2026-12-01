@@ -4,6 +4,8 @@ import { NativeSession, nativeResult } from './native-client.js';
 import { ensureRenamedExtensionStorage, purgeLegacyExtensionStorage } from './storage-migration.js';
 import { approvedWebPort, approvedWebPortFor, onWebMessage, requestWeb, startWebBridge } from './web-bridge.js';
 import { createWebKeyStore, registerWebKeyHandlers } from './web-keys.js';
+import { registerCompanionBridgeHandlers } from './companion-bridge.js';
+import { ExtensionBridgeSyncHub, registerBridgeHeartbeatHandlers } from './bridge-heartbeat.js';
 import { reversePromptFromMedia } from './reverse-prompt.js';
 
 const MENU_IMPORT = 'iris-import-image';
@@ -27,6 +29,20 @@ void registerWebKeyHandlers(onWebMessage, webKeyStore, globalThis.chrome, {
   portFor: approvedWebPortFor,
   request: (port, message) => requestWeb(port, message),
 });
+// 网页画布 ⇄ 扩展 ⇄ 本机 Companion 双向同步与专业创作宿主（Resolve/AE/PR/PS/剪映只读）桥接。
+registerCompanionBridgeHandlers(onWebMessage);
+const bridgeSyncHub = new ExtensionBridgeSyncHub({
+  storage: globalThis.chrome?.storage?.local ?? null,
+  invokeCompanion: async (action, payload = {}) => {
+    const session = new NativeSession();
+    try {
+      return nativeResult(await session.request({ type: 'companion.invoke', protocolVersion: '1', action, payload }, 15_000));
+    } finally {
+      session.disconnect();
+    }
+  },
+});
+registerBridgeHeartbeatHandlers(onWebMessage, bridgeSyncHub);
 
 // 右键菜单文案跟随浏览器语言（_locales），取不到时回落中文。
 function menuTitle(name, fallback) {

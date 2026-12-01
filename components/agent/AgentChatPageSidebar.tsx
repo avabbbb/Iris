@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { resolveBrowserAgentTextRoute } from '../../services/browserAgentKernel';
 import { getExtensionBridge, type ExtensionBridgeStatus } from '../../services/extensionBridge';
 import { fetchLiveCreativeHosts } from '../../services/studio/liveHostBridgeClient';
+import { sharedAssetPartitionStore } from '../../services/agentAssetLineage';
 import type { UserApiKey } from '../../types';
 import type { WorkflowProject } from '../workflow/types';
 import '../../styles/agentChatPage.css';
@@ -56,7 +57,17 @@ export function AgentChatPageSidebar({ language, project, userApiKeys, onOpenSet
   const route = useMemo(() => resolveBrowserAgentTextRoute(userApiKeys), [userApiKeys]);
   const extension = getExtensionBridge();
   const extensionState = useSyncExternalStore(extension.subscribe, extension.getState);
+  const allPartitionAssets = useSyncExternalStore(sharedAssetPartitionStore.subscribe, sharedAssetPartitionStore.getAllSnapshot);
   const [bridge, setBridge] = useState<{ online: boolean; hosts: number } | null>(null);
+
+  const agentAssets = useMemo(() => {
+    const pid = project?.id;
+    return allPartitionAssets.filter(item => item.partition === 'agent' && (!pid || item.projectId === pid));
+  }, [allPartitionAssets, project?.id]);
+
+  useEffect(() => {
+    void sharedAssetPartitionStore.hydrateFromStorage();
+  }, []);
 
   useEffect(() => {
     // 只探测是否安装（不申请配对），与 ExtensionInstallPrompt 同一做法。
@@ -101,8 +112,23 @@ export function AgentChatPageSidebar({ language, project, userApiKeys, onOpenSet
 
       <section className="chat-side__card" data-testid="chat-side-assets" aria-label={L('Agent 资产', 'Agent assets')}>
         <header><Boxes size={13} aria-hidden="true" /><strong>{L('Agent 资产', 'Agent assets')}</strong></header>
-        {/* 资产面板的 Agent 页签目前没有数据源（AssetLibraryBrowser 里同样显示「尚未接入」），这里如实给空态，不拿个人资产冒充。 */}
-        <p className="chat-side__hint">{L('Agent 资产库尚未接入，Agent 的产出暂时只在画布上。', 'The Agent asset library is not connected yet; Agent outputs live on the canvas for now.')}</p>
+        {agentAssets.length > 0 ? (
+          <>
+            <p className="chat-side__meta">
+              {L(`已汇聚 ${agentAssets.length} 件 Agent 产物`, `${agentAssets.length} synced Agent asset${agentAssets.length === 1 ? '' : 's'}`)}
+            </p>
+            <dl className="chat-side__facts">
+              {agentAssets.slice(0, 4).map(item => (
+                <div key={item.assetId} style={{ display: 'contents' }}>
+                  <dt>{item.origin}</dt>
+                  <dd title={item.filename}>{item.filename}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : (
+          <p className="chat-side__hint">{L('Agent 资产库尚未接入，Agent 的产出暂时只在画布上。', 'The Agent asset library is not connected yet; Agent outputs live on the canvas for now.')}</p>
+        )}
       </section>
 
       <section className="chat-side__card" data-testid="chat-side-connections" aria-label={L('连接', 'Connections')}>

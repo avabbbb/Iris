@@ -4,7 +4,7 @@
 
 import { getManagedAgentConnection, type ManagedAgentConnection } from '../managedAgentConnection';
 
-export type LiveCreativeHostId = 'resolve' | 'after-effects' | 'premiere' | 'photoshop';
+export type LiveCreativeHostId = 'resolve' | 'after-effects' | 'premiere' | 'photoshop' | 'jianying';
 export type AllowedLiveHostAction =
   | 'refresh_context'
   | 'export_current_frame'
@@ -153,6 +153,50 @@ export async function dispatchLiveHostAction(
         code: 'BRIDGE_UNREACHABLE',
         message: error instanceof Error ? error.message : '无法连接本机 Iris Bridge。',
       },
+    };
+  }
+}
+
+export interface JianyingDraftListItem {
+  draftId: string;
+  draftName: string;
+  rootRef?: string;
+  updatedAt?: string;
+  durationSec?: number;
+  readOnly: true;
+}
+
+export async function fetchJianyingDrafts(
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ bridgeOnline: boolean; readOnly: true; drafts: JianyingDraftListItem[]; reason?: string }> {
+  const connection = explicitConnection !== undefined
+    ? explicitConnection
+    : await getManagedAgentConnection().catch(() => null);
+  if (!connection) {
+    return {
+      bridgeOnline: false,
+      readOnly: true,
+      drafts: [],
+      reason: '本机 Iris Bridge 未连接（当前运行在纯网页模式）。',
+    };
+  }
+  try {
+    const response = await fetchImpl(`${connection.url}/studio-hosts/jianying/drafts`, {
+      method: 'GET',
+      headers: authHeaders(connection),
+    });
+    if (!response.ok) {
+      return { bridgeOnline: false, readOnly: true, drafts: [], reason: `HTTP ${response.status}` };
+    }
+    const body = (await response.json()) as { drafts?: JianyingDraftListItem[] };
+    return { bridgeOnline: true, readOnly: true, drafts: Array.isArray(body.drafts) ? body.drafts : [] };
+  } catch (error) {
+    return {
+      bridgeOnline: false,
+      readOnly: true,
+      drafts: [],
+      reason: error instanceof Error ? error.message : '无法读取剪映草稿列表',
     };
   }
 }

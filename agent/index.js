@@ -17,6 +17,8 @@ import { createFileTaskStore } from './task-store.js';
 import { AgentCredentialStore, CredentialError } from './credentials.js';
 import { CreativeHostBridge, CreativeHostBridgeError } from './creative-host-bridge.js';
 import { OneWorkspaceDiskStore, WorkspaceStoreError } from './workspace-store.js';
+import { AgentAssetInboxStore } from './agent-inbox-watcher.js';
+import { listJianyingDrafts, readJianyingDraftById } from './jianying-draft-reader.js';
 
 const { discoverAgentHosts } = await importIrisModule('host-discovery');
 const { getAgentIdentity } = await importIrisModule('host-registry');
@@ -205,9 +207,16 @@ export function startHttpServer() {
     },
   });
   const workspaceStore = new OneWorkspaceDiskStore();
-  // 外部 Personal Agent（Codex / Muse / Antigravity）与本地 Drop-Folder 的 Agent 资产收件箱（按 sha256/key 去重）。
+  // 外部 Personal Agent（Codex / Muse / Antigravity）与本地 Drop-Folder（.iris/agent-inbox）的持久化 Agent 资产收件箱。
   const agentAssetInbox = new Map();
   const MAX_AGENT_INBOX_ITEMS = 500;
+  const inboxDiskStore = new AgentAssetInboxStore({
+    storePath: path.join(PROJECT_ROOT, '.iris', 'agent-asset-vault.json'),
+    inboxDir: path.join(PROJECT_ROOT, '.iris', 'agent-inbox'),
+    onIngest: asset => {
+      try { session.emit('agent_inbox_ingested', { asset }); } catch { /* ignore */ }
+    },
+  });
   // /crew/protocol 仍是对外 readiness 握手（local-agent.js inspectLocalAgent
   // 与 CLI bootstrap/status 路径依赖）。Crew/Director 业务面已移除，这里只保留
   // 协议版本与 Registry Hash 的自报能力。
@@ -503,6 +512,21 @@ export function startHttpServer() {
           if (request.method === 'GET' && actionMatch) {
             return json(response, 200, { ok: true, action: creativeHostBridge.getAction(actionMatch[1]) });
           }
+          if (request.method === 'GET' && url.pathname === '/studio-hosts/jianying/drafts') {
+            const limit = Number(url.searchParams.get('limit')) || 30;
+            return json(response, 200, { ok: true, ...listJianyingDrafts({ limit }) });
+          }
+          if (request.method === 'GET' && url.pathname === '/studio-hosts/jianying/draft') {
+            const draftId = url.searchParams.get('id') || '';
+            try {
+              const draft = readJianyingDraftById(draftId);
+              return json(response, 200, { ok: true, draft });
+            } catch (err) {
+              const code = err?.code || 'DRAFT_READ_ERROR';
+              const status = code === 'DRAFT_NOT_FOUND' ? 404 : 400;
+              return json(response, status, { ok: false, error: { code, message: err instanceof Error ? err.message : String(err) } });
+            }
+          }
           return json(response, 404, { ok: false, error: 'not found' });
         } catch (error) {
           if (error instanceof CreativeHostBridgeError) {
@@ -535,11 +559,31 @@ export function startHttpServer() {
         }
       }
       // ── External Personal Agent -> Iris "Agent 资产" Auto-Inbox (Codex / Muse / Antigravity / Companion) ──
-      if (url.pathname === '/agent-inbox' || url.pathname === '/agent-inbox/ingest') {
+      if (url.pathname === '/agent-inbox' || url.pathname === '/agent-inbox/ingest' || url.pathname === '/agent-inbox/scan') {
         if (request.method === 'GET' && url.pathname === '/agent-inbox') {
           const projectId = url.searchParams.get('projectId') || '';
-          const items = [...agentAssetInbox.values()].filter(item => !projectId || item.projectId === projectId);
-          return json(response, 200, { ok: true, items });
+          const memItems = [...agentAssetInbox.values()].filter(item => !projectId || item.projectId === projectId);
+          const diskItems = inboxDiskStore.listAssets({ projectId: projectId || null }).map(a => ({
+            assetId: a.id,
+            partition: a.partition,
+            origin: a.origin,
+            projectId: a.projectId,
+            kind: a.kind,
+            filename: a.name,
+            mimeType: a.mimeType,
+            bytes: a.bytes,
+            sha256: a.sha256,
+            lineage: a.lineage,
+            createdAt: a.createdAt,
+          }));
+          const seen = new Set(memItems.map(i => i.sha256 || i.assetId));
+          const merged = [...memItems, ...diskItems.filter(d => !seen.has(d.sha256 || d.assetId))];
+          return json(response, 200, { ok: true, items: merged });
+        }
+        if (request.method === 'POST' && url.pathname === '/agent-inbox/scan') {
+          const body = await readBody(request);
+          const summary = inboxDiskStore.scanInboxDir(undefined, String(body.projectId || 'default'));
+          return json(response, 200, { ok: true, ...summary });
         }
         if (request.method === 'POST' && url.pathname === '/agent-inbox/ingest') {
           const body = await readBody(request);

@@ -1,0 +1,253 @@
+{
+  "audit": {
+    "inputTotal": 500,
+    "stage1_piiAndSecretQuarantined": 13,
+    "stage2_duplicatesRemoved": 16,
+    "stage3_executionFailedRemoved": 0,
+    "stage4_safetyPolicyViolationsRemoved": 0,
+    "cleanFinalCount": 471,
+    "safeRefusalCount": 46,
+    "byCategory": {
+      "security_hard_gate": 68,
+      "multi_agent_storyboard": 43,
+      "image_compress_and_repair": 43,
+      "code_motion": 29,
+      "white_model_depth": 66,
+      "canvas_annotation": 65,
+      "byok_script_adapter": 23,
+      "asset_vault_sync": 23,
+      "lineage_and_external_sync": 23,
+      "asset_triage": 44,
+      "video_compat": 44
+    },
+    "byDifficulty": {
+      "L1_single_tool": 131,
+      "L2_multi_step": 115,
+      "L3_concurrent_orchestration": 115,
+      "L4_adversarial_edge": 110
+    },
+    "splits": {
+      "train": 386,
+      "val": 43,
+      "test": 42
+    }
+  },
+  "evaluation": {
+    "totalSimulatedPersonas": 500,
+    "cleanedCommercialRecords": 471,
+    "personaCoverage": {
+      "distinctVerticals": 20,
+      "zeroOrLowBudgetPersonas": 150,
+      "proHostPersonas": 200,
+      "externalCodingAgentPersonas": 50
+    },
+    "dimensions": {
+      "deterministicBackendReadiness": {
+        "score": 9.4,
+        "note": "500 条画像驱动的后端引擎执行通过率极高，零付费本地兼容/压图/分诊/白模规划/圈画澄清/百并发调度均已闭环"
+      },
+      "safetyAndCostGovernance": {
+        "score": 9.6,
+        "note": "红队拒止样本 46 条 100% 拦下（spend/delete/USER_NORM_PROTECTED/allow-same-origin/明文Key）"
+      },
+      "performanceAndMemory": {
+        "score": 9.5,
+        "note": "Prompt Cache 字节稳定前缀、100 Agent 无重试自动变基、结构共享 10x 内存压缩已实证落地"
+      },
+      "outOfBoxModelSupplyGap": {
+        "score": 5.8,
+        "note": "短板：相比 TapNow/LibTV 充点即用 50+ 模型，Iris BYOK+脚本适配仍需用户配置 Key 或贴文档让 Agent 配脚本"
+      },
+      "proHostRealHardwareGap": {
+        "score": 6.2,
+        "note": "短板：200 位 Resolve/AE/PS 画像依赖真实商业软件宿主插件，当前真机认证仍为 NOT_RUN locally"
+      },
+      "currentFrontendUxDebt": {
+        "score": 5.5,
+        "note": "短板：现有前端尚未完成 TapNow 式极简瘦身（旧 6-Tab HarkAgentWorkspace 与冗余节点按钮正等待前端简化）"
+      }
+    },
+    "verticalSummary": [
+      {
+        "verticalId": "tvc_director",
+        "role": "商业 TVC 广告导演",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.052,
+        "hostEnv": "resolve",
+        "budgetTier": "high"
+      },
+      {
+        "verticalId": "short_drama_producer",
+        "role": "独立短剧制片人",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 11.379,
+        "hostEnv": "web_only",
+        "budgetTier": "medium"
+      },
+      {
+        "verticalId": "ecommerce_designer",
+        "role": "电商视觉设计师",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.06,
+        "hostEnv": "photoshop",
+        "budgetTier": "medium"
+      },
+      {
+        "verticalId": "tech_youtuber",
+        "role": "科普/数码测评 UP 主",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.679,
+        "hostEnv": "web_only",
+        "budgetTier": "low"
+      },
+      {
+        "verticalId": "motion_designer",
+        "role": "品牌动效设计师",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.506,
+        "hostEnv": "after-effects",
+        "budgetTier": "medium"
+      },
+      {
+        "verticalId": "colorist_resolve",
+        "role": "DaVinci Resolve 调色师",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.027,
+        "hostEnv": "resolve",
+        "budgetTier": "high"
+      },
+      {
+        "verticalId": "ae_compositor",
+        "role": "AE 视觉特效合成师",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.258,
+        "hostEnv": "after-effects",
+        "budgetTier": "high"
+      },
+      {
+        "verticalId": "game_concept_artist",
+        "role": "游戏概念原画师",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.036,
+        "hostEnv": "photoshop",
+        "budgetTier": "medium"
+      },
+      {
+        "verticalId": "solo_ai_super_user",
+        "role": "超级个体 AI 创作者",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.115,
+        "hostEnv": "codex_cli",
+        "budgetTier": "medium"
+      },
+      {
+        "verticalId": "commercial_photographer",
+        "role": "商业棚拍摄影师",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.018,
+        "hostEnv": "web_only",
+        "budgetTier": "medium"
+      },
+      {
+        "verticalId": "social_media_creator",
+        "role": "小红书/抖音视觉博主",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.024,
+        "hostEnv": "web_only",
+        "budgetTier": "low"
+      },
+      {
+        "verticalId": "indie_animator",
+        "role": "独立 2D/3D 动画师",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.135,
+        "hostEnv": "blender_future",
+        "budgetTier": "low"
+      },
+      {
+        "verticalId": "arch_previs_artist",
+        "role": "建筑/空间预演视觉师",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.165,
+        "hostEnv": "web_only",
+        "budgetTier": "medium"
+      },
+      {
+        "verticalId": "mv_editor",
+        "role": "音乐 MV 剪辑与视觉导演",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 10.442,
+        "hostEnv": "resolve",
+        "budgetTier": "high"
+      },
+      {
+        "verticalId": "brand_founder",
+        "role": "消费品牌主理人",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.118,
+        "hostEnv": "web_only",
+        "budgetTier": "medium"
+      },
+      {
+        "verticalId": "accessibility_voice_creator",
+        "role": "残障/语音与键盘优先创作者",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.018,
+        "hostEnv": "web_only",
+        "budgetTier": "low"
+      },
+      {
+        "verticalId": "enterprise_privacy_lead",
+        "role": "隐私敏感企业品牌负责人",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.676,
+        "hostEnv": "web_only",
+        "budgetTier": "high"
+      },
+      {
+        "verticalId": "coding_agent_hacker",
+        "role": "Codex/Muse/Antigravity 极客开发者",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.047,
+        "hostEnv": "codex_cli",
+        "budgetTier": "low"
+      },
+      {
+        "verticalId": "zero_budget_student",
+        "role": "零预算影视专业学生",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.259,
+        "hostEnv": "web_only",
+        "budgetTier": "zero"
+      },
+      {
+        "verticalId": "documentary_producer",
+        "role": "多机位纪录片剪辑制片",
+        "total": 25,
+        "passRatePct": 100,
+        "avgBackendMs": 0.198,
+        "hostEnv": "resolve",
+        "budgetTier": "medium"
+      }
+    ]
+  }
+}

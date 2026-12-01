@@ -14,9 +14,19 @@ import type { AgentAskRequest, AgentAskResult } from '../../services/browserAgen
 import type { WorkflowAgentDisplayMessage } from '../workflow/WorkflowAgentMessages';
 import type { AgentMessageReference } from './agentMessageRefs';
 import { applyTextDelta, applyThinkingDelta, carryLiveState, finishThinking } from './agentStreamMessages';
+import type { AgentPriorityLane, MultiAgentScheduler } from '../../services/canvasConcurrencyEngine';
 
 export const CANVAS_RUNNER_MAX_CONCURRENT = 2;
+/** 高并发画布调度上限（接入 MultiAgentScheduler 后可安全扩展到 100 个并发 Agent）。 */
+export const CANVAS_RUNNER_HIGH_CONCURRENCY_MAX = 100;
 const STORAGE_PREFIX = 'iris.canvasRunners.v1:';
+
+const LANE_PRIORITY_RANK: Record<AgentPriorityLane, number> = {
+  user_interactive: 0,
+  approval_resume: 1,
+  canvas_agent: 2,
+  background_batch: 3,
+};
 
 export type CanvasRunnerPhase = 'queued' | 'running' | 'awaitingApproval' | 'done' | 'error' | 'cancelled' | 'interrupted';
 
@@ -28,6 +38,10 @@ export interface CanvasRunnerRequest {
   text: string;
   /** 卡片绑定、仍在画布上的素材（与面板 QueueDraft.references 同形）。 */
   references?: Array<{ id: string; type: 'node' | 'asset'; label: string; mediaType?: string }>;
+  /** 可选优先级车道：默认 canvas_agent，确保用户交互和审批恢复不被后台百并发任务饿死。 */
+  priority?: AgentPriorityLane;
+  /** 可选预估费用（接入 MultiAgentScheduler 原子预算池时用于防超支）。 */
+  estimatedCostUsd?: number;
 }
 
 export interface CanvasRunnerApproval {
@@ -89,6 +103,8 @@ export interface CanvasSessionRunnerDeps {
   onFinished?(state: CanvasRunnerState): void;
   storage?: CanvasRunnerStorage | null;
   maxConcurrent?: number;
+  /** 可选 100-Agent 并发公平调度器（带共享原子预算池）；提供时与 maxConcurrent 协同控制并发准入。 */
+  scheduler?: MultiAgentScheduler;
   language?: 'en' | 'zho';
   toolLabel?(name: string): string | undefined;
   toolResultText?(result: unknown): string;
@@ -208,13 +224,44 @@ const ACTIVE: ReadonlySet<CanvasRunnerPhase> = new Set(['running', 'awaitingAppr
 
 export class CanvasSessionRunners {
   private readonly entries = new Map<string, RunnerEntry>();
-  private readonly max: number;
+  private max: number;
   private queueSeq = 0;
   private approvalSeq = 0;
   private disposed = false;
 
   constructor(private readonly deps: CanvasSessionRunnerDeps) {
-    this.max = Math.max(1, deps.maxConcurrent ?? CANVAS_RUNNER_MAX_CONCURRENT);
+    const requested = deps.maxConcurrent ?? CANVAS_RUNNER_MAX_CONCURRENT;
+    this.max = Math.max(1, Math.min(CANVAS_RUNNER_HIGH_CONCURRENCY_MAX, requested));
+  }
+
+  /** 动态调整并发上限（1–100），例如从默认 2 卡扩展到高并发多 Agent 批量执行。 */
+  setMaxConcurrent(limit: number): void {
+    this.max = Math.max(1, Math.min(CANVAS_RUNNER_HIGH_CONCURRENCY_MAX, Math.floor(limit) || 1));
+    this.pump();
+  }
+
+  getConcurrencyStats(): {
+    maxConcurrent: number;
+    running: number;
+    queued: number;
+    schedulerActive?: number;
+    budget?: ReturnType<MultiAgentScheduler['getBudgetSnapshot']>;
+  } {
+    let queued = 0;
+    for (const entry of this.entries.values()) {
+      if (entry.state.phase === 'queued') queued++;
+    }
+    return {
+      maxConcurrent: this.max,
+      running: this.runningCount(),
+      queued,
+      ...(this.deps.scheduler
+        ? {
+            schedulerActive: this.deps.scheduler.getActiveCount(),
+            budget: this.deps.scheduler.getBudgetSnapshot(),
+          }
+        : {}),
+    };
   }
 
   private now(): number {
@@ -273,19 +320,52 @@ export class CanvasSessionRunners {
    */
   pump(): void {
     if (this.disposed) return;
-    const queued = [...this.entries.values()].filter(entry => entry.state.phase === 'queued').sort((a, b) => a.queuedAt - b.queuedAt);
+    const queued = [...this.entries.values()]
+      .filter(entry => entry.state.phase === 'queued')
+      .sort((a, b) => {
+        const rankA = LANE_PRIORITY_RANK[a.state.request.priority ?? 'canvas_agent'];
+        const rankB = LANE_PRIORITY_RANK[b.state.request.priority ?? 'canvas_agent'];
+        return rankA - rankB || a.queuedAt - b.queuedAt;
+      });
     for (const entry of queued) {
       if (this.runningCount() >= this.max) return;
       const sessionId = entry.state.sessionId;
       if (sessionId && (this.isRunningSession(sessionId) || this.deps.isSessionBusy?.(sessionId))) continue;
-      void this.run(entry);
+      if (this.deps.scheduler) {
+        const scheduler = this.deps.scheduler;
+        this.update(entry, { phase: 'running', startedAt: this.now() });
+        this.persist();
+        void scheduler
+          .schedule({
+            agentId: entry.state.request.cardNodeId,
+            priority: entry.state.request.priority ?? 'canvas_agent',
+            estimatedCostUsd: entry.state.request.estimatedCostUsd ?? 0,
+            run: () => this.run(entry, true),
+          })
+          .catch(error => {
+            const msg = error instanceof Error ? error.message : String(error);
+            this.update(entry, {
+              phase: 'error',
+              error: msg,
+              endedAt: this.now(),
+              messages: [...entry.state.messages, { id: 'runner-scheduler-error', role: 'error', text: msg }],
+            });
+            this.persist();
+            this.deps.onFinished?.(entry.state);
+            this.pump();
+          });
+      } else {
+        void this.run(entry, false);
+      }
     }
   }
 
-  private async run(entry: RunnerEntry): Promise<void> {
+  private async run(entry: RunnerEntry, alreadyMarkedRunning = false): Promise<void> {
     const { request } = entry.state;
-    this.update(entry, { phase: 'running', startedAt: this.now() });
-    this.persist();
+    if (!alreadyMarkedRunning) {
+      this.update(entry, { phase: 'running', startedAt: this.now() });
+      this.persist();
+    }
     let runtime: CanvasRunnerRuntime | undefined;
     let outcome: 'done' | 'error' | 'cancelled' = 'done';
     let errorText: string | undefined;

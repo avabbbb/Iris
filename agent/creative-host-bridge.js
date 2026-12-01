@@ -14,7 +14,11 @@ export const SUPPORTED_CREATIVE_HOSTS = new Set([
   'after-effects',
   'premiere',
   'photoshop',
+  'jianying',
 ]);
+
+/** Hosts that are strictly read-only (never write/mutate native drafts). */
+export const READ_ONLY_CREATIVE_HOSTS = new Set(['jianying']);
 
 export const ALLOWED_HOST_ACTIONS = new Set([
   'refresh_context',
@@ -183,6 +187,14 @@ export class CreativeHostBridge {
         'ACTION_NOT_ALLOWED',
         `宿主操作不在安全白名单中：${actionType || '(空)'}。仅允许：${[...ALLOWED_HOST_ACTIONS].join('、')}`,
         403,
+      );
+    }
+    if (READ_ONLY_CREATIVE_HOSTS.has(host) && actionType !== 'refresh_context') {
+      throw new CreativeHostBridgeError(
+        'READ_ONLY_HOST',
+        `宿主 ${host} 为严格只读模式（仅支持读取草稿与时间线上下文，禁止写入草稿）。`,
+        403,
+        { host, action: actionType },
       );
     }
 

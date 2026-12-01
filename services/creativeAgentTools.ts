@@ -27,6 +27,7 @@ import {
 } from '../components/workflow/hostLink';
 import {
   dispatchLiveHostAction,
+  fetchJianyingDrafts,
   fetchLiveCreativeHosts,
   type AllowedLiveHostAction,
   type LiveCreativeHostId,
@@ -65,11 +66,31 @@ import {
 import {
   analyzeCanvasBrushRegion,
   exportCanvasLineageMemory,
+  sharedAssetPartitionStore,
+  type AgentAssetOrigin,
 } from './agentAssetLineage';
 import {
   dryRunModelAdapter,
+  sharedModelAdapterRegistry,
+  type ModelAdapterCapability,
   type ScriptableModelAdapterSpec,
 } from './scriptableModelAdapter';
+import {
+  globalProgressiveRegistry,
+  ProgressiveSessionActivator,
+  type HarnessCapabilityLayer,
+} from './progressiveRegistry';
+import {
+  globalTsSandbox,
+  type SandboxPipelineKind,
+} from './tsSandboxEngine';
+import {
+  CoalescedCanvasProjectCoordinator,
+  CoordinatorSubagentDispatcher,
+  type SubagentTaskSpec,
+} from './subagentDelegation';
+import { MergedSkillCatalog } from './agentSkillCatalog';
+import type { AgentSkillCatalog } from './agentSkills';
 import { analyzeVideoSceneCuts } from './videoSceneSplit';
 import { buildVideoShotBreakdownManifest } from './videoShotBreakdown';
 
@@ -83,21 +104,30 @@ export const CREATIVE_WORKBENCH_TOOL_NAMES = [
   'iris_studio_host_context',
   'iris_media_compatibility',
   'iris_canvas_lineage',
+  'iris_tool_search',
+  'iris_skill_search',
+  'iris_ts_sandbox',
+  'iris_delegate_subagent',
 ] as const;
 
-export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作、宿主上下文与质检工具（免费本地算力，不触发付费生成）
-- iris_studio_host_context（宿主/时间线上下文）：inspect 读取当前画布关联的 DaVinci Resolve / After Effects / Premiere / Photoshop 片段、回传队列及实时在线宿主；analyze_exposure 对多镜头关键帧做客观 Rec.709 亮度(IRE)/EV 偏差与色温一致性分析；queue_send_to_host 将达标产物安全登记为回传宿主 Media Pool / 合成的候选。
-- iris_media_compatibility（兼容转码与脚本校验）：audit_video 检测 10-bit/4:2:2 视频并输出 8-bit 4:2:0 H.264 FFmpeg 转码计划；audit_image 检测超大 RAW/JPEG 并给出等比缩放与压缩方案；dry_run_model_adapter 免扣费干跑校验用户/Agent 编写的 BYOK 模型适配脚本（iris.adapter/1）。
-- iris_canvas_lineage（血缘记忆与圈选区分析）：export_lineage 导出节点历史提示词/版本与操作快照（供 Codex/Muse/Antigravity 互通）；analyze_brush_region 对画布圈选坐标做 O(1) 命中检测，圈在空白画布时返回结构化多选澄清选项。
-- iris_video_shot_breakdown（H1）：对画布视频节点自动检测镜头硬切点，批量提取代表帧图片节点，并生成带时间码标注的分镜联系表（Contact Sheet）与结构化清单。
-- iris_local_cutout_composite（H2）：纯本地像素保真抠图与合成——支持均匀棚拍背景洪泛抠图 + 前景去溢色（产出透明前景节点与黑白 Mask 节点），或将透明前景按方向窗光合成到背景节点并附黑/白/红三底边缘质检图。
-- iris_localized_repair_qa（H3）：支持按归一化 box/polygon 生成羽化蒙版 PNG 节点（create_mask），或对修复候选图执行蒙版外像素 0 改写锁死回贴（composite_back），自动产出零漂移成品与红色像素变化热力图。
-- iris_asset_triage（H4/H7 只读）：扫描当前画布媒体节点，通过魔数头/SHA-256/尺寸检查识别重复素材、0 字节或截断坏文件、伪后缀、极低清图与奇数 H.264 尺寸，输出规范命名与隔离修复清单。
-- iris_code_project（H5/H6）：创建、增量修改、Diff 对比或无损回滚画布上的沙箱可编辑 HTML/JS Motion 工程节点（plugin:code-project，严格 sandbox="allow-scripts"，暴露 window.seekToFrame 逐帧协议）。
-- iris_workflow_history（H6）：列出画布快照、创建命名快照、查看最近变更、执行可逆 undo/redo 或无损恢复到指定快照。`;
+export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作、渐进式发现、沙箱批处理与宿主桥接工具（免费本地算力，不触发付费生成）
+- iris_tool_search（按需工具与工艺能力卡检索）：按任务意图检索 4 层工具目录（atomic/composite/skill/app）、使用示例（ToolUseExample）与模型工艺能力卡（原地保真、首尾帧、全能参考、白模深度控制、10-bit 兼容等），渐进式加载不膨胀系统提示词。
+- iris_skill_search（按需 Skill 检索）：检索内置/本地已安装 Skill 与垂直工作流包，返回精简匹配与 iris_skill_read 建议，再按需加载完整 SKILL.md。
+- iris_ts_sandbox（高速零 eval TypeScript 沙箱与程序化批处理）：基于 TypedArray 零拷贝缓冲池，在 1 次调用内完成百项媒体兼容批量审计（batch_media_compat_audit）、交付前强制 Self-QA 门禁（pre_delivery_qa_gate，拦截黑场/蒙版外漂移/10-bit 异常）、字幕 SRT 编译（storyboard_to_srt）与资产去重规划（batch_asset_dedup_plan）。严禁任意 JS eval 或 Shell。
+- iris_delegate_subagent（总台多子 Agent 并发派发）：复用 MultiAgentScheduler + 不相交自动 Rebase 微批落盘 + 共享预算闸门，将多镜头/多步骤任务并发派发给 2–N 个子 Agent 并返回每条 1 行的折叠回执（不绕过付费/删除硬闸，不建第二套会话库）。
+- iris_studio_host_context（宿主/时间线/剪映只读草稿上下文）：inspect 读取 DaVinci Resolve / After Effects / Premiere / Photoshop 实时在线宿主；inspect_jianying_drafts 只读查看本地剪映/CapCut 草稿列表；analyze_exposure 分析多镜头 Rec.709 曝光一致性；queue_send_to_host 安全登记回传 Media Pool。
+- iris_media_compatibility（兼容转码与 BYOK 适配脚本）：audit_video 检测 10-bit/4:2:2 视频并输出 8-bit 4:2:0 H.264 转码计划；audit_image 检测超大 RAW/JPEG 压缩方案；dry_run_model_adapter / register_model_adapter / list_model_adapters 校验并管理 iris.adapter/1 脚本（严禁明文密钥）。
+- iris_canvas_lineage（血缘记忆、Agent 资产库与圈选区分析）：export_lineage 导出节点历史提示词/版本与快照；list_agent_assets / ingest_agent_asset 同步读写双分区 Agent 资产库；analyze_brush_region 对画布圈选坐标做 O(1) 命中检测与空白画布多选澄清。
+- iris_video_shot_breakdown（H1）：视频硬切检测、稳定代表帧提取与分镜联系表。
+- iris_local_cutout_composite（H2）：纯本地棚拍抠图、去溢色、光线合成与黑白红三底边缘质检条。
+- iris_localized_repair_qa（H3）：羽化蒙版创建、$0 局部修复与蒙版外 0 像素漂移锁死回贴 + 差异热力图。
+- iris_asset_triage（H4/H7 只读）：魔数头/SHA-256/奇数尺寸嗅探与非破坏性隔离分诊。
+- iris_code_project（H5/H6）：严格 sandbox="allow-scripts" 可编辑 HTML/JS 动效工程（plugin:code-project，支持 seekToFrame 与无损 Diff 回滚）。
+- iris_workflow_history（H6）：画布命名快照、变更历史与可逆 undo/redo。`;
 
 export interface CreativeAgentToolDependencies {
   projectId: string;
+  skillCatalog?: AgentSkillCatalog;
 }
 
 function requireProject(projectId: string): WorkflowProject {
@@ -767,6 +797,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     parameters: Type.Object({
       action: Type.Union([
         Type.Literal('inspect'),
+        Type.Literal('inspect_jianying_drafts'),
         Type.Literal('analyze_exposure'),
         Type.Literal('queue_send_to_host'),
         Type.Literal('dispatch_host_action'),
@@ -780,6 +811,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         Type.Literal('after-effects'),
         Type.Literal('premiere'),
         Type.Literal('photoshop'),
+        Type.Literal('jianying'),
       ])),
       hostAction: Type.Optional(Type.Union([
         Type.Literal('refresh_context'),
@@ -792,7 +824,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     }),
     execute: async (_id, rawParams) => {
       const params = rawParams as {
-        action: 'inspect' | 'analyze_exposure' | 'queue_send_to_host' | 'dispatch_host_action';
+        action: 'inspect' | 'inspect_jianying_drafts' | 'analyze_exposure' | 'queue_send_to_host' | 'dispatch_host_action';
         nodeIds?: string[];
         sourceNodeId?: string;
         resultNodeId?: string;
@@ -803,6 +835,11 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         payload?: Record<string, unknown>;
       };
       const project = requireProject(projectId);
+
+      if (params.action === 'inspect_jianying_drafts') {
+        const drafts = await fetchJianyingDrafts();
+        return jsonText({ ok: true, ...drafts });
+      }
 
       if (params.action === 'inspect') {
         const hostClips = listWorkflowHostClips(project);
@@ -927,12 +964,14 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
   const mediaCompatibilityTool: AgentTool = {
     name: 'iris_media_compatibility',
     label: '媒体兼容转码与模型脚本校验',
-    description: '检测 10-bit/4:2:2 视频并生成 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 缩尺寸与压缩方案，或免扣费干跑校验用户/Agent 编写的 BYOK 模型适配脚本（iris.adapter/1）。',
+    description: '检测 10-bit/4:2:2 视频并生成 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 缩尺寸与压缩方案，或干跑校验/登记/列出用户或 Agent 编写的 BYOK 模型适配脚本（iris.adapter/1，严禁明文密钥）。',
     parameters: Type.Object({
       action: Type.Union([
         Type.Literal('audit_video'),
         Type.Literal('audit_image'),
         Type.Literal('dry_run_model_adapter'),
+        Type.Literal('register_model_adapter'),
+        Type.Literal('list_model_adapters'),
       ]),
       video: Type.Optional(Type.Object({
         filename: Type.String(),
@@ -954,6 +993,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         maxBytes: Type.Optional(Type.Number()),
       })),
       adapterSpec: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+      capability: Type.Optional(Type.String()),
       samplePrompt: Type.Optional(Type.String()),
       sampleResponseJson: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
     }),
@@ -979,24 +1019,44 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         );
         return jsonText(result);
       }
+      if (action === 'register_model_adapter') {
+        const spec = params.adapterSpec as unknown as ScriptableModelAdapterSpec;
+        const registered = sharedModelAdapterRegistry.register(spec);
+        return jsonText(registered);
+      }
+      if (action === 'list_model_adapters') {
+        const cap = typeof params.capability === 'string' ? (params.capability as ModelAdapterCapability) : undefined;
+        return jsonText({ ok: true, adapters: sharedModelAdapterRegistry.list(cap) });
+      }
       throw new Error(`未知 action: ${action}`);
     },
   };
 
   const canvasLineageTool: AgentTool = {
     name: 'iris_canvas_lineage',
-    label: '画布血缘记忆与圈选区分析',
-    description: '导出当前画布全部节点的历史提示词、版本血缘与操作快照（供外部 Personal Agent 互通），或对画布圈选坐标做 O(1) 节点命中检测（圈中空白区时自动生成结构化多选澄清选项）。',
+    label: '画布血缘记忆、Agent 资产与圈选分析',
+    description: '导出当前画布全部节点的历史提示词、版本血缘与操作快照（供外部 Personal Agent 互通），读写双分区 Agent 资产库，或对画布圈选坐标做 O(1) 节点命中检测（圈中空白区时自动生成结构化多选澄清选项）。',
     parameters: Type.Object({
       action: Type.Union([
         Type.Literal('export_lineage'),
         Type.Literal('analyze_brush_region'),
+        Type.Literal('list_agent_assets'),
+        Type.Literal('ingest_agent_asset'),
       ]),
       brushRect: Type.Optional(Type.Object({
         x: Type.Number(),
         y: Type.Number(),
         width: Type.Number(),
         height: Type.Number(),
+      })),
+      asset: Type.Optional(Type.Object({
+        filename: Type.String(),
+        kind: Type.Union([Type.Literal('image'), Type.Literal('video'), Type.Literal('audio'), Type.Literal('document')]),
+        origin: Type.Optional(Type.String()),
+        sha256: Type.Optional(Type.String()),
+        bytes: Type.Optional(Type.Number()),
+        prompt: Type.Optional(Type.String()),
+        model: Type.Optional(Type.String()),
       })),
     }),
     execute: async (_id, raw) => {
@@ -1008,7 +1068,172 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         if (!rect) throw new Error('analyze_brush_region 需要提供 brushRect { x, y, width, height }');
         return jsonText({ ok: true, analysis: analyzeCanvasBrushRegion(project, rect) });
       }
-      return jsonText({ ok: true, lineage: exportCanvasLineageMemory(project) });
+      if (action === 'list_agent_assets') {
+        const assets = sharedAssetPartitionStore.list({ projectId: project.id, partition: 'agent' });
+        return jsonText({ ok: true, projectId: project.id, count: assets.length, assets });
+      }
+      if (action === 'ingest_agent_asset') {
+        const a = params.asset as { filename: string; kind: 'image' | 'video' | 'audio' | 'document'; origin?: string; sha256?: string; bytes?: number; prompt?: string; model?: string } | undefined;
+        if (!a?.filename) throw new Error('ingest_agent_asset 需要提供 asset.filename 与 asset.kind');
+        const res = sharedAssetPartitionStore.ingest({
+          projectId: project.id,
+          partition: 'agent',
+          origin: (a.origin as AgentAssetOrigin) || 'canvas-agent',
+          kind: a.kind,
+          filename: a.filename,
+          sha256: a.sha256,
+          bytes: a.bytes,
+          lineage: { prompt: a.prompt, model: a.model },
+        });
+        void sharedAssetPartitionStore.persistToStorage();
+        return jsonText({ ok: true, ...res });
+      }
+      const agentAssets = sharedAssetPartitionStore.list({ projectId: project.id, partition: 'agent' });
+      return jsonText({ ok: true, lineage: exportCanvasLineageMemory(project, agentAssets) });
+    },
+  };
+
+  const sessionActivator = new ProgressiveSessionActivator();
+  const skillCatalog = dependencies.skillCatalog ?? new MergedSkillCatalog();
+
+  const toolSearchTool: AgentTool = {
+    name: 'iris_tool_search',
+    label: '渐进式工具与模型工艺检索',
+    description: '按创作意图渐进式检索 4 层工具目录（atomic/composite/skill/app）、ToolUseExample 使用示例与模型工艺能力卡（原地保真、首尾帧、全能参考、白模控制、10-bit 兼容等），避免系统提示词膨胀并保持 Prompt Cache 稳定。',
+    parameters: Type.Object({
+      query: Type.String({ description: '检索意图，如「人物替换 零漂移」「首尾帧转场」「10-bit 转码」「批量抽帧」' }),
+      layer: Type.Optional(Type.Union([
+        Type.Literal('atomic'),
+        Type.Literal('composite'),
+        Type.Literal('skill'),
+        Type.Literal('app'),
+      ])),
+      costTier: Type.Optional(Type.Union([Type.Literal('free'), Type.Literal('spend')])),
+      limit: Type.Optional(Type.Number()),
+    }),
+    execute: async (_id, raw) => {
+      const params = (raw || {}) as { query?: string; layer?: HarnessCapabilityLayer; costTier?: 'free' | 'spend'; limit?: number };
+      const hits = globalProgressiveRegistry.searchTools(String(params.query || ''), {
+        layer: params.layer,
+        costTier: params.costTier,
+        limit: params.limit,
+      });
+      sessionActivator.recordToolActivation(hits.tools.map(h => h.item.name));
+      return jsonText({
+        ok: true,
+        query: params.query || '',
+        tools: hits.tools.map(h => ({
+          id: h.item.id,
+          name: h.item.name,
+          layer: h.item.layer,
+          costTier: h.item.costTier,
+          score: h.score,
+          description: h.item.description,
+          examples: h.item.examples,
+        })),
+        craftCards: hits.craftCards.map(c => ({
+          id: c.item.id,
+          title: c.item.title,
+          craftDomain: c.item.craftDomain,
+          score: c.score,
+          summary: c.item.summary,
+          recommendedTools: c.item.recommendedTools,
+          preferredModelCapabilities: c.item.preferredModelCapabilities,
+          verificationChecklist: c.item.verificationChecklist,
+        })),
+        sessionProgress: sessionActivator.getSnapshot(),
+      });
+    },
+  };
+
+  const skillSearchTool: AgentTool = {
+    name: 'iris_skill_search',
+    label: '渐进式 Skill 检索',
+    description: '按任务场景检索已安装的垂直创作 Skill（含 references/scripts/evals 结构提示），命中后再用 iris_skill_read 加载完整 SKILL.md。',
+    parameters: Type.Object({
+      query: Type.String({ description: '任务场景关键词，如「静止系 MAD」「剪贴画解说」「人物替换」「棚拍抠图」' }),
+      limit: Type.Optional(Type.Number()),
+    }),
+    execute: async (_id, raw) => {
+      const params = (raw || {}) as { query?: string; limit?: number };
+      const hits = globalProgressiveRegistry.searchSkills(String(params.query || ''), skillCatalog, {
+        limit: params.limit,
+      });
+      sessionActivator.recordSkillActivation(hits.map(h => h.id));
+      return jsonText({
+        ok: true,
+        query: params.query || '',
+        skills: hits,
+        sessionProgress: sessionActivator.getSnapshot(),
+      });
+    },
+  };
+
+  const tsSandboxTool: AgentTool = {
+    name: 'iris_ts_sandbox',
+    label: '高速安全 TS 沙箱与批量编排',
+    description: '基于 TypedArray 零拷贝池的确定性 TypeScript 沙箱（零 eval / 零 shell）：1 轮完成百项媒体兼容审计（batch_media_compat_audit）、交付前强制 Self-QA 门禁（pre_delivery_qa_gate）、字幕 SRT 编译（storyboard_to_srt）、资产去重规划（batch_asset_dedup_plan）或像素吞吐压测（benchmark_rgba_throughput）。',
+    parameters: Type.Object({
+      pipeline: Type.Union([
+        Type.Literal('batch_media_compat_audit'),
+        Type.Literal('pre_delivery_qa_gate'),
+        Type.Literal('storyboard_to_srt'),
+        Type.Literal('batch_asset_dedup_plan'),
+        Type.Literal('benchmark_rgba_throughput'),
+      ]),
+      payload: Type.Record(Type.String(), Type.Unknown()),
+    }),
+    execute: async (_id, raw, signal) => {
+      const params = (raw || {}) as { pipeline: SandboxPipelineKind; payload?: Record<string, unknown> };
+      const outcome = await globalTsSandbox.run(
+        { pipeline: params.pipeline, payload: params.payload || {} },
+        signal,
+      );
+      return jsonText(outcome);
+    },
+  };
+
+  const delegateSubagentTool: AgentTool = {
+    name: 'iris_delegate_subagent',
+    label: '总台多子 Agent 并发派发',
+    description: '将多镜头/多模块子任务并发派发给 2–N 个子 Agent 并行执行（复用 MultiAgentScheduler + 不相交自动 Rebase 微批落盘 + 共享预算闸门），返回每条 1 行的折叠回执。严禁绕过付费生成或删除硬闸。',
+    parameters: Type.Object({
+      tasks: Type.Array(Type.Object({
+        id: Type.Optional(Type.String()),
+        role: Type.String(),
+        intent: Type.String(),
+        targetNodeIds: Type.Optional(Type.Array(Type.String())),
+        maxTier: Type.Optional(Type.Union([Type.Literal('read'), Type.Literal('write')])),
+        estimatedCostUsd: Type.Optional(Type.Number()),
+        operations: Type.Optional(Type.Array(Type.Record(Type.String(), Type.Unknown()))),
+      })),
+      maxConcurrent: Type.Optional(Type.Number()),
+      budgetCapUsd: Type.Optional(Type.Number()),
+    }),
+    execute: async (_id, raw, signal) => {
+      const params = (raw || {}) as {
+        tasks?: SubagentTaskSpec[];
+        maxConcurrent?: number;
+        budgetCapUsd?: number;
+      };
+      const tasks = Array.isArray(params.tasks) ? params.tasks : [];
+      if (tasks.length === 0) {
+        return jsonText({ ok: false, isError: true, message: 'iris_delegate_subagent 需要至少 1 条子任务。' });
+      }
+      const projectCoordinator = new CoalescedCanvasProjectCoordinator({
+        getProject: () => requireProject(projectId),
+        commitProject: next => useWorkflowStore.getState().updateProject(projectId, next),
+      });
+      const dispatcher = new CoordinatorSubagentDispatcher({
+        maxConcurrent: params.maxConcurrent ?? Math.min(100, Math.max(4, tasks.length)),
+        budgetCapUsd: params.budgetCapUsd,
+      });
+      const report = await dispatcher.dispatchBatch({
+        tasks,
+        signal,
+        projectCoordinator,
+      });
+      return jsonText({ ok: report.failedCount === 0 && report.blockedCount === 0, report });
     },
   };
 
@@ -1022,6 +1247,10 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     studioHostContextTool,
     mediaCompatibilityTool,
     canvasLineageTool,
+    toolSearchTool,
+    skillSearchTool,
+    tsSandboxTool,
+    delegateSubagentTool,
   ];
 }
 

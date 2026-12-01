@@ -252,9 +252,25 @@ function cutToolApproval(tool: string, args: Record<string, unknown>): ToolAppro
 function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknown>): ToolApprovalObject | undefined {
   switch (tool) {
     case 'iris_asset_triage':
-    case 'iris_media_compatibility':
-    case 'iris_canvas_lineage':
+    case 'iris_tool_search':
+    case 'iris_skill_search':
+    case 'iris_ts_sandbox':
       return { tier: 'read' };
+    case 'iris_media_compatibility': {
+      const act = String(args.action || '');
+      if (act === 'execute_model_adapter') return spend();
+      if (act === 'register_model_adapter') return { tier: 'write' };
+      return { tier: 'read' };
+    }
+    case 'iris_canvas_lineage':
+      return String(args.action || '') === 'ingest_agent_asset' ? { tier: 'write' } : { tier: 'read' };
+    case 'iris_delegate_subagent': {
+      const tasks = Array.isArray(args.tasks) ? (args.tasks as Array<{ maxTier?: string; operations?: Array<{ type?: string }> }>) : [];
+      const hasDelete = tasks.some(t => Array.isArray(t?.operations) && t.operations.some(op => DELETE_OPERATION_TYPES.has(String(op?.type || ''))));
+      if (hasDelete) return destroy();
+      const hasWrite = tasks.some(t => t?.maxTier === 'write' || (Array.isArray(t?.operations) && t.operations.length > 0));
+      return hasWrite ? { tier: 'write' } : { tier: 'read' };
+    }
     case 'iris_code_project':
       return String(args.action || '') === 'diff' ? { tier: 'read' } : { tier: 'write' };
     case 'iris_workflow_history':

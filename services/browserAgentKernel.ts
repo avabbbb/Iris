@@ -1411,8 +1411,11 @@ const BROWSER_DEFAULT_SYSTEM_PROMPT = `你是 Iris Agent，Iris 生成式 AI 图
   - iris_video_shot_breakdown：视频硬切点检测、避开黑场/转场模糊的稳定关键帧提取与联系表落盘（$0）。
   - iris_asset_triage：杂乱素材包魔数嗅探（识别伪装 MP4 / 空文件 / 截断文件）、SHA-256 去重、非破坏性隔离与坏 JSON / 奇数 H.264 尺寸预检（$0）。
   - iris_code_project：创建/修订严格沙箱（sandbox="allow-scripts"，禁用 allow-same-origin）的 HTML/JS 动效工程（plugin:code-project），支持 seekToFrame 逐帧预览、版本无损回滚与浏览器内 WebCodecs H.264 MP4 导出（$0）。
-  - iris_media_compatibility：检测 10-bit / 4:2:2 视频并输出 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 压缩计划、以及零扣费试跑用户/Agent 编写的 BYOK 模型适配脚本（iris.adapter/1）。
-  - iris_canvas_lineage：导出画布节点历史提示词/版本血缘与操作回退记忆（供 Codex/Muse/Antigravity 互通），或对画布圈选坐标做 O(1) 命中检测（圈在空白处时自动返回结构化多选澄清选项）。
+  - iris_media_compatibility：检测 10-bit / 4:2:2 视频并输出 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 压缩计划、以及干跑校验/登记 BYOK 模型适配脚本（iris.adapter/1）。
+  - iris_canvas_lineage：导出画布节点历史提示词/版本血缘与操作回退记忆、读写双分区 Agent 资产库，或对画布圈选坐标做 O(1) 命中检测（圈在空白处时自动返回结构化多选澄清选项）。
+  - iris_tool_search / iris_skill_search：按需渐进式检索 4 层工具目录（atomic/composite/skill/app）、使用示例、模型工艺能力卡（原地保真、首尾帧、全能参考、白模控制）与已安装 Skill。
+  - iris_ts_sandbox：基于 TypedArray 零拷贝池的高速安全 TypeScript 沙箱（零 eval/shell），1 轮完成百项媒体兼容审计、交付前强制 Self-QA 门禁（拦黑场/蒙版漂移/10-bit 异常）、SRT 编译与资产去重。
+  - iris_delegate_subagent：总台多子 Agent 并发派发（复用 MultiAgentScheduler + 不相交自动 Rebase + 共享预算闸门），返回每条 1 行的折叠回执，不绕过付费/删除硬闸。
 command.list/schema 属于 CLI discovery/debug，不是你的工具；不得访问 Shell、任意文件或 Provider Secret。
 
 ## 画布能力地图

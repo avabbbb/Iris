@@ -12,9 +12,11 @@
  *     multi-choice clarification options derived from real canvas nodes (never guessing blindly!).
  */
 
+import localforage from 'localforage';
 import type { WorkflowNode, WorkflowProject } from '../components/workflow/types';
 import { CanvasSpatialIndex, type SpatialRect } from './canvasConcurrencyEngine';
 import { buildUnifiedAssetId } from './oneWorkspace';
+import type { ManagedAgentConnection } from './managedAgentConnection';
 
 export type AssetPartition = 'personal' | 'agent';
 
@@ -108,12 +110,121 @@ export interface CanvasBrushHitAnalysis {
   };
 }
 
+const ASSET_PARTITION_STORAGE_KEY = 'iris.asset.partitions.v1';
+
 /**
- * Pure, deterministic dual-partition asset ledger (`personal` vs `agent`) with SHA-256 / content dedup.
+ * Pure, deterministic dual-partition asset ledger (`personal` vs `agent`) with SHA-256 / content dedup,
+ * React `useSyncExternalStore` subscription support, optional IndexedDB persistence, and two-way sync
+ * with Local Companion `/agent-inbox`.
  * Used by Chat (Hark), Canvas Agents, CLI `asset.push`, and `.iris/agent-inbox/` drop-folder watcher.
  */
 export class DualAssetPartitionStore {
   private readonly records = new Map<string, PartitionedAssetRecord>();
+  private readonly listeners = new Set<() => void>();
+  private revision = 0;
+  private cachedAllSnapshot: readonly PartitionedAssetRecord[] = [];
+  private hydrated = false;
+
+  private notify(): void {
+    this.revision += 1;
+    this.cachedAllSnapshot = [...this.records.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    for (const listener of this.listeners) {
+      try { listener(); } catch { /* listener errors never break store */ }
+    }
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
+
+  getRevision(): number {
+    return this.revision;
+  }
+
+  /** Stable snapshot reference for React `useSyncExternalStore`. */
+  getAllSnapshot = (): readonly PartitionedAssetRecord[] => {
+    return this.cachedAllSnapshot;
+  };
+
+  clear(): void {
+    if (this.records.size === 0) return;
+    this.records.clear();
+    this.notify();
+  }
+
+  async hydrateFromStorage(storageKey = ASSET_PARTITION_STORAGE_KEY): Promise<number> {
+    if (this.hydrated) return this.records.size;
+    this.hydrated = true;
+    try {
+      const saved = await localforage.getItem<PartitionedAssetRecord[]>(storageKey);
+      if (Array.isArray(saved) && saved.length > 0) {
+        let added = 0;
+        for (let i = 0; i < saved.length; i++) {
+          const item = saved[i];
+          if (item && item.assetId && item.filename && !this.records.has(item.assetId)) {
+            this.records.set(item.assetId, item);
+            added++;
+          }
+        }
+        if (added > 0) this.notify();
+      }
+    } catch {
+      // Storage unavailable (e.g. private browsing or Node test) -> pure in-memory mode
+    }
+    return this.records.size;
+  }
+
+  async persistToStorage(storageKey = ASSET_PARTITION_STORAGE_KEY): Promise<void> {
+    try {
+      await localforage.setItem(storageKey, [...this.records.values()]);
+    } catch {
+      // Non-fatal in private browsing / headless test environments
+    }
+  }
+
+  /** Pulls external Codex/Muse/Antigravity assets from authenticated Local Bridge `/agent-inbox`. */
+  async syncFromLocalInbox(
+    connection: ManagedAgentConnection | null | undefined,
+    projectId?: string,
+    fetchImpl: typeof fetch = fetch,
+  ): Promise<{ synced: number; deduplicated: number }> {
+    if (!connection) return { synced: 0, deduplicated: 0 };
+    try {
+      const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+      const response = await fetchImpl(`${connection.url}/agent-inbox${query}`, {
+        method: 'GET',
+        headers: { 'x-flovart-agent-token': connection.token },
+      });
+      if (!response.ok) return { synced: 0, deduplicated: 0 };
+      const body = (await response.json()) as { items?: Array<Partial<PartitionedAssetRecord>> };
+      if (!Array.isArray(body.items) || body.items.length === 0) return { synced: 0, deduplicated: 0 };
+      let synced = 0;
+      let deduplicated = 0;
+      for (const item of body.items) {
+        if (!item?.filename) continue;
+        const res = this.ingest({
+          assetId: item.assetId,
+          projectId: item.projectId || projectId || 'default',
+          partition: 'agent',
+          origin: (item.origin as AgentAssetOrigin) || 'external-cli',
+          kind: item.kind || 'image',
+          filename: item.filename,
+          mimeType: item.mimeType,
+          bytes: item.bytes,
+          sha256: item.sha256,
+          lineage: item.lineage,
+          createdAt: item.createdAt,
+        });
+        if (res.deduplicated) deduplicated++;
+        else synced++;
+      }
+      if (synced > 0) void this.persistToStorage();
+      return { synced, deduplicated };
+    } catch {
+      return { synced: 0, deduplicated: 0 };
+    }
+  }
 
   ingest(input: Omit<PartitionedAssetRecord, 'assetId' | 'createdAt'> & {
     assetId?: string;
@@ -137,6 +248,7 @@ export class DualAssetPartitionStore {
         },
       };
       this.records.set(assetId, merged);
+      this.notify();
       return { record: merged, deduplicated: true };
     }
     const record: PartitionedAssetRecord = {
@@ -145,6 +257,7 @@ export class DualAssetPartitionStore {
       createdAt: input.createdAt || new Date().toISOString(),
     };
     this.records.set(assetId, record);
+    this.notify();
     return { record, deduplicated: false };
   }
 
@@ -193,6 +306,9 @@ export class DualAssetPartitionStore {
     return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 }
+
+/** Shared project-wide live store uniting Chat, Canvas Agents, and Local Companion `/agent-inbox`. */
+export const sharedAssetPartitionStore = new DualAssetPartitionStore();
 
 function extractNodeAlternates(node: WorkflowNode): NodeLineageSummary['alternateHistory'] {
   const meta = node.metadata as Record<string, unknown> | undefined;

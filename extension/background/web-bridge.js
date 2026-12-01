@@ -3,11 +3,22 @@
 import { isAllowedWebOrigin } from './web-origins.js';
 import { PAIRINGS_KEY, pairingTransition, readPairings, setPairingStatus } from './web-pairings.js';
 import { DIRECT_FETCH_CAPABILITY, DIRECT_FETCH_PORT_NAME, createDirectFetchHandler } from './direct-fetch.js';
+import { COMPANION_CAPABILITY } from './companion-bridge.js';
+import { BRIDGE_HOSTS_CAPABILITY, BRIDGE_SYNC_CAPABILITY } from './bridge-heartbeat.js';
 
 export const WEB_PORT_NAME = 'iris-web';
 export const WEB_PROTOCOL_VERSION = '1';
 // keys.sync.edit（1.7 起）：插件内编辑的 Key 会经 keys.ext.changes 回写到画布 Vault。
-const WEB_CAPABILITIES = ['browser.import.image', 'browser.import.video', 'keys.sync', 'keys.sync.edit', DIRECT_FETCH_CAPABILITY];
+const WEB_CAPABILITIES = [
+  'browser.import.image',
+  'browser.import.video',
+  'keys.sync',
+  'keys.sync.edit',
+  DIRECT_FETCH_CAPABILITY,
+  COMPANION_CAPABILITY,
+  BRIDGE_SYNC_CAPABILITY,
+  BRIDGE_HOSTS_CAPABILITY,
+];
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 
 // origin → 该 origin 下所有打开的 Port
