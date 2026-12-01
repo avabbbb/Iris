@@ -68,7 +68,7 @@ describe('project home (logo → home)', () => {
   it('shows one strip with recent projects, a + tile and a labelled sample, and opens the selection', () => {
     const onOpenProject = renderHome();
     const options = screen.getAllByRole('option');
-    expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['旧项目', '新项目', '现在：空白画布', '示例：示例 · 三镜头产品短片']);
+    expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['旧项目（1 张画布）', '新项目（1 张画布）', '现在：空白画布', '示例：示例 · 三镜头产品短片']);
     expect(screen.getByRole('heading', { name: '开始 新项目' })).toBeTruthy();
     expect(screen.getByTestId('home-primary').textContent).toBe('接着做 →');
     // 预填的提示词只是建议：没改过就只打开，不发给 Agent。

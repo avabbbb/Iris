@@ -51,6 +51,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-01 首页文件夹卡：把「一个项目多张画布」放进一眼能看懂的形状](blog/2026-12-01-home-folder-cards.md)：扇面只在选中 / 悬停时出现、为什么扇面放在前后片之间
   - [2026-12-01 侧栏选中态：压暗、竖条、「新」](blog/2026-12-01-sidebar-active-state.md)：三种状态各用一个最小记号，为什么不用颜色区分会话状态
   - [2026-12-01 一个项目多张画布：不建项目表，只给画布一个 groupId](blog/2026-12-01-multi-canvas-projects.md)：为什么画布仍是 `WorkflowProject`、迁移为什么不用改写旧数据、删除第一张画布时的项目名交接
   - [2026-12-01 浅色主题换成 Apple glass、胶囊换成圆角矩形：为什么只改 token](blog/2026-12-01-apple-glass-light-theme.md)：暖纸色退役、`--isl-glass-*` 材质与 token 层实底回退、137 处 999px 逐条归类为圆 / chip / 按钮 / 输入框、守卫测试

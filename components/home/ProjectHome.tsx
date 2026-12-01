@@ -1,6 +1,6 @@
 import { ArrowRight, FolderOpen, Images, Loader2, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings, Sparkles, Sun, Trash2, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { DragEvent as ReactDragEvent } from 'react';
+import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { requestUiConfirm } from '../../services/uiConfirm';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
@@ -11,6 +11,7 @@ import { useWorkflowStore } from '../workflow/store';
 import { buildSampleCanvasSeed } from '../workflow/templates';
 import { timelineRelativeTime } from '../workflow/timeline';
 import type { WorkflowProject } from '../workflow/types';
+import { canvasLabel } from '../workflow/projectCanvases';
 import { HomeDotFloor } from './HomeDotFloor';
 import {
   HOME_BLANK_KEY,
@@ -27,6 +28,7 @@ import {
   sortProjectsByRecent,
   stepHomeSelection,
   writeHomeSelection,
+  type HomeProject,
   type HomeProjectMedia,
   type HomeStripItem,
 } from './homeModel';
@@ -107,11 +109,81 @@ function CardBody({ item, zh, busy, onUpload }: { item: HomeStripItem; zh: boole
   );
 }
 
+/** 一张画布在扇面里的缩略图：最新的图片 / 视频输出，没有就显示画布名的头两个字。 */
+function CanvasThumb({ canvas, index, count }: { canvas: WorkflowProject; index: number; count: number }) {
+  const media = latestProjectMedia(canvas);
+  const label = canvasLabel(canvas);
+  return (
+    <span className={'iris-home__fan-card'} style={{ '--i': index, '--n': count } as CSSProperties} title={label} aria-hidden={'true'}>
+      {media ? <HomeMedia media={media} className={'iris-home__fan-media'} /> : <span className={'iris-home__fan-glyph'}>{Array.from(label || '·').slice(0, 2).join('')}</span>}
+    </span>
+  );
+}
+
+/**
+ * 项目 = 一个磨砂文件夹卡（参考 Inspora interactive-folder-cards）：选中或悬停时，项目里的画布以叠放的圆角缩略图从文件夹口扇形抽出，
+ * 右上角一个小 × 收起扇面（直到下次悬停 / 选中）。弹簧 --spring-snappy（≈330ms），减弱动效时直接出现。
+ */
+function FolderTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripItem; selected: boolean; zh: boolean; onSelect: () => void; onOpen: () => void }) {
+  const records = useWorkflowStore(state => state.projects);
+  const ids = (item.project as HomeProject | undefined)?.canvasIds || (item.project ? [item.project.id] : []);
+  const canvases = useMemo(() => {
+    const byId = new Map(records.map(record => [record.id, record]));
+    return ids.map(id => byId.get(id)).filter((canvas): canvas is WorkflowProject => Boolean(canvas));
+  }, [records, ids.join('|')]);
+  const [hover, setHover] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => { if (!selected) setDismissed(false); }, [selected]);
+  const open = (selected || hover) && !dismissed;
+  const label = item.project?.title || (zh ? '未命名工作流' : 'Untitled workflow');
+  const media = latestProjectMedia(item.project);
+  const shown = canvases.slice(-4);
+  return (
+    <span
+      role={'presentation'}
+      className={'iris-home__folder-wrap'}
+      data-open={open ? 'true' : 'false'}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => { setHover(false); setDismissed(false); }}
+    >
+      <button
+        type={'button'}
+        role={'option'}
+        id={'home-tile-' + item.key}
+        aria-selected={selected}
+        aria-label={zh ? `${label}（${canvases.length} 张画布）` : `${label} (${canvases.length} canvases)`}
+        title={label}
+        tabIndex={-1}
+        data-kind={item.kind}
+        className={'iris-home__tile iris-home__folder' + (selected ? ' is-selected' : '')}
+        onClick={onSelect}
+        onDoubleClick={onOpen}
+        data-testid={'home-folder'}
+      >
+        <span className={'iris-home__folder-back'} aria-hidden={'true'} />
+        <span className={'iris-home__folder-paper'} aria-hidden={'true'}>
+          {media ? <HomeMedia media={media} className={'iris-home__tile-media'} /> : null}
+        </span>
+        <span className={'iris-home__fan'} aria-hidden={'true'}>
+          {shown.map((canvas, index) => <CanvasThumb key={canvas.id} canvas={canvas} index={index} count={shown.length} />)}
+        </span>
+        <span className={'iris-home__folder-front'} aria-hidden={'true'}>
+          <span className={'iris-home__folder-name'}>{label}</span>
+          <span className={'iris-home__folder-count'}>{canvases.length}</span>
+        </span>
+      </button>
+      {open && (
+        <button type={'button'} className={'iris-home__fan-close'} aria-label={zh ? '收起画布' : 'Fold canvases'} title={zh ? '收起' : 'Fold'} onClick={event => { event.stopPropagation(); setDismissed(true); }} data-testid={'home-fan-close'}>
+          <X size={10} />
+        </button>
+      )}
+    </span>
+  );
+}
+
 function StripTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripItem; selected: boolean; zh: boolean; onSelect: () => void; onOpen: () => void }) {
-  const media = item.kind === 'project' ? latestProjectMedia(item.project) : null;
-  const label = item.kind === 'project'
-    ? (item.project?.title || (zh ? '未命名工作流' : 'Untitled workflow'))
-    : item.kind === 'blank' ? (zh ? '现在：空白画布' : 'Now: blank canvas') : (zh ? '示例：' : 'Sample: ') + sampleCanvasTitle(zh ? 'zho' : 'en');
+  if (item.kind === 'project') return <FolderTile item={item} selected={selected} zh={zh} onSelect={onSelect} onOpen={onOpen} />;
+  const label = item.kind === 'blank' ? (zh ? '现在：空白画布' : 'Now: blank canvas') : (zh ? '示例：' : 'Sample: ') + sampleCanvasTitle(zh ? 'zho' : 'en');
   return (
     <button
       type={'button'}
@@ -126,10 +198,7 @@ function StripTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripIt
       onClick={onSelect}
       onDoubleClick={onOpen}
     >
-      {media ? <HomeMedia media={media} className={'iris-home__tile-media'} />
-        : item.kind === 'blank' ? <Plus size={16} aria-hidden={'true'} />
-        : item.kind === 'sample' ? <span className={'iris-home__tile-glyph'} aria-hidden={'true'}>{zh ? '示例' : 'Sample'}</span>
-        : <span className={'iris-home__tile-glyph'} aria-hidden={'true'}>{Array.from(item.project?.title || '·').slice(0, 2).join('')}</span>}
+      {item.kind === 'blank' ? <Plus size={16} aria-hidden={'true'} /> : <span className={'iris-home__tile-glyph'} aria-hidden={'true'}>{zh ? '示例' : 'Sample'}</span>}
     </button>
   );
 }
@@ -276,7 +345,9 @@ export function ProjectHome({ language, theme, themeMode, onSetThemeMode, onOpen
   const [offset, setOffset] = useState(0);
   const recenter = useCallback(() => {
     const strip = stripRef.current;
-    const tile = trackRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    const option = trackRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    // 文件夹卡外面包了一层定位容器（扇面 + × 用），按容器在轨道里的位置居中。
+    const tile = option?.closest<HTMLElement>('.iris-home__folder-wrap') || option;
     if (!strip || !tile) return;
     setOffset(strip.clientWidth / 2 - (tile.offsetLeft + tile.offsetWidth / 2));
   }, []);
