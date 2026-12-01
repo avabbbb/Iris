@@ -23,11 +23,11 @@
 /* ── status badge: dot + text, the dot never carries meaning alone ── */
 .agent-linkbadge {
   display: inline-flex; min-width: 0; max-width: 100%; flex: 0 1 auto; align-items: center; gap: 6px;
-  height: 22px; padding: 0 8px; border-radius: 999px;
+  height: 22px; padding: 0 8px; border-radius: var(--isl-r-sm);
   font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;
   color: var(--isl-ink-soft); background: var(--isl-surface-2);
 }
-.agent-linkbadge__dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 999px; background: var(--isl-ink-ghost); }
+.agent-linkbadge__dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: var(--isl-r-round); background: var(--isl-ink-ghost); }
 .agent-linkbadge__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .agent-linkbadge.is-ok { color: var(--isl-mint-deep); background: var(--isl-mint-bg); }
 .agent-linkbadge.is-ok .agent-linkbadge__dot { background: var(--isl-mint); }
@@ -92,7 +92,7 @@
 .agent-steps__list { display: flex; min-width: 0; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .agent-steps__item { display: grid; min-width: 0; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; }
 .agent-steps__index {
-  display: grid; width: 20px; height: 20px; place-items: center; border-radius: 999px;
+  display: grid; width: 20px; height: 20px; place-items: center; border-radius: var(--isl-r-round);
   color: var(--isl-mint-deep); background: var(--isl-mint-bg); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .agent-steps__body { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
@@ -144,7 +144,7 @@
 .agent-runlog__empty { margin: 0; padding: 24px 16px; color: var(--isl-ink-soft); background: var(--isl-surface-sunk); font-size: 12px; line-height: 18px; text-align: center; }
 .agent-runlog__jump {
   position: absolute; right: 12px; bottom: 10px; display: inline-flex; max-width: calc(100% - 24px); align-items: center; gap: 4px;
-  height: 26px; padding: 0 10px; border: 1px solid var(--isl-border); border-radius: 999px;
+  height: 26px; padding: 0 10px; border: 1px solid var(--isl-border); border-radius: var(--isl-r-sm);
   color: var(--isl-ink); background: var(--isl-card); box-shadow: var(--isl-shadow-sm);
   font: inherit; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer;
 }

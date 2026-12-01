@@ -3993,7 +3993,7 @@ export function InfiniteWorkflow({
             transition={{ type: 'spring', stiffness: 420, damping: 30, mass: 0.7 }}
             onPointerDown={event => event.stopPropagation()}
             onClick={() => fitView()}
-            style={{ position: 'absolute', zIndex: 70, bottom: 72, left: '50%', translate: '-50% 0', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', border: '1px solid var(--isl-border, var(--wf-border))', borderRadius: 999, color: 'var(--wf-text-soft, var(--wf-text))', background: 'var(--isl-card, var(--wf-panel))', boxShadow: 'var(--isl-shadow)', backdropFilter: 'blur(16px)', fontSize: 12, whiteSpace: 'nowrap', cursor: 'pointer' }}
+            style={{ position: 'absolute', zIndex: 70, bottom: 72, left: '50%', translate: '-50% 0', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', border: '1px solid var(--isl-border, var(--wf-border))', borderRadius: 'var(--isl-r-control)', color: 'var(--wf-text-soft, var(--wf-text))', background: 'var(--isl-card, var(--wf-panel))', boxShadow: 'var(--isl-shadow)', backdropFilter: 'blur(16px)', fontSize: 12, whiteSpace: 'nowrap', cursor: 'pointer' }}
           >
             <Maximize2 size={13} strokeWidth={2} />
             还原缩放
@@ -4011,13 +4011,13 @@ export function InfiniteWorkflow({
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 420, damping: 30, mass: 0.7 }}
             onPointerDown={event => event.stopPropagation()}
-            style={{ position: 'absolute', zIndex: 80, bottom: 14, right: 14, display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 10px 6px 12px', borderRadius: 999, border: '1px solid var(--wf-border)', color: 'var(--wf-text)', background: 'var(--wf-panel)', fontSize: 12, boxShadow: 'var(--isl-shadow-sm, 0 4px 14px rgba(0,0,0,0.08))' }}
+            style={{ position: 'absolute', zIndex: 80, bottom: 14, right: 14, display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 10px 6px 12px', borderRadius: 'var(--isl-r-control)', border: '1px solid var(--wf-border)', color: 'var(--wf-text)', background: 'var(--wf-panel)', fontSize: 12, boxShadow: 'var(--isl-shadow-sm, 0 4px 14px rgba(0,0,0,0.08))' }}
           >
             <span>已整理节点</span>
-            <button type="button" onClick={restoreLayout} aria-label="还原整理" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, border: '1px solid var(--wf-border)', background: 'transparent', color: 'var(--wf-text)', fontSize: 11, cursor: 'pointer' }}>
+            <button type="button" onClick={restoreLayout} aria-label="还原整理" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 'var(--isl-r-sm)', border: '1px solid var(--wf-border)', background: 'transparent', color: 'var(--wf-text)', fontSize: 11, cursor: 'pointer' }}>
               <Undo2 size={12} strokeWidth={2.4} />还原
             </button>
-            <button type="button" onClick={() => setLayoutToast(null)} aria-label="保留整理结果" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, border: 'none', background: 'var(--wf-accent, #2563eb)', color: '#fff', fontSize: 11, cursor: 'pointer' }}>
+            <button type="button" onClick={() => setLayoutToast(null)} aria-label="保留整理结果" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 'var(--isl-r-sm)', border: 'none', background: 'var(--wf-accent, #2563eb)', color: '#fff', fontSize: 11, cursor: 'pointer' }}>
               <Check size={12} strokeWidth={2.6} />保留
             </button>
           </motion.div>

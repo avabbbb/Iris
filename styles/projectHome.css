@@ -1,4 +1,4 @@
-/* 项目首页（logo → 首页）。TapNow 式布局，Iris 自己的皮肤：暖纸 / 近黑底 + 点阵地面、薄荷只给主操作与选中。
+/* 项目首页（logo → 首页）。TapNow 式布局，Iris 自己的皮肤：Apple glass 冷中性浅底 / 近黑底 + 点阵地面、薄荷只给主操作与选中。
    只用现有 token（--isl-* / --glass-* / --motion-* / --ease-*）；玻璃只给侧栏外壳与菜单（同屏 ≤ 3 层）。 */
 
 .iris-home {
@@ -10,7 +10,7 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: var(--app-bg);
+  background: var(--app-ambient, none), var(--app-bg);
   color: var(--isl-ink);
   font-family: var(--isl-font);
   container: iris-home / inline-size;
@@ -204,7 +204,7 @@
   flex: 0 0 auto;
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   background: var(--isl-ink-ghost);
 }
 .iris-home__row.is-selected .iris-home__row-dot { background: var(--isl-mint); }
@@ -347,7 +347,7 @@
   left: 10px;
   padding: 2px 8px;
   border: 1px solid var(--isl-border-strong);
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   background: var(--isl-card);
   color: var(--isl-ink-soft);
   font-size: 10px;

@@ -5,7 +5,7 @@
 :root .agent-conversation .workflow-agent__composer.agent-composer {
   min-height: 0;
   gap: 6px;
-  border-radius: 20px !important;
+  border-radius: var(--isl-r-input) !important;
   padding: 10px 10px 9px !important;
   transition: box-shadow .15s cubic-bezier(.2, .8, .2, 1), border-color .15s ease;
 }
@@ -61,7 +61,7 @@
   border-radius: 14px;
   overflow: hidden;
   background: var(--isl-surface-2);
-  box-shadow: 0 0 0 .5px rgba(31, 29, 26, .08), 0 4px 12px -6px rgba(31, 29, 26, .22);
+  box-shadow: 0 0 0 .5px rgba(0, 0, 0, .08), 0 4px 12px -6px rgba(0, 0, 0, .22);
   transform-origin: 50% 70%;
 }
 .agent-conversation .agent-composer .workflow-agent__attachments-grid[data-columns='3'] .workflow-agent__attachment {
@@ -127,7 +127,7 @@
   gap: 4px;
   padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   color: var(--isl-ink-soft);
   background: var(--isl-surface-2);
   font-size: 11px;
@@ -242,7 +242,7 @@
 .agent-turn-rail__preview p { display: -webkit-box; margin: 0; overflow: hidden; color: var(--isl-ink-soft); font-size: 11px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .agent-turn-rail__preview small { color: var(--isl-ink-ghost); font-size: 10px; }
 .agent-scroll-latest { position: absolute; right: 0; bottom: 8px; left: 0; z-index: 6; display: flex; justify-content: center; pointer-events: none; }
-.agent-scroll-latest__btn { position: relative; display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--agent-line, var(--isl-border)); border-radius: 999px; padding: 0; color: var(--isl-ink); background: var(--isl-card); box-shadow: var(--card-on-shell-shadow, 0 4px 14px rgba(0, 0, 0, .16)); cursor: pointer; pointer-events: auto; transition: background-color .12s ease; }
+.agent-scroll-latest__btn { position: relative; display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--agent-line, var(--isl-border)); border-radius: var(--isl-r-round); padding: 0; color: var(--isl-ink); background: var(--isl-card); box-shadow: var(--card-on-shell-shadow, 0 4px 14px rgba(0, 0, 0, .16)); cursor: pointer; pointer-events: auto; transition: background-color .12s ease; }
 .agent-scroll-latest__btn:hover { background: var(--agent-subtle, var(--isl-surface-2)); }
 .agent-scroll-latest__btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--isl-mint) 60%, transparent); outline-offset: 2px; }
 .agent-scroll-latest__btn[data-tip]:hover::after, .agent-scroll-latest__btn[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; border-radius: 6px; padding: 3px 8px; color: var(--isl-card); background: var(--isl-ink); font-size: 11px; line-height: 1.5; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
@@ -381,7 +381,7 @@
   gap: 4px;
   min-width: 0;
   height: 24px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   padding: 0 3px 0 8px;
   color: var(--isl-ink);
   background: color-mix(in srgb, var(--isl-mint) 14%, transparent);
@@ -428,7 +428,7 @@
 .agent-model-picker__row > button[aria-selected='true'] strong { color: var(--isl-mint-deep); }
 .agent-model-picker__row > button > span { min-width: 0; flex: 1; }
 .agent-model-picker__caret { flex: none; color: var(--isl-ink-ghost); }
-.agent-model-picker__effort { flex: none; border-radius: 999px; padding: 1px 6px; color: var(--state-think, var(--isl-ink-soft)); background: color-mix(in srgb, var(--state-think, var(--isl-ink)) 12%, transparent); font-size: 10px; font-style: normal; font-weight: 600; }
+.agent-model-picker__effort { flex: none; border-radius: var(--isl-r-sm); padding: 1px 6px; color: var(--state-think, var(--isl-ink-soft)); background: color-mix(in srgb, var(--state-think, var(--isl-ink)) 12%, transparent); font-size: 10px; font-style: normal; font-weight: 600; }
 .agent-model-picker__note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 10px 4px; color: var(--isl-ink-soft); font-size: 10px; }
 .agent-model-picker__note > button { border: 0; border-radius: 6px; padding: 1px 6px; color: var(--isl-ink); background: color-mix(in srgb, var(--isl-ink) 8%, transparent); font: inherit; cursor: pointer; }
 .agent-model-submenu {

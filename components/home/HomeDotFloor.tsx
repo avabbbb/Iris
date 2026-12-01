@@ -24,7 +24,7 @@ function cssVar(element: Element, name: string, fallback: string) {
 export function readDotFloorPalette(element: Element, theme: 'light' | 'dark'): DotFloorPalette {
   return theme === 'dark'
     ? { dot: cssVar(element, '--isl-ink', '#f4f2ec'), accent: cssVar(element, '--isl-ink', '#f4f2ec'), accentShare: 0, peak: 0.5 }
-    : { dot: cssVar(element, '--isl-ink', '#1f1d1a'), accent: cssVar(element, '--isl-mint', '#19c8b9'), accentShare: 0.3, peak: 0.55 };
+    : { dot: cssVar(element, '--isl-ink', '#1d1d1f'), accent: cssVar(element, '--isl-mint', '#19c8b9'), accentShare: 0.3, peak: 0.55 };
 }
 
 /** 亮带：以 horizon（0–1，相对高度）为中心的柔和高斯带，上方淡得更快。 */

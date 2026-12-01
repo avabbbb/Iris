@@ -1,6 +1,6 @@
 // 守卫：顶栏「聊天」整页是 Hark 式版式（2026-12-01 用户要求，参照 Hark 聊天页截图）。
 // 纯 --app-bg 底、不上大卡片 / 渐变光晕 / 玻璃；左栏 300px 小卡片 12px 间距、窄于 900px 隐藏；
-// 中栏 ≤680px，Agent 消息 16px 圆角卡，用户消息右对齐气泡；底部一条胶囊输入框；只用 token；减弱动效可用。
+// 中栏 ≤680px，Agent 消息 16px 圆角卡，用户消息右对齐气泡；底部一条圆角矩形输入框（Apple glass 圆角 token，2026-12-01 起不再是胶囊）；只用 token；减弱动效可用。
 // 另外：内核加在用户消息前的 <iris_turn_context> 只给模型看，气泡里不能出现。
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -26,7 +26,7 @@ describe('chat page · Hark layout', () => {
   it('left column: 300px of small rounded cards, 12px apart, hidden under 900px', () => {
     expect(rule('.iris-chat-page__aside')).toMatch(/flex: 0 0 300px/);
     expect(rule('.chat-side')).toMatch(/gap: 12px/);
-    expect(rule('.chat-side__card')).toMatch(/border-radius: 16px[\s\S]*background: var\(--isl-card\)/);
+    expect(rule('.chat-side__card')).toMatch(/border-radius: var\(--isl-r-lg\)[\s\S]*background: var\(--isl-card\)/);
     expect(css).toMatch(/@media \(max-width: 899px\) \{[^@]*\.iris-chat-page__aside \{ display: none; \}/);
   });
 
@@ -39,10 +39,11 @@ describe('chat page · Hark layout', () => {
     expect(rule('.iris-chat-page .agent-conversation--page .workflow-agent__message--user')).toMatch(/align-items: flex-end/);
   });
 
-  it('one stadium composer: + / text / chips / mic / send in a single row', () => {
+  it('one rounded-rectangle composer (not a stadium): + / text / chips / mic / send in a single row', () => {
     const pill = rule(':root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer');
     expect(pill).toMatch(/flex-direction: row/);
-    expect(pill).toMatch(/border-radius: 24px/);
+    expect(pill).toMatch(/border-radius: var\(--isl-r-input\)/);
+    expect(pill).not.toMatch(/999px|24px/);
     expect(css).toMatch(/\.agent-composer > \.agent-composer__controls,[\s\S]*?\{ display: contents; \}/);
     const panel = readFileSync(resolve(root, 'components/agent/IrisAgentPanel.tsx'), 'utf8');
     expect(panel).toMatch(/variant === 'page' && !sending \? \(language === 'zho' \? '给 Iris 发消息' : 'Message Iris'\)/);

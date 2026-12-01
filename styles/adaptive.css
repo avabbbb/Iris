@@ -577,7 +577,7 @@ body,
   .adaptive-modal {
     width: 100%;
     max-height: calc(var(--app-height) - 16px);
-    border-radius: 20px;
+    border-radius: var(--isl-r-sheet);
   }
 
   .adaptive-modal > .adaptive-modal__body {

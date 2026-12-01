@@ -71,7 +71,7 @@
   height: 26px;
   padding: 0 8px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   background: var(--iris-fill);
   color: var(--isl-ink-soft);
   font: inherit;
@@ -177,7 +177,7 @@
 
 .cut-export__label { display: flex; flex-direction: column; gap: 2px; min-width: 96px; font-weight: 600; }
 .cut-export__label span { font-weight: 400; color: var(--isl-ink-soft); font-variant-numeric: tabular-nums; }
-.cut-export__bar { flex: 1 1 auto; height: 6px; border-radius: 999px; background: var(--iris-track); overflow: hidden; }
+.cut-export__bar { flex: 1 1 auto; height: 6px; border-radius: var(--isl-r-round); background: var(--iris-track); overflow: hidden; }
 .cut-export__bar span { display: block; height: 100%; border-radius: inherit; background: var(--isl-mint); transition: width 120ms linear; }
 .cut-export__actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 
@@ -298,7 +298,7 @@
   max-width: calc(100% - 12px);
   margin: 3px 6px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   background: color-mix(in srgb, #000000 38%, transparent);
   font-size: 10px;
   line-height: 14px;
@@ -362,14 +362,14 @@
 .cut-font { display: flex; flex-direction: column; gap: 6px; }
 .cut-font__select { width: 100%; height: 28px; border-radius: 10px; }
 .cut-hint { margin: 0; font-size: 10px; color: var(--isl-ink-ghost); }
-.cut-badge { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--iris-track); color: var(--isl-ink-soft); font-size: 10px; font-weight: 600; white-space: nowrap; }
+.cut-badge { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--isl-r-xs); background: var(--iris-track); color: var(--isl-ink-soft); font-size: 10px; font-weight: 600; white-space: nowrap; }
 .iris-icon-btn.is-on { background: var(--iris-pill); color: var(--isl-mint-deep, var(--isl-ink)); box-shadow: var(--iris-pill-shadow); }
 
 /* ── 片段徽标 / 关键帧点 / 行内编辑 / 吸附线 */
 .cut-track--subtitle { height: 32px; }
 .cut-clip--subtitle { background: color-mix(in srgb, #8a5cd6 80%, #23124a); }
-.cut-clip__badge { position: absolute; right: 8px; bottom: 3px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, #000000 55%, transparent); font-size: 9px; line-height: 14px; pointer-events: none; }
-.cut-clip__update { position: absolute; right: 6px; top: 3px; z-index: 3; padding: 0 6px; border: 0; border-radius: 999px; background: #f2b33d; color: #12152a; font: inherit; font-size: 9px; font-weight: 600; line-height: 14px; cursor: pointer; }
+.cut-clip__badge { position: absolute; right: 8px; bottom: 3px; padding: 0 5px; border-radius: var(--isl-r-sm); background: color-mix(in srgb, #000000 55%, transparent); font-size: 9px; line-height: 14px; pointer-events: none; }
+.cut-clip__update { position: absolute; right: 6px; top: 3px; z-index: 3; padding: 0 6px; border: 0; border-radius: var(--isl-r-control); background: #f2b33d; color: #12152a; font: inherit; font-size: 9px; font-weight: 600; line-height: 14px; cursor: pointer; }
 .cut-clip__badge.is-busy { background: color-mix(in srgb, #f2b33d 70%, #000000); }
 .cut-clip__kf { position: absolute; bottom: 2px; width: 7px; height: 7px; margin-left: -3.5px; background: #f2b33d; transform: rotate(45deg); pointer-events: none; }
 .cut-clip__inline { position: relative; z-index: 2; width: calc(100% - 12px); height: 20px; margin: 3px 6px; padding: 0 6px; border: 0; border-radius: 6px; background: #ffffff; color: #12152a; font: inherit; font-size: 11px; }
@@ -382,7 +382,7 @@
 
 /* ── 快捷键一览 */
 .cut-sheet { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: color-mix(in srgb, #05070f 30%, transparent); }
-.cut-sheet__card { width: min(520px, 92%); max-height: 86%; overflow: auto; padding: 14px; border-radius: 20px; background: var(--isl-surface, #ffffff); box-shadow: var(--iris-glass-shadow); }
+.cut-sheet__card { width: min(520px, 92%); max-height: 86%; overflow: auto; padding: 14px; border-radius: var(--isl-r-sheet); background: var(--isl-surface, #ffffff); box-shadow: var(--iris-glass-shadow); }
 .cut-sheet__list { margin: 10px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
 .cut-sheet__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; padding: 3px 0; border-bottom: 1px solid color-mix(in srgb, var(--isl-ink) 6%, transparent); }
 .cut-sheet__row dt { color: var(--isl-ink-soft); }

@@ -51,6 +51,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-01 浅色主题换成 Apple glass、胶囊换成圆角矩形：为什么只改 token](blog/2026-12-01-apple-glass-light-theme.md)：暖纸色退役、`--isl-glass-*` 材质与 token 层实底回退、137 处 999px 逐条归类为圆 / chip / 按钮 / 输入框、守卫测试
   - [2026-12-01 项目侧栏：会话目录是投影，不是第二个聊天库](blog/2026-12-01-project-sidebar.md)：侧栏只读 `IrisAgentPanel` 已有的会话列表、未读只在内存、长标题溢出修复
   - [2026-12-01 新模型零等待：Iris 四层开放模型能力与适配架构，以及一次诚实的 Prompt Cache 验证复盘](blog/2026-12-01-open-model-capability-and-adapter-architecture.md)：记录 4 层开放模型能力与适配注册表（`services/openModelRegistry.ts`）、Seedream 5.5 能力修复与多渠道解耦、MAGI-2 OpenAPI 3.x 零代码导入、Schema 驱动动态 UI、`aiGateway` 实盘执行 + Agent Assets 自动回流，以及 `promptCacheKey` 接线修复与真 API 探针（`scripts/verify-live-prompt-cache.mjs`）
   - [2026-12-01 打穿最后一公里：渐进式 ToolSearch / SkillSearch、零 Eval 高速 TS 沙箱、100 并发子 Agent 派发与扩展-宿主双向同步复盘](blog/2026-12-01-progressive-tool-search-ts-sandbox-subagent-and-companion-sync.md)：记录 4 层渐进式工具/Skill 发现与模型工艺能力卡、114.44 MPix/s 零 Eval TS 沙箱与 100→1 PTC、总台 `iris_delegate_subagent` 与 100-Agent 并发接线、98.24× 无损内存压缩、Web ⇄ 扩展 ⇄ Companion 双向同步、剪映只读草稿、Agent 资产实时汇聚与 `iris.adapter/1` 实盘执行

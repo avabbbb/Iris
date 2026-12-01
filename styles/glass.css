@@ -4,15 +4,16 @@
    工具弹窗、菜单。节点主体、正文、trace、表格保持实底。
    ─────────────────────────────────────────────────────────────── */
 :root {
-  --glass-radius: 14px;
+  --glass-radius: var(--isl-r-lg);
   --glass-radius-lg: 18px;
-  --glass-bg: color-mix(in srgb, var(--isl-card) 72%, transparent);
-  --glass-bg-thick: color-mix(in srgb, var(--isl-card) 86%, transparent);
-  --glass-filter: blur(20px) saturate(160%);
-  --glass-stroke: color-mix(in srgb, var(--isl-border) 75%, transparent);
+  /* Apple glass（2026-12-01）：半透明白 + blur(24px) saturate(180%) + 发丝描边 + 内高光，全部取自 --isl-glass-* */
+  --glass-bg: var(--isl-glass-bg);
+  --glass-bg-thick: var(--isl-glass-bg-thick);
+  --glass-filter: var(--isl-glass-filter);
+  --glass-stroke: var(--isl-glass-stroke);
   /* Apple 式三层：顶部 1px 内高光 + 0.5px 外描边 + 柔和远投影 */
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, .55);
-  --glass-shadow: 0 0 0 .5px rgba(31, 29, 26, .08), 0 2px 6px rgba(31, 29, 26, .06), 0 12px 32px -8px rgba(31, 29, 26, .20);
+  --glass-highlight: var(--isl-glass-highlight);
+  --glass-shadow: 0 0 0 .5px rgba(0, 0, 0, .06), 0 2px 8px rgba(0, 0, 0, .05), 0 16px 40px -12px rgba(0, 0, 0, .16);
 }
 :root[data-theme='dark'] {
   --glass-bg: color-mix(in srgb, var(--isl-card) 66%, transparent);
@@ -62,7 +63,7 @@
 .flv-tool-modal .ant-modal-content,
 .flv-tool-modal .ant-modal-container {
   padding: 20px 22px 22px;
-  border-radius: 22px;
+  border-radius: var(--isl-r-sheet);
   background: var(--glass-bg-thick);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
@@ -72,7 +73,7 @@
 .flv-tool-modal .ant-modal-header { background: transparent; margin-bottom: 16px; }
 .flv-tool-modal .ant-modal-title { font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--isl-ink); }
 .flv-tool-modal .ant-modal-close {
-  top: 16px; inset-inline-end: 16px; width: 28px; height: 28px; border-radius: 999px;
+  top: 16px; inset-inline-end: 16px; width: 28px; height: 28px; border-radius: var(--isl-r-round);
   background: color-mix(in srgb, var(--isl-ink) 7%, transparent);
   color: var(--isl-ink-soft);
 }
@@ -137,7 +138,7 @@
 }
 .workflow-node__empty-cta {
   display: inline-flex; align-items: center; gap: 6px;
-  height: 26px; padding: 0 12px; border: 0; border-radius: 999px;
+  height: 26px; padding: 0 12px; border: 0; border-radius: var(--isl-r-sm);
   background: color-mix(in srgb, var(--isl-ink) 7%, transparent);
   color: var(--isl-ink);
   font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
@@ -157,7 +158,7 @@
 :root {
   --shell-bg: color-mix(in srgb, var(--isl-surface-2) 80%, transparent);
   --card-on-shell: var(--isl-card);
-  --card-on-shell-shadow: 0 0 0 .5px rgba(31, 29, 26, .06), 0 1px 2px rgba(31, 29, 26, .04), 0 6px 16px -8px rgba(31, 29, 26, .14);
+  --card-on-shell-shadow: 0 0 0 .5px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .04), 0 6px 16px -8px rgba(0, 0, 0, .14);
 }
 :root[data-theme='dark'] {
   --shell-bg: color-mix(in srgb, var(--isl-surface-sunk) 78%, transparent);

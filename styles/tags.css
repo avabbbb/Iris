@@ -14,7 +14,7 @@
   --tag-pink: #ec4899;
   --tag-idle: color-mix(in srgb, var(--isl-ink) 22%, transparent);
   --tag-hl: color-mix(in srgb, var(--isl-ink) 6%, transparent);
-  --tag-pop-shadow: 0 0 0 .5px rgba(31, 29, 26, .08), 0 2px 6px rgba(31, 29, 26, .05), 0 18px 40px -12px rgba(31, 29, 26, .22);
+  --tag-pop-shadow: 0 0 0 .5px rgba(0, 0, 0, .08), 0 2px 6px rgba(0, 0, 0, .05), 0 18px 40px -12px rgba(0, 0, 0, .22);
 }
 :root[data-theme='dark'] {
   --tag-red: #ff5a63;
@@ -48,7 +48,7 @@
 .flv-tagpicker__trigger-placeholder { color: var(--isl-ink-soft); }
 .flv-tagpicker__trigger-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flv-tagpicker__stack { display: inline-flex; flex: none; }
-.flv-tagpicker__stack i { width: 8px; height: 8px; border-radius: 999px; box-shadow: 0 0 0 1.5px var(--isl-card); }
+.flv-tagpicker__stack i { width: 8px; height: 8px; border-radius: var(--isl-r-round); box-shadow: 0 0 0 1.5px var(--isl-card); }
 .flv-tagpicker__stack i + i { margin-left: -3px; }
 .flv-tagpicker__more { flex: none; font-size: 10.5px; color: var(--isl-ink-soft); }
 
@@ -70,7 +70,7 @@
 .flv-tagpicker__head-icon { flex: none; color: var(--isl-ink-ghost); }
 .flv-tagpicker__head-verb { color: var(--isl-ink-ghost); }
 .flv-tagpicker__head-dot {
-  flex: none; width: 8px; height: 8px; border-radius: 999px;
+  flex: none; width: 8px; height: 8px; border-radius: var(--isl-r-round);
   transition: background-color .18s ease-out;
 }
 .flv-tagpicker__head-subject { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--isl-ink); }
@@ -101,7 +101,7 @@
 .flv-tagpicker__row > :not(.flv-tagpicker__hl) { position: relative; z-index: 1; }
 .flv-tagpicker__hl { position: absolute; inset: 0; border-radius: 10px; background: var(--tag-hl); z-index: 0; }
 .flv-tagpicker__lead { flex: none; width: 14px; height: 14px; display: grid; place-items: center; color: var(--isl-ink-soft); }
-.flv-tagpicker__dot { flex: none; width: 9px; height: 9px; border-radius: 999px; }
+.flv-tagpicker__dot { flex: none; width: 9px; height: 9px; border-radius: var(--isl-r-round); }
 .flv-tagpicker__dot--ghost { width: 7px; height: 7px; opacity: .55; }
 .flv-tagpicker__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flv-tagpicker__row[data-kind='create'] .flv-tagpicker__label { color: var(--isl-ink-soft); }
@@ -114,7 +114,7 @@
   display: inline-grid; grid-template-columns: repeat(2, var(--braille-dot, 2px)); grid-template-rows: repeat(4, var(--braille-dot, 2px)); align-content: space-between;
   place-items: center; color: var(--state-write); vertical-align: middle;
 }
-.flv-braille i { display: block; width: var(--braille-dot, 2px); height: var(--braille-dot, 2px); border-radius: 999px; background: currentColor; }
+.flv-braille i { display: block; width: var(--braille-dot, 2px); height: var(--braille-dot, 2px); border-radius: var(--isl-r-round); background: currentColor; }
 
 @media (prefers-reduced-motion: reduce) {
   .flv-tagpicker__trigger, .flv-tagpicker__chevron, .flv-tagpicker__head-dot { transition: none; }

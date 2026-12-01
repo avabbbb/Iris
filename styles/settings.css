@@ -84,7 +84,7 @@
   right: 12px;
   bottom: 0;
   height: 2px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-xs);
   background: var(--isl-mint);
   pointer-events: none;
 }
@@ -256,7 +256,7 @@
     height: calc(100dvh - 16px);
     max-height: calc(100dvh - 16px);
     padding: 14px;
-    border-radius: 20px;
+    border-radius: var(--isl-r-sheet);
   }
 
   .settings-dialog__header {
@@ -550,7 +550,7 @@
 
 .settings-protocol-select__pill {
   flex: 0 0 auto;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   padding: 1px 6px;
   color: var(--isl-mint);
   background: color-mix(in srgb, var(--isl-mint) 12%, transparent);

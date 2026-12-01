@@ -1,11 +1,11 @@
 :root[data-dsh-embed] :is(.isl-shell, .isl-panel, .workflow-toolbar-layer, .workflow-toolbar-menu\5f\5f list, .workflow-toolbar\5f\5f compact-menu, .workflow-toolbar\5f\5f add-menu-content, .workflow-toolbar\5f\5f library, .workflow-toolbar\5f\5f shortcut-card, .compact-right-panel, .agent-skill-picker, .agent-mode-menu, .agent-reference-picker, .agent-session-menu, .agent-attachment-menu, .agent-header-menu, .adaptive-modal, .settings-dialog) {
-  --isl-ink: var(--dsw-alias-label-primary, #1f1d1a);
-  --isl-ink-soft: var(--dsw-alias-label-secondary, #6b6862);
-  --isl-ink-ghost: var(--dsw-alias-label-tertiary, #a8a49c);
-  --isl-surface: var(--dsw-alias-bg-base, #faf9f6);
-  --isl-surface-2: var(--dsw-alias-bg-layer-2, #f1efe9);
+  --isl-ink: var(--dsw-alias-label-primary, #1d1d1f);
+  --isl-ink-soft: var(--dsw-alias-label-secondary, #6e6e73);
+  --isl-ink-ghost: var(--dsw-alias-label-tertiary, #a1a1a6);
+  --isl-surface: var(--dsw-alias-bg-base, #f5f5f7);
+  --isl-surface-2: var(--dsw-alias-bg-layer-2, #eeeef1);
   --isl-card: var(--dsw-alias-bg-layer-2, #ffffff);
-  --isl-border: var(--dsw-alias-border-l2, #e3e0d8);
+  --isl-border: var(--dsw-alias-border-l2, #e5e5ea);
   --isl-mint: var(--dsw-alias-button-primary-fill, #19c8b9);
   --isl-mint-deep: var(--dsw-alias-link, #12a89b);
   --isl-r-sm: var(--dsw-radius-sm, 0.375rem);

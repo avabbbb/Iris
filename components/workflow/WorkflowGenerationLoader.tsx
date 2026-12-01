@@ -90,10 +90,10 @@ function readPalette(el: HTMLElement): GridPalette {
   const style = getComputedStyle(el);
   const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
   return {
-    gap: read('--isl-surface-sunk', '#f4f2ec'),
+    gap: read('--isl-surface-sunk', '#f2f2f5'),
     tile: read('--isl-card', '#ffffff'),
-    light: read('--isl-border', '#e3e0d8'),
-    dark: read('--isl-ink-ghost', '#a8a49c'),
+    light: read('--isl-border', '#e5e5ea'),
+    dark: read('--isl-ink-ghost', '#a1a1a6'),
   };
 }
 

@@ -70,7 +70,7 @@
 .iris-confirm p { margin: 6px 0 0; color: var(--isl-ink-soft); white-space: pre-line; line-height: 1.5; }
 .iris-confirm__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .iris-confirm__actions button {
-  height: 30px; padding: 0 14px; border-radius: var(--isl-r-pill);
+  height: 30px; padding: 0 14px; border-radius: var(--isl-r-control);
   border: 1px solid var(--isl-border); background: transparent; color: var(--isl-ink); font-weight: 600; cursor: pointer;
 }
 .iris-confirm__actions button[data-tone] { background: var(--isl-mint); border-color: var(--isl-mint); color: #fff; }
@@ -124,7 +124,7 @@
   height: 22px;
   padding: 0 9px 0 8px;
   border: 1px solid var(--isl-border);
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   background: var(--isl-card);
   box-shadow: var(--isl-shadow-sm);
   font-size: 11px;
@@ -151,7 +151,7 @@
   align-self: stretch;
   height: 3px;
   margin: 0 4px 2px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   background: color-mix(in srgb, var(--isl-border) 85%, var(--isl-card));
 }
 .flv-gen__fill {
@@ -202,7 +202,7 @@
 }
 .flv-gen__retry {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
-  height: 22px; padding: 0 9px; border: 0; border-radius: 999px;
+  height: 22px; padding: 0 9px; border: 0; border-radius: var(--isl-r-sm);
   background: var(--isl-ink); color: var(--isl-card);
   font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
 }

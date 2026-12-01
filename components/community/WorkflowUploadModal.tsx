@@ -119,7 +119,7 @@ export function WorkflowUploadModal({ open, onClose, onSuccess }: Props) {
     >
       <div className="flex flex-col gap-4 py-2">
         <div>
-          <div className="text-sm font-medium mb-2" style={{ color: '#a8a49c' }}>选择本地工作流</div>
+          <div className="text-sm font-medium mb-2" style={{ color: '#a1a1a6' }}>选择本地工作流</div>
           <Select
             placeholder="从已创建的本地工作流中选择一个"
             value={selectedProjectId ?? undefined}
@@ -130,7 +130,7 @@ export function WorkflowUploadModal({ open, onClose, onSuccess }: Props) {
             }}
             options={projects.map(p => ({ label: `${p.title}（${p.nodes.length} 节点）`, value: p.id }))}
             style={{ width: '100%' }}
-            notFoundContent={<span style={{ color: '#6b6862' }}>还没有本地工作流，请先创建一个</span>}
+            notFoundContent={<span style={{ color: '#6e6e73' }}>还没有本地工作流，请先创建一个</span>}
           />
         </div>
 
@@ -190,7 +190,7 @@ export function WorkflowUploadModal({ open, onClose, onSuccess }: Props) {
           </div>
         )}
 
-        <div className="text-xs px-3 py-2 rounded-md" style={{ background: 'rgba(255,255,255,0.04)', color: '#6b6862', lineHeight: 1.6 }}>
+        <div className="text-xs px-3 py-2 rounded-md" style={{ background: 'rgba(255,255,255,0.04)', color: '#6e6e73', lineHeight: 1.6 }}>
           发布后，其他用户可一键做同款克隆整条工作流到他们的项目列表；
           非公开的 API Key、模型配置不会随工作流导出，导入者需自备 Key 与模型。
         </div>

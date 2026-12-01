@@ -3,32 +3,34 @@
 
 :root {
     color-scheme: light;
-    /* Animal-Crossing warm parchment base (aligned with --isl-* tokens) */
-    --app-bg: #f1ede3;
-    --panel-bg: rgba(250, 249, 246, 0.92);
+    /* Apple glass light base: cool neutral greys (aligned with --isl-* tokens) */
+    --app-bg: #f5f5f7;
+    /* Apple glass: a very faint cool ambient wash behind translucent chrome (none in dark). */
+    --app-ambient: radial-gradient(1200px 640px at 12% -8%, rgba(25, 200, 185, 0.07), transparent 62%), radial-gradient(1000px 620px at 100% 0%, rgba(120, 140, 255, 0.06), transparent 60%);
+    --panel-bg: rgba(255, 255, 255, 0.72);
     --panel-strong: #ffffff;
-    --panel-soft: #faf9f6;
-    --panel-muted: #f1efe9;
-    --border-color: #e3e0d8;
-    --border-strong: #cfcbc1;
-    --text-primary: #1f1d1a;
-    --text-secondary: #4a463f;
-    --text-muted: #6b6862;
-    --text-subtle: #a8a49c;
-    --toolbar-bg: rgba(250, 249, 246, 0.92);
-    --toolbar-border: #e3e0d8;
-    --toolbar-icon: #6b6862;
+    --panel-soft: #fafafa;
+    --panel-muted: #f0f0f3;
+    --border-color: #e5e5ea;
+    --border-strong: #d2d2d7;
+    --text-primary: #1d1d1f;
+    --text-secondary: #424245;
+    --text-muted: #6e6e73;
+    --text-subtle: #a1a1a6;
+    --toolbar-bg: rgba(255, 255, 255, 0.72);
+    --toolbar-border: rgba(0, 0, 0, 0.08);
+    --toolbar-icon: #6e6e73;
     --toolbar-icon-active-bg: #19c8b9;
     --toolbar-icon-active-text: #ffffff;
     --primary-bg: #19c8b9;
     --primary-text: #ffffff;
-    --input-bg: rgba(255, 255, 255, 0.92);
-    --canvas-bg: #f4f1ea;
-    --shadow-panel: 0 14px 36px rgba(31, 29, 26, 0.14);
-    --shadow-soft: 0 6px 18px rgba(31, 29, 26, 0.1);
+    --input-bg: rgba(255, 255, 255, 0.86);
+    --canvas-bg: #f5f5f7;
+    --shadow-panel: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.05), 0 18px 44px -12px rgba(0, 0, 0, 0.16);
+    --shadow-soft: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 6px 18px -6px rgba(0, 0, 0, 0.12);
     --accent-bg: #e3f7f4;
     --accent-text: #12a89b;
-    --ui-bg-color: rgba(250, 249, 246, 0.92);
+    --ui-bg-color: rgba(255, 255, 255, 0.72);
     --button-bg-color: #19c8b9;
     --iris-panel-bg: rgba(244, 245, 248, 0.92);
     --iris-panel-border: rgba(212, 212, 216, 0.84);
@@ -42,31 +44,33 @@
 }
 
 :root[data-theme='light'] {
-    --app-bg: #f1ede3;
-    --panel-bg: rgba(250, 249, 246, 0.94);
+    --app-bg: #f5f5f7;
+    /* Apple glass: a very faint cool ambient wash behind translucent chrome (none in dark). */
+    --app-ambient: radial-gradient(1200px 640px at 12% -8%, rgba(25, 200, 185, 0.07), transparent 62%), radial-gradient(1000px 620px at 100% 0%, rgba(120, 140, 255, 0.06), transparent 60%);
+    --panel-bg: rgba(255, 255, 255, 0.72);
     --panel-strong: #ffffff;
-    --panel-soft: #faf9f6;
-    --panel-muted: #f1efe9;
-    --border-color: #e3e0d8;
-    --border-strong: #cfcbc1;
-    --text-primary: #1f1d1a;
-    --text-secondary: #4a463f;
-    --text-muted: #6b6862;
-    --text-subtle: #a8a49c;
-    --toolbar-bg: rgba(250, 249, 246, 0.94);
-    --toolbar-border: #e3e0d8;
-    --toolbar-icon: #6b6862;
+    --panel-soft: #fafafa;
+    --panel-muted: #f0f0f3;
+    --border-color: #e5e5ea;
+    --border-strong: #d2d2d7;
+    --text-primary: #1d1d1f;
+    --text-secondary: #424245;
+    --text-muted: #6e6e73;
+    --text-subtle: #a1a1a6;
+    --toolbar-bg: rgba(255, 255, 255, 0.72);
+    --toolbar-border: rgba(0, 0, 0, 0.08);
+    --toolbar-icon: #6e6e73;
     --toolbar-icon-active-bg: #19c8b9;
     --toolbar-icon-active-text: #ffffff;
     --primary-bg: #19c8b9;
     --primary-text: #ffffff;
-    --input-bg: rgba(255, 255, 255, 0.92);
-    --canvas-bg: #f4f1ea;
-    --shadow-panel: 0 14px 36px rgba(31, 29, 26, 0.14);
-    --shadow-soft: 0 6px 18px rgba(31, 29, 26, 0.1);
+    --input-bg: rgba(255, 255, 255, 0.86);
+    --canvas-bg: #f5f5f7;
+    --shadow-panel: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.05), 0 18px 44px -12px rgba(0, 0, 0, 0.16);
+    --shadow-soft: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 6px 18px -6px rgba(0, 0, 0, 0.12);
     --accent-bg: #e3f7f4;
     --accent-text: #12a89b;
-    --ui-bg-color: rgba(250, 249, 246, 0.94);
+    --ui-bg-color: rgba(255, 255, 255, 0.72);
     --button-bg-color: #19c8b9;
     --iris-panel-bg: rgba(244, 245, 248, 0.94);
     --iris-panel-border: rgba(212, 212, 216, 0.8);
@@ -83,6 +87,7 @@
     color-scheme: dark;
     /* Charcoal-paper warm dark (aligned with --isl-* dark tokens) */
     --app-bg: #131210;
+    --app-ambient: none;
     --panel-bg: rgba(32, 31, 29, 0.94);
     --panel-strong: #201f1d;
     --panel-soft: #232220;
@@ -128,7 +133,7 @@ body,
     min-width: 0;
     min-height: 100%;
     overflow-x: hidden;
-    background: var(--app-bg);
+    background: var(--app-ambient, none), var(--app-bg);
     color: var(--text-primary);
     transition:
         background-color var(--motion-base) var(--ease-standard),
@@ -204,8 +209,16 @@ body {
     color: var(--text-primary);
 }
 
-/* ── Light-mode warm remap: pull legacy cold neutral utility classes onto
-   the Animal-Crossing parchment palette so untouched components stay in sync ── */
+/* ── Apple glass radii (DESIGN §10): rounded rectangles, not stadium pills.
+   Tailwind's rounded-full on a padded chip or text button becomes a small rounded rectangle;
+   size-locked circles without horizontal padding (avatars, dots, icon-only round buttons,
+   switch tracks, progress bars) keep rounded-full. Unlayered, so it wins over @layer utilities. ── */
+:where(.rounded-full)[class*="px-"] {
+    border-radius: var(--isl-r-sm);
+}
+
+/* ── Light-mode remap: pull legacy Tailwind neutral utility classes onto
+   the Apple-glass neutral palette so untouched components stay in sync ── */
 :root[data-theme='light'] .theme-aware .bg-white,
 :root[data-theme='light'] .theme-aware .bg-white\/96,
 :root[data-theme='light'] .theme-aware .bg-white\/95 {
@@ -506,7 +519,7 @@ body {
     display: inline-flex;
     align-items: center;
     min-height: 22px;
-    border-radius: 999px;
+    border-radius: var(--isl-r-sm);
     background: rgba(232, 69, 60, 0.1);
     color: #b42318;
     font-size: 10px;
@@ -538,7 +551,7 @@ body {
     gap: 6px;
     min-height: 24px;
     border: 1px solid rgba(148, 163, 184, 0.14);
-    border-radius: 999px;
+    border-radius: var(--isl-r-sm);
     background: rgba(255, 255, 255, 0.42);
     color: var(--iris-text-ghost);
     font-size: 9px;
@@ -624,7 +637,7 @@ body {
     align-items: center;
     gap: 6px;
     border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: 999px;
+    border-radius: var(--isl-r-sm);
     background: rgba(255, 255, 255, 0.42);
     color: var(--iris-text-muted);
     font-size: 10px;
@@ -644,7 +657,7 @@ body {
 
 .inline-prompt-bar__slot-toggle {
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--isl-r-sm);
     cursor: pointer;
     flex-shrink: 0;
     font-size: 9px;
@@ -691,7 +704,7 @@ body {
 .inline-prompt-bar__ribbon {
     position: absolute;
     inset: -1px;
-    border-radius: 22px;
+    border-radius: inherit;
     pointer-events: none;
     background: linear-gradient(90deg, transparent 0%, rgba(232, 69, 60, 0.12) 22%, transparent 42%) 0 0 / 200% 2px no-repeat;
     box-shadow: 0 0 12px rgba(232, 69, 60, 0.08);
@@ -705,7 +718,7 @@ body {
     display: inline-flex;
     gap: 6px;
     border: 1.5px solid var(--isl-border-strong);
-    border-radius: 999px;
+    border-radius: var(--isl-r-sm);
     background: var(--isl-card);
     color: var(--isl-mint-deep);
     font-family: var(--isl-font);
@@ -729,7 +742,7 @@ body {
 
 .inline-prompt-bar__error-line {
     height: 2px;
-    border-radius: 999px;
+    border-radius: var(--isl-r-xs);
     background: var(--isl-coral);
 }
 
@@ -793,7 +806,7 @@ body {
   width: 6px;
   height: 6px;
   flex: 0 0 6px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   background: var(--isl-ink-ghost);
 }
 
@@ -815,7 +828,7 @@ input[type='range'].toolbar-range {
 
 input[type='range'].toolbar-range::-webkit-slider-runnable-track {
     background: var(--border-color);
-    border-radius: 999px;
+    border-radius: var(--isl-r-round);
     height: 4px;
 }
 
@@ -838,7 +851,7 @@ input[type='range'].toolbar-range::-webkit-slider-thumb:hover {
 
 input[type='range'].toolbar-range::-moz-range-track {
     background: var(--border-color);
-    border-radius: 999px;
+    border-radius: var(--isl-r-round);
     height: 4px;
 }
 
@@ -1234,7 +1247,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   align-items: center;
   gap: 6px;
   min-height: 24px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   padding: 4px 8px;
   font-size: 10px;
   font-weight: 700;
@@ -1303,7 +1316,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 .config-selector__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .config-selector__compact-trigger,
 .config-selector__narrow-trigger { display: none; width: 100%; justify-content: space-between; }
-.config-selector--empty { display: inline-flex; min-height: var(--control-height-sm); max-width: 100%; align-items: center; gap: 6px; border: 1px dashed var(--isl-border); border-radius: var(--isl-r-pill); padding: 0 12px; color: var(--isl-ink-ghost); font-size: 11px; }
+.config-selector--empty { display: inline-flex; min-height: var(--control-height-sm); max-width: 100%; align-items: center; gap: 6px; border: 1px dashed var(--isl-border); border-radius: var(--isl-r-control); padding: 0 12px; color: var(--isl-ink-ghost); font-size: 11px; }
 .config-selector__popover { padding: 8px; }
 .config-selector__popover-title { padding: 4px 8px 6px; color: var(--isl-ink-ghost); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .config-selector__options { display: grid; min-width: 0; gap: 2px; }
@@ -1344,7 +1357,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
     max-height: min(82dvh, 640px) !important;
     border-right: 0;
     border-bottom: 0;
-    border-radius: 20px 20px 0 0 !important;
+    border-radius: var(--isl-r-sheet) var(--isl-r-sheet) 0 0 !important;
     padding: 10px 12px max(16px, env(safe-area-inset-bottom));
     transform-origin: bottom center !important;
   }
@@ -1372,7 +1385,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   width: 260px;
   height: 260px;
   pointer-events: none;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   background: radial-gradient(circle, rgba(232,69,60,.16), transparent 62%);
   filter: blur(4px);
 }
@@ -1406,18 +1419,18 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 :root {
   --isl-font: "Inter", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
 
-  /* Surfaces �?paper white / off-white */
-  --isl-surface: #faf9f6;
-  --isl-surface-2: #f1efe9;
-  --isl-surface-sunk: #f4f2ec;
+  /* Surfaces: Apple glass light (cool neutral; warm paper retired 2026-12-01). */
+  --isl-surface: #f5f5f7;
+  --isl-surface-2: #eeeef1;
+  --isl-surface-sunk: #f2f2f5;
   --isl-card: #ffffff;
 
-  /* Ink �?pen-stroke charcoal */
-  --isl-ink: #1f1d1a;
-  --isl-ink-soft: #6b6862;
-  --isl-ink-ghost: #a8a49c;
+  /* Ink: Apple label greys */
+  --isl-ink: #1d1d1f;
+  --isl-ink-soft: #6e6e73;
+  --isl-ink-ghost: #a1a1a6;
 
-  /* Accents �?single mint pop */
+  /* Accents: single mint pop */
   --isl-mint: #19c8b9;
   --isl-mint-deep: #12a89b;
   --isl-mint-bg: #e3f7f4;
@@ -1425,23 +1438,36 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-coral: #e8615a;
   --isl-coral-deep: #cf4b45;
 
-  /* Borders + edges (flat: 1px hairlines, no pressable drop) */
-  --isl-border: #e3e0d8;
-  --isl-border-strong: #cfcbc1;
-  --isl-edge: #d6d2c8;
+  /* Borders + edges: opaque hairlines (glass surfaces use --isl-glass-stroke instead) */
+  --isl-border: #e5e5ea;
+  --isl-border-strong: #d2d2d7;
+  --isl-edge: #d8d8dd;
   --isl-edge-mint: #0f9a8f;
   --isl-edge-coral: #b83f3a;
 
-  /* Three shared corner sizes: controls, sections, and dialogs. */
-  --isl-r-sm: 0.375rem;
-  --isl-r: 0.5rem;
-  --isl-r-lg: 0.625rem;
-  --isl-r-pill: 0.5rem;
+  /* Corners: rounded RECTANGLES, never stadium pills (DESIGN §10).
+     Circles (avatars, dots, icon-only round buttons) use --isl-r-round explicitly. */
+  --isl-r-xs: 6px;        /* tiny badges, counters, inline chips */
+  --isl-r-sm: 8px;        /* small controls, chips, menu items */
+  --isl-r-control: 10px;  /* buttons, segmented switches */
+  --isl-r-input: 12px;    /* inputs and composers */
+  --isl-r: 12px;          /* cards and sections */
+  --isl-r-lg: 16px;       /* panels, popovers, dialogs */
+  --isl-r-sheet: 20px;    /* large sheets and modals */
+  --isl-r-pill: var(--isl-r-control); /* legacy name: no longer a pill */
+  --isl-r-round: 999px;   /* true circles only */
 
-  /* Notion-style flat layers: panels carry no shadow; only overlays use a faint lift. */
-  --isl-shadow-sm: 0 1px 2px rgba(31, 29, 26, 0.06);
-  --isl-shadow: 0 2px 8px rgba(31, 29, 26, 0.08);
-  --isl-shadow-lg: 0 6px 18px rgba(31, 29, 26, 0.10);
+  /* Glass material (light): translucent white + blur, hairline stroke, inner highlight. */
+  --isl-glass-bg: rgba(255, 255, 255, 0.68);
+  --isl-glass-bg-thick: rgba(255, 255, 255, 0.8);
+  --isl-glass-filter: blur(24px) saturate(180%);
+  --isl-glass-stroke: rgba(0, 0, 0, 0.08);
+  --isl-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+
+  /* Soft layered shadows: hairline ring + near contact + far ambient. */
+  --isl-shadow-sm: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --isl-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.05), 0 8px 20px -8px rgba(0, 0, 0, 0.12);
+  --isl-shadow-lg: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.06), 0 20px 48px -12px rgba(0, 0, 0, 0.18);
 
   /* Pressable 3D drop tokens (--isl-drop*) removed 2026-10-30: no references remain. */
 }
@@ -1473,6 +1499,20 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --isl-shadow: 0 2px 8px rgba(0, 0, 0, 0.34);
   --isl-shadow-lg: 0 6px 18px rgba(0, 0, 0, 0.4);
+
+  --isl-glass-bg: color-mix(in srgb, #201f1d 66%, transparent);
+  --isl-glass-bg-thick: color-mix(in srgb, #201f1d 84%, transparent);
+  --isl-glass-filter: blur(20px) saturate(140%);
+  --isl-glass-stroke: rgba(255, 255, 255, 0.09);
+  --isl-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Apple glass solid fallback (DESIGN §9): --isl-glass-* 一律落回实底卡片色，所有用 token 的玻璃面自动跟随。 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root, :root[data-theme='dark'] { --isl-glass-bg: var(--isl-card); --isl-glass-bg-thick: var(--isl-card); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root, :root[data-theme='dark'] { --isl-glass-bg: var(--isl-card); --isl-glass-bg-thick: var(--isl-card); --isl-glass-filter: none; --isl-glass-stroke: var(--isl-border-strong); }
 }
 
 /* ── Flat workspace surface ── */
@@ -1535,7 +1575,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: var(--isl-r-pill);
+  border-radius: var(--isl-r-control);
   border: none;
   background: var(--isl-mint);
   color: #fff;
@@ -1776,7 +1816,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 .isl-tabbar {
   display: inline-flex;
   gap: 4px;
-  border-radius: var(--isl-r-pill);
+  border-radius: var(--isl-r-control);
   border: 1px solid var(--isl-border);
   background: var(--isl-surface-sunk);
   padding: 2px;
@@ -1788,7 +1828,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 }
 
 .isl-tab {
-  border-radius: var(--isl-r-pill);
+  border-radius: var(--isl-r-control);
   border: none;
   background: transparent;
   color: var(--isl-ink-soft);
@@ -2294,7 +2334,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 
 .prompt-model-badge {
   flex-shrink: 0;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   padding: 1px 7px;
   background: var(--isl-surface-2);
   color: var(--isl-ink-soft);
@@ -2323,7 +2363,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   height: 22px;
   padding: 0 9px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   background: var(--isl-card);
   color: var(--isl-ink-soft);
   font-size: 11px;

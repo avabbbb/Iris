@@ -967,7 +967,7 @@
   gap: 4px;
   height: 24px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   border: 1px solid var(--isl-border);
   background: color-mix(in srgb, var(--isl-surface-sunk) 72%, transparent);
   color: var(--isl-ink-ghost);

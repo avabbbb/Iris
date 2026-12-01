@@ -66,7 +66,7 @@
 
 .hark-backdrop__orb {
   position: absolute;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   filter: blur(44px);
   pointer-events: none;
 }
@@ -110,7 +110,7 @@
   gap: 6px;
   height: 28px;
   padding: 0 11px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   background: var(--hark-card-fill);
   box-shadow: inset 0 1px 0 var(--hark-glass-edge);
   font-size: 11px;
@@ -121,7 +121,7 @@
 .hark-status-dot {
   width: 7px;
   height: 7px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   background: var(--isl-mint);
 }
 
@@ -140,7 +140,7 @@
   align-items: center;
   gap: 2px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-control);
   background: var(--hark-pill-track);
   backdrop-filter: blur(20px);
 }
@@ -152,7 +152,7 @@
   height: 30px;
   padding: 0 13px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--isl-r-control);
   background: transparent;
   color: var(--isl-ink-soft);
   font-size: 12px;
@@ -177,7 +177,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-xs);
   background: var(--isl-coral);
   color: #fff;
   font-size: 10px;
@@ -197,7 +197,7 @@
   gap: 6px;
   height: 30px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-control);
   border: 0;
   background: var(--hark-card-fill);
   color: var(--isl-ink);
@@ -228,7 +228,7 @@
 
 .hark-glass-shell {
   position: relative;
-  border-radius: 26px;
+  border-radius: var(--isl-r-sheet);
   padding: 18px;
 }
 
@@ -280,7 +280,7 @@
 .hark-pill-composer {
   width: min(740px, 100%);
   margin: 10px auto 0;
-  border-radius: 24px;
+  border-radius: var(--isl-r-input);
   padding: 10px 12px 10px 18px;
   background: var(--hark-glass-strong);
   box-shadow: inset 0 1px 0 var(--hark-glass-edge), var(--hark-glass-shadow);
@@ -318,7 +318,7 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   border: 0;
   background: var(--hark-card-fill);
   color: var(--isl-ink-soft);
@@ -359,7 +359,7 @@
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   border: 0;
   background: var(--hark-card-fill);
   color: var(--isl-ink-soft);
@@ -418,7 +418,7 @@
   font-size: 10px;
   font-weight: 700;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   background: var(--isl-mint-bg);
   color: var(--isl-mint-deep);
 }
@@ -448,7 +448,7 @@
   gap: 5px;
   height: 28px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   border: 0;
   background: var(--hark-pill-active);
   color: var(--hark-pill-ink);
@@ -536,7 +536,7 @@
   min-width: 0;
   height: 32px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-input);
   border: 1px solid var(--isl-border);
   background: var(--hark-glass-strong);
   color: var(--isl-ink);
@@ -611,7 +611,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   border: 0;
   background: transparent;
   color: var(--isl-ink-soft);

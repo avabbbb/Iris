@@ -2,7 +2,7 @@
    同一个 IrisAgentPanel（variant="page"）+ StudioRightDrawer 的 page 版式：
    纯 --app-bg 底（没有大卡片、没有渐变光晕、不上玻璃）；左栏 300px 一列小卡片（12px 间距，窄于 900px 隐藏）；
    中栏最宽 680px：Agent 消息是柔和圆角卡（16px，--isl-card + 发丝线 + --isl-shadow-sm），用户消息是右对齐气泡；
-   底部居中一条胶囊输入框（+ / 模型小 chip / 语音 / 发送都在胶囊里，不另起工具条）。
+   底部居中一条圆角矩形输入框（12px，--isl-r-input；+ / 模型小 chip / 语音 / 发送都在框里，不另起工具条）。
    只用 --isl-* / --space-* / --motion-* token，明暗两套自动跟随；同屏 0 层玻璃（弹出菜单沿用各自原有样式）。 */
 
 .iris-chat-page {
@@ -50,7 +50,7 @@
   gap: 8px;
   min-width: 0;
   border: 1px solid color-mix(in srgb, var(--isl-border) 80%, transparent);
-  border-radius: 16px;
+  border-radius: var(--isl-r-lg);
   padding: 12px 14px;
   background: var(--isl-card);
   box-shadow: var(--isl-shadow-sm);
@@ -72,7 +72,7 @@
   flex: none;
   width: 7px;
   height: 7px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   background: var(--isl-ink-ghost);
 }
 .chat-side__dot.is-on { background: var(--isl-mint); }
@@ -133,7 +133,7 @@
   align-self: flex-start;
   gap: 4px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--isl-r-control);
   padding: 4px 10px;
   color: var(--isl-ink);
   background: color-mix(in srgb, var(--isl-ink) 7%, var(--isl-card));
@@ -210,7 +210,7 @@
   bottom: -12px;
   margin: 0;
   border: 1px solid color-mix(in srgb, var(--isl-border) 80%, transparent);
-  border-radius: 999px;
+  border-radius: var(--isl-r-control);
   padding: 2px 4px;
   background: var(--isl-card);
   box-shadow: var(--isl-shadow-sm);
@@ -234,7 +234,7 @@
   min-height: 48px;
   margin-bottom: 0;
   border: 1px solid color-mix(in srgb, var(--isl-border) 85%, transparent) !important;
-  border-radius: 24px !important;
+  border-radius: var(--isl-r-input) !important;
   padding: 6px 6px 6px 8px !important;
   background: var(--isl-card) !important;
   box-shadow: var(--isl-shadow) !important;
@@ -274,7 +274,7 @@
 .iris-chat-page .agent-conversation--page .agent-composer .agent-skill-control .agent-composer-tool,
 .iris-chat-page .agent-conversation--page .agent-composer .agent-skill-chip {
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   padding: 0 8px;
   font-size: 11px;
 }
@@ -282,12 +282,12 @@
 .iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send,
 .iris-chat-page .agent-conversation--page .agent-composer .agent-composer__stop { order: 7; flex: none; }
 .iris-chat-page .agent-conversation--page .agent-composer .agent-attachment-control > button,
-.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send { width: 34px; height: 34px; border-radius: 999px; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send { width: 34px; height: 34px; border-radius: var(--isl-r-round); }
 /* 模型是胶囊里的一个小 chip：名字过长省略，窄屏只留图标。 */
 .iris-chat-page .agent-conversation--page .agent-composer .agent-model-trigger {
   max-width: 132px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--isl-r-sm);
   padding: 0 8px;
   font-size: 11px;
 }
@@ -297,7 +297,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.iris-chat-page .agent-conversation--page .agent-composer .agent-approval-trigger { width: 28px; height: 28px; border-radius: 999px; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-approval-trigger { width: 28px; height: 28px; border-radius: var(--isl-r-round); }
 .iris-chat-page .agent-conversation--page .agent-composer .agent-context-meter { display: none; }
 /* 弹出菜单从胶囊上沿往上开，宽度不被胶囊裁掉。 */
 .iris-chat-page .agent-conversation--page .agent-composer .agent-attachment-menu { bottom: calc(100% + 12px); left: -8px; }
