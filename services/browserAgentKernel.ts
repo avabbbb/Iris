@@ -201,6 +201,15 @@ function withSessionWriteLock<T>(projectId: string, task: () => Promise<T>): Pro
   return next;
 }
 
+/**
+ * 只读：某张画布的会话目录（id / 标题 / 更新时间），与内核 listSessions() 同一条读取路径。
+ * 项目侧栏用它列出「不是当前画布」的那些画布的会话；当前画布仍以 IrisAgentPanel 投影的实时列表为准。
+ */
+export async function listBrowserAgentSessions(projectId: string): Promise<Array<{ id: string; title: string; updatedAt: string }>> {
+  const sessions = await new BrowserSessionRepo(projectId).list();
+  return sessions.map(({ id, title, updatedAt }) => ({ id, title, updatedAt }));
+}
+
 class BrowserSessionRepo {
   constructor(private readonly projectId: string, private readonly store = new BrowserSessionStore(projectId)) {}
 

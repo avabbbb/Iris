@@ -686,6 +686,15 @@ export interface WorkflowProject {
   workflowMutationReceipts?: WorkflowMutationReceipt[];
   /** 用户命名的画布快照（本地保存，恢复时走可撤销的文档变更）。 */
   snapshots?: WorkflowNamedSnapshot[];
+  /**
+   * 一个项目可以有多张画布（2026-12-01）：同一项目的画布共用 groupId（缺省 = 自己的 id，即旧数据里「一个项目 = 一张画布」）。
+   * 每张画布仍是一条完整的 WorkflowProject（节点、revision、Agent 会话 iris.agent.sessions.<画布 id> 都按画布），见 projectCanvases.ts。
+   */
+  groupId?: string;
+  /** 画布在项目里的顺序（缺省 0）；项目名 = 第一张画布的 title。 */
+  canvasOrder?: number;
+  /** 第一张画布自己的名字（它的 title 是项目名）；其他画布的名字就是 title。 */
+  canvasTitle?: string;
   createdAt: string;
   updatedAt: string;
 }

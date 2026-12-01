@@ -1,6 +1,7 @@
 // 项目首页（logo → 首页）的纯数据层：一条选择带 = 最近项目 · 「+」空白画布 · 示例。
 // 不存第二份项目：项目全部来自 Workflow store（components/workflow/store.ts），这里只排序、选默认、找封面。
 import type { WorkflowArtifactRef, WorkflowNode, WorkflowProject } from '../workflow/types';
+import { projectGroups } from '../workflow/projectCanvases';
 
 export type HomeItemKind = 'project' | 'blank' | 'sample';
 
@@ -23,6 +24,32 @@ export const homeProjectKey = (id: string) => `project:${id}`;
 function updatedAtOf(project: WorkflowProject) {
   const time = Date.parse(project.updatedAt || project.createdAt || '');
   return Number.isFinite(time) ? time : 0;
+}
+
+/**
+ * 首页按「项目」显示（一个项目多张画布，components/workflow/projectCanvases.ts）：每个项目一条只读的显示投影——
+ * id / title 取第一张画布（打开、重命名、删除都按它），updatedAt 取全部画布里最近的一次，nodes 是全部画布的节点
+ * （最近改过的画布排在最后，封面 / 预填因此取到整个项目最新的输出）。canvasCount 给信息卡用。不要把投影写回 store。
+ */
+export type HomeProject = WorkflowProject & { canvasCount: number; canvasIds: string[] };
+
+export function homeProjects(projects: WorkflowProject[]): HomeProject[] {
+  return projectGroups(projects).map(group => {
+    const byRecent = [...group.canvases].sort((a, b) => updatedAtOf(a) - updatedAtOf(b));
+    return {
+      ...group.head,
+      updatedAt: group.updatedAt,
+      nodes: group.canvases.length > 1 ? byRecent.flatMap(canvas => canvas.nodes) : group.head.nodes,
+      canvasCount: group.canvases.length,
+      canvasIds: group.canvases.map(canvas => canvas.id),
+    };
+  });
+}
+
+/** 某张画布所在项目在首页的 id（项目第一张画布的 id）。 */
+export function homeProjectIdOf(projects: WorkflowProject[], canvasId: string | null | undefined): string | null {
+  if (!canvasId) return null;
+  return projectGroups(projects).find(group => group.canvases.some(canvas => canvas.id === canvasId))?.head.id || null;
 }
 
 /** 项目按最近修改排序（新的在前），供侧栏列表用。 */

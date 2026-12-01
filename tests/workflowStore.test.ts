@@ -150,6 +150,9 @@ describe('workflow project persistence', () => {
       draftRedoStack: [],
       draftVersion: 1,
       workflowMutationReceipts: [],
+      // 多画布迁移：旧项目自成一个项目、它的画布是第一张画布。
+      groupId: projectId,
+      canvasOrder: 0,
       createdAt: '2026-01-02T03:04:05.000Z',
       updatedAt: '2026-01-02T03:04:05.000Z',
     });

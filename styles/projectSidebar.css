@@ -228,3 +228,37 @@
   font-size: 11px;
   font-weight: 600;
 }
+
+/* 多画布（2026-12-01）：画布行 + 悬停 / 聚焦时出现的重命名、删除；行内改名输入框。 */
+.project-sidebar__canvas-row { position: relative; display: flex; align-items: center; min-width: 0; }
+.project-sidebar__canvas-row > .project-sidebar__canvas { flex: 1; }
+.project-sidebar__canvas-actions {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  display: flex;
+  gap: 1px;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.project-sidebar__canvas-actions .project-sidebar__icon { width: 24px; height: 24px; }
+.project-sidebar__canvas-row:hover .project-sidebar__canvas-actions,
+.project-sidebar__canvas-row:focus-within .project-sidebar__canvas-actions { opacity: 1; }
+.project-sidebar__canvas-row:hover > .project-sidebar__canvas,
+.project-sidebar__canvas-row:focus-within > .project-sidebar__canvas { padding-right: 56px; }
+.project-sidebar__canvas.is-open:not(.is-current) { color: var(--isl-ink); }
+.project-sidebar__rename {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--isl-mint);
+  border-radius: var(--isl-r-sm);
+  outline: none;
+  background: var(--isl-surface);
+  color: var(--isl-ink);
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-sidebar__canvas-actions { transition: none; }
+}

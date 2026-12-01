@@ -7,6 +7,7 @@ import { isWorkflowWriter, notifyWorkflowPersisted, startWorkflowWriterElection,
 import { migrateWorkflowPersistedState, migrateWorkflowProject, migrateWorkflowProjectsSafely, WORKFLOW_BACKUP_KEY, WORKFLOW_QUARANTINE_KEY, WORKFLOW_PERSISTENCE_VERSION } from './migrations';
 import { workflowStorage } from './storage';
 import type { WorkflowProject } from './types';
+import { buildProjectCanvas, projectCanvases, promoteProjectHeads } from './projectCanvases';
 
 export const WORKFLOW_STORE_KEY = 'iris:workflow:projects';
 
@@ -42,6 +43,12 @@ interface WorkflowStore {
   setActiveProject: (id: string | null) => void;
   renameProject: (id: string, title: string) => void;
   deleteProjects: (ids: string[]) => void;
+  /** 在某张画布所在的项目里新建一张画布并切过去；返回新画布 id（找不到项目时返回 null）。 */
+  createCanvas: (anchorId: string, title?: string) => string | null;
+  /** 改画布名（第一张画布改 canvasTitle，项目名不变）。 */
+  renameCanvas: (id: string, title: string) => void;
+  /** 删除整个项目（它的全部画布）。 */
+  deleteProjectGroup: (anchorId: string) => void;
   updateProject: (id: string, patch: Partial<Omit<WorkflowProject, 'id' | 'createdAt'>>) => void;
 }
 
@@ -223,12 +230,38 @@ export const useWorkflowStore = create<WorkflowStore>()(
           ? { ...project, title: title.trim() || project.title, updatedAt: new Date().toISOString() }
           : project),
       })),
+      createCanvas: (anchorId, title) => {
+        const canvas = buildProjectCanvas(useWorkflowStore.getState().projects, anchorId, title);
+        if (!canvas) return null;
+        set(state => {
+          const projects = [canvas, ...state.projects];
+          setWorkflowMediaCanonicalProjects(projects);
+          return { projects, activeProjectId: canvas.id };
+        });
+        return canvas.id;
+      },
+      renameCanvas: (id, title) => set(state => {
+        const next = title.trim();
+        if (!next) return state;
+        const canvas = state.projects.find(project => project.id === id);
+        if (!canvas) return state;
+        const isHead = projectCanvases(state.projects, id)[0]?.id === id;
+        return {
+          projects: state.projects.map(project => project.id === id
+            ? { ...project, ...(isHead ? { canvasTitle: next } : { title: next }), updatedAt: new Date().toISOString() }
+            : project),
+        };
+      }),
+      deleteProjectGroup: anchorId => useWorkflowStore.getState().deleteProjects(projectCanvases(useWorkflowStore.getState().projects, anchorId).map(canvas => canvas.id)),
       deleteProjects: (ids) => set(state => {
         const removed = new Set(ids);
-        const projects = state.projects.filter(project => !removed.has(project.id));
+        // 删掉项目的第一张画布时，下一张画布接过项目名（projectCanvases.promoteProjectHeads），其余数据不动。
+        const projects = promoteProjectHeads(state.projects, state.projects.filter(project => !removed.has(project.id)));
+        const removedActive = state.activeProjectId ? state.projects.find(project => project.id === state.activeProjectId) : undefined;
+        const sibling = removedActive && removed.has(removedActive.id) ? projectCanvases(projects, removedActive.groupId || removedActive.id)[0] : undefined;
         const activeProjectId = state.activeProjectId && !removed.has(state.activeProjectId)
           ? state.activeProjectId
-          : projects[0]?.id || null;
+          : sibling?.id || projects[0]?.id || null;
         setWorkflowMediaCanonicalProjects(projects);
         queueMicrotask(() => { void pruneWorkflowMedia(); });
         return { projects, activeProjectId };

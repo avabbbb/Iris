@@ -51,6 +51,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-01 一个项目多张画布：不建项目表，只给画布一个 groupId](blog/2026-12-01-multi-canvas-projects.md)：为什么画布仍是 `WorkflowProject`、迁移为什么不用改写旧数据、删除第一张画布时的项目名交接
   - [2026-12-01 浅色主题换成 Apple glass、胶囊换成圆角矩形：为什么只改 token](blog/2026-12-01-apple-glass-light-theme.md)：暖纸色退役、`--isl-glass-*` 材质与 token 层实底回退、137 处 999px 逐条归类为圆 / chip / 按钮 / 输入框、守卫测试
   - [2026-12-01 项目侧栏：会话目录是投影，不是第二个聊天库](blog/2026-12-01-project-sidebar.md)：侧栏只读 `IrisAgentPanel` 已有的会话列表、未读只在内存、长标题溢出修复
   - [2026-12-01 让输入框把「现在发生了什么」说清楚：语音、审批开关、步骤清单与拖放卡](blog/2026-12-01-chat-composer-voice-approval-steps-drop.md)：语音丝带 + 实时转写（复用 Web Speech API，不冒充电平表）、手动 / 智能 / 自动审批开关映射现有闸门、多步回合的步骤清单与停止、拖放卡复用现有附件入口

@@ -247,6 +247,10 @@ export function migrateWorkflowProject(value: unknown, now = new Date().toISOStr
     draftVersion,
     workflowMutationReceipts: Array.isArray(value.workflowMutationReceipts) ? value.workflowMutationReceipts : [],
     ...(Array.isArray(value.snapshots) ? { snapshots: snapshotsOf(value.snapshots) } : { snapshots: undefined }),
+    // 多画布（2026-12-01）：旧项目没有 groupId → 自成一个项目、它的画布就是第一张画布（幂等，不动任何节点数据）。
+    groupId: typeof value.groupId === 'string' && value.groupId ? value.groupId : value.id,
+    canvasOrder: finite(value.canvasOrder) ? value.canvasOrder : 0,
+    ...(typeof value.canvasTitle === 'string' && value.canvasTitle.trim() ? { canvasTitle: value.canvasTitle } : { canvasTitle: undefined }),
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : now,
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : now,
   };

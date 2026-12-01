@@ -16,6 +16,8 @@ import {
   HOME_BLANK_KEY,
   HOME_SIDEBAR_STORAGE_KEY,
   buildHomeStrip,
+  homeProjectIdOf,
+  homeProjects,
   homePrimaryLabel,
   homeProjectKey,
   latestProjectMedia,
@@ -134,7 +136,8 @@ function StripTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripIt
 
 function ProjectRow({ project, selected, zh, onSelect, onOpen }: { project: WorkflowProject; selected: boolean; zh: boolean; onSelect: () => void; onOpen: () => void }) {
   const renameProject = useWorkflowStore(state => state.renameProject);
-  const deleteProjects = useWorkflowStore(state => state.deleteProjects);
+  const deleteProjectGroup = useWorkflowStore(state => state.deleteProjectGroup);
+  const canvasCount = (project as { canvasCount?: number }).canvasCount || 1;
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(project.title);
@@ -156,13 +159,15 @@ function ProjectRow({ project, selected, zh, onSelect, onOpen }: { project: Work
     setMenuOpen(false);
     const ok = await requestUiConfirm({
       title: zh ? `删除「${title}」？` : `Delete “${title}”?`,
-      body: zh ? '画布里的节点和本地媒体都会删除，不能撤销。' : 'Its nodes and local media are removed. This cannot be undone.',
+      body: canvasCount > 1
+        ? (zh ? `项目里的 ${canvasCount} 张画布、节点和本地媒体都会删除，不能撤销。` : `All ${canvasCount} canvases, their nodes and local media are removed. This cannot be undone.`)
+        : (zh ? '画布里的节点和本地媒体都会删除，不能撤销。' : 'Its nodes and local media are removed. This cannot be undone.'),
       confirmLabel: zh ? '删除' : 'Delete',
       cancelLabel: zh ? '取消' : 'Cancel',
       tone: 'danger',
       timeoutMs: 0,
     });
-    if (ok) deleteProjects([project.id]);
+    if (ok) deleteProjectGroup(project.id);
   };
   return (
     <li ref={rootRef} className={'iris-home__row' + (selected ? ' is-selected' : '')}>
@@ -204,8 +209,11 @@ function ProjectRow({ project, selected, zh, onSelect, onOpen }: { project: Work
 
 export function ProjectHome({ language, theme, themeMode, onSetThemeMode, onOpenSettings, onOpenProject }: ProjectHomeProps) {
   const zh = language === 'zho';
-  const projects = useWorkflowStore(state => state.projects);
-  const activeProjectId = useWorkflowStore(state => state.activeProjectId);
+  const canvasRecords = useWorkflowStore(state => state.projects);
+  // 首页按项目显示（多画布的项目只占一格），见 homeModel.homeProjects。
+  const projects = useMemo(() => homeProjects(canvasRecords), [canvasRecords]);
+  const activeCanvasId = useWorkflowStore(state => state.activeProjectId);
+  const activeProjectId = useMemo(() => homeProjectIdOf(canvasRecords, activeCanvasId), [activeCanvasId, canvasRecords]);
   const hydrated = useWorkflowStore(state => state.hydrated);
   const createProject = useWorkflowStore(state => state.createProject);
   const openHub = useStudioHubStore(state => state.openHub);

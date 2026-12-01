@@ -8,6 +8,7 @@ title: 数据存储
 
 - 浏览器：工程、素材、提示词、自定义工作流模板（`iris_custom_templates_v1`）、Agent 动态数据面板（`iris_hark_panels_v1`）、主动智能体循环状态（`iris_proactive_loop_v1`）、`iris.vault/1` 浏览器 VaultFs（`iris_vault_fs_v1`）、分层个人/项目记忆（`agent-memory`）、后台任务台账（`iris_agent_tasks_v1`）与 API Key 均存在本机 localforage / IndexedDB，localStorage 只放极小配置。
 - 线上 Cloudflare Worker（`worker/index.ts`）无状态，只做 `/api/llm-proxy/*` 同源 CORS 转发，不存任何数据。
+- 工作流工程（`iris:workflow:projects`，localforage）：每条记录是一张**画布**（`WorkflowProject`）。2026-12-01 起一个项目可以有多张画布：同一项目的画布共用 `groupId`（缺省 = 自己的 id，旧数据因此自成一个单画布项目，无需改写）、按 `canvasOrder` 排序，项目名 = 第一张画布的 `title`，第一张画布自己的名字在 `canvasTitle`。Agent 会话仍按画布存（`iris.agent.sessions.<画布 id>`）。
 
 ## 本机 Agent 视频流水线存储
 

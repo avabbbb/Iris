@@ -24,7 +24,7 @@
 
 > 2026-11-24 起的方向是 **Canvas-first**（下文 §1.1–§1.5）。除特别标注“已实现”外，Canvas 内 Agent、Turn Card、Workbench、Code Project 都是**设计目标**；现状以代码和 [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) 为准，视觉规范见 [DESIGN.md「Canvas-first Agent（规划中）」](docs/design/DESIGN.md)。
 
-打开 Iris（无深链）先到**项目首页** `#/home`（`components/home/ProjectHome.tsx`：左侧项目栏 + 预览卡 + 最近项目 / 空白 / 示例选择带 + 一行 composer；顶栏不显示）；顶栏 logo = 返回首页。进入项目（`#/app`）后，画布与聊天视图左侧是项目侧栏（`components/project/ProjectSidebar.tsx`：logo 返回首页、新对话 / 搜索 / 素材库、「画布」下嵌套 Agent 会话与未读点；会话目录是 `IrisAgentPanel` 投影到 `stores/useAgentSessionDirectoryStore.ts` 的只读视图，不是第二个聊天库）；顶栏严格为 **聊天｜画布｜连接**（英文 Chat · Canvas · Connections；2026-12-01 用户决定，取代 Canvas｜Cut｜Agent；内部视图 id `chat` / `spatial` / `connections`，旧存值 `agent` → `connections`、`reverse` / `cut` / `table` → `spatial`，见 `normalizeCanvasView`）。聊天 = 右侧 Drawer 里**同一个** `IrisAgentPanel` 整页显示（同一实例、同一会话，切视图不重连），所以聊天与画布共享数据；连接 = 本地 Agent 连接页。Cut 与故事版**没有入口**（文件保留、不挂载）。
+打开 Iris（无深链）先到**项目首页** `#/home`（`components/home/ProjectHome.tsx`：左侧项目栏 + 预览卡 + 最近项目 / 空白 / 示例选择带 + 一行 composer；顶栏不显示）；顶栏 logo = 返回首页。进入项目（`#/app`）后，画布与聊天视图左侧是项目侧栏（`components/project/ProjectSidebar.tsx`：logo 返回首页、新对话 / 搜索 / 素材库、「画布」下列出项目的全部画布、每张画布下嵌套它自己的 Agent 会话与未读点——一个项目多张画布：每张画布仍是一条 `WorkflowProject`，同项目共用 `groupId`，见 `components/workflow/projectCanvases.ts`；会话目录是 `IrisAgentPanel` 投影到 `stores/useAgentSessionDirectoryStore.ts` 的只读视图，不是第二个聊天库）；顶栏严格为 **聊天｜画布｜连接**（英文 Chat · Canvas · Connections；2026-12-01 用户决定，取代 Canvas｜Cut｜Agent；内部视图 id `chat` / `spatial` / `connections`，旧存值 `agent` → `connections`、`reverse` / `cut` / `table` → `spatial`，见 `normalizeCanvasView`）。聊天 = 右侧 Drawer 里**同一个** `IrisAgentPanel` 整页显示（同一实例、同一会话，切视图不重连），所以聊天与画布共享数据；连接 = 本地 Agent 连接页。Cut 与故事版**没有入口**（文件保留、不挂载）。
 
 | 视图 | 目标定位 | 现状（已实现） | 状态权威 |
 | --- | --- | --- | --- |
