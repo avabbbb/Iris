@@ -228,14 +228,17 @@ export function ProjectSidebar({ language }: { language: 'en' | 'zho' }) {
                             className={'project-sidebar__session' + (isActive ? ' is-active' : '')}
                             onClick={() => openSession(canvas.id, session.id)}
                             title={session.title}
+                            aria-current={isActive ? 'true' : undefined}
+                            data-state={running ? 'running' : unread ? 'unread' : isActive ? 'active' : 'idle'}
                             data-testid={'project-session'}
                           >
                             <span className={'project-sidebar__avatar'} style={{ '--ring': `var(${agentSessionRingToken(session.id)})` } as CSSProperties} aria-hidden={'true'}>
                               {running ? <NaiwaThinking size={20} bubble={false} /> : <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} />}
                             </span>
                             <span className={'project-sidebar__session-title'}>{session.title || (zh ? '新对话' : 'New chat')}</span>
+                            {running && <span className={'project-sidebar__marker'} aria-hidden={'true'} />}
                             {unread
-                              ? <span className={'project-sidebar__unread'} role={'status'} aria-label={zh ? '有新回复' : 'New reply'} />
+                              ? <span className={'project-sidebar__unread project-sidebar__badge'} role={'status'} aria-label={zh ? '有新回复' : 'New reply'}>{zh ? '新' : 'New'}</span>
                               : <span className={'project-sidebar__time'}>{running ? (zh ? '进行中' : 'Running') : timelineRelativeTime(session.updatedAt, zh ? 'zho' : 'en')}</span>}
                           </button>
                         </li>

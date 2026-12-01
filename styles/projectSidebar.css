@@ -183,7 +183,38 @@
   cursor: pointer;
 }
 .project-sidebar__session:hover { background: var(--isl-surface-2); color: var(--isl-ink); }
-.project-sidebar__session.is-active { background: var(--isl-mint-bg); color: var(--isl-ink); }
+/* 当前会话：整行压暗（墨色 9%）+ 加粗 + 左侧 2px 强调色竖条；悬停只是浅灰。 */
+.project-sidebar__session { position: relative; }
+.project-sidebar__session.is-active,
+.project-sidebar__item.project-sidebar__canvas.is-current {
+  background: color-mix(in srgb, var(--isl-ink) 9%, transparent);
+  color: var(--isl-ink);
+  font-weight: 600;
+}
+.project-sidebar__session.is-active::before {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+  width: 2px;
+  border-radius: var(--isl-r-round, 999px);
+  background: var(--isl-mint);
+  content: '';
+}
+.project-sidebar__session[data-state='unread'] .project-sidebar__session-title { color: var(--isl-ink); font-weight: 600; }
+/* 进行中：标题后一个 6px 强调色小点，轻微呼吸；减弱动效时静止。 */
+.project-sidebar__marker {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--isl-r-round, 999px);
+  background: var(--isl-mint);
+  animation: project-sidebar-breathe 1.6s var(--ease-standard) infinite;
+}
+@keyframes project-sidebar-breathe { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .project-sidebar__marker { animation: none; }
+}
 .project-sidebar__avatar {
   display: inline-grid;
   flex: 0 0 auto;
@@ -198,13 +229,22 @@
 .project-sidebar__avatar img { width: 20px; height: 20px; border-radius: var(--isl-r-round, 999px); }
 .project-sidebar__session-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-sidebar__time { flex: 0 0 auto; color: var(--isl-ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
-.project-sidebar__unread {
+/* 「新」徽标（参考 Inspora sidebar-active-state）：Agent 在用户没看时回复了。小号、强调色底、斜体微斜。 */
+.project-sidebar__badge {
   flex: 0 0 auto;
-  width: 7px;
-  height: 7px;
-  margin-right: 4px;
-  border-radius: var(--isl-r-round, 999px);
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--isl-r-xs);
   background: var(--isl-mint);
+  color: var(--isl-on-accent, var(--isl-card));
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  transform: skewX(var(--isl-skew, -10deg));
 }
 .project-sidebar__empty { padding: 6px 8px; color: var(--isl-ink-soft); font-size: 11px; }
 
