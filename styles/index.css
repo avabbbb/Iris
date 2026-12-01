@@ -85,7 +85,7 @@
 
 :root[data-theme='dark'] {
     color-scheme: dark;
-    /* ZZZ dark (default theme since 2026-12-01): near-black page, charcoal layers, acid-lime accent.
+    /* ZZZ dark (default theme since 2026-12-01): near-black page, charcoal layers, mint-green #3ad9c9 accent (lime reverted 2026-12-01).
        Aligned with the --isl-* dark tokens below; DESIGN.md §2 / §4. */
     --app-bg: #0a0a0b;
     --app-ambient: none;
@@ -102,18 +102,18 @@
     --toolbar-bg: rgba(20, 21, 24, 0.94);
     --toolbar-border: rgba(255, 255, 255, 0.09);
     --toolbar-icon: #a8adb8;
-    --toolbar-icon-active-bg: #c6f432;
+    --toolbar-icon-active-bg: #3ad9c9;
     --toolbar-icon-active-text: #0a0a0b;
-    --primary-bg: #c6f432;
+    --primary-bg: #3ad9c9;
     --primary-text: #0a0a0b;
     --input-bg: rgba(15, 16, 18, 0.92);
     --canvas-bg: #0a0a0b;
     --shadow-panel: 0 16px 40px rgba(0, 0, 0, 0.6);
     --shadow-soft: 0 6px 18px rgba(0, 0, 0, 0.5);
-    --accent-bg: rgba(198, 244, 50, 0.12);
-    --accent-text: #c6f432;
+    --accent-bg: rgba(58, 217, 201, 0.16);
+    --accent-text: #3ad9c9;
     --ui-bg-color: rgba(20, 21, 24, 0.94);
-    --button-bg-color: #c6f432;
+    --button-bg-color: #3ad9c9;
     --iris-panel-bg: rgba(18, 20, 26, 0.92);
     --iris-panel-border: rgba(39, 39, 42, 0.8);
     --iris-text-primary: #f4f4f5;
@@ -1478,7 +1478,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
 
 :root[data-theme='dark'] {
   /* ZZZ dark (default since 2026-12-01): page #0a0a0b → surface #141518 → raised #1c1e22,
-     charcoal card gradient, 1px white hairlines, acid-lime accent with a black label on fills. */
+     charcoal card gradient, 1px white hairlines, mint-green #3ad9c9 accent with a black label on fills. */
   --isl-surface: #141518;
   --isl-surface-2: #1c1e22;
   --isl-surface-sunk: #0f1012;
@@ -1490,10 +1490,10 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-ink-soft: #a8adb8;
   --isl-ink-ghost: #737884;
 
-  /* Accent: acid lime-chartreuse (zenless.tools). Fill + black label; deep = hover / pressed. */
-  --isl-mint: #c6f432;
-  --isl-mint-deep: #a6d11e;
-  --isl-mint-bg: rgba(198, 244, 50, 0.12);
+  /* Accent: Iris mint-green #3ad9c9 (user reverted the zenless.tools lime 2026-12-01). Fill + black label; deep = hover / pressed. */
+  --isl-mint: #3ad9c9;
+  --isl-mint-deep: #1fb8a9;
+  --isl-mint-bg: rgba(58, 217, 201, 0.14);
   --isl-on-accent: #0a0a0b;
   --isl-sun: #f7d04a;
   --isl-coral: #f07a72;
@@ -1502,7 +1502,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-border: rgba(255, 255, 255, 0.09);
   --isl-border-strong: rgba(255, 255, 255, 0.16);
   --isl-edge: #3a3e46;
-  --isl-edge-mint: #8db31a;
+  --isl-edge-mint: #1a9e91;
   --isl-edge-coral: #b8463f;
 
   --isl-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
