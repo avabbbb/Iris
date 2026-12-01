@@ -180,9 +180,10 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
   Workbench（规划中）里的终端 / 工具日志只展示外部 Harness 或本地 Runtime 的真实输出，不因此给内置 Agent 开 shell；代码动画只在沙箱 iframe（不含 `allow-same-origin`）里执行。
 - **凭据**：API Key 只在本机加密存储（`utils/keyVault.ts`）或安全存储；不得进入提示词、日志、Skill、宿主工程、素材 metadata 或仓库。Agent / CLI 只拿脱敏后的就绪状态。外部 Agent 不得直接写 React / Zustand 状态、浏览器存储、Runtime 数据库或 Provider 私有 API。
 - 发版、打 tag、推送、商店上架、生产签名只在用户明确要求时做。
-- **每次 `git push` 到 `main` 前必过两项文档门禁**（缺一不可）：
+- **每次 `git push` 到 `main` 前必过三项文档与可视化验收门禁**（缺一不可）：
   1. **文档自查与蒸馏归档**：自查 `docs/`（`design/`、`plans/`、`overview/`、`content/docs/`、`quality/` 等）是否与最新产品定位和技术路线冲突或过时；确认过时的内容先蒸馏有效结论，再用 `git mv` 归档到 `docs/archive/<日期>-<主题>/`（并在 `docs/archive/README.md` 登记），同时修订现存文档保持与代码和最新决策一致，并通过 `npm run docs:check`；
-  2. **产品与工程技术博客**：在 `docs/blog/<日期>-<主题>.md` 写一篇 Anthropic / OpenAI 工程博客风格的复盘（并在 `docs/index.md` 登记），站在产品负责人高度讲清**为什么这么做、为什么不那么做、取舍与实测证据**，严格区分已实现 / 已验证 / 规划中。
+  2. **HTML 高度可视化验收（涉及 UI / 交互 / 插件 / 视觉改动必做，push 前先给用户看）**：基于真实 Playwright 截取的 **Before / After 对比图、交互 GIF 或 `.webm`/`.mp4` 实操录屏**，在 `docs/blog/assets/<日期>-<主题>/preview.html` 生成一份独立、自包含的 HTML 可视化验收页（带并排对比或滑块对比与视频回放），并直接用本机 Chrome / Edge 为用户打开呈现（严禁碰用户 Firefox，也不要只丢文字路径让用户自己翻文件夹）；待用户肉眼验收认可后再推送；
+  3. **产品与工程技术博客（复用高度可视化素材）**：在 `docs/blog/<日期>-<主题>.md` 写一篇 Anthropic / OpenAI 工程博客风格的复盘（并在 `docs/blog/README.md` 与 `docs/index.md` 登记），直接内嵌同批次 `docs/blog/assets/<日期>-<主题>/` 下的真实 Before / After 截图、GIF / 视频录屏与 `preview.html` 入口（单图尽量 ≤ 300 KB、录屏 ≤ 3 MB；纯后端改动须附 Mermaid 架构图或实测数据表），站在产品负责人高度讲清**为什么这么做、为什么不那么做、取舍与实测证据**，严格区分已实现 / 已验证 / 规划中。
 
 ## 6. 工程约定
 
@@ -205,7 +206,7 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
 - 玻璃只给浮动 chrome（工具条、左右停靠面板外壳、菜单、弹窗外壳），不进节点主体、正文、trace、表格；必须有 `prefers-reduced-transparency` / `prefers-contrast` / 无 `backdrop-filter` 的实底回退。动效遵守 `prefers-reduced-motion`。
 - 弹性布局是硬要求：按组件自身宽度用 `@container` 逐级降级，被收起的功能保留入口。新 `className` 必须有对应 CSS。
 - 新 UI 必须挂到真实入口；mock-only 面板不算交付。持续任务显示真实状态，不能用动画掩盖失败或未知提交。
-- UI 验收：真实入口截宽 / 中 / 最小三档 + 收起态，亮暗各一组，截图附在 PR。设计或动效改动前先查参考（Inspora、Awwwards、GSAP Showcase、Refero），在 [references.md](docs/design/references.md) 登记出处。
+- UI 验收：真实入口截宽 / 中 / 最小三档或关键态（亮暗或改动对比），并生成独立 **HTML 可视化验收页**（`docs/blog/assets/<日期>-<主题>/preview.html`，含 Before / After 对比截图、交互 GIF 或 `.webm` / `.mp4` 录屏），push 前用本机 Chrome / Edge 打开给用户直观验收，同时直接复用到本次技术博客中。设计或动效改动前先查参考（Inspora、Awwwards、GSAP Showcase、Refero、zenless.tools、zzz-studio.app），在 [references.md](docs/design/references.md) 登记出处。
 - **卡片即内容**（Canvas-first，规划中）：画布上的 Agent / Turn / 产物卡默认不显示徽标、模型名、时间戳、版本、来源列表、按钮行，只在选中 / 悬停时出现；嵌入对话固定尺寸，未选中时滚轮缩放画布、选中后才滚动消息。细则见 DESIGN.md「Canvas-first Agent（规划中）」。
 - 奶蛙（`components/brand/NaiwaThinking.tsx`）是 Agent 的形象：只头部 + 托腮的手，用于思考 / 工作状态，不改造型与关键帧。
 
@@ -219,7 +220,7 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
 | 用户指南 | `docs/overview/`（中文为主，`quick-start.en.md` 是英文版） |
 | 对外进度 | `docs/content/docs/`：`features(.en).mdx` 已有功能、`progress/todo.mdx` 只放未完成、`progress/pending-test.mdx` 已实现待验证 |
 | 单轮评测 / 排障记录 | `docs/quality/<日期>-*.md`，写“trace 现象 → 根因 → 修复 → 测试”，并在 docs/index.md 留指针；问题修完或转入 todo 后归档 |
-| 工程与产品技术博客 | `docs/blog/<日期>-<主题>.md`（并在 `docs/index.md` 留指针）：**每次 push 到 `main` 前必写一篇**，Anthropic / OpenAI 工程博客风格，以产品负责人高度阐明为什么这么做、为什么不那么做、真实取舍与实测证据，严格区分已实现 / 已验证 / 规划中 |
+| 工程与产品技术博客与可视化验收资产 | `docs/blog/<日期>-<主题>.md` + `docs/blog/assets/<日期>-<主题>/`（含 `preview.html`、Before / After 截图、GIF 或 `.webm`/`.mp4` 录屏，并在 `docs/blog/README.md` 与 `docs/index.md` 登记）：**每次大 push 到 `main` 前必做**，Anthropic / OpenAI 工程博客风格，高度可视化图文/视频呈现，严格区分已实现 / 已验证 / 规划中 |
 | 评测方法 | `eval/eval.md` 与 `eval/judge/rubrics/`，不另起方法文档 |
 | 支持等级 | `SUPPORT_MATRIX.md`（唯一能升级支持状态的地方） |
 | 历史 | `docs/archive/<日期>-<主题>/`，用 `git mv` 移入，在 [docs/archive/README.md](docs/archive/README.md) 写一行“是什么 / 为什么归档 / 被谁取代”，并修好所有入链（含代码注释） |

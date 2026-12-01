@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Iris 可视化验收 · ZZZ 前端重构与浏览器扩展升级（Before / After）</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0a0b;
+      --surface: #141518;
+      --card: linear-gradient(180deg, #191b20 0%, #121317 100%);
+      --border: rgba(255, 255, 255, 0.11);
+      --ink: #f2f3f5;
+      --muted: #a8adb8;
+      --lime: #c6f432;
+      --mono: ui-monospace, "SF Mono", "JetBrains Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.04) 1px, transparent 1.4px) 0 0 / 6px 6px,
+        var(--bg);
+      color: var(--ink);
+      font: 14px/1.6 "Inter", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    .tape {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 24px;
+      background: var(--lime);
+      color: #0a0a0b;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border-bottom: 2px solid #000;
+    }
+    .wrap {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+      display: grid;
+      gap: 32px;
+    }
+    .hero { display: grid; gap: 8px; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 3px 10px;
+      border: 1px solid rgba(198, 244, 50, 0.4);
+      border-radius: 5px;
+      background: rgba(198, 244, 50, 0.08);
+      color: var(--lime);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      transform: skewX(-7deg);
+    }
+    .eyebrow > span { transform: skewX(7deg); }
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 34px);
+      font-weight: 900;
+      font-style: italic;
+      line-height: 1.2;
+    }
+    h1 span { color: var(--lime); }
+    .lead { margin: 0; color: var(--muted); max-width: 78ch; }
+    .panel {
+      display: grid;
+      gap: 16px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--card);
+      box-shadow: 0 0 0 1px #000, 0 16px 36px -22px rgba(0, 0, 0, 0.9);
+    }
+    .panel-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-head h2 { margin: 0; font-size: 18px; }
+    .panel-head p { margin: 0; color: var(--muted); font-size: 13px; }
+    .video-box {
+      overflow: hidden;
+      border: 1px solid rgba(198, 244, 50, 0.38);
+      border-radius: 10px;
+      background: #000;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
+    }
+    video {
+      display: block;
+      width: 100%;
+      max-height: 680px;
+      background: #000;
+    }
+
+    /* 交互滑块对比（纯 CSS + 原生 Range，零外链依赖） */
+    .compare {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      border: 1px solid rgba(198, 244, 50, 0.42);
+      border-radius: 10px;
+      background: #000;
+      user-select: none;
+    }
+    .compare img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    .compare__after {
+      clip-path: inset(0 calc(100% - var(--pos, 52%)) 0 0);
+    }
+    .compare__line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--pos, 52%);
+      width: 2px;
+      background: var(--lime);
+      box-shadow: 0 0 0 1px #000, 0 0 18px rgba(198, 244, 50, 0.55);
+      pointer-events: none;
+    }
+    .compare__knob {
+      position: absolute;
+      top: 50%;
+      left: var(--pos, 52%);
+      transform: translate(-50%, -50%);
+      padding: 4px 10px;
+      border: 2px solid #0a0a0b;
+      border-radius: 6px;
+      background: var(--lime);
+      color: #0a0a0b;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-style: italic;
+      font-weight: 800;
+      box-shadow: 2px 2px 0 #f2f3f5;
+      pointer-events: none;
+    }
+    .compare__tag {
+      position: absolute;
+      top: 12px;
+      z-index: 2;
+      padding: 3px 9px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-style: italic;
+      font-weight: 800;
+      pointer-events: none;
+    }
+    .compare__tag--left { left: 12px; background: var(--lime); color: #0a0a0b; }
+    .compare__tag--right { right: 12px; background: rgba(18, 19, 23, 0.9); color: #d6dae3; border: 1px solid var(--border); }
+    .compare__range {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .grid--narrow {
+      grid-template-columns: auto auto;
+      justify-content: start;
+    }
+    @media (max-width: 960px) {
+      .grid, .grid--narrow { grid-template-columns: 1fr; }
+    }
+    figure { margin: 0; display: grid; gap: 8px; }
+    figcaption {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-style: italic;
+      font-weight: 800;
+    }
+    .badge--after { background: var(--lime); color: #0a0a0b; }
+    .badge--before { background: #262932; color: #c4c9d4; }
+    figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+    .img--after { border-color: rgba(198, 244, 50, 0.45); }
+  </style>
+</head>
+<body>
+  <div class="tape">
+    <span>IRIS VISUAL ACCEPTANCE ✦ 2026-12-01</span>
+    <span>ZZZ FRONTEND + CHROME EXTENSION · PLAYWRIGHT REAL CAPTURE</span>
+  </div>
+  <main class="wrap">
+    <header class="hero">
+      <div class="eyebrow"><span>BEFORE / AFTER + LIVE INTERACTIVE WALKTHROUGH</span></div>
+      <h1>前端 ZZZ 漫画工业风重构 &amp; <span>浏览器扩展全量升级</span></h1>
+      <p class="lead">本页由真实 Playwright Chromium 录屏与截图生成，直接复用至工程博客 <code>docs/blog/2026-12-01-zzz-frontend-and-extension-upgrade.md</code>。拖动对比滑块或查看下方 5 组实拍前后对比。</p>
+    </header>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>0. 真实交互实操录屏（Walkthrough · 1280×720 WebM）</h2>
+        <p>首页炭黑文件夹悬停 → 画布起始页硬件卡 → 展开全部模板 → 设置弹窗 → 一键实跑免 Key 抠图并落盘可编辑画布节点</p>
+      </div>
+      <div class="video-box">
+        <video src="walkthrough.webm" autoplay loop muted playsinline controls></video>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>1. 画布起始页 · 拖动滑块逐像素对比</h2>
+        <p>去双空黑侧栏 · ZZZ Studio 斜切眉标与双色斜体标题 · zenless.tools 炭黑双框硬件实跑卡 · 模板 4 卡折叠</p>
+      </div>
+      <div class="compare" id="canvasCompare" style="--pos: 55%">
+        <img src="before-canvas-start.png" alt="旧版画布起始页" />
+        <img class="compare__after" src="after-canvas-start.png" alt="新版画布起始页" />
+        <span class="compare__tag compare__tag--left">AFTER · 新版</span>
+        <span class="compare__tag compare__tag--right">BEFORE · c545a392</span>
+        <div class="compare__line"></div>
+        <div class="compare__knob">◀ 拖动 ▶</div>
+        <input class="compare__range" type="range" min="5" max="95" value="55" aria-label="拖动对比画布起始页改版前后" />
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>2. 浏览器扩展弹窗（Popup）</h2>
+        <p>ZZZ 暗色双框 + 顶部酸绿信号带 + Companion &amp; Resolve / AE / 剪映(只读) 实时遥测 + 01/02/03 速览</p>
+      </div>
+      <div class="grid grid--narrow">
+        <figure>
+          <figcaption><span class="badge badge--after">AFTER · 新版</span> 扩展弹窗（356px）</figcaption>
+          <img class="img--after" src="after-ext-popup.png" alt="新版扩展弹窗" />
+        </figure>
+        <figure>
+          <figcaption><span class="badge badge--before">BEFORE · 旧版</span> 旧暖色/薄荷版</figcaption>
+          <img src="before-ext-popup.png" alt="旧版扩展弹窗" />
+        </figure>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>3. 浏览器扩展设置页（Options）</h2>
+        <p>统一 ZZZ 暗色工业双框 + Companion 桥接状态卡 + 圆角矩形能力勾选</p>
+      </div>
+      <div class="grid">
+        <figure>
+          <figcaption><span class="badge badge--after">AFTER · 新版</span> 扩展设置页</figcaption>
+          <img class="img--after" src="after-ext-options.png" alt="新版扩展设置页" />
+        </figure>
+        <figure>
+          <figcaption><span class="badge badge--before">BEFORE · 旧版</span> 旧版设置页</figcaption>
+          <img src="before-ext-options.png" alt="旧版扩展设置页" />
+        </figure>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>4. 项目首页（Home）</h2>
+        <p>炭黑金属文件夹 + 锐利酸绿折口线（告别泥绿色）· 暗色斜纹双框拖放卡 · 选中格实线酸绿框</p>
+      </div>
+      <div class="grid">
+        <figure>
+          <figcaption><span class="badge badge--after">AFTER · 新版</span> 项目首页</figcaption>
+          <img class="img--after" src="after-home.png" alt="新版项目首页" />
+        </figure>
+        <figure>
+          <figcaption><span class="badge badge--before">BEFORE · 旧版</span> c545a392</figcaption>
+          <img src="before-home.png" alt="旧版项目首页" />
+        </figure>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>5. 设置弹窗（Settings）</h2>
+        <p>自适应高度告别 65% 纯黑空洞 · 去掉裸 Emoji 改 Lucide 图标 · 统一圆角矩形按钮 · 修复顶栏折行</p>
+      </div>
+      <div class="grid">
+        <figure>
+          <figcaption><span class="badge badge--after">AFTER · 新版</span> 设置弹窗</figcaption>
+          <img class="img--after" src="after-settings.png" alt="新版设置弹窗" />
+        </figure>
+        <figure>
+          <figcaption><span class="badge badge--before">BEFORE · 旧版</span> c545a392</figcaption>
+          <img src="before-settings.png" alt="旧版设置弹窗" />
+        </figure>
+      </div>
+    </section>
+  </main>
+  <script>
+    const wrap = document.getElementById('canvasCompare');
+    const range = wrap?.querySelector('.compare__range');
+    range?.addEventListener('input', () => {
+      wrap.style.setProperty('--pos', range.value + '%');
+    });
+  </script>
+</body>
+</html>
