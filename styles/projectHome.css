@@ -531,7 +531,7 @@
   stroke-linecap: round;
 }
 :root[data-theme='dark'] .iris-home__drop:hover .iris-home__dropfolder-front {
-  stroke: rgba(198, 244, 50, 0.55);
+  stroke: rgba(58, 217, 201, 0.55);
 }
 .iris-home__drop:hover .iris-home__dropfolder-sheet.is-a { transform: translateY(4px); }
 .iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-b { transform: translateY(-6px) rotate(-10deg); }
