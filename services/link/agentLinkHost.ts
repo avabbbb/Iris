@@ -5,7 +5,7 @@
 // - mandate / approval：面板共用的付费授权与审批上下文。
 // 模型 Key 只在 connectBackground 里由面板使用，从不出现在这里的任何返回值中。
 import type { CanvasRunnerRequest, CanvasRunnerRuntime, CanvasRunnerState, CanvasSessionRunners } from '../../components/agent/canvasSessionRunners';
-import type { WorkflowAgentDisplayMessage } from '../../components/workflow/WorkflowAgentMessages';
+import type { WorkflowAgentDisplayMessage } from '../agentDisplayTypes';
 import type { AgentConfirmRequest, AgentSpendMandate } from '../agentSpendMandate';
 import type { AgentConfirmVerdict } from '../runApproval';
 import type { AgentAskRequest, AgentAskResult } from '../../components/agent/agentAskForm';

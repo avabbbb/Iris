@@ -5,7 +5,7 @@ import {
   modelRefLabel,
   normalizeModelSelectionWithKeys,
   resolveModelSelection,
-} from '../utils/modelRefs';
+} from '../services/modelRefs';
 
 const makeKey = (patch: Partial<UserApiKey>): UserApiKey => ({
   id: patch.id || 'key-1',

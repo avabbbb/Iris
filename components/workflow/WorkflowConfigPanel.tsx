@@ -5,7 +5,7 @@ import RichPromptEditor from '../RichPromptEditor';
 import type { GenerationCapability, GenerationMode } from '../../services/generationCapabilities';
 import { getModelCapabilities, isSeedanceModel } from '../../services/modelTemplateRegistry';
 import { getVoicesByProvider } from '../../services/voiceCatalog';
-import { modelRefModelId } from '../../utils/modelRefs';
+import { modelRefModelId } from '../../services/modelRefs';
 import type { WorkflowConnection, WorkflowNode, WorkflowNodeMetadata, WorkflowRichPromptDocument } from './types';
 import type { StudioMediaItem } from '../studio/StudioMediaBrowser';
 import { CAMERA_MOVEMENTS, CAMERA_OPTIONS, STYLE_PRESETS } from './constants';

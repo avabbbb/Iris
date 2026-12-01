@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { WorkflowReferenceRegion } from '../components/workflow/types';
+import type { WorkflowReferenceRegion } from '../types/workflowStoreContracts';
 
 /** 视觉局部圈选上下文：从画布节点拖拽框选后直接注入 Agent 提示词与局部零漂移修复工具。 */
 export interface AgentVisualRegionContext {

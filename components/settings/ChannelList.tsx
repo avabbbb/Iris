@@ -1,5 +1,5 @@
 import type { UserApiKey } from '../../types';
-import { getKeyModelIds } from '../../utils/modelRefs';
+import { getKeyModelIds } from '../../services/modelRefs';
 
 interface ChannelListProps {
   userApiKeys: UserApiKey[];

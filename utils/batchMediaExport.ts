@@ -1,4 +1,4 @@
-import { saveBlob } from '../services/desktopNetwork';
+import { saveBlob } from './blobSave';
 import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js';
 
 export interface PositionedMediaSource {

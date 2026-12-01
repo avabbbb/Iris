@@ -31,7 +31,7 @@ import {
     type OpenModelChannelOverride,
     type OpenModelManifest,
 } from '../services/openModelRegistry';
-import { getKeyModelIds } from '../utils/modelRefs';
+import { getKeyModelIds } from '../services/modelRefs';
 import { getIrisRuntimeApi } from '../services/irisRuntime';
 import { UserScriptAdapterSection } from './settings/UserScriptAdapterSection';
 import { buildConfigBundle, parseConfigBundle } from '../services/configMigration';

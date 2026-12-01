@@ -1,5 +1,5 @@
 import type { UserApiKey } from '../types';
-import { buildCapabilityModelOptions, modelRefModelId, modelRefProvider } from '../utils/modelRefs';
+import { buildCapabilityModelOptions, modelRefModelId, modelRefProvider } from './modelRefs';
 import { DEFAULT_PROVIDER_MODELS, getCapabilityDictionary, type VideoAspectRatio } from './aiGateway';
 import { getProductModel } from './productModelCatalog';
 

@@ -5,6 +5,8 @@
 //   - `window.seekToFrame(frame)` deterministic frame-seeking protocol verification & postMessage bridge.
 //   - Structured `params` + full revision history (`v1 -> v2 -> v3`) with lossless diff & rollback.
 
+export const CODE_PROJECT_NODE_TYPE = 'plugin:code-project';
+
 export type CodeProjectRenderer = 'html' | 'remotion' | 'external';
 
 export interface CodeProjectParams {

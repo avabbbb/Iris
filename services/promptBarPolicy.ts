@@ -20,7 +20,7 @@ import {
 } from './productModelCatalog';
 import { estimateApiCost } from '../utils/usageMonitor';
 import { resolveRouteMapping } from './routeMapping';
-import { modelRefLabel, modelRefModelId, modelRefProvider } from '../utils/modelRefs';
+import { modelRefLabel, modelRefModelId, modelRefProvider } from './modelRefs';
 import type { ProductModelCapability } from './productModelCatalog';
 import { openModelRegistry } from './openModelRegistry';
 

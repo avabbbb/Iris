@@ -15,7 +15,7 @@ import {
     isLikelyRunningHubModelEndpoint,
     normalizeRunningHubModelEndpoint,
 } from '../services/runningHubService';
-import { modelRefModelId } from '../utils/modelRefs';
+import { modelRefModelId } from '../services/modelRefs';
 import { getProductModels } from '../services/productModelCatalog';
 import { getRunningHubRoutesVersion, subscribeRunningHubRoutes } from '../services/runningHubDynamicRoutes';
 import {

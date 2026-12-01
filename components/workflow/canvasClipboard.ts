@@ -8,13 +8,9 @@
  * - 运行中（loading）的状态不跟着粘贴，变成 idle。
  */
 import type { WorkflowConnection, WorkflowNode } from './types';
+import type { WorkflowClipPayload } from '../../types/workflowStoreContracts';
 
-export interface WorkflowClip {
-  sourceProjectId: string;
-  nodes: WorkflowNode[];
-  connections: WorkflowConnection[];
-  copiedAt: number;
-}
+export type WorkflowClip = WorkflowClipPayload<WorkflowNode, WorkflowConnection>;
 
 /** 选区 + 被选分组的全部后代 */
 export function expandClipSelection(nodes: readonly WorkflowNode[], ids: readonly string[]): string[] {

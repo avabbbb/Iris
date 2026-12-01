@@ -9,6 +9,37 @@ import { paidUnits } from '../../agent/session-budget.js';
 import { getAgentToolSpecs } from '../../tools/iris/agent-tools.js';
 import type { WorkflowAgentDisplayMessage } from './WorkflowAgentMessages';
 import type { WorkflowNode } from './types';
+import type {
+  AgentHarnessIdentity,
+  AgentHarnessRuntime,
+  AgentSessionApproval,
+  AgentSessionTrace,
+  AgentTraceArtifact,
+  AgentTraceBudget,
+  AgentTraceContextItem,
+  AgentTraceMemory,
+  AgentTraceSkill,
+  AgentTraceStep,
+  AgentTraceStepKind,
+  AgentTraceStepStatus,
+  AgentTraceThinking,
+} from '../../types/workflowStoreContracts';
+
+export type {
+  AgentHarnessIdentity,
+  AgentHarnessRuntime,
+  AgentSessionApproval,
+  AgentSessionTrace,
+  AgentTraceArtifact,
+  AgentTraceBudget,
+  AgentTraceContextItem,
+  AgentTraceMemory,
+  AgentTraceSkill,
+  AgentTraceStep,
+  AgentTraceStepKind,
+  AgentTraceStepStatus,
+  AgentTraceThinking,
+};
 
 type Lang = 'en' | 'zho';
 
@@ -16,75 +47,6 @@ export const SKILL_TOOL = 'iris_skill_read';
 export const MEMORY_TOOL = 'iris_memory';
 /** 工具时间线在卡片上最多显示几行，其余折成「+N」。 */
 export const TRACE_VISIBLE_TOOLS = 3;
-
-export type AgentTraceStepStatus = 'running' | 'success' | 'error' | 'denied' | 'waiting';
-export type AgentTraceStepKind = 'tool' | 'skill' | 'memory';
-
-export interface AgentTraceStep {
-  /** 显示消息 id（实时 tool-<callId>，快照里是 entry id）。 */
-  id: string;
-  /** 工具调用 id：点击行时 Drawer 据此定位工具卡。 */
-  toolCallId?: string;
-  /** 快照里的持久 entry id（实时卡没有）。 */
-  entryId?: string;
-  kind: AgentTraceStepKind;
-  toolName: string;
-  label: string;
-  /** 目标：素材名、文件名、Skill id 或记忆查询。 */
-  target?: string;
-  status: AgentTraceStepStatus;
-  startedAt?: number;
-  endedAt?: number;
-  /** 已结束的耗时（毫秒）；运行中的由卡片按 startedAt 走表。 */
-  ms?: number;
-  /** 结果里的冲突（REVISION_CONFLICT / LEASE_TARGET_CHANGED）。 */
-  conflict?: boolean;
-  error?: string;
-}
-
-export interface AgentTraceThinking {
-  /** 本轮出现过思考（provider 给了 reasoning）。 */
-  present: boolean;
-  /** 正在思考（最后一段思考还没结束）。 */
-  active: boolean;
-  /** 正在思考那一段的开始时间（卡片走表）。 */
-  startedAt?: number;
-  /** 已结束各段思考的用时合计。 */
-  ms: number;
-  /** reasoning 的最后一句；provider 没给 reasoning 时为空，只显示计时。 */
-  summary: string;
-  /** 含最新思考的那条助手消息：点击思考行时定位。 */
-  messageId?: string;
-}
-
-export interface AgentTraceSkill { id: string; label: string; toolCallId?: string }
-export interface AgentTraceMemory { count: number; titles: string[]; toolCallId?: string }
-
-export interface AgentTraceContextItem { kind: 'node' | 'asset'; id?: string; label: string }
-export interface AgentTraceArtifact { nodeId: string; label: string; type?: string; toolCallId?: string }
-export interface AgentTraceBudget {
-  /** provider 报的 token（没报为 undefined，不估算）。 */
-  tokens?: { input: number; output: number; reasoning?: number };
-  /** 本轮成功发起的付费生成次数（session-budget 的 paidUnits）。 */
-  paidRuns: number;
-}
-
-export interface AgentSessionTrace {
-  /** 本轮实际发给模型的素材（turn_context 的来源）。 */
-  context: AgentTraceContextItem[];
-  budget: AgentTraceBudget;
-  /** 本轮写入 / 生成的画布节点（还在画布上的）。 */
-  artifacts: AgentTraceArtifact[];
-  thinking: AgentTraceThinking;
-  steps: AgentTraceStep[];
-  skills: AgentTraceSkill[];
-  memory: AgentTraceMemory;
-  conflicts: number;
-  /** 本轮最后一条有正文的助手消息（持久 entry id 优先）：点击摘录时定位。 */
-  replyId?: string;
-  /** 本轮开始的时间（第一条有时间戳的消息），用于「运行中」总计时。 */
-  startedAt?: number;
-}
 
 export const EMPTY_TRACE: AgentSessionTrace = {
   context: [],
@@ -452,23 +414,6 @@ export function agentSessionStatusLabel(status: AgentSessionCardStatus, language
 
 /* ── 头部身份行 ── */
 
-export type AgentHarnessRuntime = 'browser' | 'tauri' | 'external';
-
-export interface AgentHarnessIdentity {
-  /** 内置 / Codex / Claude Code … */
-  name: string;
-  model?: string;
-  /** 思考档位的显示文字；不思考时为空。 */
-  thinking?: string;
-  runtime: AgentHarnessRuntime;
-  /** 运行环境徽标文字。 */
-  env: string;
-  /** 沙箱 / 租约范围（workspace-lease 等），可选。 */
-  scope?: string;
-  /** 悬停时显示的完整信息。 */
-  title: string;
-}
-
 const HOST_NAMES: Record<string, string> = { codex: 'Codex', 'claude-code': 'Claude Code', claude: 'Claude Code', opencode: 'OpenCode', gemini: 'Gemini CLI', cursor: 'Cursor' };
 
 export function agentHarnessIdentity(input: {
@@ -508,27 +453,6 @@ export function agentHarnessIdentity(input: {
 }
 
 /* ── 卡片审批行 ── */
-
-export interface AgentSessionApproval {
-  /** 面板确认队列里这一项的 id：卡片批准 / 拒绝时据此对上，过期的点击无效。 */
-  id: string;
-  /** 一句人话（同 Drawer 确认卡的标题）。 */
-  title: string;
-  /** 工具名（人话）。 */
-  tool?: string;
-  /** 为什么要问：可能产生费用 / 删除内容 / 修改画布。 */
-  reason?: string;
-  /** 费用（只有付费生成才有）。 */
-  cost?: string;
-  /** 预算门挡住（有节点不可生成 / 超出授权）：卡片不给「批准」，只能在 Drawer 里看明细。 */
-  blocked?: boolean;
-  /** 生成计划卡（三选一）：卡片上「批准」= 创建并自动生成。 */
-  plan?: boolean;
-  /** 排队中的其它确认数。 */
-  queued?: number;
-  /** Agent 在用表单提问（iris_ask）：卡片不代答，只给「去回答」。 */
-  ask?: boolean;
-}
 
 /** 卡片按钮 → 面板确认队列的决定（与 Drawer 确认卡同一入口：decideConfirmation / decideRunPlan）。 */
 export type AgentSessionApprovalDecision =

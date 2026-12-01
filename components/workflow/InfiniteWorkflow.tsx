@@ -82,7 +82,7 @@ import { ScriptNodeEditor } from './ScriptNodeEditor';
 import { SlashMenu } from './SlashMenu';
 import type { SlashShortcut } from './slashShortcuts';
 import { buildShortcutApplyOps } from '../../services/workflowShortcutApply';
-import { copyWorkflowSelection, pasteWorkflowClip } from './canvasClipboard';
+import { copyWorkflowSelection, pasteWorkflowClip, type WorkflowClip } from './canvasClipboard';
 import { buildGroupCreateOps, buildUngroupOps, enclosingGroupId, fitGroupFrames, groupMemberIds, groupRunOrder, isGroupFrame } from './canvasGroups';
 import { WorkflowToolbar, type WorkflowTool } from './WorkflowToolbar';
 import { deriveWorkflowRunStates, planWorkflowStaleRerun } from './runState';
@@ -498,7 +498,7 @@ export function InfiniteWorkflow({
   const spacePressedRef = useRef(false);
   const createMenuOpenerRef = useRef<HTMLElement | null>(null);
   // 画布剪贴板放在 useClipboardStore（切项目不清空、跨项目可粘贴）；这里只留一个引用方便同步读取。
-  const clipboardRef = useRef<WorkflowNodeData[]>(useClipboardStore.getState().workflowClip?.nodes || []);
+  const clipboardRef = useRef<WorkflowNodeData[]>(useClipboardStore.getState().getWorkflowClip<WorkflowClip>()?.nodes || []);
   const mountedRef = useRef(true);
   const mousePosRef = useRef({ x: 0, y: 0 });
   const replaceSequenceRef = useRef(new Map<string, number>());
@@ -2419,7 +2419,7 @@ export function InfiniteWorkflow({
 
   const pasteSelection = useCallback(async () => {
     const expectedProjectId = projectRef.current.id;
-    const workflowClip = useClipboardStore.getState().workflowClip;
+    const workflowClip = useClipboardStore.getState().getWorkflowClip<WorkflowClip>();
     if (workflowClip && workflowClip.nodes.length > 0) {
       // 同项目：原位偏移 32；跨项目：放到鼠标位置（不在画布内则视口中心）。连线、分组、@chip 一并重映射 id。
       const sameProject = workflowClip.sourceProjectId === expectedProjectId;

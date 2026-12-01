@@ -10,6 +10,7 @@ import {
   buildEditableMotionHtml,
   buildSandboxedSrcdoc,
   CODE_PROJECT_IFRAME_SANDBOX,
+  CODE_PROJECT_NODE_TYPE,
   commitCodeProjectRevision,
   getCurrentCodeRevision,
   rollbackCodeProjectRevision,
@@ -29,7 +30,7 @@ import {
 import type { WorkflowNode } from './types';
 
 export const CODE_PROJECT_PLUGIN_ID = 'iris.code-project';
-export const CODE_PROJECT_NODE_TYPE = 'plugin:code-project';
+export { CODE_PROJECT_NODE_TYPE };
 
 export function isCodeProjectNode(node: Pick<WorkflowNode, 'type'> | undefined): boolean {
   return node?.type === CODE_PROJECT_NODE_TYPE;

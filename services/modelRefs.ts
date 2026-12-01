@@ -5,14 +5,14 @@ import {
   inferCapabilityFromModel,
   inferProviderFromModel,
   PROVIDER_LABELS,
-} from '../services/aiGateway';
+} from './aiGateway';
 import {
   getProductModel,
   getProductModels,
   productModelLabel,
   resolveProductModelRoute,
   resolveAnyProductRoute,
-} from '../services/productModelCatalog';
+} from './productModelCatalog';
 
 export const MODEL_REF_SEPARATOR = '::';
 

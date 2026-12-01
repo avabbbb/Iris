@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AgentHarnessIdentity, AgentSessionApproval, AgentSessionTrace } from '../components/workflow/agentSessionTrace';
+import type { AgentHarnessIdentity, AgentSessionApproval, AgentSessionTrace } from '../types/workflowStoreContracts';
 
 /**
  * 画布会话卡 ↔ 对话面板（IrisAgentPanel）之间的收件箱与实时投影，只在内存里。

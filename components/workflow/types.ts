@@ -1,6 +1,9 @@
 import type { ImageFilters, ProductModelMode } from '../../types';
+import type { WorkflowReferenceRegion, WorkflowReferenceRegionPick } from '../../types/workflowStoreContracts';
 import type { DesignElement } from '../../services/design/designTypes';
 import type { CodeProjectState } from '../../services/codeProject';
+
+export type { WorkflowReferenceRegion, WorkflowReferenceRegionPick };
 
 /** `operation` 只为兼容旧数据保留（v6 起加载时迁移为直连结果节点），新代码不再创建。 */
 export type BuiltinWorkflowNodeType = 'image' | 'text' | 'video' | 'audio' | 'config' | 'script' | 'operation' | 'design' | 'subgraph';
@@ -217,27 +220,6 @@ export type WorkflowResourceLocator =
  * 带区域的引用（焦点编辑 / 镜头聚焦）：x/y/w/h 为 0-1 归一化框；点选主体时另带 mask（与框同尺寸的蒙版图），
  * 框选只有框。提交给 Provider 前按区域裁剪（有 mask 时再叠蒙版），画布上不留中间节点。
  */
-export interface WorkflowReferenceRegion {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  /** 与框同尺寸的 RGBA PNG：alpha=255 为主体、alpha=0 为排除（执行层按 alpha 做 destination-in）。 */
-  mask?: { storageKey?: string; href?: string };
-  /** 点选主体的提示（弹层重开时恢复点位用）；不参与身份键。 */
-  pick?: WorkflowReferenceRegionPick;
-}
-
-/** 点选主体的提示：点 / 框都是相对原图的 0-1 坐标；label 1 = 包含，0 = 排除。 */
-export interface WorkflowReferenceRegionPick {
-  points: Array<{ x: number; y: number; label: 0 | 1 }>;
-  box?: { x: number; y: number; w: number; h: number };
-  /** 采用的候选蒙版序号（模型通常给 3 个）。 */
-  candidate?: number;
-  /** 产生蒙版的引擎标识，如 `slimsam-77-uniform`。 */
-  engine?: string;
-}
-
 export interface WorkflowResource {
   resourceId: string;
   title: string;

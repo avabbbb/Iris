@@ -1,4 +1,4 @@
-import { saveBlob } from '../services/desktopNetwork';
+import { saveBlob } from './blobSave';
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml',

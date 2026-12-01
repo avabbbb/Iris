@@ -6,7 +6,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { Type } from 'typebox';
 import { nanoid } from 'nanoid';
 import { createWorkflowNode } from '../components/workflow/constants';
-import { CODE_PROJECT_NODE_TYPE } from '../components/workflow/CodeProjectCardNode';
+import { CODE_PROJECT_NODE_TYPE } from './codeProject';
 import {
   applyWorkflowDraftChangeSet,
   redoWorkflowDraftChangeSet,
