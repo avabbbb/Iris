@@ -31,14 +31,16 @@ export type ToolApprovalDecision = ToolTier | ToolApprovalObject;
 
 /**
  * 审批模式（OMP 同名）：
- * - always-ask：自动批准 read；write / exec 都询问（旧「手动」）。
- * - write：自动批准 read + write；exec 询问（旧「自动」，默认）。
- * - yolo：全部自动批准；但 Iris 的硬闸（未被授权覆盖的付费、删除）和显式用户拒绝仍然生效。
+ * - always-ask（界面「手动」，默认，2026-12-01 起）：自动批准 read；write / exec 都询问。
+ * - write（界面「智能」）：自动批准 read + write；exec 询问。
+ * - yolo（界面「自动」）：全部自动批准；但 Iris 的硬闸（未被授权覆盖的付费、删除）和显式用户拒绝仍然生效——
+ *   也就是只在已有预算 / 付费授权（SpendGrant、会话预算）范围内跳过确认。
  * OMP 的 always-ask-cached 依赖文件路径授权，画布工具没有文件目标，不提供。
  */
 export type ApprovalMode = 'always-ask' | 'write' | 'yolo';
 export const APPROVAL_MODES: readonly ApprovalMode[] = ['always-ask', 'write', 'yolo'];
-export const DEFAULT_APPROVAL_MODE: ApprovalMode = 'write';
+/** 2026-12-01 用户决定：默认「手动」。已存过模式的用户不受影响（读本机存值）。 */
+export const DEFAULT_APPROVAL_MODE: ApprovalMode = 'always-ask';
 
 export type UserToolPolicyMap = Readonly<Record<string, ToolPolicy>>;
 

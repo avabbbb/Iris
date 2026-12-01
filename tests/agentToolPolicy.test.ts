@@ -175,7 +175,8 @@ describe('approval persistence', () => {
     expect(migrateApprovalMode('auto')).toBe('write');
     expect(migrateApprovalMode('yolo')).toBe('yolo');
     expect(migrateApprovalMode('garbage')).toBe(DEFAULT_APPROVAL_MODE);
-    expect(DEFAULT_APPROVAL_MODE).toBe('write');
+    // 2026-12-01 用户决定：默认「手动」（always-ask），更严格。
+    expect(DEFAULT_APPROVAL_MODE).toBe('always-ask');
 
     const legacy = memoryStorage({ 'iris.agent.mode': 'manual' });
     expect(readApprovalMode(legacy)).toBe('always-ask');
@@ -186,7 +187,7 @@ describe('approval persistence', () => {
     expect(readApprovalMode(stored)).toBe('write');
     writeApprovalMode('yolo', stored);
     expect(readApprovalMode(stored)).toBe('yolo');
-    expect(readApprovalMode(memoryStorage())).toBe('write');
+    expect(readApprovalMode(memoryStorage())).toBe('always-ask');
   });
 
   it('persists the per-tool user policy, ignoring invalid values', () => {

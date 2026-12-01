@@ -16,3 +16,17 @@
 - 减弱动效时波形静止（`useReducedMotion` + `@media (prefers-reduced-motion)` 双保险）。
 
 **证据。** `tests/chatVoiceRibbon.test.tsx`：假 SpeechRecognition 驱动面板，断言录音时丝带在输入框内、临时结果出现在转写行、最终结果进入输入框；无 API 时麦克风不渲染；CSS 只用 token。截图 `notes/shots/chat2-step1-*.png`（亮 / 暗 / 390 宽）。
+
+## 2. 上下文 chip 与 手动 / 智能 / 自动 开关（已实现，已用 jsdom 与浏览器截图验证）
+
+**为什么做。** 审批模式原来只是输入框里的一个图标，当前模式藏在 tooltip 里——用户不知道 Agent 下一步会不会先问自己。参考作品里「开关一放宽就变橙」的做法很直接：危险状态应该一眼可见。
+
+**做了什么。** 输入框底部一条上下文条：项目 / 画布 chip、连接 chip，和三段开关 手动 / 智能 / 自动（非手动时琥珀色）。默认改为**手动**。
+
+**为什么不那么做。**
+- **没有新建审批状态。** 三段一一对应 `services/agentToolPolicy.ts` 已有的 `always-ask / write / yolo`，与图标菜单共用 `selectApprovalMode` 和同一个本机存值。两个入口写两份状态，迟早会出现「开关显示手动、实际在自动」的事故。
+- **「自动」不是无限制。** 参考作品的橙色档是「unrestricted access」；Iris 的自动 = yolo，付费（未被授权覆盖）与删除硬闸、SpendGrant、会话预算都不动。守卫测试直接断言 yolo 下未授权付费与删除仍是 `prompt`。
+- **默认手动。** 这是用户 2026-12-01 的决定，也比原来的默认（write）更严格；已存过模式的用户读本机存值，不被改动。
+- **连接 chip 只读。** 不在输入框里发起扩展配对或 Bridge 探测（那是左栏和连接页的事），避免每个输入框都在后台探测。
+
+**证据。** `tests/chatComposerApprovalToggle.test.tsx`；`tests/agentToolPolicy.test.ts` 的默认值断言随之改为 always-ask（更严格）。截图 `notes/shots/chat2-step2-*.png`。

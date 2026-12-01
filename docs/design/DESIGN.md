@@ -383,6 +383,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台。�
 - **项目侧栏**（`components/project/ProjectSidebar.tsx`、`styles/projectSidebar.css`，2026-12-01）：画布与聊天视图左侧的停靠面板（§9.2 玻璃外壳、`--isl-r-lg` 圆角；连接视图与首页不显示）。头部 logo（返回首页）+ 项目名 + 收起（宽屏收成 48px 图标栏并记在 `iris.projectSidebar.collapsed.v1`；≤1023px 默认收起、展开时覆盖内容 + 遮罩）；新对话 / 搜索（筛选会话标题）/ 素材库；「画布」分区下嵌套本画布的 Agent 会话：每行奶蛙头像（按会话 id 稳定取 `--isl-*` 色作外环）、单行省略的标题（`minmax(0, 1fr)` 列 + ellipsis，时间列不收缩）、相对时间或「进行中」，Agent 在用户没看时回复了 → 7px 薄荷未读点。会话目录由 `IrisAgentPanel` 投影到 `stores/useAgentSessionDirectoryStore.ts`（只读投影，不存消息、不落盘；未读状态只在内存）。底部是账号。
 - **聊天输入框增强**（chat2，2026-12-01，参考 Inspora，见 references.md；样式 `styles/chatComposerPlus.css`，抽屉与整页共用）：只用 token，圆角矩形（`--isl-r-*`），不画胶囊；只有头像和圆点是圆的；减弱动效时全部静止。
   - 语音：录音时输入框顶部一条薄荷丝带波形（三条错相正弦、两端 mask 淡出，装饰性——Web Speech API 不给音量，不冒充电平表）+ 一行实时转写（`aria-live="polite"`，空时「正在聆听…」）；录音中麦克风是薄荷浅底圆角方块；浏览器没有 SpeechRecognition 时麦克风不显示。
+  - 上下文条（输入框底部，整页里在发丝线下方）：左边 22px 高的克制 chip（发丝线、`--isl-r-xs`、`--isl-ink-soft` 字）——项目 / 画布名 + 节点数（有引用 / 附件时换成「N 项上下文」）、连接（圆点 + 扩展状态，只读）；右边审批三段开关 手动 / 智能 / 自动（`--isl-r-sm` 外框、`--isl-r-xs` 段，选中段 `--isl-card` + `--isl-shadow-sm`）；非手动时整体琥珀（`--isl-sun` 混色），≤560px 隐藏 chip 的计数。
 - 主工作区按容器（`app-shell`、`workflow-space`）排版，不用 viewport inset 补丁。
 
 ### 16.2 Canvas

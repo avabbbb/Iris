@@ -125,14 +125,14 @@ describe('Iris Agent panel', () => {
     // 审批模式只剩图标按钮：当前模式在读屏名与 tooltip 里。
     fireEvent.click(screen.getByRole('button', { name: /^审批模式：/ }));
     expect(screen.getByText('读取直接执行；每次修改或执行前询问')).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: /全自动/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: /全自动/ }));
-    expect(screen.getByRole('button', { name: '审批模式：全自动' })).toHaveAttribute('title', expect.stringContaining('全自动'));
+    expect(screen.getByRole('menuitem', { name: /^自动/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: /^自动/ }));
+    expect(screen.getByRole('button', { name: '审批模式：自动' })).toHaveAttribute('title', expect.stringContaining('自动'));
     expect(localStorage.getItem('iris.agent.approvalMode')).toBe('yolo');
     // 审批模式只剩图标按钮：当前模式在读屏名与 tooltip 里。
     fireEvent.click(screen.getByRole('button', { name: /^审批模式：/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /自动（推荐）/ }));
-    expect(screen.getByRole('button', { name: '审批模式：自动（推荐）' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: /^智能/ }));
+    expect(screen.getByRole('button', { name: '审批模式：智能' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '选择制作 Skill' }));
     fireEvent.click(screen.getByRole('button', { name: '添加 VOX Skill' }));
@@ -140,6 +140,8 @@ describe('Iris Agent panel', () => {
   });
 
   it('applies reversible Agent edits directly and confirms only irreversible deletes', async () => {
+    // 默认是「手动」（2026-12-01）；本用例测的是「智能」(write) 模式下可逆修改直接执行。
+    localStorage.setItem('iris.agent.approvalMode', 'write');
     const project = { ...createWorkflowProject('Agent 项目'), id: 'project-1' };
     const onActivityChange = vi.fn();
     useWorkflowStore.setState({ projects: [project], activeProjectId: project.id });
@@ -221,7 +223,7 @@ describe('Iris Agent panel', () => {
     await waitFor(() => expect(StubEventSource.current).toBeDefined());
     // 审批模式只剩图标按钮：当前模式在读屏名与 tooltip 里。
     fireEvent.click(screen.getByRole('button', { name: /^审批模式：/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /手动确认/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /^手动/ }));
     StubEventSource.current!.emit('tool_call', {
       requestId: 'request-manual-create',
       envelope: {

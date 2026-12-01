@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AtSign, BookMarked, Box, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Minimize2, Plus, Quote, RotateCw, Send, Square, Trash2, Video, X, Zap } from 'lucide-react';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { AgentVoiceRibbon } from './AgentVoiceRibbon';
+import { AgentComposerContext } from './AgentComposerContext';
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { AGENT_ATTACHMENT_MAX, composerAttachmentsToImages, createComposerAttachment, mergeComposerAttachments, releaseComposerAttachment, type AgentComposerAttachment } from '../../services/agentComposerAttachments';
 import { getManagedAgentConnection } from '../../services/managedAgentConnection';
@@ -321,6 +322,14 @@ const userApiKeysRef = useRef(userApiKeys);
   const [mandate, setMandate] = useState<AgentSpendMandate | null>(null);
   const [mandateTasks, setMandateTasks] = useState(10);
   const [mode, setMode] = useState<ApprovalMode>(initialMode);
+  // 审批模式只有这一个入口：图标菜单与输入框底部的 手动 / 智能 / 自动 开关都走这里，写回同一个本机存值。
+  const selectApprovalMode = (item: ApprovalMode) => {
+    modeRef.current = item;
+    // 手动确认模式不使用付费授权；切过去时撤销已有授权。
+    if (item === 'always-ask') { mandateRef.current = null; setMandate(null); }
+    writeApprovalMode(item);
+    setMode(item);
+  };
   const hasMessages = messages.length > 0;
   // 「回到最新消息」：离底超过 1/3 屏时显示。跟随底部只在用户没往上翻时生效，流式输出不会把人拉回底部。
   const [awayFromBottom, setAwayFromBottom] = useState(false);
@@ -2471,11 +2480,7 @@ const userApiKeysRef = useRef(userApiKeys);
                     const copy = APPROVAL_MODE_COPY[item];
                     const Icon = copy.icon;
                     return <button key={item} type="button" role="menuitem" aria-pressed={mode === item} onClick={() => {
-                      modeRef.current = item;
-                      // 手动确认模式不使用付费授权；切过去时撤销已有授权。
-                      if (item === 'always-ask') { mandateRef.current = null; setMandate(null); }
-                      writeApprovalMode(item);
-                      setMode(item);
+                      selectApprovalMode(item);
                       dispatchLayer({ type: 'close', layer: 'mode' });
                     }}><Icon size={17} /><span><strong>{t(copy.label)}</strong><small>{t(copy.hint)}</small></span>{mode === item && <Check size={15} />}</button>;
                   })}
@@ -2542,6 +2547,15 @@ const userApiKeysRef = useRef(userApiKeys);
                 </span>
               : <button type="button" className="agent-composer__send" aria-label="发送" onClick={() => void send()} disabled={status !== 'ready' || (!prompt.trim() && references.length === 0 && attachments.length === 0)}><Send size={16} /></button>}
           </div>
+          <AgentComposerContext
+            language={language}
+            projectTitle={project.title}
+            nodeCount={liveNodes.length}
+            referenceCount={references.length + attachments.length}
+            mode={mode}
+            hints={{ 'always-ask': t(APPROVAL_MODE_COPY['always-ask'].hint), write: t(APPROVAL_MODE_COPY.write.hint), yolo: t(APPROVAL_MODE_COPY.yolo.hint) }}
+            onModeChange={selectApprovalMode}
+          />
         </div>
       </section>
     </div>

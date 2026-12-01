@@ -60,6 +60,108 @@
   animation: none;
 }
 
+/* 上下文条：项目 / 画布 chip、连接 chip（左）+ 审批三段开关（右） */
+.agent-composer-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 2px 0;
+}
+.iris-chat-page .agent-conversation--page .agent-composer > .agent-composer-context {
+  order: 8;
+  padding: 4px 2px 0;
+  border-top: 1px solid color-mix(in srgb, var(--isl-border) 70%, transparent);
+  margin-top: 2px;
+}
+.agent-composer-context__chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.agent-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 220px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--isl-border) 80%, transparent);
+  border-radius: var(--isl-r-xs, var(--isl-r-sm));
+  color: var(--isl-ink-soft);
+  background: transparent;
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.agent-context-chip > svg { flex: none; }
+.agent-context-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--isl-ink); }
+.agent-context-chip__meta { flex: none; color: var(--isl-ink-ghost); }
+.agent-context-chip__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--isl-r-round, 50%);
+  background: var(--isl-ink-ghost);
+}
+.agent-context-chip[data-on] .agent-context-chip__dot { background: var(--isl-mint); }
+
+/* 审批三段开关：手动是安静的灰；智能 / 自动整体变琥珀（--isl-sun），提醒确认已放宽 */
+.agent-approval-toggle {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--isl-border) 80%, transparent);
+  border-radius: var(--isl-r-sm);
+  background: var(--isl-surface-2);
+  transition: border-color var(--motion-fast, 120ms) ease, background-color var(--motion-fast, 120ms) ease;
+}
+.agent-approval-toggle__seg {
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--isl-r-xs, var(--isl-r-sm));
+  color: var(--isl-ink-soft);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  line-height: 20px;
+  cursor: pointer;
+  transition: background-color var(--motion-fast, 120ms) ease, color var(--motion-fast, 120ms) ease;
+}
+.agent-approval-toggle__seg:hover { color: var(--isl-ink); }
+.agent-approval-toggle__seg[aria-checked='true'] {
+  color: var(--isl-ink);
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow-sm);
+  font-weight: 600;
+}
+.agent-approval-toggle__seg:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+.agent-approval-toggle[data-tone='amber'] {
+  border-color: color-mix(in srgb, var(--isl-sun) 55%, transparent);
+  background: color-mix(in srgb, var(--isl-sun) 14%, var(--isl-surface-2));
+}
+.agent-approval-toggle[data-tone='amber'] .agent-approval-toggle__seg[aria-checked='true'] {
+  color: color-mix(in srgb, var(--isl-sun) 42%, var(--isl-ink));
+  background: color-mix(in srgb, var(--isl-sun) 26%, var(--isl-card));
+}
+:root[data-theme='dark'] .agent-approval-toggle[data-tone='amber'] .agent-approval-toggle__seg[aria-checked='true'] { color: var(--isl-sun); }
+
+@media (max-width: 560px) {
+  .agent-context-chip__meta { display: none; }
+  .agent-context-chip { max-width: 140px; }
+  /* 窄屏连接 chip 只留图标 + 状态点（文字仍在 title 与读屏名里） */
+  .agent-context-chip--conn { padding: 0 6px; }
+  .agent-context-chip--conn .agent-context-chip__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .agent-voice-ribbon__line { animation: none; }
+  .agent-approval-toggle,
+  .agent-approval-toggle__seg { transition: none; }
 }
