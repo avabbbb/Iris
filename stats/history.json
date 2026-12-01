@@ -1108,6 +1108,14 @@
       "watchers": 0,
       "releases": 12,
       "downloads": 87
+    },
+    {
+      "date": "2026-12-01",
+      "stars": 148,
+      "forks": 37,
+      "watchers": 0,
+      "releases": 12,
+      "downloads": 87
     }
   ],
   "releaseAssets": [
@@ -1622,7 +1630,7 @@
       "updatedAt": "2026-11-20T02:10:39Z"
     }
   ],
-  "updatedAt": "2026-11-30T08:39:02.214Z",
+  "updatedAt": "2026-12-01T00:01:53.180Z",
   "window14": {
     "views": {
       "count": 178,
