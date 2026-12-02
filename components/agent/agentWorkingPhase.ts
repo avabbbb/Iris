@@ -1,6 +1,7 @@
 // Agent 面板「正在做什么」→ 工作阶段状态 + 静态标签（胶囊里的动画是奶蛙思考，见 AgentWorkingOrb.tsx）。
 // 纯函数：只看本轮回合状态与本轮消息，面板与测试共用。状态全部来自真实事件，不用动画掩盖未知状态（AGENTS.md §6）。
 import type { AgentTurnPhase } from './agentPanelState';
+import { naiwaStateFromOrb, type NaiwaState } from '../brand/naiwaAgentModel';
 
 /** 工作阶段的九种状态（沿用自 thinking-orbs 的命名；现在只写在 data-state 上，奶蛙动画不随它变）。 */
 export type AgentOrbState =
@@ -40,6 +41,8 @@ export interface AgentWorkingInput {
 
 export interface AgentWorkingPhase {
   state: AgentOrbState;
+  /** 奶蛙动画系统的状态（components/brand/naiwaAgentModel.ts）：问 / 批 / 停各有自己的姿态，其余按工作阶段映射。 */
+  naiwa: NaiwaState;
   label: string;
   /** 本轮已发起的工具调用数。 */
   steps: number;
@@ -99,11 +102,11 @@ export function agentWorkingPhase(input: AgentWorkingInput): AgentWorkingPhase {
   const text = (copy: Copy) => (en ? copy.en : copy.zho);
   const turn = currentTurnMessages(input.messages);
   const steps = turn.filter(message => message.role === 'tool').length;
-  const result = (state: AgentOrbState, copy: Copy | string): AgentWorkingPhase => ({ state, label: typeof copy === 'string' ? copy : text(copy), steps });
+  const result = (state: AgentOrbState, copy: Copy | string, naiwa: NaiwaState = naiwaStateFromOrb(state)): AgentWorkingPhase => ({ state, naiwa, label: typeof copy === 'string' ? copy : text(copy), steps });
 
-  if (input.turnPhase === 'stopping') return result('breathing', COPY.stopping);
-  if (input.awaitingAsk) return result('listening', COPY.ask);
-  if (input.awaitingConfirmation || input.turnPhase === 'awaitingConfirmation') return result('listening', COPY.confirm);
+  if (input.turnPhase === 'stopping') return result('breathing', COPY.stopping, 'stopped');
+  if (input.awaitingAsk) return result('listening', COPY.ask, 'asking');
+  if (input.awaitingConfirmation || input.turnPhase === 'awaitingConfirmation') return result('listening', COPY.confirm, 'approval');
   if (input.reconnecting) return result('connecting', COPY.reconnect);
 
   const last = [...turn].reverse().find(message => message.role === 'assistant' || message.role === 'tool');

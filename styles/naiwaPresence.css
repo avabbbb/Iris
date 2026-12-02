@@ -1,0 +1,124 @@
+/* 奶蛙画布在场层（components/brand/NaiwaPresenceLayer.tsx）：在 .workflow-world 里，坐标是世界坐标。
+   身体从节点后面升起（MagicOS：rises over the card's top edge — never a fade）；移动用 smooth 弹簧平移；
+   蛇形描边两条身份色短线从奶蛙所在角跑向对角；分组框四角身份色角标；caption 圆角矩形实底，处理中字上慢扫光。 */
+.naiwa-presence-layer { position: absolute; inset: 0; z-index: 60; overflow: visible; pointer-events: none; }
+.naiwa-presence { position: absolute; inset: 0; pointer-events: none; }
+
+.naiwa-presence__body {
+  position: absolute;
+  transform-origin: 0 0;
+  transition: left 640ms cubic-bezier(0.45, 0, 0.55, 1), top 640ms cubic-bezier(0.45, 0, 0.55, 1);
+}
+.naiwa-presence__rise {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform: scale(var(--s, 1));
+  transform-origin: 0 0;
+  animation: naiwa-rise 320ms var(--ease-soft-out) both;
+}
+/* 空闲时轻浮（2.8s），排队时睡着（缩小、半透明）。 */
+.naiwa-presence__float { position: relative; display: inline-grid; }
+.naiwa-presence[data-state='idle'] .naiwa-presence__float { animation: naiwa-bob 2.8s ease-in-out infinite; }
+.naiwa-presence[data-state='queued'] .naiwa-presence__float { opacity: .9; transform: scale(.82) translateY(4px); transform-origin: 50% 100%; }
+@keyframes naiwa-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+/* 头顶一句思考气泡：圆角矩形实底，一次一句，换句 180ms 淡入。 */
+.naiwa-presence__thought {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  max-width: 180px;
+  overflow: hidden;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-sm);
+  padding: 2px 8px;
+  color: var(--isl-ink);
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow-sm);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  translate: -50% 0;
+  animation: naiwa-thought-in 180ms var(--ease-soft-out) both;
+}
+@keyframes naiwa-thought-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* 有一句思考时，它取代脸上的「…」气泡（两个气泡不叠）。 */
+.naiwa-presence[data-thought] .naiwa-think__bubble { display: none; }
+
+/* 空白节点的进度：节点内部低对比微光骨架（边框只给有内容的节点）。 */
+.naiwa-presence__shimmer {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(--isl-r);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--naiwa-tint) 10%, transparent) 45%, color-mix(in srgb, var(--naiwa-tint) 16%, transparent) 50%, color-mix(in srgb, var(--naiwa-tint) 10%, transparent) 55%, transparent 80%);
+  background-size: 260% 100%;
+  animation: naiwa-shimmer-fill 1.8s linear infinite;
+}
+@keyframes naiwa-shimmer-fill { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+
+/* 飞行轨迹：一条身份色虚线，640ms 内淡出。 */
+.naiwa-presence__trail { position: absolute; overflow: visible; pointer-events: none; }
+.naiwa-presence__trail line { stroke: var(--naiwa-tint); stroke-width: var(--trail-w, 2px); stroke-dasharray: 2 7; stroke-linecap: round; opacity: 0; animation: naiwa-trail 640ms ease-out both; }
+@keyframes naiwa-trail { 0% { opacity: .75; } 100% { opacity: 0; } }
+
+@keyframes naiwa-rise { 0% { opacity: 0; translate: 0 14px; } 40% { opacity: 1; } 100% { opacity: 1; translate: 0 0; } }
+
+.naiwa-presence__caption {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-sm);
+  padding: 3px 8px;
+  color: var(--isl-ink);
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 处理中：字上一道慢扫光（只在 working / thinking）。底色仍是 --isl-ink，扫光是更亮的身份色混白，最暗处也保持 AA。 */
+.naiwa-presence__caption[data-shimmer] {
+  background-image: linear-gradient(100deg, var(--isl-ink) 0%, var(--isl-ink) 40%, color-mix(in srgb, var(--naiwa-tint) 55%, #ffffff) 50%, var(--isl-ink) 60%, var(--isl-ink) 100%), linear-gradient(var(--isl-card), var(--isl-card));
+  background-size: 250% 100%, 100% 100%;
+  background-clip: text, padding-box;
+  -webkit-background-clip: text, padding-box;
+  color: transparent;
+  animation: naiwa-shimmer 2.4s linear infinite;
+}
+@keyframes naiwa-shimmer { from { background-position: 100% 0, 0 0; } to { background-position: -150% 0, 0 0; } }
+
+.naiwa-presence__snake { position: absolute; overflow: visible; }
+.naiwa-presence__snake path { fill: none; stroke: var(--naiwa-tint); stroke-width: var(--snake-w, 2px); vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.naiwa-presence__snake-track { opacity: .22; }
+.naiwa-presence__snake-run { stroke-dasharray: 18 200; stroke-dashoffset: 18; animation: naiwa-snake 1.8s var(--ease-standard) infinite; }
+.naiwa-presence__snake[data-progress] .naiwa-presence__snake-run { animation: none; stroke-dashoffset: 0; transition: stroke-dasharray var(--motion-base) var(--ease-soft-out); }
+.naiwa-presence[data-state='placing'] .naiwa-presence__snake-run { animation: none; stroke-dasharray: 100 200; stroke-dashoffset: 0; transition: stroke-dasharray 420ms var(--ease-emphasis); }
+@keyframes naiwa-snake { from { stroke-dashoffset: 18; } to { stroke-dashoffset: -100; } }
+
+.naiwa-presence__brackets { position: absolute; animation: naiwa-bracket-in var(--spring-smooth-duration) var(--spring-smooth, var(--ease-emphasis)) both; }
+.naiwa-presence__brackets i { position: absolute; width: var(--bracket-len, 16px); height: var(--bracket-len, 16px); border: 0 solid var(--naiwa-tint); }
+.naiwa-presence__brackets i[data-corner='tl'] { left: 0; top: 0; border-left-width: var(--bracket-w, 2px); border-top-width: var(--bracket-w, 2px); border-top-left-radius: 4px; }
+.naiwa-presence__brackets i[data-corner='tr'] { right: 0; top: 0; border-right-width: var(--bracket-w, 2px); border-top-width: var(--bracket-w, 2px); border-top-right-radius: 4px; }
+.naiwa-presence__brackets i[data-corner='bl'] { left: 0; bottom: 0; border-left-width: var(--bracket-w, 2px); border-bottom-width: var(--bracket-w, 2px); border-bottom-left-radius: 4px; }
+.naiwa-presence__brackets i[data-corner='br'] { right: 0; bottom: 0; border-right-width: var(--bracket-w, 2px); border-bottom-width: var(--bracket-w, 2px); border-bottom-right-radius: 4px; }
+@keyframes naiwa-bracket-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: scale(1); } }
+
+.naiwa-presence__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .naiwa-presence__body { transition: none; }
+  .naiwa-presence__rise { animation: naiwa-fade 120ms linear both; }
+  .naiwa-presence__caption[data-shimmer] { animation: none; color: var(--isl-ink); background-image: none; background-color: var(--isl-card); }
+  .naiwa-presence__snake-run { animation: none; stroke-dasharray: 100 200; stroke-dashoffset: 0; opacity: .7; }
+  .naiwa-presence__brackets { animation: none; }
+  .naiwa-presence__float, .naiwa-presence__thought { animation: none !important; }
+  .naiwa-presence__shimmer { animation: none; background: color-mix(in srgb, var(--naiwa-tint) 8%, transparent); }
+  .naiwa-presence__trail { display: none; }
+}
+@keyframes naiwa-fade { from { opacity: 0; } to { opacity: 1; } }

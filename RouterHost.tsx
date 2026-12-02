@@ -3,6 +3,7 @@
 // /      → 重定向到 /home（项目首页）
 // /home  → 项目首页（App.tsx 渲染 ProjectHome，顶栏隐藏）
 // /app   → 项目内：聊天 · 画布 · 连接 (App.tsx)
+// /naiwa → 奶蛙动画系统预览页（components/brand/NaiwaGallery.tsx）
 import React, { lazy, Suspense, useEffect } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { HashRouter, Routes, Route, Navigate } from 'react-router';
@@ -15,6 +16,8 @@ import { bootstrapLocalAgentConnection } from './services/agentConnectionBootstr
 import { isDshEmbed } from './services/dshEmbedBridge';
 
 // 懒加载：配对页 / 审批托盘不进首屏关键路径。
+// #/naiwa：奶蛙动画系统预览页（像 storybook，不在产品导航里）。
+const NaiwaGallery = lazy(() => import('./components/brand/NaiwaGallery'));
 const IrisLinkOverlay = lazy(() => import('./components/link/IrisLinkOverlay').then(module => ({ default: module.IrisLinkOverlay })));
 
 function isDesktopShell(): boolean {
@@ -52,6 +55,7 @@ export function RouterHost() {
               <Route path="/home" />
               <Route path="/app" />
             </Route>
+            <Route path="/naiwa" element={<Suspense fallback={null}><NaiwaGallery /></Suspense>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </HashRouter>

@@ -15,7 +15,7 @@
   max-width: 100%;
   align-items: center;
   gap: var(--space-2);
-  padding: 2px var(--space-3) 2px 2px;
+  padding: 4px var(--space-3) 4px 4px;
   /* 状态岛收起态（DESIGN §10）：圆角矩形，不是胶囊。 */
   border-radius: var(--isl-r-sm);
   background: var(--isl-surface-2);
@@ -29,9 +29,9 @@
 .agent-orb-phase[data-leaving] { pointer-events: none; animation: agent-orb-out var(--motion-medium) var(--ease-standard) both; }
 /* flex 而不是 block：奶蛙是 inline-block，放在 block 里会多出行高下沿，图偏上。 */
 .agent-orb { flex: none; display: flex; align-items: center; justify-content: center; line-height: 0; }
-/* 胶囊里的 32px 奶蛙：原作「…」气泡是固定 px（按 44–72px 设计），原位会盖住右眼；这里缩到 0.6 挪到头顶右上，奶蛙右侧多留一点给它。 */
-.agent-orb[data-size='32'] { margin-right: 4px; }
-.agent-orb[data-size='32'] .naiwa-think__bubble { top: auto; right: auto; bottom: calc(100% - 7px); left: 70%; transform: scale(.6); transform-origin: 0 100%; }
+/* 胶囊里的 32px 奶蛙：外环与「…」气泡在奶蛙外侧（styles/naiwa.css），两侧各留 4px。 */
+.agent-orb[data-size='32'] { margin: 0 4px; }
+.agent-orb[data-size='20'] { margin: 0 2px; }
 .agent-orb-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-orb-meta { flex: none; color: var(--isl-ink-ghost); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @keyframes agent-orb-in { from { opacity: 0; } to { opacity: 1; } }

@@ -1,0 +1,39 @@
+/* #/naiwa 预览页（components/brand/NaiwaGallery.tsx）：只用 token，暗色，圆角矩形。 */
+.naiwa-gallery { height: 100vh; overflow: auto; padding: 32px clamp(16px, 4vw, 56px) 64px; color: var(--isl-ink); background: var(--app-bg, #0a0a0b); font-family: var(--isl-font); }
+.naiwa-gallery__head { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.naiwa-gallery__head img { border-radius: var(--isl-r-sm); }
+.naiwa-gallery__head h1 { margin: 0; font-size: 18px; font-weight: 600; line-height: 24px; }
+.naiwa-gallery__head p, .naiwa-gallery__note { margin: 2px 0 0; color: var(--isl-ink-soft); font-size: 12px; line-height: 18px; }
+.naiwa-gallery__section { margin-top: 28px; }
+.naiwa-gallery__section h2 { margin: 0 0 12px; color: var(--isl-ink-soft); font-size: 11px; font-weight: 700; letter-spacing: .14em; }
+.naiwa-gallery__section.is-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; }
+.naiwa-gallery__table { display: grid; border: 1px solid var(--isl-border); border-radius: var(--isl-r); background: var(--isl-card); }
+.naiwa-gallery__row { display: grid; grid-template-columns: 150px repeat(4, minmax(72px, 1fr)) minmax(180px, 1.6fr); align-items: center; min-height: 96px; border-top: 1px solid var(--isl-border); }
+.naiwa-gallery__row.is-head { min-height: 36px; border-top: 0; color: var(--isl-ink-soft); font-size: 11px; font-weight: 600; }
+.naiwa-gallery__row > span { padding: 0 14px; }
+.naiwa-gallery__name { display: grid; gap: 2px; }
+.naiwa-gallery__name strong { font-family: var(--isl-mono, ui-monospace, monospace); font-size: 12px; font-weight: 600; }
+.naiwa-gallery__name em { color: var(--isl-ink-soft); font-size: 11px; font-style: normal; }
+.naiwa-gallery__cell { display: grid; place-items: center; padding: 14px 0; }
+.naiwa-gallery__meta { color: var(--isl-ink-soft); font-size: 11px; line-height: 16px; }
+.naiwa-gallery__tints { display: flex; flex-wrap: wrap; gap: 28px; padding: 20px; border: 1px solid var(--isl-border); border-radius: var(--isl-r); background: var(--isl-card); }
+.naiwa-gallery__tint { display: grid; justify-items: center; gap: 10px; }
+.naiwa-gallery__tint code { color: var(--isl-ink-soft); font-size: 11px; }
+.naiwa-gallery__demo { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; padding: 20px; border: 1px solid var(--isl-border); border-radius: var(--isl-r); background: var(--isl-card); }
+.naiwa-gallery__demo-stage { display: grid; place-items: center; min-height: 180px; border-radius: var(--isl-r-sm); background: var(--isl-surface-sunk); }
+.naiwa-gallery__demo-side { display: grid; align-content: start; gap: 6px; font-size: 12px; color: var(--isl-ink-soft); }
+.naiwa-gallery__demo-state { color: var(--isl-ink); font-family: var(--isl-mono, ui-monospace, monospace); font-size: 15px; }
+.naiwa-gallery__demo-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; padding: 0; list-style: none; }
+.naiwa-gallery__demo-steps li { border: 1px solid var(--isl-border); border-radius: var(--isl-r-xs); padding: 1px 6px; font-size: 10.5px; }
+.naiwa-gallery__demo-steps li[data-active] { border-color: var(--isl-mint); color: var(--isl-ink); background: var(--isl-mint-bg); }
+.naiwa-gallery__btn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 28px; border: 1px solid var(--isl-border-strong); border-radius: var(--isl-r-control); padding: 0 10px; color: var(--isl-ink); background: var(--isl-surface); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.naiwa-gallery__btn:hover { background: var(--isl-surface-2); }
+.naiwa-gallery__btn:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
+.naiwa-gallery__pills { display: grid; gap: 14px; justify-items: stretch; padding: 20px; border: 1px solid var(--isl-border); border-radius: var(--isl-r); background: var(--isl-card); }
+.naiwa-gallery__canvas { position: relative; height: 360px; overflow: hidden; border: 1px solid var(--isl-border); border-radius: var(--isl-r); background-color: var(--canvas-bg, #0a0a0b); background-image: radial-gradient(color-mix(in srgb, var(--isl-ink) 16%, transparent) 1px, transparent 1px); background-size: 24px 24px; }
+.naiwa-gallery__world { position: absolute; left: 0; top: 40px; width: 1120px; height: 300px; }
+.naiwa-gallery__node, .naiwa-gallery__group { position: absolute; }
+.naiwa-gallery__node { display: grid; place-items: end start; padding: 10px; border: 1px solid var(--isl-border); border-radius: var(--isl-r); background: var(--isl-card-grad, var(--isl-card)); color: var(--isl-ink-soft); font-size: 11px; font-weight: 600; }
+.naiwa-gallery__group { border: 1px dashed var(--isl-border-strong); border-radius: var(--isl-r-lg); }
+.naiwa-gallery__group span { position: absolute; left: 12px; top: 10px; color: var(--isl-ink-soft); font-size: 11px; font-weight: 600; }
+@media (max-width: 1100px) { .naiwa-gallery__section.is-split { grid-template-columns: minmax(0, 1fr); } }

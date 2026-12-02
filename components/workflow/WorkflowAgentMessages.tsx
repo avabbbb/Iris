@@ -2,6 +2,7 @@ import { ImageFan } from '../ui/ImageFan';
 import { Copy, GitBranch, Pin, Quote } from 'lucide-react';
 import { AgentMarkdown } from './AgentMarkdown';
 import { AgentWorkingOrb } from '../agent/AgentWorkingOrb';
+import type { NaiwaState } from '../brand/naiwaAgentModel';
 import { AgentToolSteps } from '../agent/AgentToolSteps';
 import type { WorkflowAgentDisplayAttachment, WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
 import { AgentMediaTiles, AgentMentionPill, findReferenceNode } from '../agent/AgentMediaTiles';
@@ -36,6 +37,8 @@ export function segmentAgentMessages(messages: readonly WorkflowAgentDisplayMess
 /** 运行中胶囊：状态与文案由面板按真实回合事件推出（agentWorkingPhase）。 */
 export interface WorkflowAgentWorking {
   state: AgentOrbState;
+  /** 奶蛙动画系统的状态；缺省按 state 映射（naiwaStateFromOrb）。 */
+  naiwa?: NaiwaState;
   label: string;
   /** 本轮已发起的工具调用数。 */
   steps?: number;
@@ -147,7 +150,7 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
         return footer ? [body, <Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [body];
       })}
       {compaction ? <AgentCompactionLiveCard live={compaction} language={language} /> : null}
-      {pill && <div className="workflow-agent__working"><AgentWorkingOrb state={pill.state} label={pill.label} meta={<WorkingMeta steps={pill.steps ?? 0} startedAt={turnStartedAt} language={language} />} /></div>}
+      {pill && <div className="workflow-agent__working"><AgentWorkingOrb state={pill.state} naiwa={pill.naiwa} label={pill.label} meta={<WorkingMeta steps={pill.steps ?? 0} startedAt={turnStartedAt} language={language} />} /></div>}
     </div>
   );
 }

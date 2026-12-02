@@ -1,7 +1,7 @@
 # DESIGN.md · Iris
 
 > 状态：**Current truth**（2026-11-24 按代码重写）。本文是 Iris **唯一**的视觉与动效设计文档：颜色、字体、间距、圆角、层级与玻璃、组件、奶蛙、Canvas / Cut / Agent 布局、动效与弹性布局。交互与行为（状态、流程、出口、谁能做什么）见 [01 交互设计](01-interaction.md)，本文给数值，01 引用数值。
-> 来源：数值全部取自当前代码——`styles/index.css`（主题 token）、`styles/motion.css` + `components/studio/motionTokens.ts`（动效）、`styles/glass.css` / `skillHub.css` / `studioHub.css` / `ambientGlass.css`（玻璃与磨砂）、`styles/workflow.css` / `adaptive.css` / `fluid.css`（画布与布局）、`styles/cut.css` / `irisStoryboard.css`（Cut）、`styles/naiwaThinking.css` + `components/brand/`（奶蛙）。标 **待收敛** 的是代码里仍存在、但不再新增的写法；改 token 时同步改本文。
+> 来源：数值全部取自当前代码——`styles/index.css`（主题 token）、`styles/motion.css` + `components/studio/motionTokens.ts`（动效）、`styles/glass.css` / `skillHub.css` / `studioHub.css` / `ambientGlass.css`（玻璃与磨砂）、`styles/workflow.css` / `adaptive.css` / `fluid.css`（画布与布局）、`styles/cut.css` / `irisStoryboard.css`（Cut）、`styles/naiwaThinking.css` / `naiwa.css` / `naiwaPresence.css` + `components/brand/`（奶蛙）。标 **待收敛** 的是代码里仍存在、但不再新增的写法；改 token 时同步改本文。
 > 主题（2026-12-01 用户决定）：**Iris 只有暗色**——像 TapNow 一样纯黑 / 暗色，**没有浅色主题、不跟随系统、没有主题开关**。设计语言是在 Iris 原有的黑 + 绿上做 ZZZ 风（组件细节以 zenless.tools 为主、ZZZ Studio 为辅，§17）；**布局不变**（用户自己的布局），只改组件样式。此前的浅色 Apple glass 主题已删除（玻璃规则保留，按暗色执行，§9.2）。
 > 方向：2026-11-24 起产品转为 **Canvas-first**（人与 Agent 共同创作的无限画布）。§0–§16 描述**当前代码**；Agent 进入画布的对象、交互与 Workbench 见文末「Canvas-first Agent（规划中）」，均为设计目标。
 > 历史：2026-11-13 版本里的“多 Agent 光标 / 子 Agent 色”“Iris 对话首页 display 字号”属于已归档的 Personal Agent 方案（[archive/2026-11-24-agentos-alignment](../archive/2026-11-24-agentos-alignment/)），代码里没有实现，已从本文移除；需要时见 Git 历史。
@@ -42,7 +42,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 | Glass | 暗色玻璃：半透明炭黑 + `blur(20px) saturate(140%)`，`.flv-glass` | `--isl-glass-*` → `--glass-*`（§9.2） |
 | Frost / Scrim | 浮层磨砂与模态遮罩 | `--flv-frost-*`、`--flv-scrim`（§9.3） |
 | ZZZ details | 斜度 `-7deg`、缩略框 `9deg`、切角 14px、半调 4%、机械缓动 `cubic-bezier(0.2,0,0,1)`（§17） | `--isl-skew`、`--isl-slant`、`--isl-cut`、`--isl-halftone-opacity`、`--isl-mech-ease`（`styles/zzz.css`） |
-| Mascot | 奶蛙（Naiwa），20 / 32px 思考动画 | `NaiwaThinking`、`AgentWorkingOrb`（§16.4） |
+| Mascot | 奶蛙（Naiwa）动画系统：11 种状态、20 / 32 / 44 / 72px 四档、身份色环、画布在场 | `NaiwaAgent`、`NaiwaPresenceLayer`（§16.5） |
 
 主题：**只有暗色**。token 直接写在普通 `:root` 块里（`styles/index.css` 等），没有 `[data-theme='light']` 块、没有 `prefers-color-scheme` 规则；`index.html` 首帧即 `data-theme="dark"` + `<meta name="color-scheme" content="dark">`，组件层少量规则仍以 `:root[data-theme='dark']` 为前缀（恒成立，只为保留原有优先级）。`ThemeMode = 'dark'`（`types/index.ts`），store 里没有 setter；持久化 v6 把任何版本存过的 `light` / `system` 收成 `dark`（幂等，`normalizeThemeMode`，`stores/useWorkspaceStore.ts`）。顶栏、首页侧栏、设置里都**没有主题开关**。不用 Tailwind `dark:` 变体（它跟随系统）。DSH 内嵌时宿主发来的 `scheme` 只记在 `data-color-scheme`，不会把 Iris 切成浅色；`:root[data-dsh-embed]` 把变量映射到宿主的 `--dsw-*`（`styles/dshEmbed.css`）。守卫 `tests/themeDarkOnly.test.tsx`。
 
@@ -386,7 +386,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
   - 中栏最宽 680px：Agent 消息是 16px 圆角卡（`--isl-card`、发丝线、`--isl-shadow-sm`），用户消息右对齐气泡（`--isl-surface-2`，18/18/6/18 圆角）；角色小字不显示，消息操作悬停 / 聚焦时浮出。
   - 输入框：底部居中一条圆角矩形（12px，`--isl-r-input`，「给 Iris 发消息」；2026-12-01 起不再是胶囊），+、Skill / 模型小 chip、审批、语音、发送都在框内，不另起工具条；≤560px 时 Skill / 模型只留图标。
   - 左栏可见（≥900px）时对话里的设置提示卡隐藏（左栏 AI 服务卡已给出「添加 API Key」）。减弱动效时关掉过渡。头像只用奶蛙（§16.4）。
-- **项目侧栏**（`components/project/ProjectSidebar.tsx`、`styles/projectSidebar.css`，2026-12-01）：聊天视图左侧的停靠面板（§9.2 玻璃外壳、`--isl-r-lg` 圆角；连接视图与首页不显示；**画布视图不常驻**——见下条 logo 菜单，只以浮层 `data-overlay` 打开）。头部 logo（返回首页）+ 项目名 + 收起（宽屏收成 48px 图标栏并记在 `iris.projectSidebar.collapsed.v1`；≤1023px 默认收起、展开时覆盖内容 + 遮罩）；新对话 / 搜索（筛选画布名与会话标题）/ 素材库；「画布」分区列出项目的**全部画布**（`+` 新建、双击或悬停铅笔重命名、悬停垃圾桶删除——仅当项目有不止一张画布，删除走确认），每张画布下嵌套它自己的 Agent 会话：每行奶蛙头像（按会话 id 稳定取 `--isl-*` 色作外环）、单行省略的标题（`minmax(0, 1fr)` 列 + ellipsis，时间列不收缩）、相对时间或「进行中」，Agent 在用户没看时回复了 → 「新」小徽标（`--isl-r-xs`、强调色底；黑字 `--isl-on-accent` 压薄荷底 ≥ 4.5:1；斜体微斜）。当前会话整行压暗（`color-mix` 墨色 9%）+ 加粗 + 左侧 2px 强调色竖条，当前画布行同样压暗；进行中在标题后加 6px 强调色呼吸点（减弱动效时静止）。行带 `data-state`（running / unread / active / idle）。参考 Inspora sidebar-active-state（references.md）。会话目录由 `IrisAgentPanel` 投影到 `stores/useAgentSessionDirectoryStore.ts`（只读投影，不存消息、不落盘；未读状态只在内存）。底部是账号。
+- **项目侧栏**（`components/project/ProjectSidebar.tsx`、`styles/projectSidebar.css`，2026-12-01）：聊天视图左侧的停靠面板（§9.2 玻璃外壳、`--isl-r-lg` 圆角；连接视图与首页不显示；**画布视图不常驻**——见下条 logo 菜单，只以浮层 `data-overlay` 打开）。头部 logo（返回首页）+ 项目名 + 收起（宽屏收成 48px 图标栏并记在 `iris.projectSidebar.collapsed.v1`；≤1023px 默认收起、展开时覆盖内容 + 遮罩）；新对话 / 搜索（筛选画布名与会话标题）/ 素材库；「画布」分区列出项目的**全部画布**（`+` 新建、双击或悬停铅笔重命名、悬停垃圾桶删除——仅当项目有不止一张画布，删除走确认），每张画布下嵌套它自己的 Agent 会话：每行奶蛙头像（`NaiwaAgent` avatar 档，按会话 id 稳定取身份色环，§16.5）、单行省略的标题（`minmax(0, 1fr)` 列 + ellipsis，时间列不收缩）、相对时间或「进行中」，Agent 在用户没看时回复了 → 「新」小徽标（`--isl-r-xs`、强调色底；黑字 `--isl-on-accent` 压薄荷底 ≥ 4.5:1；斜体微斜）。当前会话整行压暗（`color-mix` 墨色 9%）+ 加粗 + 左侧 2px 强调色竖条，当前画布行同样压暗；进行中在标题后加 6px 强调色呼吸点（减弱动效时静止）。行带 `data-state`（running / unread / active / idle）。参考 Inspora sidebar-active-state（references.md）。会话目录由 `IrisAgentPanel` 投影到 `stores/useAgentSessionDirectoryStore.ts`（只读投影，不存消息、不落盘；未读状态只在内存）。底部是账号。
 - **画布 logo 菜单**（`components/studio/CanvasLogoMenu.tsx`、`styles/canvasLogoMenu.css`，2026-12-01）：画布视图不再有 48px 侧栏图标栏，图层 / 资产 / 本地面板从左边缘开始。顶栏左上角 logo + 「Iris」字标是菜单触发器：`--isl-r-sm` 圆角矩形，hover 是同形状的 `--isl-surface-2` 底 + `--isl-border` 描边，展开时 `--isl-border-strong` 描边，**不是胶囊**；焦点环 2px `--isl-mint`。菜单 248px、`.isl-pop` + `--isl-r` 圆角，复用 `FlyingMenu`（从左上飞出 240ms `--spring-snappy`、逐项 25ms 错开、开合各迸 12 颗像素，收回 160ms）；每项 = 图标（`--isl-ink-soft`）+ 标签（12px，单行省略）+ 快捷键位（有才显示，`--isl-ink-ghost`）；画布分区眉标 10px 大写，当前画布强调色 + 700；分隔线 1px `--isl-border`。≤639px 隐藏字标只留 logo，菜单宽 `min(248px, 100vw − 16px)`。减弱动效：无像素、无飞行、直接开合。只用 token。
 - **聊天输入框增强**（chat2，2026-12-01，参考 Inspora，见 references.md；样式 `styles/chatComposerPlus.css`，抽屉与整页共用）：只用 token，圆角矩形（`--isl-r-*`），不画胶囊；只有头像和圆点是圆的；减弱动效时全部静止。
   - 语音：录音时输入框顶部一条薄荷丝带波形（三条错相正弦、两端 mask 淡出，装饰性——Web Speech API 不给音量，不冒充电平表）+ 一行实时转写（`aria-live="polite"`，空时「正在聆听…」）；录音中麦克风是薄荷浅底圆角方块；浏览器没有 SpeechRecognition 时麦克风不显示。
@@ -413,10 +413,24 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 - 连接视图（原 Agent 视图）是连接与状态页（`AgentConnectionsPage`，`components/agent/AgentWorkspace.tsx`、`styles/agentLink.css`）：连接指引 / 连接状态 / 运行日志，事实用两列网格，日志行 `max-content | 4.5ch | 1fr`。没有聊天区（聊天在「聊天」视图，§16.1）。
 - **奶蛙（Naiwa）** 是 Agent 的形象：圆黄头、绿脸颊、一只手托腮；**只有头和手，没有身体**。
   - 静态 logo：`public/favicon.png`（顶栏、抽屉头部）。
-  - 思考动画：`components/brand/NaiwaThinking.tsx` + `styles/naiwaThinking.css`——底图去掉瞳孔和嘴，SVG 叠加瞳孔、眼皮、嘴；3.6s 一个循环（往上看 → 眯眼 → 眨眼 → 换方向 → 回正，头轻晃 ±3°），右上「…」思考气泡 1.2s。关键帧与时长从 OfferU 原样移植，不要改。
-  - 尺寸只有两档（`AgentWorkingOrb`）：**20px** 行内（运行中的工具行、输入框“运行中”，不带气泡）、**32px** 工作胶囊（带气泡）；小于 20px 认不出，不提供。
-  - 工作胶囊（`.agent-orb-pill`，`--isl-r-sm` 圆角矩形，2026-12-01 起不再是 999px）：奶蛙 + 静态阶段标签，状态全部来自真实事件（`agentWorkingPhase`）；动效只在奶蛙身上，字不扫光、不打字机；换阶段时旧胶囊模糊 + 右滑 + 淡出（`--motion-medium`），新胶囊淡入。
-  - 减弱动效时奶蛙与气泡静止（气泡点全亮）。气泡底色按暗色 token 适配。
+  - 脸：`components/brand/NaiwaThinking.tsx` + `styles/naiwaThinking.css`——底图去掉瞳孔和嘴，SVG 叠加瞳孔、眼皮、嘴；`thinking` 态是原 3.6s 循环（往上看 → 眯眼 → 眨眼 → 换方向 → 回正，头轻晃 ±3°）+ 右上「…」气泡 1.2s，关键帧从 OfferU 原样移植、不改。**业务代码不直接用它**，一律经 §16.5 的 `NaiwaAgent`。
+  - 工作胶囊（`.agent-orb-pill`，`--isl-r-sm` 圆角矩形）：`NaiwaAgent`（composer 档）+ 静态阶段标签，状态全部来自真实事件（`agentWorkingPhase` 的 `naiwa` 字段）；字不扫光、不打字机；换阶段时旧胶囊模糊 + 右滑 + 淡出（`--motion-medium`），新胶囊淡入。
+
+### 16.5 奶蛙动画系统（2026-12-02，Phase 0）
+
+一套状态 / 动效 / 尺寸 / 身份色，真实 Agent 与新手教程的脚本回放共用。代码：`components/brand/naiwaAgentModel.ts`（纯数据与映射）、`NaiwaAgent.tsx`（唯一渲染件 + `useNaiwaState` 管一次性动作的回落）、`NaiwaPresenceLayer.tsx` + `stores/useNaiwaPresenceStore.ts`（画布在场）、`styles/naiwa.css` / `naiwaPresence.css`。预览页 `#/naiwa`（`NaiwaGallery.tsx`，不在导航里）。
+
+- **身份 = 外环颜色，状态 = 环 + 脸 + 徽标 + 文字**（参照 MagicOS sigil ring：“identity is the shape and pigment; status is the ring”）。奶蛙永远黄头，不按 Agent 换色。身份色 `--naiwa-tint-*`：mint（`--isl-mint`）/ sky `#5b9cf0` / violet `#9a7cf0` / peach `#f0a35b` / leaf `#7fd65b` / rose `#e07ab8`，`naiwaTintFor(sessionId)` 稳定取色；阳光 / 珊瑚只给批准 / 失败。
+- **尺寸四档**：avatar 20（侧栏会话、步骤行、画布会话卡头像；徽标只在问 / 批 / 错时出现）· composer 32（对话胶囊，thinking 带 0.6 倍气泡）· body 44（画布身体）· guide 72（教程气泡）。小于 20 不提供。
+- **状态**（环 · 脸 · 徽标 · 节奏；依据 notes 研究报告 agent-anim-report：身份永不变，状态只在环上——Working dash 绕环、Blocked dash 停住、Done 环闭合、Failed 断成身份色虚线、Queued 睡着）：
+  - `idle` 40% 细环 · 每 4.8s 眨眼（画布上身体再加 2.8s 轻浮 3px）· — · 循环；`queued` 暗环 · 闭眼、缩小半透明（睡着）· — · 静止；`listening` 两圈涟漪 1.4s · 正视、轻点头 · 麦克风 · 循环；`thinking` 短弧 2.8s 慢转 · 原 3.6s 托腮 · 「…」· 循环；`working` dash 1.6s 绕环（给 progress 时为确定进度弧）· 眼睛左右扫读 · — · 循环。
+  - `moving` dash 停住 · 头倾 8° 看前方 · 一次 640ms（缓入缓出平移并留一条淡出的身份色虚线轨迹，到达回 `arriveAs`）；`placing` 整圈闪一次 · 下沉再弹回 + 眨眼 · 一次 420ms（expressive，回到进入前）。
+  - `asking` / `approval` dash **停在原处**（静止本身就是信号）· 头歪 -8° 看右下的卡片 · `?`（薄荷）/ 盾牌（阳光，外加阳光环）· 静止。
+  - `done` 环 480ms 收拢成整圈 · 眯眼笑 + 轻跳 · ✓（身份色）· 一次，1.6s 后 `useNaiwaState` 回 idle；`error` 环断成 4 段虚线（身份色，不变红）· 眼皮半垂 · `!`（珊瑚）+ 文字 · 静止；`stopped` 灰细虚线 · 闭眼下沉 · 停止方块 · 静止。
+  - 过渡：循环 ↔ 循环交叉淡化 220ms；进一次性动作直接起跳，跑完由 `useNaiwaState` 回落；渲染件自己不计时。
+- **映射**：对话胶囊 `agentWorkingPhase().naiwa`（问 → asking、批 → approval、停 → stopped、其余按阶段 thinking / working）；画布会话卡 `naiwaStateFromSessionStatus`；侧栏会话行 `naiwaStateForSessionRow`（运行 working、未读 done）。
+- **画布在场**（TapNow 式，`NaiwaPresenceLayer` 挂在 `.workflow-world` 里随平移缩放）：44px 身体站在目标节点右上沿（下沿压进节点 28%，从节点后升起 320ms，不是淡入；身体按 1/缩放反缩放并夹在 0.6–2.5 倍；同节点多个 Agent 向左错开）；头顶一句思考气泡（thinking / working 时，`thought` 给数组则每 3s 换一句，180ms 淡入）；旁边一行 caption（`--isl-card` 实底、发丝线、`--isl-r-sm`，working / thinking 时字上 2.4s 慢扫光）；进度只在 working / placing：**有内容**的节点（媒体 / 正文 / 分组框）画目标外 5px 的蛇形描边（两条身份色短线从奶蛙所在的右上角出发，一条走右边 → 底边、一条走上边 → 左边，1.8s 在左下角会合；有进度时为确定描边），**空白**节点改画内部低对比微光骨架（MagicOS：边框只给有内容的帧）；`bracket` 时框四角身份色 L 角标（16px 臂、2px）。读屏：每个 Agent 一条 `role=status` 的「名字：caption」。数据只来自 `useNaiwaPresenceStore`（`upsert / moveTo / patch / remove / clear`），不模拟光标、不编造进度。
+- **减弱动效**：所有循环停止；done 直接整圈 + 勾；身体不升起、不平移（120ms 透明度）；caption 不扫光、不浮动、无轨迹；蛇形描边改为静态整圈，微光改为静态浅底。减弱透明度不涉及（没有玻璃）。
 
 ## 17. ZZZ 细节词汇（只有暗色，2026-12-01）
 
@@ -455,7 +469,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 | 对话 | Right Drawer 里的内置 Agent 对话（§9.4、§16.2）；轮次时间轴与「回到最新消息」（`agentConversationNavModel.ts`） | 画布内 Agent Session 节点、Turn Card 投影、Drawer ↔ 卡片双向定位 |
 | 上下文 | @ 引用浮层与 chip（`AgentReferenceChip` / `AgentReferencePreview`）；画布编组「添加到 Agent」（`pushAgentGroup`） | 选中即开聊、连线即上下文、剪线移除、Context Card |
 | 审批 / 预算 | 确认卡、计划卡、提问卡（§11.2）；spend / delete 硬闸 | 并行 Agent 共用的预算 / 审批条 |
-| 形象 | 奶蛙 20 / 32px（§16.4） | 并行 Agent 的色环奶蛙 |
+| 形象 | 奶蛙动画系统（§16.5）：状态环、身份色环、画布在场身体 | 并行 Agent 接入在场层（会话写入事件驱动） |
 | 执行视图 | Agent 页 = 连接与状态（§16.4） | Agent Workbench |
 | 时间视图 | Cut 剪辑器、浏览器内导出（§16.3） | 作品上的区间评论 → 精准返工 |
 
@@ -522,7 +536,7 @@ Storyboard 不再是独立子视图：分镜作为结构化 Storyboard 节点落
 
 ### E. 并行 Agent 与 Workbench 布局
 
-**并行 Agent**：一个 session 可把工作拆给多个并发 Agent。每个子 Agent 在它负责的节点左上角显示 20px 奶蛙，外加 2px 色环区分身份（复用分支色：A 蓝 `#3f7fd9` / B 紫 `#7a5cc7` / C 阳光暗 `#b88a00`，第四个起用 `--isl-mint-deep`）；**奶蛙本身不改色、不改造型**（§16.4）。画布底部（或 Session 卡下沿）一条共享的预算 / 审批条：已用（薄荷）、待批准预估（阳光斜纹）、待批准数量、全部暂停。（2026-11-13 归档的“多 Agent 光标 / 子 Agent 色”从未实现，本条是新的规划。）
+**并行 Agent**：一个 session 可把工作拆给多个并发 Agent。每个子 Agent 以 §16.5 的在场身体站在它负责的节点上沿，用身份色环（`--naiwa-tint-*`）区分；**奶蛙本身不改色、不改造型**（§16.4）。画布底部（或 Session 卡下沿）一条共享的预算 / 审批条：已用（薄荷）、待批准预估（阳光斜纹）、待批准数量、全部暂停。（2026-11-13 归档的“多 Agent 光标 / 子 Agent 色”从未实现，本条是新的规划。）
 
 **Workbench**（Agent 视图，规划中）：
 

@@ -1,3 +1,4 @@
+import { NaiwaPresenceLayer } from '../brand/NaiwaPresenceLayer';
 import '../../styles/tapnowFeatures.css';
 import '../../styles/tapnowCanvas.css';
 import { FAN_SPRING, fanPose } from '../ui/ImageFan';
@@ -4112,6 +4113,8 @@ export function InfiniteWorkflow({
           }}
         />
         {selectionStyle && <div className="workflow-selection-box" style={selectionStyle} />}
+        {/* 奶蛙在场层（components/brand/NaiwaPresenceLayer.tsx）：Agent 的身体站在它正在处理的节点上沿；数据来自 useNaiwaPresenceStore。 */}
+        <NaiwaPresenceLayer nodes={project.nodes} zoom={project.viewport.k} canvasId={project.id} language={language} />
       </div>
       {!overlayHidden && overlayBounds && selectedNodeData.length > 0 && selectedNodeData.every(node => !node.isLocked) && <>
         <div ref={toolbarOverlayRef} data-workflow-overlay style={{ position: 'absolute', zIndex: 70, left: toolbarLeft, top: toolbarTop, transform: 'translateX(-50%)' }}>
