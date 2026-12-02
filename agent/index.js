@@ -211,10 +211,53 @@ export function startHttpServer() {
   const workspaceStore = new OneWorkspaceDiskStore();
   // 外部 Personal Agent（Codex / Muse / Antigravity）与本地 Drop-Folder（.iris/agent-inbox）的持久化 Agent 资产收件箱。
   const agentAssetInbox = new Map();
+  // Server-private map: assetId -> { absPath, mimeType, filename } for authenticated binary media download;
+  // NEVER serialized in JSON metadata responses (no OS path leaks).
+  const inboxFileRegistry = new Map();
   const MAX_AGENT_INBOX_ITEMS = 500;
+  // Bounded ring buffer of shared BYOA (Codex / Claude / DSH / external agent) conversation turns.
+  const byoaConversationTurns = [];
+  const MAX_BYOA_CONVERSATION_TURNS = 50;
+  const recordByoaConversationTurn = (raw = {}) => {
+    const prompt = String(raw.prompt || '').trim().slice(0, 2000);
+    const summary = String(raw.summary || '').trim().slice(0, 2400);
+    if (!prompt && !summary) return null;
+    const turn = {
+      turnId: typeof raw.turnId === 'string' && raw.turnId.trim()
+        ? raw.turnId.trim().slice(0, 80)
+        : `byoa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      agent: String(raw.agent || 'external-agent').trim().slice(0, 48),
+      projectId: String(raw.projectId || 'default').trim().slice(0, 80),
+      prompt,
+      summary,
+      steps: Array.isArray(raw.steps) ? raw.steps.map(s => String(s).slice(0, 240)).filter(Boolean).slice(0, 12) : [],
+      artifacts: Array.isArray(raw.artifacts)
+        ? raw.artifacts
+            .filter(a => a && typeof a === 'object' && typeof a.assetId === 'string')
+            .slice(0, 16)
+            .map(a => ({
+              assetId: String(a.assetId),
+              kind: String(a.kind || 'image'),
+              filename: String(a.filename || 'asset'),
+              mimeType: typeof a.mimeType === 'string' ? a.mimeType : undefined,
+              origin: String(a.origin || raw.agent || 'external-cli'),
+            }))
+        : [],
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+    };
+    const existingIdx = byoaConversationTurns.findIndex(item => item.turnId === turn.turnId);
+    if (existingIdx >= 0) byoaConversationTurns[existingIdx] = turn;
+    else byoaConversationTurns.unshift(turn);
+    if (byoaConversationTurns.length > MAX_BYOA_CONVERSATION_TURNS) {
+      byoaConversationTurns.length = MAX_BYOA_CONVERSATION_TURNS;
+    }
+    try { session.emit('external_agent_turn', { turn }); } catch { /* ignore */ }
+    return turn;
+  };
+  const inboxDirPath = path.join(PROJECT_ROOT, '.iris', 'agent-inbox');
   const inboxDiskStore = new AgentAssetInboxStore({
     storePath: path.join(PROJECT_ROOT, '.iris', 'agent-asset-vault.json'),
-    inboxDir: path.join(PROJECT_ROOT, '.iris', 'agent-inbox'),
+    inboxDir: inboxDirPath,
     onIngest: asset => {
       try { session.emit('agent_inbox_ingested', { asset }); } catch { /* ignore */ }
     },
@@ -228,8 +271,12 @@ export function startHttpServer() {
     const projectId = String(body.projectId || 'default');
     const sha256 = typeof body.sha256 === 'string' ? body.sha256.trim().toLowerCase() : '';
     const dedupKey = sha256 ? `sha:${sha256}` : `meta:${projectId}:${filename}:${Number(body.bytes) || 0}`;
+    const localFilePath = typeof body._localFilePath === 'string' && body._localFilePath.trim() ? path.resolve(body._localFilePath) : null;
     const existing = agentAssetInbox.get(dedupKey);
     if (existing) {
+      if (localFilePath && fs.existsSync(localFilePath)) {
+        inboxFileRegistry.set(existing.assetId, { absPath: localFilePath, mimeType: existing.mimeType || 'application/octet-stream', filename: existing.filename });
+      }
       return { ok: true, deduplicated: true, asset: existing };
     }
     const asset = {
@@ -254,9 +301,16 @@ export function startHttpServer() {
       createdAt: typeof body.createdAt === 'string' ? body.createdAt : new Date().toISOString(),
     };
     agentAssetInbox.set(dedupKey, asset);
+    if (localFilePath && fs.existsSync(localFilePath)) {
+      inboxFileRegistry.set(asset.assetId, { absPath: localFilePath, mimeType: asset.mimeType || 'application/octet-stream', filename: asset.filename });
+    }
     if (agentAssetInbox.size > MAX_AGENT_INBOX_ITEMS) {
       const oldest = agentAssetInbox.keys().next().value;
-      if (oldest !== undefined) agentAssetInbox.delete(oldest);
+      if (oldest !== undefined) {
+        const evicted = agentAssetInbox.get(oldest);
+        if (evicted?.assetId) inboxFileRegistry.delete(evicted.assetId);
+        agentAssetInbox.delete(oldest);
+      }
     }
     session.emit('agent_inbox_ingested', { asset });
     return { ok: true, deduplicated: false, asset };
@@ -603,11 +657,38 @@ export function startHttpServer() {
         }
       }
       // ── External Personal Agent -> Iris "Agent 资产" Auto-Inbox (Codex / Muse / Antigravity / Companion) ──
+      const inboxContentMatch = /^\/agent-inbox\/([^/]+)\/content$/.exec(url.pathname);
+      if (inboxContentMatch && request.method === 'GET') {
+        const assetId = decodeURIComponent(inboxContentMatch[1]);
+        let entry = inboxFileRegistry.get(assetId);
+        if (!entry) {
+          const diskItem = inboxDiskStore.listAssets({}).find(item => item.id === assetId);
+          if (diskItem) {
+            const safeCandidate = path.resolve(inboxDirPath, path.basename(diskItem.name));
+            const rel = path.relative(inboxDirPath, safeCandidate);
+            if (!rel.startsWith('..') && !path.isAbsolute(rel) && fs.existsSync(safeCandidate)) {
+              entry = { absPath: safeCandidate, mimeType: diskItem.mimeType || 'application/octet-stream', filename: diskItem.name };
+            }
+          }
+        }
+        if (!entry || !fs.existsSync(entry.absPath)) {
+          return json(response, 404, { ok: false, error: { code: 'ASSET_CONTENT_NOT_FOUND', message: '找不到该 Agent 产物的本地媒体内容。' } });
+        }
+        const stat = fs.statSync(entry.absPath);
+        response.statusCode = 200;
+        response.setHeader('Content-Type', entry.mimeType || 'application/octet-stream');
+        response.setHeader('Content-Length', String(stat.size));
+        response.setHeader('Cache-Control', 'private, max-age=60');
+        response.setHeader('X-Content-Type-Options', 'nosniff');
+        fs.createReadStream(entry.absPath).pipe(response);
+        return;
+      }
       if (url.pathname === '/agent-inbox' || url.pathname === '/agent-inbox/ingest' || url.pathname === '/agent-inbox/scan') {
         if (request.method === 'GET' && url.pathname === '/agent-inbox') {
           const projectId = url.searchParams.get('projectId') || '';
-          const memItems = [...agentAssetInbox.values()].filter(item => !projectId || item.projectId === projectId);
-          const diskItems = inboxDiskStore.listAssets({ projectId: projectId || null }).map(a => ({
+          const matchesProject = item => !projectId || item.projectId === projectId || item.projectId === 'default';
+          const memItems = [...agentAssetInbox.values()].filter(matchesProject);
+          const diskItems = inboxDiskStore.listAssets({ projectId: null }).filter(matchesProject).map(a => ({
             assetId: a.id,
             partition: a.partition,
             origin: a.origin,
@@ -660,11 +741,29 @@ export function startHttpServer() {
           throw error;
         }
       }
-      // ── Tier 3: External Personal Agent Bridge (OpenAI Codex / Claude Code Delegation & Auto-Harvest) ──
-      if (url.pathname === '/external-agents/status' || url.pathname === '/external-agents/delegate') {
+      // ── Tier 3: External Personal Agent Bridge (OpenAI Codex / Claude Code Delegation, Shared Turns & Multimodal Auto-Harvest) ──
+      if (
+        url.pathname === '/external-agents/status'
+        || url.pathname === '/external-agents/delegate'
+        || url.pathname === '/external-agents/conversations'
+        || url.pathname === '/external-agents/conversations/share'
+      ) {
         try {
           if (request.method === 'GET' && url.pathname === '/external-agents/status') {
             return json(response, 200, { ok: true, agents: probeExternalAgents(), serverTime: new Date().toISOString() });
+          }
+          if (request.method === 'GET' && url.pathname === '/external-agents/conversations') {
+            const projectId = url.searchParams.get('projectId') || '';
+            const turns = projectId
+              ? byoaConversationTurns.filter(t => t.projectId === projectId || t.projectId === 'default')
+              : byoaConversationTurns;
+            return json(response, 200, { ok: true, turns });
+          }
+          if (request.method === 'POST' && url.pathname === '/external-agents/conversations/share') {
+            const body = await readBody(request);
+            const turn = recordByoaConversationTurn(body);
+            if (!turn) return json(response, 400, { ok: false, error: { code: 'EMPTY_TURN', message: '需要提供 prompt 或 summary。' } });
+            return json(response, 200, { ok: true, turn });
           }
           if (request.method === 'POST' && url.pathname === '/external-agents/delegate') {
             const body = await readBody(request);
@@ -674,7 +773,19 @@ export function startHttpServer() {
               const saved = ingestIntoAgentInbox(artifact);
               if (saved.ok && saved.asset) registered.push(saved.asset);
             }
-            return json(response, 200, { ...result, artifacts: registered });
+            const stepHighlights = (result.events || [])
+              .map(ev => (typeof ev.step === 'string' ? ev.step : typeof ev.tool === 'string' ? ev.tool : typeof ev.text === 'string' ? ev.text : ''))
+              .filter(Boolean)
+              .slice(0, 6);
+            const sharedTurn = recordByoaConversationTurn({
+              agent: result.agent,
+              projectId: body.projectId || 'default',
+              prompt: body.prompt,
+              summary: result.summary,
+              steps: stepHighlights,
+              artifacts: registered,
+            });
+            return json(response, 200, { ...result, artifacts: registered, sharedTurn });
           }
           return json(response, 405, { ok: false, error: 'method not allowed' });
         } catch (error) {

@@ -1,16 +1,41 @@
-// 顶栏「聊天」视图的左栏：一列可扫一眼的小卡片（2026-12-01，参照 Hark 聊天页）。
-// 只放 Iris 的真实状态：AI 服务、当前项目、Agent 资产、连接。没有可显示的内容就不渲染那张卡，不放假数据。
-// 暗色 ZZZ（styles/zzz.css）：卡片切角 + 发丝线、计数是斜体微斜数字（.chat-side__num），主操作是 sticker。
-import { ArrowUpRight, Boxes, KeyRound, Link2, PanelsTopLeft, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+// 顶栏「聊天」视图的左栏：Hark 式视觉素材连接器 + 素材处理快捷台 + BYOA 产物/对话共享（DESIGN §16.1）。
+// 严格只读单一权威状态（Workflow store / sharedAssetPartitionStore / Local Bridge），不建第二套聊天库，不放假数据。
+// 纯 token（styles/agentChatPage.css），0 层玻璃，300px 左栏 12px 间距。
+import {
+  ArrowDownToLine,
+  ArrowUpRight,
+  Boxes,
+  Check,
+  Film,
+  Image as ImageIcon,
+  KeyRound,
+  Link2,
+  MessageSquareShare,
+  Mic,
+  Music,
+  PanelsTopLeft,
+  RefreshCw,
+  Scissors,
+  Sparkles,
+  Wand2,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { resolveBrowserAgentTextRoute } from '../../services/browserAgentKernel';
 import { getExtensionBridge, type ExtensionBridgeStatus } from '../../services/extensionBridge';
 import { fetchLiveCreativeHosts } from '../../services/studio/liveHostBridgeClient';
-import { sharedAssetPartitionStore } from '../../services/agentAssetLineage';
+import { sharedAssetPartitionStore, type PartitionedAssetRecord } from '../../services/agentAssetLineage';
+import {
+  fetchByoaConversations,
+  syncByoaInboxAssets,
+  type ByoaSharedTurn,
+} from '../../services/localExecBridgeClient';
+import { pushAgentGroup } from '../../stores/useAgentGroupInboxStore';
 import type { UserApiKey } from '../../types';
-import type { WorkflowProject } from '../workflow/types';
+import type { WorkflowNode, WorkflowProject } from '../workflow/types';
 import { useWorkflowStore } from '../workflow/store';
+import { useWorkflowMediaUrl } from '../workflow/media';
 import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
+import { buildByoaContinuationPrompt, promoteByoaAssetToCanvas } from './byoaCanvasSync';
 import '../../styles/agentChatPage.css';
 
 type Lang = 'zho' | 'en';
@@ -24,6 +49,8 @@ export interface AgentChatPageSidebarProps {
   onOpenConnections: () => void;
   /** 测试注入：本机 Bridge 探测（默认 fetchLiveCreativeHosts，没有已保存的连接时不发请求）。 */
   probeBridge?: () => Promise<{ bridgeOnline: boolean; hosts: unknown[] }>;
+  /** 测试注入：共享 BYOA 对话拉取。 */
+  loadByoaTurns?: (projectId?: string) => Promise<{ bridgeOnline: boolean; turns: ByoaSharedTurn[] }>;
 }
 
 const EXTENSION_LABEL: Record<ExtensionBridgeStatus, [string, string]> = {
@@ -53,42 +80,207 @@ function relativeTime(iso: string | undefined, language: Lang): string | null {
   return rtf.format(Math.round(seconds / 86400), 'day');
 }
 
-export function AgentChatPageSidebar({ language, project, userApiKeys, onOpenSettings, onOpenCanvas, onOpenConnections, probeBridge = fetchLiveCreativeHosts }: AgentChatPageSidebarProps) {
+function CanvasConnectorTile({
+  node,
+  connected,
+  language,
+  onConnect,
+}: {
+  node: WorkflowNode;
+  connected: boolean;
+  language: Lang;
+  onConnect: (node: WorkflowNode) => void;
+}) {
+  const isImage = node.type === 'image';
+  const isVideo = node.type === 'video';
+  const isAudio = node.type === 'audio';
+  const image = useWorkflowMediaUrl(isImage ? node.metadata?.storageKey : undefined, isImage ? node.metadata?.href : undefined, isImage ? node.metadata?.artifactRef : undefined);
+  const poster = useWorkflowMediaUrl(isVideo ? node.metadata?.posterStorageKey : undefined, isVideo ? node.metadata?.poster : undefined);
+  const thumb = isImage ? image.url : isVideo ? poster.url : undefined;
+  const title = node.title || (isVideo ? '视频' : isAudio ? '音频' : '图片');
+  return (
+    <button
+      type="button"
+      className={`chat-side__connector${connected ? ' is-connected' : ''}`}
+      data-testid={`chat-connector-tile-${node.id}`}
+      title={language === 'zho' ? `将「${title}」连接到当前对话上下文` : `Connect "${title}" to this conversation`}
+      onClick={() => onConnect(node)}
+    >
+      <span className="chat-side__connector-thumb">
+        {thumb ? (
+          <img src={thumb} alt="" draggable={false} />
+        ) : isVideo ? (
+          <Film size={14} aria-hidden="true" />
+        ) : isAudio ? (
+          <Music size={14} aria-hidden="true" />
+        ) : (
+          <ImageIcon size={14} aria-hidden="true" />
+        )}
+        {connected && (
+          <span className="chat-side__connector-check" aria-hidden="true">
+            <Check size={9} strokeWidth={3} />
+          </span>
+        )}
+      </span>
+      <span className="chat-side__connector-name">{title}</span>
+    </button>
+  );
+}
+
+export function AgentChatPageSidebar({
+  language,
+  project,
+  userApiKeys,
+  onOpenSettings,
+  onOpenCanvas,
+  onOpenConnections,
+  probeBridge = fetchLiveCreativeHosts,
+  loadByoaTurns = fetchByoaConversations,
+}: AgentChatPageSidebarProps) {
   const zh = language === 'zho';
   const L = (zho: string, en: string) => (zh ? zho : en);
-  // 与面板判断「能不能对话」用同一个函数，只取 provider / model 显示，不碰 Key。
   const route = useMemo(() => resolveBrowserAgentTextRoute(userApiKeys), [userApiKeys]);
   const extension = getExtensionBridge();
   const extensionState = useSyncExternalStore(extension.subscribe, extension.getState);
   const allPartitionAssets = useSyncExternalStore(sharedAssetPartitionStore.subscribe, sharedAssetPartitionStore.getAllSnapshot);
   const [bridge, setBridge] = useState<{ online: boolean; hosts: number } | null>(null);
+  const [byoaTurns, setByoaTurns] = useState<ByoaSharedTurn[]>([]);
+  const [connectedNodeIds, setConnectedNodeIds] = useState<string[]>([]);
+  const [syncingInbox, setSyncingInbox] = useState(false);
+  const [promotingId, setPromotingId] = useState<string | null>(null);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
 
   const agentAssets = useMemo(() => {
     const pid = project?.id;
-    return allPartitionAssets.filter(item => item.partition === 'agent' && (!pid || item.projectId === pid));
+    return allPartitionAssets.filter(item => item.partition === 'agent' && (!pid || item.projectId === pid || item.projectId === 'default'));
   }, [allPartitionAssets, project?.id]);
+
+  const canvasMediaNodes = useMemo(() => {
+    if (!project?.nodes) return [];
+    return project.nodes
+      .filter(node => (node.type === 'image' || node.type === 'video' || node.type === 'audio') && node.isVisible !== false)
+      .slice(-8)
+      .reverse();
+  }, [project?.nodes]);
 
   useEffect(() => {
     void sharedAssetPartitionStore.hydrateFromStorage();
   }, []);
 
   useEffect(() => {
-    // 只探测是否安装（不申请配对），与 ExtensionInstallPrompt 同一做法。
     if (extensionState.status === 'idle') void extension.connect();
   }, [extension, extensionState.status]);
 
   useEffect(() => {
     let active = true;
-    void probeBridge().then(result => { if (active) setBridge({ online: result.bridgeOnline, hosts: result.hosts.length }); }).catch(() => { if (active) setBridge({ online: false, hosts: 0 }); });
+    void probeBridge()
+      .then(result => {
+        if (!active) return;
+        setBridge({ online: result.bridgeOnline, hosts: result.hosts.length });
+        if (result.bridgeOnline) {
+          void syncByoaInboxAssets(project?.id);
+          void loadByoaTurns(project?.id).then(res => {
+            if (active && Array.isArray(res.turns)) setByoaTurns(res.turns);
+          }).catch(() => undefined);
+        }
+      })
+      .catch(() => {
+        if (active) setBridge({ online: false, hosts: 0 });
+      });
     return () => { active = false; };
-  }, [probeBridge]);
+  }, [probeBridge, loadByoaTurns, project?.id]);
+
+  const handleConnectCanvasNode = useCallback((node: WorkflowNode) => {
+    pushAgentGroup({
+      nodeIds: [node.id],
+      label: node.title || L('画布素材', 'Canvas media'),
+    });
+    setConnectedNodeIds(prev => (prev.includes(node.id) ? prev : [...prev, node.id]));
+  }, [L]);
+
+  const handleDispatchMediaOp = useCallback((kind: 'cut' | 'voiceover' | 'cutout' | 'breakdown') => {
+    const targetIds = connectedNodeIds.length > 0
+      ? connectedNodeIds
+      : (project?.selectedNodeIds?.length ? project.selectedNodeIds : canvasMediaNodes.slice(0, 2).map(n => n.id));
+    const prompts: Record<typeof kind, [string, string]> = {
+      cut: [
+        '请查看当前连接的视频/素材，调用时间线剪辑或视频裁剪工具，帮我给出精剪方案并执行粗剪。',
+        'Inspect the connected video/media assets and plan or apply a rough timeline cut.',
+      ],
+      voiceover: [
+        '请先查可用配音音色（iris_voiceover list_voices），再结合当前画布镜头或脚本，帮我规划并创建配音旁白节点（不自动扣费）。',
+        'List available TTS voices with iris_voiceover, then draft and create a voiceover audio node aligned to this project.',
+      ],
+      cutout: [
+        '请对当前连接的图片执行本地 $0 棚拍抠图与黑白红三底边缘质检（iris_local_cutout_composite）。',
+        'Run local $0 cutout and 3-backdrop edge inspection on the connected image.',
+      ],
+      breakdown: [
+        '请对当前连接的视频做硬切拆镜与代表关键帧提取（iris_video_shot_breakdown），并把分镜关键帧落到画布。',
+        'Run shot breakdown and representative keyframe extraction on the connected video.',
+      ],
+    };
+    const [zhPrompt, enPrompt] = prompts[kind];
+    pushAgentGroup({
+      nodeIds: targetIds,
+      label: L('素材处理任务', 'Media processing'),
+      prompt: L(zhPrompt, enPrompt),
+    });
+  }, [L, canvasMediaNodes, connectedNodeIds, project?.selectedNodeIds]);
+
+  const handleSyncByoa = useCallback(async () => {
+    if (syncingInbox) return;
+    setSyncingInbox(true);
+    setStatusNote(null);
+    try {
+      const [inboxRes, turnsRes] = await Promise.all([
+        syncByoaInboxAssets(project?.id),
+        loadByoaTurns(project?.id),
+      ]);
+      if (Array.isArray(turnsRes.turns)) setByoaTurns(turnsRes.turns);
+      setStatusNote(
+        inboxRes.bridgeOnline
+          ? L(`已同步 ${inboxRes.synced} 件外部产物`, `Synced ${inboxRes.synced} external asset(s)`)
+          : L('本机 Bridge 未在线', 'Local bridge offline'),
+      );
+    } finally {
+      setSyncingInbox(false);
+    }
+  }, [L, loadByoaTurns, project?.id, syncingInbox]);
+
+  const handlePromoteByoaAsset = useCallback(async (asset: PartitionedAssetRecord) => {
+    if (!project || promotingId) return;
+    setPromotingId(asset.assetId);
+    setStatusNote(null);
+    try {
+      const res = await promoteByoaAssetToCanvas(project.id, asset, { attachToChat: true });
+      if (res.ok === true) {
+        setStatusNote(L(`已收入画布并连接对话：${asset.filename}`, `Added to canvas & chat: ${asset.filename}`));
+      } else {
+        setStatusNote(res.error);
+      }
+    } finally {
+      setPromotingId(null);
+    }
+  }, [L, project, promotingId]);
+
+  const handleContinueByoaTurn = useCallback((turn: ByoaSharedTurn) => {
+    pushAgentGroup({
+      nodeIds: [],
+      label: `BYOA · ${turn.agent}`,
+      prompt: buildByoaContinuationPrompt(turn, language),
+    });
+  }, [language]);
 
   const edited = relativeTime(project?.updatedAt, language);
-  // 一个项目多张画布：卡片标题是项目名（第一张画布的 title），当前画布名与画布数另起一行。
   const allCanvases = useWorkflowStore(state => state.projects);
   const siblings = useMemo(() => projectCanvases(allCanvases, project?.id), [allCanvases, project?.id]);
   const projectName = siblings[0]?.title || project?.title || '';
   const canvasCount = siblings.length;
+  const visibleNodeCount = useMemo(
+    () => (project?.nodes || []).filter(n => n.type !== 'plugin:agent-session').length,
+    [project?.nodes],
+  );
   const [extZh, extEn] = EXTENSION_LABEL[extensionState.status] ?? ['未知', 'Unknown'];
 
   return (
@@ -108,7 +300,13 @@ export function AgentChatPageSidebar({ language, project, userApiKeys, onOpenSet
 
       {project && (
         <section className="chat-side__card" data-testid="chat-side-project" aria-label={L('当前项目', 'Current project')}>
-          <header><PanelsTopLeft size={13} aria-hidden="true" /><strong>{L('当前项目', 'Current project')}</strong></header>
+          <header>
+            <PanelsTopLeft size={13} aria-hidden="true" />
+            <strong>{L('当前项目', 'Current project')}</strong>
+            <button type="button" className="chat-side__head-link" onClick={onOpenCanvas}>
+              {L('打开画布', 'Open canvas')}<ArrowUpRight size={12} aria-hidden="true" />
+            </button>
+          </header>
           <p className="chat-side__value" title={projectName}>{projectName || L('未命名工作流', 'Untitled workflow')}</p>
           {canvasCount > 1 && (
             <p className="chat-side__meta" data-testid="chat-side-canvas">
@@ -116,42 +314,139 @@ export function AgentChatPageSidebar({ language, project, userApiKeys, onOpenSet
             </p>
           )}
           <p className="chat-side__meta">
-            <b className="chat-side__num">{project.nodes.length}</b>{L(' 个节点', ` node${project.nodes.length === 1 ? '' : 's'}`)}
+            <b className="chat-side__num">{visibleNodeCount}</b>{L(' 个节点', ` node${visibleNodeCount === 1 ? '' : 's'}`)}
             {edited && <> · {L(`${edited}编辑`, `edited ${edited}`)}</>}
           </p>
-          <button type="button" className="chat-side__action" onClick={onOpenCanvas}>{L('打开画布', 'Open canvas')}<ArrowUpRight size={13} aria-hidden="true" /></button>
+
+          {canvasMediaNodes.length > 0 && (
+            <div className="chat-side__connectors-wrap" data-testid="chat-side-media-connectors">
+              <div className="chat-side__subhead">
+                <Link2 size={11} aria-hidden="true" />
+                <span>{L('画布素材连接器（点选加入对话）', 'Canvas media connectors')}</span>
+              </div>
+              <div className="chat-side__connectors">
+                {canvasMediaNodes.map(node => (
+                  <CanvasConnectorTile
+                    key={node.id}
+                    node={node}
+                    connected={connectedNodeIds.includes(node.id)}
+                    language={language}
+                    onConnect={handleConnectCanvasNode}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="chat-side__ops-wrap" data-testid="chat-side-media-ops">
+            <div className="chat-side__subhead">
+              <Wand2 size={11} aria-hidden="true" />
+              <span>{L('素材处理能力', 'Media processing')}</span>
+            </div>
+            <div className="chat-side__ops">
+              <button type="button" className="chat-side__op-btn" data-testid="chat-op-cut" onClick={() => handleDispatchMediaOp('cut')}>
+                <Scissors size={12} aria-hidden="true" /><span>{L('剪辑时间线', 'Timeline cut')}</span>
+              </button>
+              <button type="button" className="chat-side__op-btn" data-testid="chat-op-voiceover" onClick={() => handleDispatchMediaOp('voiceover')}>
+                <Mic size={12} aria-hidden="true" /><span>{L('配音旁白', 'Voiceover')}</span>
+              </button>
+              <button type="button" className="chat-side__op-btn" data-testid="chat-op-cutout" onClick={() => handleDispatchMediaOp('cutout')}>
+                <ImageIcon size={12} aria-hidden="true" /><span>{L('抠图质检', 'Cutout QA')}</span>
+              </button>
+              <button type="button" className="chat-side__op-btn" data-testid="chat-op-breakdown" onClick={() => handleDispatchMediaOp('breakdown')}>
+                <Film size={12} aria-hidden="true" /><span>{L('拆镜抽帧', 'Shot split')}</span>
+              </button>
+            </div>
+          </div>
         </section>
       )}
 
       <section className="chat-side__card" data-testid="chat-side-assets" aria-label={L('Agent 资产', 'Agent assets')}>
-        <header><Boxes size={13} aria-hidden="true" /><strong>{L('Agent 资产', 'Agent assets')}</strong></header>
+        <header>
+          <Boxes size={13} aria-hidden="true" />
+          <strong>{L('Agent 资产', 'Agent assets')}</strong>
+          {(bridge?.online || agentAssets.length > 0) && (
+            <button
+              type="button"
+              className="chat-side__head-link"
+              data-testid="chat-side-sync-byoa-btn"
+              disabled={syncingInbox}
+              onClick={() => void handleSyncByoa()}
+              title={L('从本机 Bridge 同步外部 BYOA 多模态产物', 'Sync external BYOA multimodal assets')}
+            >
+              <RefreshCw size={11} aria-hidden="true" />
+              <span>{syncingInbox ? L('同步中…', 'Syncing…') : L('同步', 'Sync')}</span>
+            </button>
+          )}
+        </header>
         {agentAssets.length > 0 ? (
           <>
             <p className="chat-side__meta">
-              {L('已汇聚 ', '')}<b className="chat-side__num">{agentAssets.length}</b>{L(' 件 Agent 产物', ` synced Agent asset${agentAssets.length === 1 ? '' : 's'}`)}
+              {L('已汇聚 ', '')}<b className="chat-side__num">{agentAssets.length}</b>{L(' 件 Agent / BYOA 产物', ` synced Agent asset${agentAssets.length === 1 ? '' : 's'}`)}
             </p>
-            <dl className="chat-side__facts">
-              {agentAssets.slice(0, 4).map(item => (
-                <div key={item.assetId} style={{ display: 'contents' }}>
-                  <dt>{item.origin}</dt>
-                  <dd title={item.filename}>{item.filename}</dd>
+            <div className="chat-side__asset-list" data-testid="chat-side-byoa-asset-list">
+              {agentAssets.slice(0, 5).map(item => (
+                <div key={item.assetId} className="chat-side__asset-row">
+                  <span className="chat-side__asset-tag">{item.origin}</span>
+                  <span className="chat-side__asset-name" title={item.filename}>{item.filename}</span>
+                  {project && (
+                    <button
+                      type="button"
+                      className="chat-side__asset-pull"
+                      data-testid={`chat-pull-asset-${item.assetId}`}
+                      disabled={promotingId === item.assetId}
+                      onClick={() => void handlePromoteByoaAsset(item)}
+                      title={L('获取真实媒体字节并收入当前画布', 'Pull media bytes onto canvas')}
+                    >
+                      <ArrowDownToLine size={11} aria-hidden="true" />
+                      <span>{promotingId === item.assetId ? '…' : L('入画布', 'To canvas')}</span>
+                    </button>
+                  )}
                 </div>
               ))}
-            </dl>
+            </div>
           </>
         ) : (
           <p className="chat-side__hint">{L('Agent 资产库尚未接入，Agent 的产出暂时只在画布上。', 'The Agent asset library is not connected yet; Agent outputs live on the canvas for now.')}</p>
         )}
+        {statusNote && <p className="chat-side__meta" role="status">{statusNote}</p>}
       </section>
 
       <section className="chat-side__card" data-testid="chat-side-connections" aria-label={L('连接', 'Connections')}>
-        <header><Link2 size={13} aria-hidden="true" /><strong>{L('连接', 'Connections')}</strong></header>
+        <header><Link2 size={13} aria-hidden="true" /><strong>{L('连接与 BYOA', 'Connections & BYOA')}</strong></header>
         <dl className="chat-side__facts">
           <dt>{L('浏览器扩展', 'Extension')}</dt>
           <dd><span className={`chat-side__dot${extensionState.status === 'approved' ? ' is-on' : ''}`} aria-hidden="true" />{L(extZh, extEn)}</dd>
           <dt>{L('本机 Bridge', 'Local bridge')}</dt>
           <dd><span className={`chat-side__dot${bridge?.online ? ' is-on' : ''}`} aria-hidden="true" />{bridge === null ? L('检测中…', 'Checking…') : bridge.online ? L(`在线 · ${bridge.hosts} 个宿主`, `Online · ${bridge.hosts} host${bridge.hosts === 1 ? '' : 's'}`) : L('离线', 'Offline')}</dd>
         </dl>
+        {byoaTurns.length > 0 && (
+          <div className="chat-side__byoa-turns" data-testid="chat-side-byoa-turns">
+            <div className="chat-side__subhead">
+              <MessageSquareShare size={11} aria-hidden="true" />
+              <span>{L(`共享 BYOA 对话 (${byoaTurns.length})`, `Shared BYOA dialogue (${byoaTurns.length})`)}</span>
+            </div>
+            {byoaTurns.slice(0, 3).map(turn => (
+              <div key={turn.turnId} className="chat-side__byoa-turn" data-testid={`chat-byoa-turn-${turn.turnId}`}>
+                <div className="chat-side__byoa-turn-head">
+                  <span className="chat-side__asset-tag">{turn.agent}</span>
+                  {turn.artifacts.length > 0 && (
+                    <span className="chat-side__meta">{L(`${turn.artifacts.length} 件产物`, `${turn.artifacts.length} asset(s)`)}</span>
+                  )}
+                </div>
+                <p className="chat-side__byoa-turn-text">{turn.summary || turn.prompt}</p>
+                <button
+                  type="button"
+                  className="chat-side__action"
+                  data-testid={`chat-continue-byoa-${turn.turnId}`}
+                  onClick={() => handleContinueByoaTurn(turn)}
+                >
+                  {L('带入对话继续', 'Continue in chat')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <button type="button" className="chat-side__action" onClick={onOpenConnections}>{L('打开连接', 'Open connections')}<ArrowUpRight size={13} aria-hidden="true" /></button>
       </section>
     </div>

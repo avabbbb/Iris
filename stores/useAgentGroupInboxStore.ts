@@ -15,12 +15,14 @@ export function formatVisualRegionDirective(ctx: AgentVisualRegionContext): stri
   return `[iris:region nodeId="${ctx.nodeId}" title="${ctx.nodeTitle}" x=${x.toFixed(3)} y=${y.toFixed(3)} w=${w.toFixed(3)} h=${h.toFixed(3)} featherPx=${ctx.featherPx ?? 4}]\n请仅修改「${ctx.nodeTitle}」的框选局部区域，并调用 iris_localized_repair_qa 锁死框选外区域 0 像素漂移：`;
 }
 
-/** A canvas group handed to the side Agent panel (toolbar action '添加到 Agent' or '圈选区域给 Agent'). */
+/** A canvas group or Hark media connector payload handed to the shared Agent panel. */
 export interface AgentGroupPayload {
   nodeIds: string[];
   label: string;
   batchId?: string;
   visualRegion?: AgentVisualRegionContext;
+  /** Optional pre-filled instruction injected into the shared composer (e.g. voiceover/cut/BYOA continuation). */
+  prompt?: string;
 }
 
 /** A Context Card's 「继续讨论」 handed to the side Agent panel. The panel decides open-vs-new from the card itself. */

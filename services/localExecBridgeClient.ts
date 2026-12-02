@@ -202,6 +202,7 @@ export async function delegateExternalAgentViaBridge(
     authorizedDir: string;
     projectId?: string;
     lineageSnapshot?: Record<string, unknown>;
+    conversationContext?: Array<{ role: 'user' | 'assistant'; text: string }>;
     timeoutMs?: number;
     approved: boolean;
   },
@@ -213,6 +214,7 @@ export async function delegateExternalAgentViaBridge(
   summary?: string;
   events?: Array<Record<string, unknown>>;
   artifacts: PartitionedAssetRecord[];
+  sharedTurn?: ByoaSharedTurn;
   error?: { code?: string; message?: string };
 }> {
   const connection = explicitConnection !== undefined
@@ -237,6 +239,7 @@ export async function delegateExternalAgentViaBridge(
       summary?: string;
       events?: Array<Record<string, unknown>>;
       artifacts?: Partial<PartitionedAssetRecord>[];
+      sharedTurn?: ByoaSharedTurn;
       error?: { code?: string; message?: string };
     };
     if (!res.ok || body.ok !== true) {
@@ -253,6 +256,7 @@ export async function delegateExternalAgentViaBridge(
       summary: body.summary,
       events: body.events,
       artifacts: ingested,
+      sharedTurn: body.sharedTurn,
     };
   } catch (error) {
     return {
@@ -260,5 +264,117 @@ export async function delegateExternalAgentViaBridge(
       artifacts: [],
       error: { code: 'BRIDGE_UNREACHABLE', message: error instanceof Error ? error.message : '连接本机 Bridge 失败。' },
     };
+  }
+}
+
+export interface ByoaSharedTurnArtifactRef {
+  assetId: string;
+  kind: 'image' | 'video' | 'audio' | 'document' | string;
+  filename: string;
+  mimeType?: string;
+  origin?: string;
+}
+
+export interface ByoaSharedTurn {
+  turnId: string;
+  agent: string;
+  projectId: string;
+  prompt: string;
+  summary: string;
+  steps: string[];
+  artifacts: ByoaSharedTurnArtifactRef[];
+  createdAt: string;
+}
+
+/** Read shared BYOA (Codex / Claude Code / DSH / external agent) conversation turns from Local Bridge. */
+export async function fetchByoaConversations(
+  projectId?: string,
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ bridgeOnline: boolean; turns: ByoaSharedTurn[] }> {
+  const connection = explicitConnection !== undefined
+    ? explicitConnection
+    : await getManagedAgentConnection().catch(() => null);
+  if (!connection) return { bridgeOnline: false, turns: [] };
+  try {
+    const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+    const res = await fetchImpl(`${connection.url}/external-agents/conversations${query}`, {
+      method: 'GET',
+      headers: authHeaders(connection, false),
+    });
+    if (!res.ok) return { bridgeOnline: false, turns: [] };
+    const body = (await res.json().catch(() => ({}))) as { turns?: ByoaSharedTurn[] };
+    return { bridgeOnline: true, turns: Array.isArray(body.turns) ? body.turns : [] };
+  } catch {
+    return { bridgeOnline: false, turns: [] };
+  }
+}
+
+/** Push a sanitized shared BYOA turn to Local Bridge so Chat & Canvas project it live. */
+export async function shareByoaConversationTurn(
+  turn: {
+    agent: string;
+    projectId?: string;
+    prompt?: string;
+    summary?: string;
+    steps?: string[];
+    artifacts?: ByoaSharedTurnArtifactRef[];
+  },
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; turn?: ByoaSharedTurn }> {
+  const connection = explicitConnection !== undefined
+    ? explicitConnection
+    : await getManagedAgentConnection().catch(() => null);
+  if (!connection) return { ok: false };
+  try {
+    const res = await fetchImpl(`${connection.url}/external-agents/conversations/share`, {
+      method: 'POST',
+      headers: authHeaders(connection, true),
+      body: JSON.stringify(turn),
+    });
+    if (!res.ok) return { ok: false };
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; turn?: ByoaSharedTurn };
+    return { ok: Boolean(body.ok), turn: body.turn };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Sync BYOA multimodal GenAI assets from Local Bridge `/agent-inbox` into `sharedAssetPartitionStore`. */
+export async function syncByoaInboxAssets(
+  projectId?: string,
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ bridgeOnline: boolean; synced: number; deduplicated: number }> {
+  const connection = explicitConnection !== undefined
+    ? explicitConnection
+    : await getManagedAgentConnection().catch(() => null);
+  if (!connection) return { bridgeOnline: false, synced: 0, deduplicated: 0 };
+  const result = await sharedAssetPartitionStore.syncFromLocalInbox(connection, projectId, fetchImpl);
+  return { bridgeOnline: true, ...result };
+}
+
+/** Download real binary bytes of a harvested BYOA multimodal asset (`GET /agent-inbox/:assetId/content`). */
+export async function fetchByoaAssetBlob(
+  assetId: string,
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true; blob: Blob; mimeType: string } | { ok: false; error: string }> {
+  const connection = explicitConnection !== undefined
+    ? explicitConnection
+    : await getManagedAgentConnection().catch(() => null);
+  if (!connection) return { ok: false, error: '本机 Iris Bridge 未连接。' };
+  try {
+    const res = await fetchImpl(`${connection.url}/agent-inbox/${encodeURIComponent(assetId)}/content`, {
+      method: 'GET',
+      headers: authHeaders(connection, false),
+    });
+    if (!res.ok) return { ok: false, error: `拉取外部素材失败（HTTP ${res.status}）` };
+    const blob = await res.blob();
+    const mimeType = res.headers.get('content-type') || blob.type || 'application/octet-stream';
+    return { ok: true, blob, mimeType };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : '拉取外部素材内容失败。' };
   }
 }

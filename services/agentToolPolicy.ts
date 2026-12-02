@@ -265,6 +265,10 @@ function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknow
       const act = String(args.action || '');
       return act === 'ingest_agent_asset' || act === 'promote_agent_asset_to_canvas' ? { tier: 'write' } : { tier: 'read' };
     }
+    case 'iris_voiceover': {
+      const act = String(args.action || '');
+      return act === 'create_voiceover_node' ? { tier: 'write' } : { tier: 'read' };
+    }
     case 'iris_delegate_subagent': {
       const tasks = Array.isArray(args.tasks) ? (args.tasks as Array<{ maxTier?: string; operations?: Array<{ type?: string }> }>) : [];
       const hasDelete = tasks.some(t => Array.isArray(t?.operations) && t.operations.some(op => DELETE_OPERATION_TYPES.has(String(op?.type || ''))));

@@ -62,9 +62,7 @@ import { WorkflowStoryboardView, WorkflowViewSwitch } from './WorkflowStoryboard
 import { buildProductionBible, buildStoryboardView } from './productionBible';
 import { WorkflowMiniMap } from './WorkflowMiniMap';
 import { WorkflowQuickToggles, type WorkflowEdgesDisplayMode } from './WorkflowQuickToggles';
-import { CanvasAgentCoordinatorBar } from './CanvasAgentCoordinatorBar';
 import { CanvasPreferencesPopover, OPEN_CANVAS_ANNOTATE_EVENT } from './CanvasPreferencesPopover';
-import { SPAWN_CANVAS_THREAD_EVENT } from '../agent/AgentMultiThreadStrip';
 import { CanvasAnnotateOverlay, type CanvasAnnotationSubmitPayload } from './CanvasAnnotateOverlay';
 import { NaiFamilyWorldOverlay } from './NaiFamilyWorldOverlay';
 import { NaiFamilyHudOverlay } from './NaiFamilyHudOverlay';
@@ -89,13 +87,11 @@ import {
   collectDroppedFilesIncludingFolders,
   triageDroppedFilesBatch,
 } from '../../services/localMediaFirstMinute';
-import { isSequenceDeliverableNode } from './sequenceArchive';
 import { runCanvasLocalCutoutQa, runCanvasLocalRegionRepair } from '../../services/creativeAgentTools';
 import { WorkflowNode } from './WorkflowNode';
 import { workflowNodePluginContextFromProject } from './nodePluginSdk';
 import { isContextCardNode, saveContextCardEdit } from './contextCard';
-import { agentSessionReferencesFromNodes, createAgentSessionCard, isAgentSessionNode, selectionBounds } from './agentSessionCard';
-import { canvasAgentRequestId, pushCanvasAgentSend, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
+import { isAgentSessionNode } from './agentSessionCard';
 import { MediaPreviewModal } from './MediaPreviewModal';
 import { WorkflowAlternatesDock, workflowAlternatesExtent } from './WorkflowAlternatesDock';
 import { WorkflowAlternatesStack } from './WorkflowAlternatesStack';
@@ -2893,38 +2889,34 @@ export function InfiniteWorkflow({
   }, [applyOps, closeCreateMenu, createMenu, language]);
 
   /**
-   * 「问 Agent」：在双击位置（或快捷键时的视口中心）放一张会话卡；有文字就直接交给面板在新会话里发送。
-   * 卡片只放进空位（不挪任何节点）；附近放不下时放到内容右侧并把视角移过去。
+   * 统一把画布上的提问 / 讨论直接交接给共享的 Agent Chat（不再在画布上新建 plugin:agent-session 节点）。
    */
-  const askAgentAt = useCallback(async (world: WorkflowPoint, text: string) => {
-    const projectId = projectRef.current.id;
-    const result = await createAgentSessionCard({ projectId, requestId: canvasAgentRequestId(), origin: 'ask', anchor: { x: world.x - 20, y: world.y - 16, width: 0, height: 0 }, prompt: text });
-    if (result.ok === false) { setNotice(result.error); return; }
+  const askAgentAt = useCallback(async (_world: WorkflowPoint, text: string) => {
     closeCreateMenu();
-    // 不选中新卡片：选区工具条会盖住画布顶部；光标 / 进度已经在卡片上。
-    selectNodes([]);
-    if (text.trim()) pushCanvasAgentSend({ projectId, cardNodeId: result.nodeId, text, references: [] });
-    else useCanvasAgentStore.getState().requestFocus(result.nodeId);
-    if (result.ok && 'fallback' in result && result.fallback) { setNotice('附近没有空位，会话卡放在了画布右侧'); focusNode(result.nodeId); }
-  }, [closeCreateMenu, focusNode, selectNodes]);
+    const trimmed = text.trim();
+    if (trimmed) {
+      pushAgentGroup({
+        nodeIds: [],
+        label: language === 'en' ? 'Canvas request' : '画布请求',
+        prompt: trimmed,
+      });
+    }
+    onOpenAgent?.();
+  }, [closeCreateMenu, language, onOpenAgent]);
 
-  /** 「与 Agent 讨论」：选区旁的空位放一张会话卡，选中素材绑定为引用；传入 initialPrompt 时直接发起本轮对话。 */
+  /** 将选中素材与指令直接送入共享 Agent Chat 上下文（不再在画布上放独立 Agent 卡片节点）。 */
   const discussWithAgent = useCallback(async (ids: string[], initialPrompt?: string) => {
     const members = projectRef.current.nodes.filter(node => ids.includes(node.id) && !isAgentSessionNode(node) && node.isVisible !== false);
-    const bounds = selectionBounds(members);
-    if (!members.length || !bounds) { setNotice('先选中要讨论的素材'); return; }
-    const references = agentSessionReferencesFromNodes(arrangementOrder(members, ids));
+    if (!members.length) { setNotice('先选中要处理的素材'); return; }
+    const ordered = arrangementOrder(members, ids);
     const trimmed = initialPrompt?.trim() || '';
-    const result = await createAgentSessionCard({ projectId: projectRef.current.id, requestId: canvasAgentRequestId(), origin: 'discuss', anchor: bounds, references, ...(trimmed ? { prompt: trimmed } : {}) });
-    if (result.ok === false) { setNotice(result.error); return; }
-    selectNodes([]);
-    if (trimmed) {
-      pushCanvasAgentSend({ projectId: projectRef.current.id, cardNodeId: result.nodeId, text: trimmed, references });
-    } else {
-      useCanvasAgentStore.getState().requestFocus(result.nodeId);
-    }
-    if ('fallback' in result && result.fallback) { setNotice('选区附近没有空位，会话卡放在了画布右侧'); focusNode(result.nodeId); }
-  }, [focusNode, selectNodes]);
+    pushAgentGroup({
+      nodeIds: ordered.map(node => node.id),
+      label: ordered.length === 1 ? (ordered[0].title || '未命名节点') : `${ordered.length} 个画布素材`,
+      ...(trimmed ? { prompt: trimmed } : {}),
+    });
+    onOpenAgent?.();
+  }, [onOpenAgent]);
 
   /** TapNow 画布直接圈画 ① 提交：命中节点时注入归一化区域上下文并建会话卡，命中空白画布则带坐标发给 Agent。 */
   const handleCanvasAnnotationSubmit = useCallback((payload: CanvasAnnotationSubmitPayload) => {
@@ -3110,19 +3102,6 @@ export function InfiniteWorkflow({
     window.addEventListener('keydown', onTabOnboarding, true);
     return () => window.removeEventListener('keydown', onTabOnboarding, true);
   }, []);
-
-  useEffect(() => {
-    const onSpawnThread = () => {
-      const selected = selectedIdsRef.current;
-      if (selected.length > 0) {
-        void discussWithAgent(selected);
-      } else {
-        void askAgentAt(viewportCenter(), '');
-      }
-    };
-    window.addEventListener(SPAWN_CANVAS_THREAD_EVENT, onSpawnThread);
-    return () => window.removeEventListener(SPAWN_CANVAS_THREAD_EVENT, onSpawnThread);
-  }, [askAgentAt, discussWithAgent, viewportCenter]);
 
   // 按钮触发的视角变化（适配 / 放大缩小 / 重置）走一个欠阻尼弹簧，带一点点回弹；滚轮和捏合仍然即时跟手。
   // 和 focusBounds 一样逐帧 patchProject，叠加层（工具条、提示栏、网格）按 viewport 计算，所以始终对齐。
@@ -3650,13 +3629,9 @@ export function InfiniteWorkflow({
     };
   }, [project.viewport.k, project.viewport.x, project.viewport.y, rootSize?.height, rootSize?.width]);
 
-  const canvasLayerView = useNaiFamilyChoreographyStore(state => state.canvasLayerView);
-  const setCanvasLayerView = useNaiFamilyChoreographyStore(state => state.setCanvasLayerView);
-
   const renderNodes = useMemo(() => {
     const visible = displayNodes.filter(node => {
-      if (node.isVisible === false || hiddenByBatch.has(node.id) || hiddenBySubgraph.has(node.id)) return false;
-      if (canvasLayerView === 'sequence' && !isSequenceDeliverableNode(node)) return false;
+      if (node.isVisible === false || isAgentSessionNode(node) || hiddenByBatch.has(node.id) || hiddenBySubgraph.has(node.id)) return false;
       if (!cullingEnabled) return true;
       if (selectedNodes.has(node.id)) return true;
       if (interactionPreview?.kind === 'node' && interactionPreview.positions.has(node.id)) return true;
@@ -3670,7 +3645,7 @@ export function InfiniteWorkflow({
     // 子画布框先渲染（位于子节点下层）；折叠时只保留标题条高度。
     const frames = visible.filter(node => node.type === 'subgraph').map(node => (node.metadata.collapsed ? { ...node, height: 72 } : node));
     return [...frames, ...visible.filter(node => node.type !== 'subgraph')];
-  }, [canvasLayerView, collapsedAlternateDocks, cullingEnabled, displayNodes, expandedAlternateStacks, hiddenByBatch, hiddenBySubgraph, interactionPreview, selectedNodes, visibleWorldRect]);
+  }, [collapsedAlternateDocks, cullingEnabled, displayNodes, expandedAlternateStacks, hiddenByBatch, hiddenBySubgraph, interactionPreview, selectedNodes, visibleWorldRect]);
 
   const connectionNodes = useMemo(() => {
     const visibleIds = new Set(renderNodes.map(node => node.id));
@@ -3895,10 +3870,10 @@ export function InfiniteWorkflow({
             const to = project.nodes.find(node => node.id === connection.toNodeId);
             // 折叠批次以封面节点（叠放卡片所在位置）代表整组：封面的连线照常显示，其余成员的连线隐藏。
             const batchHidden = (id: string) => hiddenByBatch.has(id) && !collapsedBatchHeadIds.has(id);
-            const sequenceHidden = (node: WorkflowNodeData | undefined) => canvasLayerView === 'sequence' && (!node || !isSequenceDeliverableNode(node));
-            return from?.isVisible !== false && to?.isVisible !== false && !batchHidden(connection.fromNodeId) && !batchHidden(connection.toNodeId)
-              && !hiddenBySubgraph.has(connection.fromNodeId) && !hiddenBySubgraph.has(connection.toNodeId)
-              && !sequenceHidden(from) && !sequenceHidden(to);
+            return from?.isVisible !== false && to?.isVisible !== false
+              && !isAgentSessionNode(from) && !isAgentSessionNode(to)
+              && !batchHidden(connection.fromNodeId) && !batchHidden(connection.toNodeId)
+              && !hiddenBySubgraph.has(connection.fromNodeId) && !hiddenBySubgraph.has(connection.toNodeId);
           })}
           selectedId={selectedConnectionId}
           active={connectionDrag}
@@ -4160,12 +4135,12 @@ export function InfiniteWorkflow({
               applyOps(Object.entries(next).map(([id, position]) => ({ type: 'update_node' as const, id, patch: { position } })));
             }}
             onSequencedExport={(ids, prefix) => { void exportSelectedMedia(projectRef.current.nodes.filter(item => ids.includes(item.id)), prefix); }}
-            onDiscussWithAgent={ids => { void discussWithAgent(ids); }}
             onAddToAgent={ids => {
               const members = projectRef.current.nodes.filter(item => ids.includes(item.id));
               const batchId = members.find(item => item.batchId)?.batchId;
               pushAgentGroup({ nodeIds: arrangementOrder(members, ids).map(item => item.id), label: members.length === 1 ? members[0].title : `分组 · ${members.length} 个节点`, batchId });
-              setNotice('已添加到 Agent，可在侧边面板保存为 Skill');
+              onOpenAgent?.();
+              setNotice('已添加到 Agent 对话上下文');
             }}
             onFocusRegionForAgent={id => {
               setRegionPickNodeId(id);
@@ -4306,35 +4281,10 @@ export function InfiniteWorkflow({
       }} />
         </div>}
       </>}
-      {canvasLayerView === 'sequence' && (
-        <div
-          className="nf-sequence-pill"
-          data-testid="canvas-sequence-mode-pill"
-          data-workflow-overlay
-          onPointerDown={event => event.stopPropagation()}
-        >
-          <span>
-            {language === 'en'
-              ? `Sequence view · ${renderNodes.length} deliverable(s)`
-              : `成片视图 · 仅展示 ${renderNodes.length} 个采用成果`}
-          </span>
-          <button type="button" onClick={() => setCanvasLayerView('all')}>
-            {language === 'en' ? 'Show all' : '返回全部探索'}
-          </button>
-        </div>
-      )}
       <CanvasPreferencesPopover
         projectId={project.id}
         projectTitle={project.title}
-        hideTrigger={Boolean(agentOpen)}
         language={language}
-      />
-      <CanvasAgentCoordinatorBar
-        projectId={project.id}
-        nodes={project.nodes}
-        language={language}
-        onFocusNode={focusNode}
-        onDispatchPrompt={text => { void askAgentAt(viewportCenter(), text); }}
       />
       <NaiFamilyHudOverlay
         projectId={project.id}

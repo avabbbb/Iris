@@ -421,10 +421,6 @@ export interface WorkflowNodeMetadata {
   pinned?: boolean;
   /** 颜色标签：影视制作阶段或分组色标（6 色语义色板）。 */
   colorTag?: WorkflowNodeColorTag;
-  /** MagicOS 防信息垃圾场：归档的探索分支（留在左栏归档抽屉、绝不删原资产，随时一键恢复）。 */
-  archived?: boolean;
-  /** MagicOS Sequence 层：显式标定为采用成片/主序列成果。 */
-  sequenceAdopted?: boolean;
 }
 
 /** 节点上的一份备选媒体（图片或视频，可混合）。id 稳定：来自旧的叠放兄弟节点 ID 或生成时分配。 */

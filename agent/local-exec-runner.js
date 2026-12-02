@@ -224,6 +224,9 @@ export function harvestArtifactsFromDir(rootDir, scanDir, beforeSnapshot, meta =
         agentId: meta.agentId || undefined,
       },
       createdAt: new Date().toISOString(),
+      // Internal server-only absolute path for authenticated /agent-inbox/:assetId/content streaming;
+      // ALWAYS stripped by ingestIntoAgentInbox before any response reaches browser clients.
+      _localFilePath: fullPath,
     });
     if (harvested.length >= MAX_HARVEST_FILES) break;
   }

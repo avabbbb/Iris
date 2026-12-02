@@ -99,6 +99,7 @@ import { MergedSkillCatalog } from './agentSkillCatalog';
 import type { AgentSkillCatalog } from './agentSkills';
 import { analyzeVideoSceneCuts } from './videoSceneSplit';
 import { buildVideoShotBreakdownManifest } from './videoShotBreakdown';
+import { VOICE_CATALOG, findVoice } from './voiceCatalog';
 
 export const CREATIVE_WORKBENCH_TOOL_NAMES = [
   'iris_video_shot_breakdown',
@@ -110,13 +111,16 @@ export const CREATIVE_WORKBENCH_TOOL_NAMES = [
   'iris_studio_host_context',
   'iris_media_compatibility',
   'iris_canvas_lineage',
+  'iris_voiceover',
   'iris_tool_search',
   'iris_skill_search',
   'iris_ts_sandbox',
   'iris_delegate_subagent',
 ] as const;
 
-export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作、渐进式发现、沙箱批处理与宿主桥接工具（免费本地算力，不触发付费生成）
+export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作、剪辑配音、渐进式发现、沙箱批处理与宿主桥接工具（免费本地算力，不触发付费生成）
+- iris_voiceover（配音音色查询与旁白节点编排）：list_voices 只读列出可用 MiniMax / OpenAI TTS 配音音色（可按 provider / gender / query 过滤）；create_voiceover_node 在画布上新建已配置台词、音色与语速的 audio 配音节点并连线源镜头/脚本（不静默扣费，真正合成走付费确认；后续可用 iris_audio_tool 做裁剪、变速、变调与人声分离）。
+- iris_cut_*（时间线剪辑与字幕能力）：支持读取时间线（iris_cut_get_timeline）、片段剪辑（iris_cut_edit）、字幕编排与导出 SRT（iris_cut_subtitles）、导入素材（iris_cut_import）与成片导出（iris_cut_export），与画布共享同一套素材上下文。
 - iris_tool_search（按需工具与工艺能力卡检索）：按任务意图检索 4 层工具目录（atomic/composite/skill/app）、使用示例（ToolUseExample）与模型工艺能力卡（原地保真、首尾帧、全能参考、白模深度控制、10-bit 兼容等），渐进式加载不膨胀系统提示词。
 - iris_skill_search（按需 Skill 检索）：检索内置/本地已安装 Skill 与垂直工作流包，返回精简匹配与 iris_skill_read 建议，再按需加载完整 SKILL.md。
 - iris_ts_sandbox（高速零 eval TypeScript 沙箱与程序化批处理）：基于 TypedArray 零拷贝缓冲池，在 1 次调用内完成百项媒体兼容批量审计（batch_media_compat_audit）、交付前强制 Self-QA 门禁（pre_delivery_qa_gate，拦截黑场/蒙版外漂移/10-bit 异常）、字幕 SRT 编译（storyboard_to_srt）与资产去重规划（batch_asset_dedup_plan）。严禁任意 JS eval 或 Shell。
@@ -1351,6 +1355,85 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     },
   };
 
+  // 配音音色目录与画布旁白节点编排（零静默扣费：list_voices 只读，create_voiceover_node 只建节点与参数，实际合成仍走付费审批闸门）
+  const voiceoverTool: AgentTool = {
+    name: 'iris_voiceover',
+    label: 'iris_voiceover',
+    description: '配音音色目录查询与旁白音频节点编排：list_voices 列出可用 MiniMax / OpenAI TTS 配音音色；create_voiceover_node 在画布上新建配置好台词、音色与语速的 audio 配音节点（不静默扣费）。',
+    parameters: Type.Object({
+      action: Type.Union([Type.Literal('list_voices'), Type.Literal('create_voiceover_node')]),
+      provider: Type.Optional(Type.Union([Type.Literal('minimax'), Type.Literal('openai'), Type.Literal('custom')])),
+      gender: Type.Optional(Type.Union([Type.Literal('male'), Type.Literal('female'), Type.Literal('neutral')])),
+      query: Type.Optional(Type.String({ description: '按音色名或描述模糊筛选' })),
+      text: Type.Optional(Type.String({ description: '配音台词正文（create_voiceover_node 必填）' })),
+      voiceId: Type.Optional(Type.String({ description: '音色 ID，如 Wise_Woman / alloy' })),
+      speed: Type.Optional(Type.Number({ description: '语速倍率 0.5-2.0，默认 1.0' })),
+      emotion: Type.Optional(Type.String({ description: '语气/情绪（如 neutral/happy/calm）' })),
+      title: Type.Optional(Type.String({ description: '音频节点标题' })),
+      sourceNodeId: Type.Optional(Type.String({ description: '可选：要连线的源脚本或视频镜头节点 ID' })),
+    }),
+    execute: async (_toolCallId, rawParams) => {
+      const params = rawParams as {
+        action: 'list_voices' | 'create_voiceover_node';
+        provider?: 'minimax' | 'openai' | 'custom';
+        gender?: 'male' | 'female' | 'neutral';
+        query?: string;
+        text?: string;
+        voiceId?: string;
+        speed?: number;
+        emotion?: string;
+        title?: string;
+        sourceNodeId?: string;
+      };
+      if (params.action === 'list_voices') {
+        const q = (params.query || '').trim().toLowerCase();
+        const voices = VOICE_CATALOG.filter(v => {
+          if (params.provider && v.provider !== params.provider) return false;
+          if (params.gender && v.gender !== params.gender) return false;
+          if (q && !`${v.name} ${v.voiceId} ${v.description || ''} ${v.provider}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        return jsonText({ ok: true, count: voices.length, voices });
+      }
+      const scriptText = (params.text || '').trim();
+      if (!scriptText) {
+        return jsonText({ ok: false, error: 'create_voiceover_node 需要提供非空的配音台词 text。' });
+      }
+      const project = requireProject(projectId);
+      const sourceNode = params.sourceNodeId ? project.nodes.find(n => n.id === params.sourceNodeId) : undefined;
+      const preset = params.voiceId ? findVoice(params.voiceId) : VOICE_CATALOG[0];
+      const voiceId = preset?.voiceId || params.voiceId || 'Wise_Woman';
+      const speed = typeof params.speed === 'number' && Number.isFinite(params.speed)
+        ? Math.max(0.5, Math.min(2.0, params.speed))
+        : 1.0;
+      const pos = nextNodePos(project, sourceNode, 420, 40);
+      const node = createWorkflowNode(`vo_${nanoid(8)}`, 'audio', pos, {
+        prompt: scriptText,
+        status: 'idle',
+        origin: 'agent',
+        config: {
+          mode: 'audio',
+          audioVoice: voiceId,
+          audioSpeed: String(speed),
+          ...(params.emotion ? { audioInstructions: params.emotion } : {}),
+        },
+      });
+      node.title = (params.title || '').trim() || `配音 · ${preset?.description || voiceId}`;
+      const connections = sourceNode ? [{ fromNodeId: sourceNode.id, toNodeId: node.id }] : [];
+      commitNodesViaAuthority(projectId, `创建配音节点「${node.title}」`, [node], connections);
+      return jsonText({
+        ok: true,
+        nodeId: node.id,
+        title: node.title,
+        voiceId,
+        voiceName: preset?.name || voiceId,
+        speed,
+        connectedFrom: sourceNode?.id || null,
+        note: '配音节点已创建（未自动扣费）；需要合成音频时请经用户确认后执行节点运行。',
+      });
+    },
+  };
+
   return [
     shotBreakdownTool,
     localCutoutCompositeTool,
@@ -1361,6 +1444,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
     studioHostContextTool,
     mediaCompatibilityTool,
     canvasLineageTool,
+    voiceoverTool,
     toolSearchTool,
     skillSearchTool,
     tsSandboxTool,

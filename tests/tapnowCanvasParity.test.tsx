@@ -1,23 +1,22 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWorkflowNode } from '../components/workflow/constants';
-import { createWorkflowProject } from '../components/workflow/store';
+import { createWorkflowProject, useWorkflowStore } from '../components/workflow/store';
 import { CanvasPreferencesPopover, requestCanvasPreferencesPopover } from '../components/workflow/CanvasPreferencesPopover';
 import { CanvasAnnotateOverlay, resolveCanvasAnnotationHit } from '../components/workflow/CanvasAnnotateOverlay';
 import { CanvasAgentCoordinatorBar, requestCanvasCoordinatorDesk } from '../components/workflow/CanvasAgentCoordinatorBar';
 import { WorkflowSidebar } from '../components/workflow/WorkflowSidebar';
 import { NaiFamilyWorldOverlay } from '../components/workflow/NaiFamilyWorldOverlay';
 import { NaiFamilyHudOverlay } from '../components/workflow/NaiFamilyHudOverlay';
-import { AgentMultiThreadStrip, SPAWN_CANVAS_THREAD_EVENT } from '../components/agent/AgentMultiThreadStrip';
-import {
-  canFoldSelectionIntoAlternates,
-  foldSelectionIntoAlternatesPatch,
-  isSequenceDeliverableNode,
-  setNodesArchivedState,
-} from '../components/workflow/sequenceArchive';
+import { AgentChatPageSidebar } from '../components/agent/AgentChatPageSidebar';
+import { AgentReferenceChip } from '../components/agent/AgentReferenceChip';
 import { NaiwaSprite, resolveClayPose } from '../components/brand/NaiwaSprite';
-import { readApprovalMode, writeApprovalMode } from '../services/agentToolPolicy';
+import { readApprovalMode, toolApprovalFor, writeApprovalMode } from '../services/agentToolPolicy';
+import { createCreativeWorkbenchTools } from '../services/creativeAgentTools';
 import { playNaiwaChime } from '../services/naiwaSpriteAudio';
 import { triageDroppedFilesBatch } from '../services/localMediaFirstMinute';
 import {
@@ -28,10 +27,12 @@ import {
   reactToUserDroppedImageNode,
   reactToUserDroppedVideoNode,
 } from '../components/workflow/naiFamilyOnboardingChoreographer';
+import { useAgentGroupInboxStore } from '../stores/useAgentGroupInboxStore';
 import { useAgentMemoryStore } from '../stores/useAgentMemoryStore';
 import { useCanvasAgentStore } from '../stores/useCanvasAgentStore';
 import { useNaiwaSpriteStore } from '../stores/useNaiwaSpriteStore';
 import { NAIFAMILY_DRAG_MIME, useNaiFamilyChoreographyStore } from '../stores/useNaiFamilyChoreographyStore';
+import { materializeMultimodalEventArtifacts } from '../agent/external-agent-bridge.js';
 
 /** Minimal valid 2x2 PNG bytes (with real IHDR + IEND so assetTriage recognizes it as genuine PNG) */
 function makeMinimalPngBytes(seedByte: number): Uint8Array {
@@ -376,40 +377,11 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
     expect(NAIFAMILY_DRAG_MIME).toBe('application/x-iris-naifamily-buddy');
   });
 
-  it('MagicOS Sequence View ↔ Exploration Archive & Fold-to-Alternates: folds variants losslessly, archives/restores without deletion, and filters Sequence deliverables', () => {
-    const note = { ...createWorkflowNode('note-1', 'text', { x: 0, y: 0 }, { content: '草稿思路' }), title: '探索草稿' };
-    const imgA = { ...createWorkflowNode('img-a', 'image', { x: 100, y: 100 }, { href: 'https://example.com/a.png', status: 'success' }), title: '主图方案 A' };
-    const imgB = { ...createWorkflowNode('img-b', 'image', { x: 460, y: 100 }, { href: 'https://example.com/b.png', status: 'success' }), title: '探索方案 B' };
-    const imgC = { ...createWorkflowNode('img-c', 'image', { x: 820, y: 100 }, { href: 'https://example.com/c.png', status: 'success' }), title: '探索方案 C' };
-    const connections = [{ id: 'e-1', fromNodeId: 'img-b', toNodeId: 'img-c' }];
-
-    expect(isSequenceDeliverableNode(note)).toBe(false);
-    expect(isSequenceDeliverableNode(imgA)).toBe(true);
-    expect(canFoldSelectionIntoAlternates([note, imgA, imgB, imgC], ['img-a', 'img-b', 'img-c']).ok).toBe(true);
-
-    // 1. Fold 3 exploration image variants into 1 primary node with 2 alternates (zero asset loss!)
-    const folded = foldSelectionIntoAlternatesPatch([note, imgA, imgB, imgC], connections, ['img-a', 'img-b', 'img-c']);
-    expect(folded).not.toBeNull();
-    expect(folded!.primaryId).toBe('img-a');
-    expect(folded!.foldedCount).toBe(2);
-    expect(folded!.nextNodes).toHaveLength(2); // note + img-a (holding img-b & img-c as alternates)
-    const primaryAfter = folded!.nextNodes.find(n => n.id === 'img-a')!;
-    expect(primaryAfter.metadata.alternates).toHaveLength(2);
-    expect(primaryAfter.metadata.sequenceAdopted).toBe(true);
-
-    // 2. Archive exploration note & restore without deletion
-    const archived = setNodesArchivedState(folded!.nextNodes, ['note-1'], true);
-    expect(archived.find(n => n.id === 'note-1')?.metadata.archived).toBe(true);
-    expect(archived.find(n => n.id === 'note-1')?.isVisible).toBe(false);
-    const restored = setNodesArchivedState(archived, ['note-1'], false);
-    expect(restored.find(n => n.id === 'note-1')?.metadata.archived).toBeUndefined();
-    expect(restored.find(n => n.id === 'note-1')?.isVisible).toBe(true);
-
-    // 3. WorkflowSidebar UI: Sequence toggle + Archived tray + Fold button
-    const project = createWorkflowProject('产品宣传片');
-    project.nodes = [note, imgA, imgB];
-    project.selectedNodeIds = ['img-a', 'img-b'];
-    const onProjectChange = vi.fn();
+  it('Clean WorkflowSidebar + Retired Canvas Agent Nodes: no Archive/Sequence clutter and filters legacy plugin:agent-session rows', () => {
+    const project = createWorkflowProject('极简画布');
+    const imgNode = { ...createWorkflowNode('img-main', 'image', { x: 100, y: 100 }), title: '主视觉图' };
+    const legacyAgentNode = { ...createWorkflowNode('agent-old', 'plugin:agent-session', { x: 360, y: 120 }), title: '旧画布对话节点' };
+    project.nodes = [imgNode, legacyAgentNode];
 
     render(
       <WorkflowSidebar
@@ -418,7 +390,7 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
         onOpenChange={vi.fn()}
         outerGap={12}
         project={project}
-        onProjectChange={onProjectChange}
+        onProjectChange={vi.fn()}
         language="zho"
         assetLibrary={{ folders: [], items: [] }}
         onRenameAsset={vi.fn()}
@@ -429,76 +401,122 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
       />,
     );
 
-    // Fold button appears for 2 selected images
-    fireEvent.click(screen.getByTestId('layers-fold-alternates-btn'));
-    expect(onProjectChange).toHaveBeenCalledWith(expect.objectContaining({
-      selectedNodeIds: ['img-a'],
-      nodes: expect.arrayContaining([expect.objectContaining({ id: 'img-a' })]),
-    }));
-
-    // Switch to Sequence view -> hides text note row
-    fireEvent.click(screen.getByTestId('layers-view-sequence'));
-    expect(screen.queryByTestId('layer-row-note-1')).toBeNull();
-    expect(screen.getByTestId('layer-row-img-a')).toBeInTheDocument();
+    expect(screen.getByTestId('layer-row-img-main')).toBeInTheDocument();
+    expect(screen.queryByTestId('layer-row-agent-old')).toBeNull();
+    expect(screen.queryByTestId('layers-view-mode')).toBeNull();
+    expect(screen.queryByTestId('layers-archived-tray')).toBeNull();
   });
 
-  it('TapNow-style Multi-Agent Chatbox Strip: projects Coordinator + canvas session threads + live parallel handoff feed + manual spawn thread button', () => {
-    const project = createWorkflowProject('多 Agent 短片');
-    const sessionNode = {
-      ...createWorkflowNode('agent-1', 'plugin:agent-session', { x: 200, y: 120 }, {
-        agentSession: {
-          schemaVersion: 1,
-          host: 'iris',
-          origin: 'discuss',
-          references: [],
-          createdAt: new Date().toISOString(),
-          sessionId: 'sess-a1',
-          lastTurn: {
-            status: 'done',
-            prompt: '润色镜头 1',
-            excerpt: '已完成镜头 1 光影设定',
-            at: new Date().toISOString(),
-          },
-        },
-      }),
-      title: '镜头 1 光影线程',
+  it('Hark Visual Media Connectors + Chat Media Processing (Cut/Voiceover) + Shared BYOA Dialogue Continuation', async () => {
+    useAgentGroupInboxStore.setState({ pendingGroup: null, pendingDiscussion: null });
+    const project = createWorkflowProject('咖啡短片');
+    const imgNode = {
+      ...createWorkflowNode('img-hero', 'image', { x: 120, y: 100 }, { naturalWidth: 1024, naturalHeight: 1024, status: 'success' }),
+      title: '产品主图',
     };
-    project.nodes = [sessionNode];
-    useCanvasAgentStore.setState({
-      live: {
-        'agent-1': {
-          phase: 'running',
-          preview: '正在处理选区光影…',
-          approval: { id: 'appr-1', title: '确认生成镜头 1 高清图', cost: '$0.04' },
-          updatedAt: Date.now(),
-        },
-      },
-    });
+    const vidNode = {
+      ...createWorkflowNode('vid-shot1', 'video', { x: 420, y: 100 }, { durationMs: 8000, status: 'success' }),
+      title: '镜头 01',
+    };
+    project.nodes = [imgNode, vidNode];
 
-    const onFocusCanvasNode = vi.fn();
-    const onSpawn = vi.fn();
-    window.addEventListener(SPAWN_CANVAS_THREAD_EVENT, onSpawn);
+    // 1. Hark Visual Media Connector Chip renders title + spec line
+    const { unmount: unmountChip } = render(
+      <AgentReferenceChip
+        node={imgNode}
+        icon={<span />}
+        label="产品主图"
+        targetLabel="定位节点 产品主图"
+        onTarget={vi.fn()}
+        onReplace={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('hark-media-connector-chip')).toHaveTextContent('产品主图');
+    expect(screen.getByTestId('hark-media-connector-chip')).toHaveTextContent('1024×1024');
+    unmountChip();
 
+    // 2. Hark Chat Left Sidebar: Canvas Media Connectors + Media Processing Deck + Shared BYOA Dialogue
     render(
-      <AgentMultiThreadStrip
-        project={project}
-        activeSessionId={null}
-        mainSending={false}
-        mainHasConfirmation={false}
+      <AgentChatPageSidebar
         language="zho"
-        onFocusCanvasNode={onFocusCanvasNode}
+        project={project}
+        userApiKeys={[]}
+        onOpenSettings={vi.fn()}
+        onOpenCanvas={vi.fn()}
+        onOpenConnections={vi.fn()}
+        probeBridge={async () => ({ bridgeOnline: true, hosts: [] })}
+        loadByoaTurns={async () => ({
+          bridgeOnline: true,
+          turns: [{
+            turnId: 'turn-codex-1',
+            agent: 'codex',
+            projectId: project.id,
+            prompt: '生成开场光影概念图',
+            summary: '已通过外部多模态模型产出 1 张光影概念图',
+            steps: ['generate_image'],
+            artifacts: [{ assetId: 'asset_abc', kind: 'image', filename: 'opening_keyart.png' }],
+            createdAt: new Date().toISOString(),
+          }],
+        })}
       />,
     );
 
-    expect(screen.getByTestId('agent-roster-coordinator')).toHaveTextContent('总台');
-    expect(screen.getByTestId('agent-roster-thread-agent-1')).toHaveTextContent('镜头 1 光影线程');
-    expect(screen.getByTestId('agent-chatbox-parallel-feed')).toHaveTextContent('等你确认');
+    // Click canvas media connector tile -> injects node into shared Agent Chat context
+    fireEvent.click(screen.getByTestId('chat-connector-tile-img-hero'));
+    expect(useAgentGroupInboxStore.getState().pendingGroup?.nodeIds).toContain('img-hero');
 
-    fireEvent.click(screen.getByTestId('agent-roster-thread-agent-1'));
-    expect(onFocusCanvasNode).toHaveBeenCalledWith('agent-1');
+    // Click Voiceover quick op -> injects voiceover prompt into shared Agent Chat
+    fireEvent.click(screen.getByTestId('chat-op-voiceover'));
+    expect(useAgentGroupInboxStore.getState().pendingGroup?.prompt).toContain('iris_voiceover');
 
-    fireEvent.click(screen.getByTestId('agent-roster-spawn-thread'));
-    expect(onSpawn).toHaveBeenCalledTimes(1);
-    window.removeEventListener(SPAWN_CANVAS_THREAD_EVENT, onSpawn);
+    // Wait for shared BYOA dialogue turn -> click Continue in chat
+    const continueBtn = await screen.findByTestId('chat-continue-byoa-turn-codex-1');
+    fireEvent.click(continueBtn);
+    expect(useAgentGroupInboxStore.getState().pendingGroup?.prompt).toContain('codex');
+    expect(useAgentGroupInboxStore.getState().pendingGroup?.prompt).toContain('opening_keyart.png');
+  });
+
+  it('Voiceover Agent Tool (`iris_voiceover`) + BYOA Multimodal GenAI Event Harvester (`materializeMultimodalEventArtifacts`)', async () => {
+    // 1. Policy gates: list_voices = read, create_voiceover_node = write (zero silent spend)
+    expect(toolApprovalFor('iris_voiceover', { action: 'list_voices' }).tier).toBe('read');
+    expect(toolApprovalFor('iris_voiceover', { action: 'create_voiceover_node', text: '欢迎来到 Iris' }).tier).toBe('write');
+
+    const project = createWorkflowProject('配音测试项目');
+    useWorkflowStore.setState({ projects: [project], activeProjectId: project.id });
+    const tools = createCreativeWorkbenchTools({ projectId: project.id });
+    const voTool = tools.find(t => t.name === 'iris_voiceover')!;
+    const listRes = await voTool.execute('vo-1', { action: 'list_voices', provider: 'minimax' });
+    expect((listRes.details as { count: number }).count).toBeGreaterThan(5);
+
+    const createRes = await voTool.execute('vo-2', {
+      action: 'create_voiceover_node',
+      text: '在空间中思考，以任何合适的方式创作。',
+      voiceId: 'Wise_Woman',
+      speed: 1.05,
+    });
+    expect((createRes.details as { ok: boolean }).ok).toBe(true);
+    const updatedProject = useWorkflowStore.getState().projects.find(p => p.id === project.id)!;
+    const voNode = updatedProject.nodes.find(n => n.type === 'audio');
+    expect(voNode).toBeTruthy();
+    expect(voNode?.metadata.prompt).toContain('在空间中思考');
+
+    // 2. BYOA external multimodal GenAI harvester extracts inline base64 PNG from JSONL events into iris-outputs
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'iris-byoa-mm-'));
+    const outDir = path.join(tmpRoot, 'iris-outputs');
+    fs.mkdirSync(outDir, { recursive: true });
+    try {
+      const pngB64 = Buffer.from(makeMinimalPngBytes(42)).toString('base64');
+      const count = materializeMultimodalEventArtifacts(
+        [{ type: 'tool_result', media: { image: `data:image/png;base64,${pngB64}` } }],
+        tmpRoot,
+        outDir,
+      );
+      expect(count).toBe(1);
+      const files = fs.readdirSync(outDir);
+      expect(files.some(name => name.startsWith('byoa_image_') && name.endsWith('.png'))).toBe(true);
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 });

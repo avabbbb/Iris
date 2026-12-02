@@ -342,6 +342,108 @@ textarea.agent-ask__control { min-height: 64px; padding: 8px 10px; resize: verti
 .agent-reference-thumb-wrap { position: relative; display: inline-grid; flex: none; place-items: center; }
 .agent-reference-thumb-wrap > svg { position: absolute; color: var(--isl-card); filter: drop-shadow(0 0 1px color-mix(in srgb, var(--isl-ink) 80%, transparent)); }
 
+/* Hark 式视觉素材连接器卡（Chat 整页与 Canvas 抽屉共用，纯 --isl-* token） */
+.agent-reference-chip.is-hark-connector {
+  height: 40px;
+  max-width: 236px;
+  gap: 2px;
+  padding: 3px 4px 3px 4px;
+  border: 1px solid var(--isl-border);
+  border-radius: 10px;
+  background: var(--isl-surface-2);
+  transition: border-color var(--motion-fast, 120ms) ease;
+}
+.agent-reference-chip.is-hark-connector:hover {
+  border-color: color-mix(in srgb, var(--isl-mint) 55%, var(--isl-border));
+}
+.agent-reference-chip.is-hark-connector .agent-reference-chip__target {
+  max-width: 180px;
+  height: 32px;
+  gap: 7px;
+  padding: 0 4px 0 0 !important;
+  text-align: left;
+}
+.agent-reference-chip.is-hark-connector .agent-reference-thumb {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--isl-border) 80%, transparent);
+}
+.agent-reference-thumb--glyph {
+  display: inline-grid;
+  place-items: center;
+  color: var(--isl-ink-soft);
+}
+.agent-reference-chip__meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.agent-reference-chip__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--isl-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+}
+.agent-reference-chip__spec {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--isl-ink-soft);
+  font-size: 9.5px;
+  line-height: 12px;
+}
+.agent-reference-chip__icon-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--isl-ink-soft);
+}
+.agent-reference-preview__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 4px 3px;
+  font-size: 11px;
+  color: var(--isl-ink);
+}
+.agent-reference-preview__foot > span {
+  font-size: 10px;
+  color: var(--isl-ink-soft);
+}
+.agent-connector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0 4px;
+}
+.agent-connector-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-xs);
+  background: var(--isl-surface-2);
+  color: var(--isl-ink-soft);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.agent-connector-action-btn:hover {
+  border-color: var(--isl-border-strong);
+  color: var(--isl-ink);
+}
+
 /* 「钉到画布」审查卡（Spatial Context P1）：头 / 可滚动正文 / 常驻尾栏。抽屉 600–900px 高时尾栏始终可见。
    只用 --isl-* token：标题 13/20 600 行内可编辑、正文 12/18 surface 底自动长高（最多约 8 行）、说明 10/14。 */
 .flv-card.agent-context-card-review { flex: 0 1 auto; min-height: 0; max-height: min(64%, 480px); margin: 0 0 8px; border-color: var(--isl-border); border-radius: var(--isl-r-lg); box-shadow: var(--isl-shadow); overflow: hidden; }

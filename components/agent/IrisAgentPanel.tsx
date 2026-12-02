@@ -1,10 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AtSign, BookMarked, Box, Brush, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Minimize2, Plus, Quote, RotateCw, Send, SlidersHorizontal, Square, Trash2, Video, X, Zap } from 'lucide-react';
-import { NaiwaSprite } from '../brand/NaiwaSprite';
-import { AgentMultiThreadStrip } from './AgentMultiThreadStrip';
+import { AtSign, BookMarked, Box, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Minimize2, Plus, Quote, RotateCw, Send, Square, Trash2, Video, X, Zap } from 'lucide-react';
 import { playNaiwaChime } from '../../services/naiwaSpriteAudio';
-import { NAIFAMILY_DRAG_MIME, useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
-import { requestCanvasAnnotateMode, requestCanvasPreferencesPopover } from '../workflow/CanvasPreferencesPopover';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { AgentVoiceRibbon } from './AgentVoiceRibbon';
 import { AgentComposerContext } from './AgentComposerContext';
@@ -1766,11 +1762,19 @@ const userApiKeysRef = useRef(userApiKeys);
       const node = byId.get(id);
       return node ? [{ id: node.id, type: 'node' as const, label: node.title || '未命名节点', mediaType: node.type, group: { label: payload.label, ...(payload.batchId ? { batchId: payload.batchId } : {}) } }] : [];
     });
-    setReferences(current => [...current, ...groupRefs.filter(ref => !current.some(item => item.type === 'node' && item.id === ref.id))]);
-    setGroupBanner({ ...payload, nodeIds: groupRefs.map(ref => ref.id) });
+    if (groupRefs.length > 0) {
+      setReferences(current => [...current, ...groupRefs.filter(ref => !current.some(item => item.type === 'node' && item.id === ref.id))]);
+      setGroupBanner({ ...payload, nodeIds: groupRefs.map(ref => ref.id) });
+    }
     if (payload.visualRegion) {
       const directive = formatVisualRegionDirective(payload.visualRegion);
       setPrompt(current => (current.trim() ? `${directive}\n${current.trim()}` : directive));
+      focusComposer();
+    } else if (payload.prompt?.trim()) {
+      const incoming = payload.prompt.trim();
+      setPrompt(current => (current.trim() ? `${current.trim()}\n${incoming}` : incoming));
+      focusComposer();
+    } else if (groupRefs.length > 0) {
       focusComposer();
     }
   }, [pendingGroup, project.nodes]);
@@ -2100,10 +2104,6 @@ const userApiKeysRef = useRef(userApiKeys);
     focusComposer();
   };
   const activeSessionTitle = sessionList.find(session => session.id === activeSessionId)?.title || t('agentPanel.newChat');
-  const selectedCanvasNode = useMemo(() => {
-    const id = project.selectedNodeIds?.[0];
-    return id ? liveNodes.find(item => item.id === id) || null : null;
-  }, [liveNodes, project.selectedNodeIds]);
   // 奶蛙轻提示音联动（默认静音，仅用户开启后按收到/完成/等待播放 0KB Web Audio 柔音）
   const prevSendingRef = useRef(sending);
   const prevConfirmIdRef = useRef<string | null>(null);
@@ -2222,89 +2222,6 @@ const userApiKeysRef = useRef(userApiKeys);
           <DrawerChromeCollapse />
         </span>
       </header>
-      {variant !== 'page' && (
-        <div className="agent-magicos-bar" data-testid="agent-magicos-context-bar">
-          <div className="agent-magicos-bar__where" title={selectedCanvasNode ? `${project.title} › ${selectedCanvasNode.title}` : project.title}>
-            <span className="agent-magicos-bar__buddies">
-              <span
-                className="agent-magicos-bar__seat"
-                draggable
-                data-buddy-rail-seat="naiwa"
-                data-testid="agent-bar-buddy-naiwa"
-                title={language === 'zho' ? '把奶蛙拖到画布任意节点，手动开独立线程' : 'Drag Naiwa onto any node to start a scoped thread'}
-                onDragStart={event => {
-                  const payload = { character: 'naiwa' as const, name: language === 'zho' ? '奶蛙' : 'Naiwa', tone: 'amber' as const };
-                  event.dataTransfer.setData(NAIFAMILY_DRAG_MIME, JSON.stringify(payload));
-                  event.dataTransfer.effectAllowed = 'copy';
-                  useNaiFamilyChoreographyStore.getState().setDraggingBuddy(payload);
-                }}
-                onDragEnd={() => {
-                  useNaiFamilyChoreographyStore.getState().setDraggingBuddy(null);
-                  useNaiFamilyChoreographyStore.getState().setHoveredDropNodeId(null);
-                }}
-              >
-                <NaiwaSprite character="naiwa" action={sending ? 'work' : 'peek'} tone={confirmation ? 'amber' : 'mint'} size={20} />
-              </span>
-              <span
-                className="agent-magicos-bar__seat"
-                draggable
-                data-buddy-rail-seat="egg"
-                data-testid="agent-bar-buddy-egg"
-                title={language === 'zho' ? '把奶蛋拖到画布任意节点，手动开独立线程' : 'Drag Naidan onto any node to start a scoped thread'}
-                onDragStart={event => {
-                  const payload = { character: 'egg' as const, name: language === 'zho' ? '奶蛋' : 'Naidan', tone: 'mint' as const };
-                  event.dataTransfer.setData(NAIFAMILY_DRAG_MIME, JSON.stringify(payload));
-                  event.dataTransfer.effectAllowed = 'copy';
-                  useNaiFamilyChoreographyStore.getState().setDraggingBuddy(payload);
-                }}
-                onDragEnd={() => {
-                  useNaiFamilyChoreographyStore.getState().setDraggingBuddy(null);
-                  useNaiFamilyChoreographyStore.getState().setHoveredDropNodeId(null);
-                }}
-              >
-                <NaiwaSprite character="egg" state={sending ? 'write' : 'idle'} tone="mint" size={18} />
-              </span>
-            </span>
-            <span className="agent-magicos-bar__crumb">
-              {language === 'zho' ? '当前在' : 'Now in'} <b>{project.title}</b>
-              {selectedCanvasNode && <> › <b>{selectedCanvasNode.title}</b></>}
-            </span>
-          </div>
-          <div className="agent-magicos-bar__actions">
-            <button
-              type="button"
-              className="agent-magicos-bar__btn"
-              data-testid="agent-drawer-annotate-btn"
-              title={language === 'zho' ? '在画布上直接圈画给 Agent' : 'Circle & annotate on canvas'}
-              onClick={() => requestCanvasAnnotateMode()}
-            >
-              <Brush size={12} aria-hidden="true" />
-              <span>{language === 'zho' ? '圈画' : 'Draw'}</span>
-            </button>
-            <button
-              type="button"
-              className="agent-magicos-bar__btn"
-              data-testid="agent-drawer-prefs-btn"
-              data-prefs-trigger
-              title={language === 'zho' ? '我的偏好与奶蛙精灵设置' : 'Preferences & Naiwa sprite'}
-              onClick={() => requestCanvasPreferencesPopover()}
-            >
-              <SlidersHorizontal size={12} aria-hidden="true" />
-              <span>{language === 'zho' ? '偏好' : 'Prefs'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-      {variant !== 'page' && (
-        <AgentMultiThreadStrip
-          project={project}
-          activeSessionId={activeSessionId}
-          mainSending={sending}
-          mainHasConfirmation={Boolean(confirmation)}
-          language={language}
-          onFocusCanvasNode={onFocusNode}
-        />
-      )}
       {/* 拖文件到整段对话（消息区或输入框）上：立体拖放卡；松手走现有 dropComposerFiles（图片上画布并引用，视频作附件）。 */}
       <section
         className="workflow-agent__body"
@@ -2514,6 +2431,66 @@ const userApiKeysRef = useRef(userApiKeys);
             onReplace={() => startReplace(reference)}
             onRemove={() => setReferences(current => current.filter(item => item !== reference))}
           />)}</div>}
+          {(() => {
+            if (!references.length) return null;
+            const refNodes = references
+              .filter(ref => ref.type === 'node')
+              .map(ref => project.nodes.find(item => item.id === ref.id))
+              .filter((item): item is WorkflowNode => Boolean(item));
+            const hasImg = refNodes.some(n => n.type === 'image');
+            const hasVid = refNodes.some(n => n.type === 'video');
+            const hasAud = refNodes.some(n => n.type === 'audio');
+            if (!hasImg && !hasVid && !hasAud) return null;
+            const quickOps: Array<{ id: string; label: string; text: string }> = [];
+            if (hasImg) {
+              quickOps.push({
+                id: 'cutout',
+                label: language === 'zho' ? '抠图质检' : 'Cutout QA',
+                text: language === 'zho' ? '对引用的图片执行本地 $0 抠图与黑白红三底边缘质检（iris_local_cutout_composite）。' : 'Run $0 local cutout and 3-backdrop edge inspection on the referenced image.',
+              });
+              quickOps.push({
+                id: 'reverse',
+                label: language === 'zho' ? '反推提示词' : 'Reverse prompt',
+                text: language === 'zho' ? '请反推引用图片的构图、光影与镜头提示词。' : 'Reverse-engineer the prompt, lighting, and camera specs of the referenced image.',
+              });
+            }
+            if (hasVid) {
+              quickOps.push({
+                id: 'cut',
+                label: language === 'zho' ? '剪辑拆镜' : 'Cut & split',
+                text: language === 'zho' ? '请对引用视频执行拆镜抽帧并规划时间线精剪方案（iris_video_shot_breakdown / iris_cut_edit）。' : 'Break down shots and plan a rough cut for the referenced video.',
+              });
+              quickOps.push({
+                id: 'voiceover',
+                label: language === 'zho' ? '配旁白' : 'Voiceover',
+                text: language === 'zho' ? '请先查询可用配音音色（iris_voiceover list_voices），再为引用视频生成对应节奏的旁白配音节点（不自动扣费）。' : 'Check available TTS voices with iris_voiceover and create a synced voiceover node for the referenced video.',
+              });
+            }
+            if (hasAud) {
+              quickOps.push({
+                id: 'stems',
+                label: language === 'zho' ? '人声分离' : 'Split stems',
+                text: language === 'zho' ? '请对引用音频执行人声与伴奏分离（iris_audio_tool）。' : 'Split vocals and instrumental stems on the referenced audio.',
+              });
+            }
+            return (
+              <div className="agent-connector-actions" data-testid="hark-connector-quick-ops" aria-label={language === 'zho' ? '素材处理快捷指令' : 'Quick media actions'}>
+                {quickOps.slice(0, 4).map(op => (
+                  <button
+                    key={op.id}
+                    type="button"
+                    className="agent-connector-action-btn"
+                    onClick={() => {
+                      setPrompt(current => (current.trim() ? `${current.trim()}\n${op.text}` : op.text));
+                      focusComposer();
+                    }}
+                  >
+                    {op.label}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
           <textarea
             ref={textarea}
             value={prompt}

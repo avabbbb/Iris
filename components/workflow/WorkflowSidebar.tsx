@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Code2, Eye, EyeOff, FileText, Film, Folder, FolderOpen, GripVertical, Image, Layers, Lock, Maximize2, Music, PanelLeftClose, Pencil, Pin, Plus, Search, SlidersHorizontal, Sparkles, Trash2, Type, Unlock, Video, X } from 'lucide-react';
+import { Code2, Eye, EyeOff, FileText, Folder, FolderOpen, GripVertical, Image, Layers, Lock, Maximize2, Music, PanelLeftClose, Pencil, Pin, Plus, Search, SlidersHorizontal, Trash2, Type, Unlock, Video, X } from 'lucide-react';
 import { nanoid } from 'nanoid';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createWorkflowNode } from './constants';
@@ -6,19 +6,11 @@ import type { WorkflowNode, WorkflowNodeType, WorkflowProject } from './types';
 import { AssetLibraryBrowser } from '../studio/AssetLibraryBrowser';
 import { LocalFolderBrowser } from './LocalFolderBrowser';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
-import { useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
 import { STUDIO_HUB_COPY } from '../studio/studioHubCopy';
 import type { LocalFolderEntry } from '../../services/localFolderSource';
 import type { AssetItem, AssetLibrary } from '../../types';
 import { useWorkflowMediaUrl } from './media';
 import { NaiwaSprite } from '../brand/NaiwaSprite';
-import {
-  canFoldSelectionIntoAlternates,
-  foldSelectionIntoAlternatesPatch,
-  isArchivedExplorationNode,
-  isSequenceDeliverableNode,
-  setNodesArchivedState,
-} from './sequenceArchive';
 
 export interface WorkflowSidebarProps {
   open: boolean;
@@ -60,7 +52,6 @@ const nodeIcon = (node: WorkflowNode) => {
   if (node.type === 'video') return <Video size={14} />;
   if (node.type === 'audio') return <Music size={14} />;
   if (node.type === 'config') return <SlidersHorizontal size={14} />;
-  if (node.type === 'plugin:agent-session') return <Sparkles size={14} />;
   if (node.type === 'plugin:code-project') return <Code2 size={14} />;
   return <Type size={14} />;
 };
@@ -123,70 +114,24 @@ export const WorkflowSidebar: React.FC<WorkflowSidebarProps> = ({
   type LayerDropZone = 'above' | 'below';
   const [dropHint, setDropHint] = useState<{ id: string; zone: LayerDropZone } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  // 图层系统内置增删改查 + MagicOS Sequence 视图切换 & 探索归档折叠
+  // 图层系统内置增删改查（已退役画布 plugin:agent-session 节点不在图层列表展示）
   const [layerQuery, setLayerQuery] = useState('');
   const [addMenuOpen, setAddMenuOpen] = useState(false);
-  const [archivedOpen, setArchivedOpen] = useState(false);
-  const canvasLayerView = useNaiFamilyChoreographyStore(state => state.canvasLayerView);
-  const setCanvasLayerView = useNaiFamilyChoreographyStore(state => state.setCanvasLayerView);
 
-  const archivedLayers = useMemo(
-    () => [...(project?.nodes || [])].reverse().filter(isArchivedExplorationNode),
+  const visibleProjectNodes = useMemo(
+    () => (project?.nodes || []).filter(node => node.type !== 'plugin:agent-session'),
     [project?.nodes],
   );
-  const sequenceCount = useMemo(
-    () => (project?.nodes || []).filter(isSequenceDeliverableNode).length,
-    [project?.nodes],
-  );
-  const foldableSelection = useMemo(
-    () => canFoldSelectionIntoAlternates(project?.nodes || [], project?.selectedNodeIds || []),
-    [project?.nodes, project?.selectedNodeIds],
-  );
-  const archivableSelectedIds = useMemo(() => {
-    if (!project) return [] as string[];
-    const byId = new Map(project.nodes.map(n => [n.id, n]));
-    return project.selectedNodeIds.filter(id => {
-      const n = byId.get(id);
-      return Boolean(n && !n.isLocked && !isArchivedExplorationNode(n));
-    });
-  }, [project]);
 
   const filteredLayers = useMemo(() => {
-    const active = [...(project?.nodes || [])].reverse().filter(node => !isArchivedExplorationNode(node));
-    const scoped = canvasLayerView === 'sequence' ? active.filter(isSequenceDeliverableNode) : active;
+    const active = [...visibleProjectNodes].reverse();
     const q = layerQuery.trim().toLowerCase();
-    if (!q) return scoped;
-    return scoped.filter(node => {
+    if (!q) return active;
+    return active.filter(node => {
       const hay = `${node.title} ${node.type} ${node.metadata.prompt || ''} ${node.metadata.content || ''}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [canvasLayerView, layerQuery, project?.nodes]);
-
-  const handleFoldSelectedToAlternates = () => {
-    if (!project) return;
-    const res = foldSelectionIntoAlternatesPatch(project.nodes, project.connections, project.selectedNodeIds);
-    if (!res) return;
-    onProjectChange({
-      nodes: res.nextNodes,
-      connections: res.nextConnections,
-      selectedNodeIds: [res.primaryId],
-      updatedAt: new Date().toISOString(),
-    });
-    onFocusNode?.(res.primaryId);
-  };
-
-  const handleArchiveNodes = (ids: readonly string[], archived: boolean) => {
-    if (!project || !ids.length) return;
-    const nextNodes = setNodesArchivedState(project.nodes, ids, archived);
-    onProjectChange({
-      nodes: nextNodes,
-      selectedNodeIds: archived
-        ? project.selectedNodeIds.filter(id => !ids.includes(id))
-        : [ids[0]],
-      updatedAt: new Date().toISOString(),
-    });
-    if (!archived && ids[0]) onFocusNode?.(ids[0]);
-  };
+  }, [layerQuery, visibleProjectNodes]);
 
   const addLayerNode = (type: WorkflowNodeType) => {
     if (!project) return;
@@ -299,7 +244,7 @@ export const WorkflowSidebar: React.FC<WorkflowSidebarProps> = ({
             >
               <Layers size={13} />
               <span className="wf-sidebar-tab__label">{language === 'zho' ? '图层' : 'Layers'}</span>
-              {Boolean(project?.nodes.length) && <span className="text-[10px] tabular-nums opacity-70">{project?.nodes.length}</span>}
+              {Boolean(visibleProjectNodes.length) && <span className="text-[10px] tabular-nums opacity-70">{visibleProjectNodes.length}</span>}
             </button>
             <button
               type="button"
@@ -388,61 +333,9 @@ export const WorkflowSidebar: React.FC<WorkflowSidebarProps> = ({
                     ))}
                   </div>
                 )}
-                {/* MagicOS 防画布垃圾场：全部探索 ↔ 成片 Sequence 两层极简切换 */}
-                <div className="wf-layers-scope" data-testid="layers-view-mode" role="group" aria-label={language === 'zho' ? '画布视图层级' : 'Canvas layer view'}>
-                  <button
-                    type="button"
-                    className={`wf-layers-scope__btn${canvasLayerView === 'all' ? ' is-active' : ''}`}
-                    data-testid="layers-view-all"
-                    aria-pressed={canvasLayerView === 'all'}
-                    onClick={() => setCanvasLayerView('all')}
-                  >
-                    <span>{language === 'zho' ? '全部探索' : 'All'}</span>
-                    <span className="wf-layers-scope__num">{Math.max(0, (project?.nodes.length || 0) - archivedLayers.length)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`wf-layers-scope__btn${canvasLayerView === 'sequence' ? ' is-active' : ''}`}
-                    data-testid="layers-view-sequence"
-                    aria-pressed={canvasLayerView === 'sequence'}
-                    onClick={() => setCanvasLayerView('sequence')}
-                  >
-                    <Film size={11} aria-hidden="true" />
-                    <span>{language === 'zho' ? '成片 Sequence' : 'Sequence'}</span>
-                    <span className="wf-layers-scope__num">{sequenceCount}</span>
-                  </button>
-                </div>
-                {(foldableSelection.ok || archivableSelectedIds.length > 0) && (
-                  <div className="wf-layers-batch-bar" data-testid="layers-selection-archive-bar">
-                    {foldableSelection.ok && (
-                      <button
-                        type="button"
-                        className="wf-layers-batch-btn"
-                        data-testid="layers-fold-alternates-btn"
-                        onClick={handleFoldSelectedToAlternates}
-                        title={language === 'zho' ? '把选中的变体无损折叠到主卡候选栈（↗ N张）' : 'Fold selected variants into one alternates stack'}
-                      >
-                        <Layers size={11} aria-hidden="true" />
-                        <span>{language === 'zho' ? `折叠为候选栈 (${foldableSelection.candidates.length})` : `Fold stack (${foldableSelection.candidates.length})`}</span>
-                      </button>
-                    )}
-                    {archivableSelectedIds.length > 0 && (
-                      <button
-                        type="button"
-                        className="wf-layers-batch-btn"
-                        data-testid="layers-archive-selected-btn"
-                        onClick={() => handleArchiveNodes(archivableSelectedIds, true)}
-                        title={language === 'zho' ? '收纳探索分支到归档抽屉（不删除原资产）' : 'Archive exploration nodes without deleting'}
-                      >
-                        <Archive size={11} aria-hidden="true" />
-                        <span>{language === 'zho' ? '归档探索' : 'Archive'}</span>
-                      </button>
-                    )}
-                  </div>
-                )}
                 <div className="min-h-0 flex-1 overflow-auto px-2 pb-2 pt-1">
-                  {project && !project.nodes.length && <p className="px-2 py-6 text-center text-xs" style={{ color: 'var(--isl-ink-soft)' }}>{language === 'zho' ? '还没有节点。点上方 + 或双击画布空白处添加。' : 'No nodes yet. Click + above or double-click the canvas.'}</p>}
-                  {project && project.nodes.length > 0 && filteredLayers.length === 0 && (
+                  {project && !visibleProjectNodes.length && <p className="px-2 py-6 text-center text-xs" style={{ color: 'var(--isl-ink-soft)' }}>{language === 'zho' ? '还没有节点。点上方 + 或双击画布空白处添加。' : 'No nodes yet. Click + above or double-click the canvas.'}</p>}
+                  {project && visibleProjectNodes.length > 0 && filteredLayers.length === 0 && (
                     <p className="px-2 py-5 text-center text-xs" style={{ color: 'var(--isl-ink-soft)' }}>
                       {language === 'zho' ? '没有匹配的图层节点' : 'No matching layers'}
                     </p>
@@ -508,24 +401,7 @@ export const WorkflowSidebar: React.FC<WorkflowSidebarProps> = ({
                             {node.title}
                           </span>
                         )}
-                        {Array.isArray(node.metadata.alternates) && node.metadata.alternates.length > 0 && (
-                          <span className="wf-layer-alt-badge" title={language === 'zho' ? `含 ${node.metadata.alternates.length + 1} 个折叠候选版本` : `${node.metadata.alternates.length + 1} folded variants`}>
-                            {node.metadata.alternates.length + 1}{language === 'zho' ? '版' : 'v'}
-                          </span>
-                        )}
                         {isWorking && <NaiwaSprite action="work" tone="mint" size={16} />}
-                        <button
-                          type="button"
-                          className="workflow-layer-card__action shrink-0 rounded p-0.5 transition-opacity"
-                          data-testid={`layer-archive-${node.id}`}
-                          disabled={Boolean(node.isLocked)}
-                          onClick={event => { event.stopPropagation(); handleArchiveNodes([node.id], true); }}
-                          onDoubleClick={event => event.stopPropagation()}
-                          title={language === 'zho' ? '归档探索分支（可随时恢复）' : 'Archive exploration branch'}
-                          aria-label={language === 'zho' ? `归档图层 ${node.title}` : `Archive layer ${node.title}`}
-                        >
-                          <Archive size={12} />
-                        </button>
                         <button
                           type="button"
                           className="workflow-layer-card__action shrink-0 rounded p-0.5 transition-opacity"
@@ -568,40 +444,6 @@ export const WorkflowSidebar: React.FC<WorkflowSidebarProps> = ({
                       </div>
                     );
                   })}
-                  {archivedLayers.length > 0 && (
-                    <div className="wf-layers-archived" data-testid="layers-archived-tray">
-                      <button
-                        type="button"
-                        className="wf-layers-archived__toggle"
-                        data-testid="layers-archived-toggle"
-                        aria-expanded={archivedOpen}
-                        onClick={() => setArchivedOpen(open => !open)}
-                      >
-                        {archivedOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                        <Archive size={11} aria-hidden="true" />
-                        <span>{language === 'zho' ? `已归档探索 (${archivedLayers.length})` : `Archived (${archivedLayers.length})`}</span>
-                      </button>
-                      {archivedOpen && (
-                        <div className="wf-layers-archived__list">
-                          {archivedLayers.map(node => (
-                            <div key={node.id} className="wf-layers-archived__row" data-testid={`layer-archived-row-${node.id}`}>
-                              <span className="truncate">{node.title}</span>
-                              <button
-                                type="button"
-                                className="wf-layers-archived__restore"
-                                data-testid={`layer-restore-${node.id}`}
-                                title={language === 'zho' ? '恢复到画布' : 'Restore to canvas'}
-                                onClick={() => handleArchiveNodes([node.id], false)}
-                              >
-                                <ArchiveRestore size={12} aria-hidden="true" />
-                                <span>{language === 'zho' ? '恢复' : 'Restore'}</span>
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
                 </div>
               </div>
             ) : tab === 'assets' ? (

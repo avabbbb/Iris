@@ -17,6 +17,7 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { LocalExecError, harvestArtifactsFromDir } from './local-exec-runner.js';
@@ -24,6 +25,106 @@ import { LocalExecError, harvestArtifactsFromDir } from './local-exec-runner.js'
 const DEFAULT_DELEGATION_TIMEOUT_MS = 120_000;
 const MAX_DELEGATION_TIMEOUT_MS = 300_000;
 const MAX_EVENTS = 200;
+const MAX_MULTIMODAL_EVENT_ARTIFACTS = 12;
+const MAX_INLINE_MEDIA_BYTES = 20 * 1024 * 1024;
+const DATA_URL_MEDIA_RE = /^data:(image|audio|video)\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/i;
+const SAFE_MEDIA_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.mov', '.webm', '.wav', '.mp3', '.m4a']);
+const MIME_SUBTYPE_TO_EXT = {
+  png: '.png',
+  jpeg: '.jpg',
+  jpg: '.jpg',
+  webp: '.webp',
+  gif: '.gif',
+  mp4: '.mp4',
+  webm: '.webm',
+  mpeg: '.mp3',
+  mp3: '.mp3',
+  wav: '.wav',
+  'x-wav': '.wav',
+};
+
+/**
+ * Inspect structured JSONL events emitted by an external BYOA (Codex / Claude Code / custom agent)
+ * and materialize any multimodal GenAI outputs (inline base64 image/audio/video data URLs or
+ * workspace-local generated media file paths) into `outputDir` so Iris automatically ingests them.
+ */
+export function materializeMultimodalEventArtifacts(events, resolvedRoot, outputDir) {
+  let written = 0;
+  const seenHashes = new Set();
+  const visit = (value, depth = 0) => {
+    if (written >= MAX_MULTIMODAL_EVENT_ARTIFACTS || depth > 5 || value == null) return;
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      const dataMatch = DATA_URL_MEDIA_RE.exec(trimmed);
+      if (dataMatch) {
+        const mediaKind = dataMatch[1].toLowerCase();
+        const subtype = dataMatch[2].toLowerCase();
+        const ext = MIME_SUBTYPE_TO_EXT[subtype];
+        if (!ext) return;
+        const b64 = dataMatch[3].replace(/\s+/g, '');
+        if (b64.length * 0.75 > MAX_INLINE_MEDIA_BYTES) return;
+        try {
+          const buf = Buffer.from(b64, 'base64');
+          if (buf.length === 0 || buf.length > MAX_INLINE_MEDIA_BYTES) return;
+          const hash = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
+          if (seenHashes.has(hash)) return;
+          seenHashes.add(hash);
+          const outName = `byoa_${mediaKind}_${hash}${ext}`;
+          const outPath = path.join(outputDir, outName);
+          if (!fs.existsSync(outPath)) fs.writeFileSync(outPath, buf);
+          written += 1;
+        } catch {
+          // ignore malformed inline base64
+        }
+        return;
+      }
+      // Check workspace-contained relative or absolute file paths emitted by external agent tools
+      const ext = path.extname(trimmed).toLowerCase();
+      if (SAFE_MEDIA_EXTS.has(ext) && !trimmed.includes('://') && trimmed.length < 300) {
+        try {
+          const candidate = path.isAbsolute(trimmed) ? path.resolve(trimmed) : path.resolve(resolvedRoot, trimmed);
+          const relRoot = path.relative(resolvedRoot, candidate);
+          const relOut = path.relative(outputDir, candidate);
+          if (!relRoot.startsWith('..') && !path.isAbsolute(relRoot) && (relOut.startsWith('..') || path.isAbsolute(relOut))) {
+            if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+              const stat = fs.statSync(candidate);
+              if (stat.size > 0 && stat.size <= MAX_INLINE_MEDIA_BYTES) {
+                const hash = crypto.createHash('sha256').update(fs.readFileSync(candidate)).digest('hex').slice(0, 10);
+                if (!seenHashes.has(hash)) {
+                  seenHashes.add(hash);
+                  const base = path.basename(candidate, ext).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
+                  const dest = path.join(outputDir, `${base}_${hash}${ext}`);
+                  if (!fs.existsSync(dest)) fs.copyFileSync(candidate, dest);
+                  written += 1;
+                }
+              }
+            }
+          }
+        } catch {
+          // ignore inaccessible paths
+        }
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (written >= MAX_MULTIMODAL_EVENT_ARTIFACTS) break;
+        visit(item, depth + 1);
+      }
+      return;
+    }
+    if (typeof value === 'object') {
+      for (const item of Object.values(value)) {
+        if (written >= MAX_MULTIMODAL_EVENT_ARTIFACTS) break;
+        visit(item, depth + 1);
+      }
+    }
+  };
+  for (const ev of Array.isArray(events) ? events : []) {
+    visit(ev, 0);
+  }
+  return written;
+}
 
 function probeExternalCli(binary, args) {
   try {
@@ -132,8 +233,17 @@ export async function delegateToExternalAgent(input, options = {}) {
   const outputDir = path.join(resolvedRoot, 'iris-outputs');
   fs.mkdirSync(outputDir, { recursive: true });
 
-  // Write Canvas Lineage & Task Context sidecar so the External Agent shares exact Iris workspace context
+  // Write Canvas Lineage & Shared Iris Chat Context sidecar so the External Agent shares exact workspace + dialogue context
   const contextPath = path.join(resolvedRoot, '.iris-task-context.json');
+  const sharedConversation = Array.isArray(input.conversationContext)
+    ? input.conversationContext
+        .filter(item => item && typeof item === 'object' && typeof item.text === 'string')
+        .slice(-12)
+        .map(item => ({
+          role: item.role === 'assistant' ? 'assistant' : 'user',
+          text: String(item.text).slice(0, 1200),
+        }))
+    : [];
   fs.writeFileSync(
     contextPath,
     JSON.stringify({
@@ -142,6 +252,7 @@ export async function delegateToExternalAgent(input, options = {}) {
       goal: prompt,
       outputDirectory: 'iris-outputs',
       lineage: input.lineageSnapshot || null,
+      sharedConversation,
       createdAt: new Date().toISOString(),
     }, null, 2),
     'utf8',
@@ -210,6 +321,9 @@ export async function delegateToExternalAgent(input, options = {}) {
   }
 
   const events = parseJsonlEvents(runResult.stdout);
+  // Materialize any multimodal GenAI image/audio/video outputs emitted inside BYOA JSONL events
+  // or saved elsewhere inside the authorized project directory into `./iris-outputs/`.
+  materializeMultimodalEventArtifacts(events, resolvedRoot, outputDir);
   const artifacts = harvestArtifactsFromDir(resolvedRoot, outputDir, beforeSnapshot, {
     origin: agent === 'codex' ? 'codex' : 'external-cli',
     projectId: String(input.projectId || 'default'),
