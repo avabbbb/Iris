@@ -292,8 +292,8 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
                             data-state={'idle'}
                             data-testid={'project-session'}
                           >
-                            <span className={'project-sidebar__avatar'} style={{ '--ring': `var(${agentSessionRingToken(session.id)})` } as CSSProperties} aria-hidden={'true'}>
-                              <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} />
+                            <span className={'project-sidebar__avatar'} aria-hidden={'true'}>
+                              <NaiwaAgent state={'idle'} tint={naiwaTintFor(session.id)} size={'avatar'} />
                             </span>
                             <span className={'project-sidebar__session-title'}>{session.title || (zh ? '新对话' : 'New chat')}</span>
                             <span className={'project-sidebar__time'}>{timelineRelativeTime(session.updatedAt, zh ? 'zho' : 'en')}</span>

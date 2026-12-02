@@ -2,7 +2,7 @@
 // 这里只存显示用的位置与状态（不落盘）；谁来驱动：新手教程的脚本回放、或真实会话把自己的写入目标报上来。
 // 不模拟光标、不编造进度：progress 只在调用方真的知道进度时才给。
 import { create } from 'zustand';
-import type { NaiwaState, NaiwaTint } from '../components/brand/naiwaAgentModel';
+import type { NaiwaState, NaiwaTint } from '../types/naiwa';
 
 export type NaiwaPresenceTarget = { nodeId: string } | { x: number; y: number };
 

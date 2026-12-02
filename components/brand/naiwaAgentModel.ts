@@ -1,19 +1,28 @@
 // 奶蛙 Agent 动画系统的纯数据层（Phase 0，2026-12-02，规格见 docs/design/DESIGN.md §16.5）。
 // 一套状态、一张动效表、四档尺寸、一组身份色环；渲染件只有 NaiwaAgent.tsx，画布在场只有 NaiwaPresenceLayer.tsx。
 // 真实 Agent（对话胶囊、画布会话卡、侧栏头像）与新手教程的脚本回放都从这里取状态，不另建第二套。
-import type { AgentOrbState } from '../agent/agentWorkingPhase';
-import type { AgentSessionCardStatus } from '../workflow/agentSessionTrace';
+import { NAIWA_STATES, NAIWA_TINTS, type NaiwaState, type NaiwaTint } from '../../types/naiwa';
 
-export const NAIWA_STATES = ['idle', 'queued', 'listening', 'thinking', 'working', 'moving', 'placing', 'asking', 'approval', 'done', 'error', 'stopped'] as const;
-export type NaiwaState = (typeof NAIWA_STATES)[number];
+export { NAIWA_STATES, NAIWA_TINTS, type NaiwaState, type NaiwaTint };
+
+type OrbStateLike =
+  | 'breathing'
+  | 'solving'
+  | 'listening'
+  | 'searching'
+  | 'working'
+  | 'weaving'
+  | 'composing'
+  | 'shaping'
+  | 'connecting';
+
+type SessionStatusLike = 'running' | 'approval' | 'error' | 'conflict' | 'unread' | 'seen' | 'idle';
 
 export type NaiwaSize = 'avatar' | 'composer' | 'body' | 'guide';
 /** 四档尺寸（px）：侧栏头像 / 对话胶囊 / 画布身体 / 教程气泡。小于 20 认不出奶蛙，不提供。 */
 export const NAIWA_SIZE_PX: Record<NaiwaSize, number> = { avatar: 20, composer: 32, body: 44, guide: 72 };
 
 /** 身份色：只给外环与在场描边；奶蛙本身永远是黄头（MagicOS：身份是形状与本色，状态是环）。阳光 / 珊瑚留给批准 / 失败，不做身份色。 */
-export const NAIWA_TINTS = ['mint', 'sky', 'violet', 'peach', 'leaf', 'rose'] as const;
-export type NaiwaTint = (typeof NAIWA_TINTS)[number];
 
 /** 按会话 id 稳定取一个身份色（第一个总是 mint 的概率与其他相同；需要固定色时直接传 tint）。 */
 export function naiwaTintFor(id: string): NaiwaTint {
@@ -70,7 +79,7 @@ export function naiwaTransition(from: NaiwaState, to: NaiwaState): 'none' | 'cro
 }
 
 /** 对话胶囊的工作阶段（agentWorkingPhase 的九种 data-state）→ 奶蛙状态。 */
-export function naiwaStateFromOrb(state: AgentOrbState): NaiwaState {
+export function naiwaStateFromOrb(state: OrbStateLike): NaiwaState {
   switch (state) {
     case 'breathing':
     case 'solving':
@@ -89,7 +98,7 @@ export function naiwaStateFromOrb(state: AgentOrbState): NaiwaState {
 }
 
 /** 画布 Agent 会话卡的状态（deriveAgentSessionStatus）→ 奶蛙状态。冲突也是「等你处理」，用 asking。 */
-export function naiwaStateFromSessionStatus(status: AgentSessionCardStatus, options: { stopped?: boolean; queued?: boolean } = {}): NaiwaState {
+export function naiwaStateFromSessionStatus(status: SessionStatusLike, options: { stopped?: boolean; queued?: boolean } = {}): NaiwaState {
   if (options.stopped) return 'stopped';
   if (options.queued) return 'queued';
   switch (status) {
