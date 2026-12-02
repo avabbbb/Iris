@@ -28,7 +28,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import '../../styles/harkAgent.css';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { PERSONAL_MEMORY_SCOPE, resolveMemoryAuthor, type AgentMemoryScope } from '../../services/agentProjectMemory';
@@ -169,22 +169,33 @@ export function HarkAgentWorkspace({
   const projectMemories = project ? (memoriesByProject[project.id] || []) : [];
   const projectReceipts = project ? (receiptsByProject[project.id] || []) : [];
 
+  // 异步读取（IndexedDB）可能在卸载之后才回来：卸载后不再 setState（测试环境拆掉 window 后回来的更新会变成未处理的拒绝）。
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
   // Load persisted panels, proactive state, personal memory, and usage records
   useEffect(() => {
-    void loadGenerativePanels().then(setPanels);
-    void loadProactiveSnapshot().then(snap => { if (snap) setProactiveSnapshot(snap); });
-    void loadHeartbeatConfig().then(setHeartbeat);
+    let cancelled = false;
+    void loadGenerativePanels().then(next => { if (!cancelled) setPanels(next); });
+    void loadProactiveSnapshot().then(snap => { if (!cancelled && snap) setProactiveSnapshot(snap); });
+    void loadHeartbeatConfig().then(next => { if (!cancelled) setHeartbeat(next); });
     void loadPersonalMemories();
-    void listUsageRecords().then(setUsageRecords).catch(() => setUsageRecords([]));
+    void listUsageRecords().then(next => { if (!cancelled) setUsageRecords(next); }).catch(() => { if (!cancelled) setUsageRecords([]); });
+    return () => { cancelled = true; };
   }, [loadPersonalMemories]);
 
   // Load project-scoped memories & background tasks
   useEffect(() => {
     if (!project) { setLedgerTasks([]); return; }
+    let cancelled = false;
     void loadMemories(project.id);
     void createBrowserAgentTaskStore(project.id).load().then(records => {
-      setLedgerTasks([...records].reverse());
-    }).catch(() => setLedgerTasks([]));
+      if (!cancelled) setLedgerTasks([...records].reverse());
+    }).catch(() => { if (!cancelled) setLedgerTasks([]); });
+    return () => { cancelled = true; };
   }, [project?.id, loadMemories, tab]);
 
   // Sync userApiKeys -> real iris.vault/1 + iris.service/1 manifests in IndexedDB VaultFs
@@ -214,6 +225,7 @@ export function HarkAgentWorkspace({
     setProactiveBusy(true);
     try {
       const freshUsage = await listUsageRecords().catch(() => usageRecords);
+      if (!mountedRef.current) return;
       setUsageRecords(freshUsage);
       const snap = await runProactiveReasoningCycle({
         project,
@@ -226,10 +238,10 @@ export function HarkAgentWorkspace({
         language,
         allowLlm,
       });
-      setProactiveSnapshot(snap);
+      if (mountedRef.current) setProactiveSnapshot(snap);
       await saveProactiveSnapshot(snap);
     } finally {
-      setProactiveBusy(false);
+      if (mountedRef.current) setProactiveBusy(false);
     }
   }, [project, projects, usageRecords, personalMemories, projectMemories, userApiKeys, pendingApprovals, language]);
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildHarkProactiveCards,
@@ -62,7 +62,7 @@ describe('Hark Agent Workspace pure logic', () => {
 });
 
 describe('HarkAgentWorkspace UI', () => {
-  it('renders Hark navigation views, masks vault keys, and preserves Connections view', () => {
+  it('renders Hark navigation views, masks vault keys, and preserves Connections view', async () => {
     const project = { ...createWorkflowProject('测试电影'), id: 'p-hark-test' };
     render(
       <HarkAgentWorkspace
@@ -102,5 +102,27 @@ describe('HarkAgentWorkspace UI', () => {
     // Switch to Connections and verify legacy AgentConnectionsPage is preserved inside
     fireEvent.click(screen.getByTestId('hark-tab-connections'));
     expect(screen.getByTestId('agent-connections-page')).toBeInTheDocument();
+
+    // 等首屏的异步读取（面板、主动扫描、任务台账）在测试环境还在时落定，不留到环境拆掉之后。
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    await waitFor(() => expect(screen.getByTestId('agent-connections-page')).toBeInTheDocument());
+  });
+
+  it('stops updating state after unmount, so late IndexedDB reads cannot land after the test environment is gone', async () => {
+    // Pages 部署的 Unit tests 曾因这里的晚到 setState 报 5 个「window is not defined」未处理拒绝（c1577142）。
+    // React 在每次 setState 时读 window.event 求更新优先级；卸载后这个读取次数必须是 0。
+    const project = { ...createWorkflowProject('卸载测试'), id: 'p-hark-unmount' };
+    const { unmount } = render(<HarkAgentWorkspace project={project} language="zho" userApiKeys={[]} onOpenSettings={vi.fn()} onCreateProject={vi.fn()} />);
+    unmount();
+    let updatesAfterUnmount = 0;
+    const own = Object.getOwnPropertyDescriptor(window, 'event');
+    Object.defineProperty(window, 'event', { configurable: true, get: () => { updatesAfterUnmount += 1; return undefined; } });
+    try {
+      await new Promise(resolve => setTimeout(resolve, 400));
+    } finally {
+      if (own) Object.defineProperty(window, 'event', own);
+      else delete (window as { event?: unknown }).event;
+    }
+    expect(updatesAfterUnmount).toBe(0);
   });
 });
