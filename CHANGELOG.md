@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **奶蛙动画系统按研究报告补齐**（notes 里 TapNow / MagicOS 实测）：新增 `queued`（睡着：暗环、闭眼、缩小半透明）；画布在场层的进度分两种——有内容的节点画蛇形描边、空白节点画内部微光骨架（边框只给有内容的帧）；飞行改为 640ms 缓入缓出并留一条淡出的身份色虚线轨迹；头顶一句思考气泡（每 3s 换一句）；空闲时身体 2.8s 轻浮。会话卡排队时奶蛙是 `queued`。减弱动效下浮动 / 轨迹 / 微光全部静止。守卫 `tests/naiwaAgentSystem.test.tsx` 增补。
 - **奶蛙动画系统（Phase 0）**（2026-12-02 用户：「你不先搭建好怎么做新手教程」）：把散在各处的奶蛙（对话胶囊 `AgentWorkingOrb`、画布会话卡头像、侧栏会话头像）收成一套——`components/brand/naiwaAgentModel.ts` 定义 11 种状态（idle / listening / thinking / working / moving / placing / asking / approval / done / error / stopped）各自的环、脸、徽标、循环或一次性与时长，四档尺寸（20 / 32 / 44 / 72），六个身份色环（奶蛙本身不换色）；`NaiwaAgent` 是唯一渲染件，`useNaiwaState` 管 done / placing 的回落；`NaiwaPresenceLayer` + `useNaiwaPresenceStore` 让 Agent 的身体站在它正在处理的节点上沿（caption 扫光、蛇形描边、分组角标、smooth 弹簧移动），挂进画布世界层。三个旧调用方迁到 `NaiwaAgent`（`agentWorkingPhase` 多给一个 `naiwa` 字段：问 → asking、批 → approval、停 → stopped），删掉会话卡与侧栏里各自的外环 / 圆点写法。新预览页 `#/naiwa`（每个状态 × 尺寸、过渡循环、三个并发 Agent）。全部动效有减弱动效回退。守卫 `tests/naiwaAgentSystem.test.tsx`。规格 DESIGN.md §16.5。
 - **守卫去抖**：`tests/harkAgentWorkspace.test.tsx` 的「卸载后不再更新状态」守卫在 CI 上读到 1 次（上一个用例渲染的其他组件留下的晚到更新），挪到本组第一个运行，窗口内的更新只可能来自被测组件；断言仍是 0 次（改动前的组件 7 次）。
 - **CI 回绿（DSH 依赖审计）**：2026-12-02 新公布的 ws 漏洞 GHSA-37g9-w4hg-h9qr（自动 pong 无上限导致内存耗尽，8.x 在 8.23.0 修复）让 main 上 CI 的「Audit DSH plugin dependencies」（`npm audit --audit-level=moderate`）失败。`dsh-plugin/package-lock.json` 里的 ws（DSH 宿主的 peer 依赖，只在开发时安装）8.22.2 → 8.23.1（`npm audit fix --package-lock-only`；锁文件根条目的 peerDependencies 同步成 package.json 里已有的范围）。新增守卫 `tests/dshPluginWsAdvisory.test.ts`。

@@ -422,15 +422,15 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 
 - **身份 = 外环颜色，状态 = 环 + 脸 + 徽标 + 文字**（参照 MagicOS sigil ring：“identity is the shape and pigment; status is the ring”）。奶蛙永远黄头，不按 Agent 换色。身份色 `--naiwa-tint-*`：mint（`--isl-mint`）/ sky `#5b9cf0` / violet `#9a7cf0` / peach `#f0a35b` / leaf `#7fd65b` / rose `#e07ab8`，`naiwaTintFor(sessionId)` 稳定取色；阳光 / 珊瑚只给批准 / 失败。
 - **尺寸四档**：avatar 20（侧栏会话、步骤行、画布会话卡头像；徽标只在问 / 批 / 错时出现）· composer 32（对话胶囊，thinking 带 0.6 倍气泡）· body 44（画布身体）· guide 72（教程气泡）。小于 20 不提供。
-- **状态**（环 · 脸 · 徽标 · 节奏）：
-  - `idle` 40% 细环 · 每 4.8s 眨眼 · — · 循环；`listening` 两圈涟漪 1.4s · 正视、轻点头 · 麦克风 · 循环；`thinking` 短弧 2.8s 慢转 · 原 3.6s 托腮 · 「…」· 循环；`working` dash 1.6s 绕环（给 progress 时为确定进度弧）· 眼睛左右扫读 · — · 循环。
-  - `moving` dash 停住 · 头倾 8° 看前方 · 一次 520ms（smooth 弹簧平移，到达回 `arriveAs`）；`placing` 整圈闪一次 · 下沉再弹回 + 眨眼 · 一次 420ms（expressive，回到进入前）。
+- **状态**（环 · 脸 · 徽标 · 节奏；依据 notes 研究报告 agent-anim-report：身份永不变，状态只在环上——Working dash 绕环、Blocked dash 停住、Done 环闭合、Failed 断成身份色虚线、Queued 睡着）：
+  - `idle` 40% 细环 · 每 4.8s 眨眼（画布上身体再加 2.8s 轻浮 3px）· — · 循环；`queued` 暗环 · 闭眼、缩小半透明（睡着）· — · 静止；`listening` 两圈涟漪 1.4s · 正视、轻点头 · 麦克风 · 循环；`thinking` 短弧 2.8s 慢转 · 原 3.6s 托腮 · 「…」· 循环；`working` dash 1.6s 绕环（给 progress 时为确定进度弧）· 眼睛左右扫读 · — · 循环。
+  - `moving` dash 停住 · 头倾 8° 看前方 · 一次 640ms（缓入缓出平移并留一条淡出的身份色虚线轨迹，到达回 `arriveAs`）；`placing` 整圈闪一次 · 下沉再弹回 + 眨眼 · 一次 420ms（expressive，回到进入前）。
   - `asking` / `approval` dash **停在原处**（静止本身就是信号）· 头歪 -8° 看右下的卡片 · `?`（薄荷）/ 盾牌（阳光，外加阳光环）· 静止。
   - `done` 环 480ms 收拢成整圈 · 眯眼笑 + 轻跳 · ✓（身份色）· 一次，1.6s 后 `useNaiwaState` 回 idle；`error` 环断成 4 段虚线（身份色，不变红）· 眼皮半垂 · `!`（珊瑚）+ 文字 · 静止；`stopped` 灰细虚线 · 闭眼下沉 · 停止方块 · 静止。
   - 过渡：循环 ↔ 循环交叉淡化 220ms；进一次性动作直接起跳，跑完由 `useNaiwaState` 回落；渲染件自己不计时。
 - **映射**：对话胶囊 `agentWorkingPhase().naiwa`（问 → asking、批 → approval、停 → stopped、其余按阶段 thinking / working）；画布会话卡 `naiwaStateFromSessionStatus`；侧栏会话行 `naiwaStateForSessionRow`（运行 working、未读 done）。
-- **画布在场**（TapNow 式，`NaiwaPresenceLayer` 挂在 `.workflow-world` 里随平移缩放）：44px 身体站在目标节点右上沿（下沿压进节点 28%，从节点后升起 320ms，不是淡入；身体按 1/缩放反缩放并夹在 0.6–2.5 倍；同节点多个 Agent 向左错开）；旁边一行 caption（`--isl-card` 实底、发丝线、`--isl-r-sm`，working / thinking 时字上 2.4s 慢扫光）；working / placing 时目标外 5px 的蛇形描边（两条身份色短线从奶蛙所在的右上角出发，一条走右边 → 底边、一条走上边 → 左边，1.8s 在左下角会合；有进度时为确定描边）；`bracket` 时框四角身份色 L 角标（16px 臂、2px）。读屏：每个 Agent 一条 `role=status` 的「名字：caption」。数据只来自 `useNaiwaPresenceStore`（`upsert / moveTo / patch / remove / clear`），不模拟光标、不编造进度。
-- **减弱动效**：所有循环停止；done 直接整圈 + 勾；身体不升起、不平移（120ms 透明度）；caption 不扫光；蛇形描边改为静态整圈。减弱透明度不涉及（没有玻璃）。
+- **画布在场**（TapNow 式，`NaiwaPresenceLayer` 挂在 `.workflow-world` 里随平移缩放）：44px 身体站在目标节点右上沿（下沿压进节点 28%，从节点后升起 320ms，不是淡入；身体按 1/缩放反缩放并夹在 0.6–2.5 倍；同节点多个 Agent 向左错开）；头顶一句思考气泡（thinking / working 时，`thought` 给数组则每 3s 换一句，180ms 淡入）；旁边一行 caption（`--isl-card` 实底、发丝线、`--isl-r-sm`，working / thinking 时字上 2.4s 慢扫光）；进度只在 working / placing：**有内容**的节点（媒体 / 正文 / 分组框）画目标外 5px 的蛇形描边（两条身份色短线从奶蛙所在的右上角出发，一条走右边 → 底边、一条走上边 → 左边，1.8s 在左下角会合；有进度时为确定描边），**空白**节点改画内部低对比微光骨架（MagicOS：边框只给有内容的帧）；`bracket` 时框四角身份色 L 角标（16px 臂、2px）。读屏：每个 Agent 一条 `role=status` 的「名字：caption」。数据只来自 `useNaiwaPresenceStore`（`upsert / moveTo / patch / remove / clear`），不模拟光标、不编造进度。
+- **减弱动效**：所有循环停止；done 直接整圈 + 勾；身体不升起、不平移（120ms 透明度）；caption 不扫光、不浮动、无轨迹；蛇形描边改为静态整圈，微光改为静态浅底。减弱透明度不涉及（没有玻璃）。
 
 ## 17. ZZZ 细节词汇（只有暗色，2026-12-01）
 

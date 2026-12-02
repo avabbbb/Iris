@@ -12,7 +12,7 @@ import '../../styles/naiwaGallery.css';
 
 const SIZES: NaiwaSize[] = ['avatar', 'composer', 'body', 'guide'];
 const SIZE_NAME: Record<NaiwaSize, string> = { avatar: '侧栏头像', composer: '对话胶囊', body: '画布身体', guide: '教程气泡' };
-const RING_NAME: Record<string, string> = { faint: '细环', ripple: '涟漪', orbit: '慢转短弧', dash: 'dash 绕环跑', held: 'dash 停住', flash: '整圈闪一下', close: '收拢成整圈', broken: '断成虚线', ghost: '灰虚线' };
+const RING_NAME: Record<string, string> = { faint: '细环', dim: '暗环（睡着）', ripple: '涟漪', orbit: '慢转短弧', dash: 'dash 绕环跑', held: 'dash 停住', flash: '整圈闪一下', close: '收拢成整圈', broken: '断成虚线', ghost: '灰虚线' };
 const KIND_NAME = { loop: '循环', once: '一次', still: '静止' } as const;
 
 /** 过渡演示的脚本：每一步停留 ms。 */
@@ -63,12 +63,13 @@ function TransitionDemo() {
 
 // 迷你画布：三张节点 + 一个分组框（世界坐标），三个并发 Agent。
 const MINI_NODES: NaiwaPresenceNode[] = [
-  { id: 'n-script', position: { x: 40, y: 90 }, width: 220, height: 150 },
-  { id: 'group', position: { x: 320, y: 50 }, width: 440, height: 230 },
-  { id: 'n-a', position: { x: 350, y: 110 }, width: 120, height: 150 },
-  { id: 'n-b', position: { x: 490, y: 110 }, width: 120, height: 150 },
-  { id: 'n-c', position: { x: 630, y: 110 }, width: 120, height: 150 },
-  { id: 'n-video', position: { x: 820, y: 90 }, width: 260, height: 150 },
+  { id: 'n-script', type: 'text', metadata: { content: '设定 · 第一场' }, position: { x: 40, y: 90 }, width: 220, height: 150 },
+  { id: 'group', type: 'subgraph', position: { x: 320, y: 50 }, width: 440, height: 230 },
+  { id: 'n-a', type: 'image', metadata: { href: 'sample' }, position: { x: 350, y: 110 }, width: 120, height: 150 },
+  { id: 'n-b', type: 'image', metadata: { href: 'sample' }, position: { x: 490, y: 110 }, width: 120, height: 150 },
+  { id: 'n-c', type: 'image', metadata: { href: 'sample' }, position: { x: 630, y: 110 }, width: 120, height: 150 },
+  // 空白视频节点：进度画成内部微光骨架，不画边框。
+  { id: 'n-video', type: 'video', metadata: {}, position: { x: 820, y: 90 }, width: 260, height: 150 },
 ];
 const MINI_LABEL: Record<string, string> = { 'n-script': '② 剧本', 'n-a': '角色 · 阿蓁', 'n-b': '角色 · 老周', 'n-c': '角色 · 团子', 'n-video': '③ 开场镜头' };
 
@@ -76,15 +77,15 @@ const MINI_LABEL: Record<string, string> = { 'n-script': '② 剧本', 'n-a': '�
 const CONCURRENT_SCRIPT: Array<(store: ReturnType<typeof useNaiwaPresenceStore.getState>) => number> = [
   store => {
     store.clear();
-    store.upsert({ id: 'a', name: '奶蛙', tint: 'mint', state: 'thinking', target: { nodeId: 'n-script' } });
+    store.upsert({ id: 'a', name: '奶蛙', tint: 'mint', state: 'thinking', target: { nodeId: 'n-script' }, thought: ['先读剧本', '角色要三个', '阿蓁穿黄雨衣'] });
     store.upsert({ id: 'b', name: '奶蛙 B', tint: 'sky', state: 'working', target: { nodeId: 'group' }, bracket: true, caption: '奶蛙 B 正在画角色…' });
-    store.upsert({ id: 'c', name: '奶蛙 C', tint: 'violet', state: 'idle', target: { nodeId: 'n-video' } });
-    return 1800;
+    store.upsert({ id: 'c', name: '奶蛙 C', tint: 'violet', state: 'queued', target: { nodeId: 'n-video' } });
+    return 3400;
   },
-  store => { store.patch('a', { state: 'working' }); store.patch('c', { state: 'working', progress: 0.2 }); return 1400; },
-  store => { store.moveTo('a', { nodeId: 'n-a' }, 'working'); store.patch('c', { progress: 0.55 }); return 1600; },
-  store => { store.patch('a', { state: 'placing' }); store.patch('c', { progress: 0.9 }); return 900; },
-  store => { store.moveTo('a', { nodeId: 'n-b' }, 'working'); store.patch('c', { state: 'approval', progress: undefined, caption: undefined }); return 1600; },
+  store => { store.patch('a', { state: 'working' }); store.patch('c', { state: 'working' }); return 1800; },
+  store => { store.moveTo('a', { nodeId: 'n-a' }, 'working'); return 2000; },
+  store => { store.patch('a', { state: 'placing' }); return 900; },
+  store => { store.moveTo('a', { nodeId: 'n-b' }, 'working'); store.patch('c', { state: 'approval', caption: undefined }); return 1600; },
   store => { store.patch('b', { state: 'asking', caption: undefined }); return 1600; },
   store => { store.patch('b', { state: 'working', caption: '奶蛙 B 正在画角色…' }); store.patch('c', { state: 'working' }); return 1400; },
   store => { store.patch('a', { state: 'done' }); store.patch('c', { state: 'error' }); return 1800; },
@@ -119,7 +120,7 @@ export function NaiwaGallery() {
         <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} width={28} height={28} />
         <div>
           <h1>奶蛙动画系统</h1>
-          <p>一只奶蛙、十一种状态、四档尺寸、六个身份色环。身份 = 环的颜色；状态 = 环 + 脸 + 徽标 + 文字。</p>
+          <p>一只奶蛙、十二种状态、四档尺寸、六个身份色环。身份 = 环的颜色；状态 = 环 + 脸 + 徽标 + 文字。</p>
         </div>
       </header>
 
@@ -176,7 +177,7 @@ export function NaiwaGallery() {
 
       <section className={'naiwa-gallery__section'} aria-labelledby={'naiwa-canvas'}>
         <h2 id={'naiwa-canvas'}>画布在场 · 三个并发 Agent</h2>
-        <p className={'naiwa-gallery__note'}>身体站在节点上沿、caption 处理中扫光、蛇形描边从奶蛙所在角跑向对角、分组框四角角标；移动用 smooth 弹簧 520ms。</p>
+        <p className={'naiwa-gallery__note'}>身体停在节点右上角、头顶一句思考（每 3s 换）、caption 处理中扫光；有内容的节点画蛇形描边（从奶蛙所在角跑向对角），空白节点画内部微光；分组框四角角标；飞行 640ms 缓入缓出并留虚线轨迹；排队 = 睡着。</p>
         <ConcurrentCanvas />
       </section>
     </div>

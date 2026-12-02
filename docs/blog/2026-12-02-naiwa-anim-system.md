@@ -18,7 +18,7 @@
 
 ![11 种状态 × 4 档尺寸](assets/2026-12-02-naiwa-anim-system/after-states.png)
 
-- `naiwaAgentModel.ts`：11 种状态（idle / listening / thinking / working / moving / placing / asking / approval / done / error / stopped），每种写清环怎么动、脸怎么动、什么徽标、循环 / 一次 / 静止、时长与曲线；四档尺寸 20 / 32 / 44 / 72；六个身份色；以及从真实状态到奶蛙状态的映射。
+- `naiwaAgentModel.ts`：12 种状态（idle / queued / listening / thinking / working / moving / placing / asking / approval / done / error / stopped），每种写清环怎么动、脸怎么动、什么徽标、循环 / 一次 / 静止、时长与曲线；四档尺寸 20 / 32 / 44 / 72；六个身份色；以及从真实状态到奶蛙状态的映射。
 - `NaiwaAgent`：唯一渲染件。脸仍是原来的 SVG 叠层（造型与 thinking 关键帧不改），别的状态只换瞳孔 / 眼皮 / 嘴的姿态。`useNaiwaState` 负责一次性动作的回落（done 1.6s 后回 idle，placing 回进入前），渲染件自己不计时。
 - `NaiwaPresenceLayer` + `useNaiwaPresenceStore`：Agent 的身体站在它正在处理的节点上沿；挂在画布世界层里，随平移缩放。
 
@@ -40,7 +40,7 @@ MagicOS 的设计者在访谈里讲过：角色要像一个“宇宙”里的成
 
 ### 画布在场（TapNow + MagicOS）
 
-身体从节点后面升起（不是淡入）；working 时目标节点外一圈蛇形描边——两条身份色短线从奶蛙所在的右上角出发，分别沿两边跑到左下角会合；有确定进度时改为进度描边；目标是一组节点时框四角加身份色角标；旁边一行 caption，处理中时字上慢扫光。所有循环在减弱动效下停住，蛇形描边变成静态整圈。
+身体从节点后面升起（不是淡入），空闲时轻浮，排队时睡着；飞到新节点 640ms 缓入缓出、身后一条淡出的虚线；头顶一句思考，每 3s 换一句。working 时，**有内容**的节点外一圈蛇形描边——两条身份色短线从奶蛙所在的右上角出发，分别沿两边跑到左下角会合（有确定进度时改为进度描边）；**空白**节点不画边框，改画内部低对比微光（MagicOS：边框只给有内容的帧，空白帧要让人看出“正在被做”）；目标是一组节点时框四角加身份色角标；旁边一行 caption，处理中时字上慢扫光。所有循环在减弱动效下停住，蛇形描边变成静态整圈。
 
 ![减弱动效](assets/2026-12-02-naiwa-anim-system/after-reduced-motion.png)
 

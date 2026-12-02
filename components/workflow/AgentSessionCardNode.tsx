@@ -267,7 +267,7 @@ export function AgentSessionCardSurface({ node, context }: NodePluginRenderProps
     onPointerLeave={() => setContextCardHighlight(hoverKey, null)}
   >
     <div className="agent-session-card__head">
-      <span className="agent-session-card__orb" data-status={status} data-testid="agent-session-card-orb" title={statusText || '已查看'}><NaiwaAgent state={naiwaStateFromSessionStatus(status, { stopped })} size="avatar" tint={naiwaTintFor(meta?.sessionId || node.id)} /></span>
+      <span className="agent-session-card__orb" data-status={status} data-testid="agent-session-card-orb" title={statusText || '已查看'}><NaiwaAgent state={naiwaStateFromSessionStatus(status, { stopped, queued: live?.phase === 'queued' })} size="avatar" tint={naiwaTintFor(meta?.sessionId || node.id)} /></span>
       <button type="button" className="agent-session-card__title" title={node.title + ' · 在对话面板中打开'} data-testid="agent-session-card-title" onPointerDown={onHeadPointerDown} onClick={onHeadClick}>{node.title}</button>
       {statusText && <span className="agent-session-card__status" data-status={stopped ? 'stopped' : status} data-testid="agent-session-card-status">{statusText}</span>}
       {busy && <button type="button" className="agent-session-card__icon agent-session-card__stop" aria-label="停止这一轮" title={live?.background ? '停止这一轮（只停这张卡片，其它会话不受影响）' : '停止这一轮'} data-workflow-overlay data-testid="agent-session-card-stop" onPointerDown={stop} onClick={stopRun}><Square size={10} fill="currentColor" aria-hidden="true" /></button>}

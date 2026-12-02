@@ -22,19 +22,23 @@ export interface NaiwaPresenceAgent {
   progress?: number;
   /** 移动到新目标后回到的状态（缺省 working）。 */
   arriveAs?: NaiwaState;
+  /** 上一个目标（moveTo 时记下，用来画飞行的虚线轨迹）。 */
+  from?: NaiwaPresenceTarget;
+  /** 头顶思考气泡：一句（≤12 字为宜）；给数组时每 3s 换一句。只在 thinking / working 时显示。 */
+  thought?: string | string[];
 }
 
 interface NaiwaPresenceStore {
   agents: Record<string, NaiwaPresenceAgent>;
   upsert: (agent: NaiwaPresenceAgent) => void;
-  /** 走到新目标：先进 moving，身体平移（smooth 520ms），到达后变 arriveAs。 */
+  /** 飞到新目标：先进 moving，身体沿缓动曲线平移 640ms 并留一条淡出的虚线轨迹，到达后变 arriveAs。 */
   moveTo: (id: string, target: NaiwaPresenceTarget, arriveAs?: NaiwaState) => void;
   patch: (id: string, patch: Partial<Omit<NaiwaPresenceAgent, 'id'>>) => void;
   remove: (id: string) => void;
   clear: (canvasId?: string) => void;
 }
 
-export const NAIWA_MOVE_MS = 520;
+export const NAIWA_MOVE_MS = 640;
 const moveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const useNaiwaPresenceStore = create<NaiwaPresenceStore>((set, get) => ({
@@ -45,7 +49,7 @@ export const useNaiwaPresenceStore = create<NaiwaPresenceStore>((set, get) => ({
     if (!current) return;
     const next = arriveAs || current.arriveAs || 'working';
     clearTimeout(moveTimers.get(id));
-    set(state => ({ agents: { ...state.agents, [id]: { ...current, target, state: 'moving', arriveAs: next } } }));
+    set(state => ({ agents: { ...state.agents, [id]: { ...current, from: current.target, target, state: 'moving', arriveAs: next } } }));
     moveTimers.set(id, setTimeout(() => {
       moveTimers.delete(id);
       const live = get().agents[id];

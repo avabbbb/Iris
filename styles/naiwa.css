@@ -69,6 +69,10 @@
 .naiwa[data-ring='close'] .naiwa__arc { opacity: 1; animation: naiwa-close 480ms var(--ease-emphasis) both; }
 /* broken（error）：断成 4 段虚线，仍是身份色（MagicOS：in its own colour, never red）；红色只在徽标与文字上。 */
 .naiwa[data-ring='broken'] .naiwa__track { opacity: 1; stroke-dasharray: 16 9; }
+/* dim（queued）：环暗下去，奶蛙睡着。 */
+.naiwa[data-ring='dim'] .naiwa__track { opacity: .18; }
+.naiwa[data-state='queued'] .naiwa__face { opacity: .78; transform: scale(.88) translateY(4%); }
+.naiwa[data-state='queued'] .naiwa-think .nw-lid { transform: translateY(142px); }
 /* ghost（stopped）：灰色细虚线。 */
 .naiwa[data-ring='ghost'] .naiwa__track { opacity: 1; stroke: var(--isl-ink-ghost); stroke-dasharray: 3 5; }
 /* approval：外加一圈阳光色描边。 */

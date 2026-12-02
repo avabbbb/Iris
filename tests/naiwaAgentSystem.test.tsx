@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NaiwaAgent, useNaiwaState } from '../components/brand/NaiwaAgent';
-import { NaiwaPresenceLayer, naiwaBodyScale, naiwaCaption, snakePaths } from '../components/brand/NaiwaPresenceLayer';
+import { NAIWA_THOUGHT_MS, NaiwaPresenceLayer, naiwaBodyScale, naiwaCaption, naiwaNodeHasContent, snakePaths } from '../components/brand/NaiwaPresenceLayer';
 import {
   NAIWA_MOTION,
   NAIWA_SIZE_PX,
@@ -37,8 +37,8 @@ afterEach(() => {
 });
 
 describe('奶蛙动画系统 · 状态表', () => {
-  it('covers the eleven states the brief asks for, each with motion, ring, label and a defined loop/once/still kind', () => {
-    expect([...NAIWA_STATES]).toEqual(['idle', 'listening', 'thinking', 'working', 'moving', 'placing', 'asking', 'approval', 'done', 'error', 'stopped']);
+  it('covers the states the brief and the research report ask for (incl. queued = asleep), each with motion, ring, label and a defined loop/once/still kind', () => {
+    expect([...NAIWA_STATES]).toEqual(['idle', 'queued', 'listening', 'thinking', 'working', 'moving', 'placing', 'asking', 'approval', 'done', 'error', 'stopped']);
     for (const state of NAIWA_STATES) {
       const motion = NAIWA_MOTION[state];
       expect(motion.durationMs).toBeGreaterThan(0);
@@ -84,6 +84,7 @@ describe('奶蛙动画系统 · 状态表', () => {
     expect(naiwaStateFromSessionStatus('error')).toBe('error');
     expect(naiwaStateFromSessionStatus('running')).toBe('working');
     expect(naiwaStateFromSessionStatus('idle', { stopped: true })).toBe('stopped');
+    expect(naiwaStateFromSessionStatus('idle', { queued: true })).toBe('queued');
     expect(naiwaStateForSessionRow({ running: false, unread: true })).toBe('done');
     expect(agentWorkingPhase({ turnPhase: 'sending', awaitingConfirmation: true, messages: [] }).naiwa).toBe('approval');
     expect(agentWorkingPhase({ turnPhase: 'sending', awaitingAsk: true, messages: [] }).naiwa).toBe('asking');
@@ -141,11 +142,33 @@ describe('奶蛙动画系统 · 一个渲染件', () => {
 
 describe('奶蛙动画系统 · 画布在场', () => {
   const nodes = [
-    { id: 'frame', position: { x: 0, y: 0 }, width: 400, height: 200 },
-    { id: 'shot', position: { x: 500, y: 0 }, width: 300, height: 160 },
+    { id: 'frame', type: 'subgraph', position: { x: 0, y: 0 }, width: 400, height: 200 },
+    { id: 'shot', type: 'video', metadata: { href: 'clip.mp4' }, position: { x: 500, y: 0 }, width: 300, height: 160 },
+    { id: 'blank', type: 'image', metadata: {}, position: { x: 900, y: 0 }, width: 200, height: 200 },
   ];
 
-  it('moveTo walks (moving) and arrives as working after the smooth spring', () => {
+  it('progress: border snake only on nodes with content, inner shimmer on a blank node; flying leaves a dotted trail; thought rotates every 3s', () => {
+    vi.useFakeTimers();
+    expect(naiwaNodeHasContent(nodes[0])).toBe(true);
+    expect(naiwaNodeHasContent(nodes[1])).toBe(true);
+    expect(naiwaNodeHasContent(nodes[2])).toBe(false);
+    act(() => {
+      useNaiwaPresenceStore.getState().upsert({ id: 'a', name: '奶蛙', tint: 'mint', state: 'working', target: { nodeId: 'blank' }, thought: ['先读剧本', '角色要三个'] });
+    });
+    const { container } = render(<NaiwaPresenceLayer nodes={nodes} zoom={1} />);
+    expect(container.querySelector('[data-testid="naiwa-presence-shimmer"]')).not.toBeNull();
+    expect(container.querySelector('.naiwa-presence__snake')).toBeNull();
+    expect(container.querySelector('[data-testid="naiwa-presence-thought"]')?.textContent).toBe('先读剧本');
+    act(() => { vi.advanceTimersByTime(NAIWA_THOUGHT_MS); });
+    expect(container.querySelector('[data-testid="naiwa-presence-thought"]')?.textContent).toBe('角色要三个');
+    act(() => { useNaiwaPresenceStore.getState().moveTo('a', { nodeId: 'shot' }); });
+    expect(container.querySelector('[data-testid="naiwa-presence-trail"]')).not.toBeNull();
+    act(() => { vi.advanceTimersByTime(NAIWA_MOVE_MS); });
+    expect(container.querySelector('[data-testid="naiwa-presence-trail"]')).toBeNull();
+    expect(container.querySelector('.naiwa-presence__snake')).not.toBeNull();
+  });
+
+  it('moveTo flies (moving) and arrives as working', () => {
     vi.useFakeTimers();
     const store = useNaiwaPresenceStore.getState();
     store.upsert({ id: 'a', name: '奶蛙', tint: 'mint', state: 'thinking', target: { nodeId: 'frame' } });

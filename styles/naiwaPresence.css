@@ -7,7 +7,7 @@
 .naiwa-presence__body {
   position: absolute;
   transform-origin: 0 0;
-  transition: left var(--spring-smooth-duration) var(--spring-smooth, var(--ease-emphasis)), top var(--spring-smooth-duration) var(--spring-smooth, var(--ease-emphasis));
+  transition: left 640ms cubic-bezier(0.45, 0, 0.55, 1), top 640ms cubic-bezier(0.45, 0, 0.55, 1);
 }
 .naiwa-presence__rise {
   display: flex;
@@ -17,6 +17,53 @@
   transform-origin: 0 0;
   animation: naiwa-rise 320ms var(--ease-soft-out) both;
 }
+/* 空闲时轻浮（2.8s），排队时睡着（缩小、半透明）。 */
+.naiwa-presence__float { position: relative; display: inline-grid; }
+.naiwa-presence[data-state='idle'] .naiwa-presence__float { animation: naiwa-bob 2.8s ease-in-out infinite; }
+.naiwa-presence[data-state='queued'] .naiwa-presence__float { opacity: .9; transform: scale(.82) translateY(4px); transform-origin: 50% 100%; }
+@keyframes naiwa-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+/* 头顶一句思考气泡：圆角矩形实底，一次一句，换句 180ms 淡入。 */
+.naiwa-presence__thought {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  max-width: 180px;
+  overflow: hidden;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-sm);
+  padding: 2px 8px;
+  color: var(--isl-ink);
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow-sm);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  translate: -50% 0;
+  animation: naiwa-thought-in 180ms var(--ease-soft-out) both;
+}
+@keyframes naiwa-thought-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* 有一句思考时，它取代脸上的「…」气泡（两个气泡不叠）。 */
+.naiwa-presence[data-thought] .naiwa-think__bubble { display: none; }
+
+/* 空白节点的进度：节点内部低对比微光骨架（边框只给有内容的节点）。 */
+.naiwa-presence__shimmer {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(--isl-r);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--naiwa-tint) 10%, transparent) 45%, color-mix(in srgb, var(--naiwa-tint) 16%, transparent) 50%, color-mix(in srgb, var(--naiwa-tint) 10%, transparent) 55%, transparent 80%);
+  background-size: 260% 100%;
+  animation: naiwa-shimmer-fill 1.8s linear infinite;
+}
+@keyframes naiwa-shimmer-fill { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+
+/* 飞行轨迹：一条身份色虚线，640ms 内淡出。 */
+.naiwa-presence__trail { position: absolute; overflow: visible; pointer-events: none; }
+.naiwa-presence__trail line { stroke: var(--naiwa-tint); stroke-width: var(--trail-w, 2px); stroke-dasharray: 2 7; stroke-linecap: round; opacity: 0; animation: naiwa-trail 640ms ease-out both; }
+@keyframes naiwa-trail { 0% { opacity: .75; } 100% { opacity: 0; } }
+
 @keyframes naiwa-rise { 0% { opacity: 0; translate: 0 14px; } 40% { opacity: 1; } 100% { opacity: 1; translate: 0 0; } }
 
 .naiwa-presence__caption {
@@ -70,5 +117,8 @@
   .naiwa-presence__caption[data-shimmer] { animation: none; color: var(--isl-ink); background-image: none; background-color: var(--isl-card); }
   .naiwa-presence__snake-run { animation: none; stroke-dasharray: 100 200; stroke-dashoffset: 0; opacity: .7; }
   .naiwa-presence__brackets { animation: none; }
+  .naiwa-presence__float, .naiwa-presence__thought { animation: none !important; }
+  .naiwa-presence__shimmer { animation: none; background: color-mix(in srgb, var(--naiwa-tint) 8%, transparent); }
+  .naiwa-presence__trail { display: none; }
 }
 @keyframes naiwa-fade { from { opacity: 0; } to { opacity: 1; } }

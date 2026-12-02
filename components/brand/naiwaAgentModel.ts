@@ -4,7 +4,7 @@
 import type { AgentOrbState } from '../agent/agentWorkingPhase';
 import type { AgentSessionCardStatus } from '../workflow/agentSessionTrace';
 
-export const NAIWA_STATES = ['idle', 'listening', 'thinking', 'working', 'moving', 'placing', 'asking', 'approval', 'done', 'error', 'stopped'] as const;
+export const NAIWA_STATES = ['idle', 'queued', 'listening', 'thinking', 'working', 'moving', 'placing', 'asking', 'approval', 'done', 'error', 'stopped'] as const;
 export type NaiwaState = (typeof NAIWA_STATES)[number];
 
 export type NaiwaSize = 'avatar' | 'composer' | 'body' | 'guide';
@@ -24,7 +24,7 @@ export function naiwaTintFor(id: string): NaiwaTint {
 
 export const naiwaTintVar = (tint: NaiwaTint) => `var(--naiwa-tint-${tint})`;
 
-export type NaiwaRing = 'faint' | 'ripple' | 'orbit' | 'dash' | 'held' | 'flash' | 'close' | 'broken' | 'ghost';
+export type NaiwaRing = 'faint' | 'dim' | 'ripple' | 'orbit' | 'dash' | 'held' | 'flash' | 'close' | 'broken' | 'ghost';
 export type NaiwaBadge = 'mic' | 'question' | 'shield' | 'check' | 'alert' | 'stop' | null;
 
 export interface NaiwaMotion {
@@ -48,10 +48,11 @@ export interface NaiwaMotion {
 /** 状态 → 动效（数值与 notes/DESIGN 一致；CSS 在 styles/naiwa.css，按 data-state 选关键帧）。 */
 export const NAIWA_MOTION: Record<NaiwaState, NaiwaMotion> = {
   idle: { kind: 'loop', durationMs: 4800, easing: 'var(--ease-standard)', ring: 'faint', badge: null, label: { zho: '空闲', en: 'Idle' } },
+  queued: { kind: 'still', durationMs: 320, easing: 'var(--ease-standard)', ring: 'dim', badge: null, label: { zho: '排队中', en: 'Queued' } },
   listening: { kind: 'loop', durationMs: 1400, easing: 'var(--ease-soft-out)', ring: 'ripple', badge: 'mic', label: { zho: '正在听', en: 'Listening' } },
   thinking: { kind: 'loop', durationMs: 3600, easing: 'ease-in-out', ring: 'orbit', badge: null, bubble: true, label: { zho: '正在思考', en: 'Thinking' } },
   working: { kind: 'loop', durationMs: 1600, easing: 'linear', ring: 'dash', badge: null, label: { zho: '正在处理', en: 'Working' } },
-  moving: { kind: 'once', durationMs: 520, easing: 'var(--spring-smooth)', ring: 'held', badge: null, settleTo: null, holdMs: 520, label: { zho: '正在过去', en: 'Moving' } },
+  moving: { kind: 'once', durationMs: 640, easing: 'ease-in-out', ring: 'held', badge: null, settleTo: null, holdMs: 640, label: { zho: '正在过去', en: 'Moving' } },
   placing: { kind: 'once', durationMs: 420, easing: 'var(--spring-expressive)', ring: 'flash', badge: null, settleTo: null, holdMs: 420, label: { zho: '已放到画布', en: 'Placed on canvas' } },
   asking: { kind: 'still', durationMs: 220, easing: 'var(--ease-soft-out)', ring: 'held', badge: 'question', label: { zho: '等你回答', en: 'Waiting for your answer' } },
   approval: { kind: 'still', durationMs: 220, easing: 'var(--ease-soft-out)', ring: 'held', badge: 'shield', label: { zho: '等你确认', en: 'Waiting for your approval' } },
@@ -88,8 +89,9 @@ export function naiwaStateFromOrb(state: AgentOrbState): NaiwaState {
 }
 
 /** 画布 Agent 会话卡的状态（deriveAgentSessionStatus）→ 奶蛙状态。冲突也是「等你处理」，用 asking。 */
-export function naiwaStateFromSessionStatus(status: AgentSessionCardStatus, options: { stopped?: boolean } = {}): NaiwaState {
+export function naiwaStateFromSessionStatus(status: AgentSessionCardStatus, options: { stopped?: boolean; queued?: boolean } = {}): NaiwaState {
   if (options.stopped) return 'stopped';
+  if (options.queued) return 'queued';
   switch (status) {
     case 'running': return 'working';
     case 'approval': return 'approval';
