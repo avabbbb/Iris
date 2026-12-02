@@ -237,6 +237,12 @@
 .iris-home__row.is-selected .iris-home__row-dot { background: var(--isl-mint); }
 .iris-home__row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iris-home__row.is-selected .iris-home__row-title { color: var(--isl-mint-deep); font-weight: 600; }
+.iris-home__row-count {
+  flex: 0 0 auto;
+  color: var(--isl-ink-soft);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
 .iris-home__row-time {
   flex: 0 0 auto;
   color: var(--isl-ink-soft);

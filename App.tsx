@@ -16,6 +16,7 @@ import { AppShell } from './components/AppShell';
 import { StudioTopMenu, type StudioMenuModel } from './components/studio/StudioTopMenu';
 import { StudioNavigationFrame } from './components/studio/StudioNavigationFrame';
 import { runCanvasSwitch, type CanvasSwitchOrigin } from './components/studio/canvasSwitchTransition';
+import { canvasLabel, projectCanvases, resolveProjectEntryCanvas } from './components/workflow/projectCanvases';
 import { StudioRightDrawer } from './components/studio/StudioRightDrawer';
 import { useLocation, useNavigate } from 'react-router';
 import { ProjectHome } from './components/home/ProjectHome';
@@ -142,7 +143,10 @@ const App: React.FC = () => {
     const workflowRenameProject = useWorkflowStore(s => s.renameProject);
     const workflowSetActiveProject = useWorkflowStore(s => s.setActiveProject);
 
-    const activeWorkflowIndex = useMemo(() => Math.max(0, workflowProjects.findIndex(p => p.id === activeWorkflowProjectId)), [workflowProjects, activeWorkflowProjectId]);
+    const workflowCreateCanvas = useWorkflowStore(s => s.createCanvas);
+    const workflowRenameCanvas = useWorkflowStore(s => s.renameCanvas);
+    // 当前项目的全部画布（按顺序）；顶栏「项目 › 画布」用它，不再列所有项目的画布。
+    const activeProjectCanvases = useMemo(() => projectCanvases(workflowProjects, activeWorkflowProjectId), [workflowProjects, activeWorkflowProjectId]);
     const recoveryTasks = React.useRef(new Set<string>());
     const interruptCheckedProjects = React.useRef(new Set<string>());
 
@@ -659,9 +663,11 @@ const App: React.FC = () => {
     useEffect(() => {
         if (!onHome && activeWorkflowProjectId) writeHomeSelection(homeProjectKey(activeWorkflowProjectId));
     }, [onHome, activeWorkflowProjectId]);
-    const openProjectFromHome = useCallback((projectId: string, prompt?: string) => {
+    const openProjectFromHome = useCallback((groupOrCanvasId: string, prompt?: string) => {
+        // 一个项目多张画布：回到这个项目上次打开的画布（没有记录时第一张），提示词交给那张画布的会话。
+        const projectId = resolveProjectEntryCanvas(useWorkflowStore.getState().projects, groupOrCanvasId);
         workflowSetActiveProject(projectId);
-        writeHomeSelection(homeProjectKey(projectId));
+        writeHomeSelection(homeProjectKey(projectCanvases(useWorkflowStore.getState().projects, projectId)[0]?.id || projectId));
         setActiveView('workflow');
         setCanvasView('spatial');
         const text = prompt?.trim();
@@ -671,7 +677,7 @@ const App: React.FC = () => {
         }
         navigate('/app');
     }, [navigate, setActiveView, setCanvasView, workflowSetActiveProject]);
-    const activeWorkflowTitle = activeWorkflowProject?.title || 'Workflow';
+    const activeWorkflowTitle = activeWorkflowProject ? canvasLabel(activeWorkflowProject) : 'Workflow';
     const handleWorkflowReversePrompt = useCallback(async (imageHref: string, mimeType: string, imgWidth?: number, imgHeight?: number): Promise<string> => {
         const route = await resolveRouteMappingForSubmit(
             { kind: 'runtime-capability', capability: 'image-understanding' },
@@ -702,20 +708,27 @@ const App: React.FC = () => {
             toggleLanguage: () => setLanguage(language === 'zho' ? 'en' : 'zho'),
             openSettings: () => setIsSettingsPanelOpen(true),
         },
-        projectList: workflowProjects.map(project => ({ id: project.id, title: project.title })),
-        activeProjectIndex: activeWorkflowIndex,
+        // 顶栏「项目 › 画布」：只列当前项目的画布（不是所有项目的扁平列表）；新建 / 删除 / 重命名都作用于画布。
+        projectTitle: activeProjectCanvases[0]?.title,
+        projectList: activeProjectCanvases.map(canvas => ({ id: canvas.id, title: canvasLabel(canvas) })),
+        activeProjectIndex: Math.max(0, activeProjectCanvases.findIndex(canvas => canvas.id === activeWorkflowProjectId)),
         projectActions: {
-            create: () => workflowCreateProject(language === 'zho' ? '未命名工作流' : 'Untitled workflow'),
-            remove: () => { if (activeWorkflowProjectId) workflowDeleteProjects([activeWorkflowProjectId]); },
-            rename: (newTitle: string) => { if (activeWorkflowProjectId) workflowRenameProject(activeWorkflowProjectId, newTitle); },
+            create: () => {
+                if (!activeWorkflowProjectId) return;
+                const n = activeProjectCanvases.length + 1;
+                workflowCreateCanvas(activeWorkflowProjectId, language === 'zho' ? `画布 ${n}` : `Canvas ${n}`);
+            },
+            remove: () => { if (activeWorkflowProjectId && activeProjectCanvases.length > 1) workflowDeleteProjects([activeWorkflowProjectId]); },
+            rename: (newTitle: string) => { if (activeWorkflowProjectId) workflowRenameCanvas(activeWorkflowProjectId, newTitle); },
+            renameProject: (newTitle: string) => { const head = activeProjectCanvases[0]; if (head) workflowRenameProject(head.id, newTitle); },
             setActiveByIndex: (index: number, origin?: CanvasSwitchOrigin | null) => {
-                const target = workflowProjects[index];
+                const target = activeProjectCanvases[index];
                 if (!target) return;
                 if (target.id === activeWorkflowProjectId) return;
                 void runCanvasSwitch(() => workflowSetActiveProject(target.id), { origin });
             },
         },
-    }), [activeView, canvasView, activeWorkflowTitle, language, setActiveView, setLanguage, studioRuntimeStatus, workflowProjects, activeWorkflowIndex, activeWorkflowProjectId, workflowCreateProject, workflowDeleteProjects, workflowRenameProject, workflowSetActiveProject]);
+    }), [activeView, canvasView, activeWorkflowTitle, language, setActiveView, setLanguage, studioRuntimeStatus, activeProjectCanvases, activeWorkflowProjectId, workflowCreateCanvas, workflowDeleteProjects, workflowRenameCanvas, workflowRenameProject, workflowSetActiveProject]);
 
     const main = (
         // 顶栏三视图共用这一个右侧抽屉里的 Agent 对话：画布上它是可收起的抽屉，「聊天」视图把同一个抽屉铺满全页

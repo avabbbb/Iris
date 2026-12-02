@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-02 | [一个项目多张画布，这次在顶栏看得见](2026-12-02-multi-canvas-tabs.md) | 真机诊断：数据对、界面仍是「项目 = 画布」（顶栏扁平工作流列表、只写画布名、首页总落第一张）；顶栏「项目 › 画布」标签、只列本项目画布的菜单、记住上次画布 |
 | 2026-12-01 | [只有暗色：像 TapNow 一样，Iris 不再有浅色主题](2026-12-01-dark-only.md) | 删除顶栏 / 首页主题开关与 store 里的 light / system，浅色 token 块与浅色专用规则清零，暗色 token 并进 `:root`，存档 v6 迁移，系统浅色下截图证明仍是暗色 |
 | 2026-12-01 | [审美纠偏与浏览器扩展重构：把「开发测试壳」做成真正的 ZZZ 漫画工业风创作台](2026-12-01-zzz-frontend-and-extension-upgrade.md) | 5 站视觉对标与去开发腔重构（消除双空黑栏、ZZZ 双框硬件卡、炭黑文件夹、去设置页空洞与裸 Emoji）、浏览器扩展 ZZZ 暗色升级、Companion/宿主实时遥测、右键菜单收敛与反推路由修复 |
 | 2026-12-01 | [拒绝在 `main` 上造第二套轮子：Hark 式受控本地执行、外部 Personal Agent 委派与真正的 DAG Coordinator 收敛复盘](2026-12-01-hark-local-exec-external-agents-and-dag-coordinator.md) | 零重复嫁接主干 `openModelRegistry` / `sharedAssetPartitionStore`、Tier 2 受控本地执行（真实 `ffmpeg` + 目录沙箱 + 密钥环境清洗）、Tier 3 外部 `codex` / `claude` 委派与自动回收入库、真正 DAG 多 Agent Coordinator（动态限流 / Self-QA 自动切策略恢复 / 空间在场 / 中途改需求）与 Resolve/AE 共享心跳连接器 |

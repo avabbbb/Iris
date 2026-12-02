@@ -7,7 +7,7 @@ import { isWorkflowWriter, notifyWorkflowPersisted, startWorkflowWriterElection,
 import { migrateWorkflowPersistedState, migrateWorkflowProject, migrateWorkflowProjectsSafely, WORKFLOW_BACKUP_KEY, WORKFLOW_QUARANTINE_KEY, WORKFLOW_PERSISTENCE_VERSION } from './migrations';
 import { workflowStorage } from './storage';
 import type { WorkflowProject } from './types';
-import { buildProjectCanvas, projectCanvases, promoteProjectHeads } from './projectCanvases';
+import { buildProjectCanvas, projectCanvases, promoteProjectHeads, rememberProjectCanvas } from './projectCanvases';
 
 export const WORKFLOW_STORE_KEY = 'iris:workflow:projects';
 
@@ -224,7 +224,10 @@ export const useWorkflowStore = create<WorkflowStore>()(
         setWorkflowMediaCanonicalProjects(projects);
         return { projects, activeProjectId: imported[0]?.id || state.activeProjectId };
       }),
-      setActiveProject: activeProjectId => set({ activeProjectId }),
+      setActiveProject: activeProjectId => {
+        set({ activeProjectId });
+        rememberProjectCanvas(useWorkflowStore.getState().projects, activeProjectId);
+      },
       renameProject: (id, title) => set(state => ({
         projects: state.projects.map(project => project.id === id
           ? { ...project, title: title.trim() || project.title, updatedAt: new Date().toISOString() }
@@ -238,6 +241,7 @@ export const useWorkflowStore = create<WorkflowStore>()(
           setWorkflowMediaCanonicalProjects(projects);
           return { projects, activeProjectId: canvas.id };
         });
+        rememberProjectCanvas(useWorkflowStore.getState().projects, canvas.id);
         return canvas.id;
       },
       renameCanvas: (id, title) => set(state => {

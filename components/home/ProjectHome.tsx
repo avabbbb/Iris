@@ -298,6 +298,7 @@ function ProjectRow({ project, selected, zh, onSelect, onOpen }: { project: Work
         <button type={'button'} className={'iris-home__row-main'} onClick={onSelect} onDoubleClick={onOpen} title={title} aria-current={selected ? 'true' : undefined}>
           <span className={'iris-home__row-dot'} aria-hidden={'true'} />
           <span className={'iris-home__row-title'}>{title}</span>
+          {canvasCount > 1 && <span className={'iris-home__row-count'} title={zh ? `${canvasCount} 张画布` : `${canvasCount} canvases`} data-testid={'home-row-canvas-count'}>{zh ? `${canvasCount} 画布` : `${canvasCount} canvases`}</span>}
           <span className={'iris-home__row-time'}>{timelineRelativeTime(project.updatedAt || project.createdAt, zh ? 'zho' : 'en')}</span>
         </button>
       )}

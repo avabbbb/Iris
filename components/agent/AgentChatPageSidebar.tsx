@@ -9,6 +9,8 @@ import { fetchLiveCreativeHosts } from '../../services/studio/liveHostBridgeClie
 import { sharedAssetPartitionStore } from '../../services/agentAssetLineage';
 import type { UserApiKey } from '../../types';
 import type { WorkflowProject } from '../workflow/types';
+import { useWorkflowStore } from '../workflow/store';
+import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
 import '../../styles/agentChatPage.css';
 
 type Lang = 'zho' | 'en';
@@ -82,6 +84,11 @@ export function AgentChatPageSidebar({ language, project, userApiKeys, onOpenSet
   }, [probeBridge]);
 
   const edited = relativeTime(project?.updatedAt, language);
+  // 一个项目多张画布：卡片标题是项目名（第一张画布的 title），当前画布名与画布数另起一行。
+  const allCanvases = useWorkflowStore(state => state.projects);
+  const siblings = useMemo(() => projectCanvases(allCanvases, project?.id), [allCanvases, project?.id]);
+  const projectName = siblings[0]?.title || project?.title || '';
+  const canvasCount = siblings.length;
   const [extZh, extEn] = EXTENSION_LABEL[extensionState.status] ?? ['未知', 'Unknown'];
 
   return (
@@ -102,7 +109,12 @@ export function AgentChatPageSidebar({ language, project, userApiKeys, onOpenSet
       {project && (
         <section className="chat-side__card" data-testid="chat-side-project" aria-label={L('当前项目', 'Current project')}>
           <header><PanelsTopLeft size={13} aria-hidden="true" /><strong>{L('当前项目', 'Current project')}</strong></header>
-          <p className="chat-side__value" title={project.title}>{project.title || L('未命名工作流', 'Untitled workflow')}</p>
+          <p className="chat-side__value" title={projectName}>{projectName || L('未命名工作流', 'Untitled workflow')}</p>
+          {canvasCount > 1 && (
+            <p className="chat-side__meta" data-testid="chat-side-canvas">
+              {L(`画布「${canvasLabel(project)}」· 共 `, `Canvas “${canvasLabel(project)}” · `)}<b className="chat-side__num">{canvasCount}</b>{L(' 张', ' canvases')}
+            </p>
+          )}
           <p className="chat-side__meta">
             <b className="chat-side__num">{project.nodes.length}</b>{L(' 个节点', ` node${project.nodes.length === 1 ? '' : 's'}`)}
             {edited && <> · {L(`${edited}编辑`, `edited ${edited}`)}</>}

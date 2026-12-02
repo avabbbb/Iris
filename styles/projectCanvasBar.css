@@ -1,0 +1,106 @@
+/* 顶栏「项目 › 画布」（2026-12-02，一个项目多张画布）：项目名 + 本项目画布的标签页 + 新建 + 画布菜单。
+   只用 --isl-* token；标签是圆角矩形（--isl-r-sm），不是胶囊；选中 = --isl-card 实底 + 底部 2px 薄荷条。 */
+.project-canvas-bar { min-width: 0; }
+
+.project-canvas-bar__project {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 160px;
+  height: 24px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--isl-r-sm);
+  background: transparent;
+  color: var(--isl-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+.project-canvas-bar__project:hover { background: var(--isl-surface-2); }
+
+.project-canvas-bar__sep {
+  flex: 0 0 auto;
+  color: var(--isl-ink-ghost);
+  font-size: 12px;
+}
+
+.project-canvas-bar__tabs {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.project-canvas-bar__tabs::-webkit-scrollbar { display: none; }
+
+.project-canvas-bar__tab {
+  flex: 0 0 auto;
+  max-width: 132px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--isl-r-sm);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-soft-out, ease-out), color 120ms var(--ease-soft-out, ease-out);
+}
+.project-canvas-bar__tab-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-canvas-bar__tab:hover { background: var(--isl-surface-2); color: var(--isl-ink); }
+.project-canvas-bar__tab[aria-selected='true'] {
+  border-color: var(--isl-border);
+  background: var(--isl-card);
+  box-shadow: inset 0 -2px 0 var(--isl-mint), var(--isl-shadow-sm);
+  color: var(--isl-ink);
+  font-weight: 600;
+}
+.project-canvas-bar__tab:focus-visible,
+.project-canvas-bar__project:focus-visible,
+.project-canvas-bar__icon:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+
+.project-canvas-bar__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: var(--isl-r-sm);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  cursor: pointer;
+}
+.project-canvas-bar__icon:hover { background: var(--isl-surface-2); color: var(--isl-ink); }
+.project-canvas-bar__icon[aria-expanded='true'] { border-color: var(--isl-border-strong); background: var(--isl-surface-2); color: var(--isl-ink); }
+
+.project-canvas-bar__input {
+  flex: 0 1 auto;
+  min-width: 0;
+  width: 140px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--isl-mint);
+  border-radius: var(--isl-r-sm);
+  outline: none;
+  background: var(--isl-surface-2);
+  color: var(--isl-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@container app-shell (width <= 420px) {
+  .project-canvas-bar__project,
+  .project-canvas-bar__sep { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-canvas-bar__tab { transition: none; }
+}

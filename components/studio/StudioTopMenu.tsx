@@ -9,6 +9,7 @@ import { toLocalLinkPublicStatus } from '../../tools/iris/public-status';
 import { AuthModal } from '../auth/AuthModal';
 import { CanvasLogoMenu } from './CanvasLogoMenu';
 import '../../styles/studio.css';
+import '../../styles/projectCanvasBar.css';
 import { canvasSwitchOriginFromEvent, type CanvasSwitchOrigin } from './canvasSwitchTransition';
 import { useListboxKeyboard, useMenuKeyboard } from '../../hooks/useListboxKeyboard';
 
@@ -35,13 +36,20 @@ export interface StudioMenuModel {
     toggleLanguage: () => void;
     openSettings: () => void;
   };
-  // 工作流项目管理（目前仅 workflow 视图使用，其他视图保持 undefined 即可）
+  // 当前项目的画布（一个项目多张画布，2026-12-02）：projectList 只含当前项目的画布（按顺序），title 是当前画布名，
+  // projectTitle 是项目名。不传 projectList / projectActions 时顶栏只显示 title。
+  projectTitle?: string;
   projectList?: StudioMenuProjectRef[];
   activeProjectIndex?: number;
   projectActions?: {
+    /** 在当前项目里新建画布并切过去。 */
     create: () => void;
+    /** 删除当前画布（项目只剩一张画布时不可用）。 */
     remove: () => void;
+    /** 重命名当前画布。 */
     rename: (newTitle: string) => void;
+    /** 重命名项目。 */
+    renameProject?: (newTitle: string) => void;
     /** origin：点击点（键盘触发时为切换器中心），驱动切换画布的冲击波揭示。 */
     setActiveByIndex: (index: number, origin?: CanvasSwitchOrigin | null) => void;
   };
@@ -60,7 +68,7 @@ const TOP_VIEWS = [
 ] as const;
 
 export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
-  const { actions, language, mode, status, title, projectList, activeProjectIndex, projectActions } = model;
+  const { actions, language, mode, status, title, projectTitle, projectList, activeProjectIndex, projectActions } = model;
   const navigate = useNavigate();
   const isChinese = language === 'zho';
   // The real view switch (Canvas vs Table) lives here in the single top bar —
@@ -71,8 +79,7 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
   const { user, isLoggedIn } = useAuth();
   const [authOpen, setAuthOpen] = useState(false);
   const isTauri = Boolean((window as any)?.__TAURI__ || (window as any)?.__TAURI_INTERNALS__);
-  // 工作流切换器：顶部唯一的工作流入口（切换 / 搜索 / 新建 / 重命名 / 删除）。
-  // 原左侧图标栏与项目侧栏已移除，避免与顶部栏重复。
+  // 项目 › 画布：当前项目的画布标签页 + 画布菜单（切换 / 搜索 / 新建 / 重命名 / 删除）。
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [projectQuery, setProjectQuery] = useState('');
   const projectMenuRef = useRef<HTMLDivElement>(null);
@@ -100,21 +107,44 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
     };
   }, [projectMenuOpen]);
 
-  // 工作流名称 inline 编辑
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  // 项目名 / 画布名 inline 编辑
+  const projectName = projectTitle || title || (isChinese ? '未命名项目' : 'Untitled project');
+  const [isEditingTitle, setIsEditingTitle] = useState<false | 'project' | 'canvas'>(false);
+  const editingValue = isEditingTitle === 'project' ? projectName : title;
   const [titleDraft, setTitleDraft] = useState(title);
-  useEffect(() => { if (!isEditingTitle) setTitleDraft(title); }, [title, isEditingTitle]);
+  // 只在进入编辑时取一次初值（编辑中项目 / 画布名变化不覆盖草稿）。
+  useEffect(() => { if (isEditingTitle) setTitleDraft(editingValue); }, [isEditingTitle]);
 
   const commitTitle = () => {
     const trimmed = titleDraft.trim();
-    if (trimmed && trimmed !== title) projectActions?.rename(trimmed);
-    else setTitleDraft(title);
+    if (trimmed && trimmed !== editingValue) {
+      if (isEditingTitle === 'project') projectActions?.renameProject?.(trimmed);
+      else projectActions?.rename(trimmed);
+    }
     setIsEditingTitle(false);
   };
-  const cancelTitle = () => { setTitleDraft(title); setIsEditingTitle(false); };
+  const cancelTitle = () => { setIsEditingTitle(false); };
 
   const canManageProjects = Boolean(projectList && projectActions);
   const projectIndex = activeProjectIndex ?? 0;
+  const canRemoveCanvas = (projectList?.length || 0) > 1;
+  // 画布标签页：WAI-ARIA tabs 的 ←/→/Home/End（只移焦点，Enter / 空格 / 点击才切换画布）。
+  const onTabsKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const at = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0 || !tabs.length) return;
+    const next = event.key === 'ArrowRight' ? (at + 1) % tabs.length
+      : event.key === 'ArrowLeft' ? (at - 1 + tabs.length) % tabs.length
+        : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    tabs[next].focus();
+  };
+  // 当前画布的标签滚进可见区域（标签多时横向滚动）。
+  useEffect(() => {
+    const active = projectMenuRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [projectIndex, projectList?.length]);
   const normalizedQuery = projectQuery.trim().toLowerCase();
   const filteredProjects = (projectList || [])
     .map((project, index) => ({ project, index }))
@@ -182,53 +212,109 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
         )}
         <span className='hidden h-4 w-px sm:block' style={{ background: 'var(--isl-border)' }} />
         {canManageProjects ? (
-          <div ref={projectMenuRef} className='relative flex min-w-0 items-center'>
-            {isEditingTitle ? (
-              <div className='flex min-w-0 items-center gap-0.5'>
-                <input
-                  autoFocus
-                  value={titleDraft}
-                  onChange={event => setTitleDraft(event.target.value)}
-                  onKeyDown={event => { if (event.key === 'Enter') commitTitle(); if (event.key === 'Escape') cancelTitle(); }}
-                  onBlur={commitTitle}
-                  className='min-w-0 max-w-[180px] rounded-md border-[1.5px] px-1.5 py-0.5 text-xs font-semibold outline-none'
-                  style={{ borderColor: 'var(--isl-mint)', background: 'var(--isl-surface-2)', color: 'var(--isl-ink)' }}
-                  aria-label={isChinese ? '工作流名称' : 'Workflow name'}
-                />
-                <button type='button' className='isl-icon-btn h-6 w-6' onClick={commitTitle} aria-label={isChinese ? '确认' : 'Confirm'}><Check size={13} /></button>
-                <button type='button' className='isl-icon-btn h-6 w-6' onClick={cancelTitle} aria-label={isChinese ? '取消' : 'Cancel'}><X size={13} /></button>
-              </div>
+          // 项目 › 画布（2026-12-02）：一个项目多张画布。项目名 + 本项目全部画布的标签页 + 新建 + 画布菜单（搜索 / 重命名 / 删除）。
+          // 列表只含当前项目的画布（不是所有项目的扁平列表）；新项目从首页建。
+          <div ref={projectMenuRef} className='project-canvas-bar relative flex min-w-0 items-center gap-1' data-testid='project-canvas-bar'>
+            {isEditingTitle === 'project' ? (
+              <input
+                autoFocus
+                value={titleDraft}
+                onChange={event => setTitleDraft(event.target.value)}
+                onKeyDown={event => { if (event.key === 'Enter') commitTitle(); if (event.key === 'Escape') cancelTitle(); }}
+                onBlur={commitTitle}
+                className='project-canvas-bar__input'
+                aria-label={isChinese ? '项目名称' : 'Project name'}
+              />
             ) : (
               <button
                 type='button'
-                className='flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 transition hover:bg-black/5'
-                aria-haspopup='menu'
-                aria-expanded={projectMenuOpen}
-                aria-label={isChinese ? '切换工作流' : 'Switch workflow'}
-                title={isChinese ? '切换或管理工作流，双击重命名' : 'Switch or manage workflows. Double-click to rename'}
-                onClick={() => { if (projectMenuOpen) closeProjectMenu(); else setProjectMenuOpen(true); }}
-                onDoubleClick={() => { closeProjectMenu(); setIsEditingTitle(true); }}
+                className='project-canvas-bar__project'
+                title={isChinese ? `项目「${projectName}」· 双击重命名` : `Project “${projectName}” · double-click to rename`}
+                aria-label={isChinese ? `项目：${projectName}` : `Project: ${projectName}`}
+                onDoubleClick={() => { closeProjectMenu(); setIsEditingTitle('project'); }}
+                data-testid='project-canvas-bar-project'
               >
-                <strong className='min-w-0 max-w-[220px] truncate text-xs font-semibold' style={{ color: 'var(--isl-ink-soft)' }}>
-                  {title || 'Workflow'}
-                </strong>
-                {(projectList?.length || 0) > 1 && (
-                  <span className='tabular-nums text-[10px] font-bold' style={{ color: 'var(--isl-ink-ghost)' }}>{(projectIndex + 1) + '/' + projectList!.length}</span>
-                )}
-                <ChevronDown size={12} className='shrink-0 opacity-60' />
+                {projectName}
               </button>
             )}
+            <span aria-hidden='true' className='project-canvas-bar__sep'>›</span>
+            <div
+              role='tablist'
+              aria-label={isChinese ? '本项目的画布' : 'Canvases in this project'}
+              className='project-canvas-bar__tabs'
+              data-testid='project-canvas-tabs'
+              onKeyDown={onTabsKeyDown}
+            >
+              {(projectList || []).map((canvas, index) => {
+                const isActive = index === projectIndex;
+                const label = canvas.title || (isChinese ? '未命名画布' : 'Untitled canvas');
+                if (isActive && isEditingTitle === 'canvas') {
+                  return (
+                    <input
+                      key={canvas.id}
+                      autoFocus
+                      value={titleDraft}
+                      onChange={event => setTitleDraft(event.target.value)}
+                      onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') commitTitle(); if (event.key === 'Escape') cancelTitle(); }}
+                      onBlur={commitTitle}
+                      className='project-canvas-bar__input'
+                      aria-label={isChinese ? '画布名称' : 'Canvas name'}
+                    />
+                  );
+                }
+                return (
+                  <button
+                    key={canvas.id}
+                    type='button'
+                    role='tab'
+                    aria-selected={isActive}
+                    tabIndex={isActive ? 0 : -1}
+                    className='project-canvas-bar__tab'
+                    title={isActive ? (isChinese ? `${label} · 双击重命名` : `${label} · double-click to rename`) : label}
+                    onClick={event => { if (!isActive) projectActions!.setActiveByIndex(index, canvasSwitchOriginFromEvent(event)); }}
+                    onDoubleClick={() => { if (isActive) { closeProjectMenu(); setIsEditingTitle('canvas'); } }}
+                    data-testid='project-canvas-tab'
+                    data-canvas-id={canvas.id}
+                  >
+                    <span className='project-canvas-bar__tab-label'>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type='button'
+              className='project-canvas-bar__icon'
+              aria-label={isChinese ? '新建画布' : 'New canvas'}
+              title={isChinese ? '在这个项目里新建画布' : 'New canvas in this project'}
+              onClick={() => { closeProjectMenu(); projectActions!.create(); }}
+              data-testid='project-canvas-new'
+            >
+              <Plus size={13} />
+            </button>
+            <button
+              type='button'
+              className='project-canvas-bar__icon'
+              aria-haspopup='menu'
+              aria-expanded={projectMenuOpen}
+              aria-label={isChinese ? '画布菜单' : 'Canvas menu'}
+              title={isChinese ? '切换、搜索、重命名或删除画布' : 'Switch, search, rename or delete canvases'}
+              onClick={() => { if (projectMenuOpen) closeProjectMenu(); else setProjectMenuOpen(true); }}
+              data-testid='project-canvas-menu-trigger'
+            >
+              <ChevronDown size={13} />
+            </button>
             {projectMenuOpen && (
               <div
                 role='menu'
-                aria-label={isChinese ? '工作流菜单' : 'Workflow menu'}
+                aria-label={isChinese ? '画布菜单' : 'Canvas menu'}
                 className='isl-pop absolute left-0 top-full z-[90] mt-1.5 w-[260px] p-1.5'
                 onPointerDown={event => event.stopPropagation()}
                 onKeyDown={projectListbox.getContainerProps().onKeyDown}
+                data-testid='project-canvas-menu'
               >
                 <button type='button' role='menuitem' className='isl-opt flex w-full items-center gap-2' onClick={() => { projectActions!.create(); closeProjectMenu(); }}>
                   <Plus size={14} />
-                  <span className='min-w-0 flex-1 text-left text-xs font-bold'>{isChinese ? '新建工作流' : 'New workflow'}</span>
+                  <span className='min-w-0 flex-1 text-left text-xs font-bold'>{isChinese ? '新建画布' : 'New canvas'}</span>
                 </button>
                 <label className='mx-1 my-1 flex items-center gap-1.5 rounded-md border px-2 py-1' style={{ borderColor: 'var(--isl-border)', background: 'var(--isl-surface-2)' }}>
                   <Search size={12} className='shrink-0 opacity-60' />
@@ -236,14 +322,14 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
                     {...projectListbox.getInputProps({
                       value: projectQuery,
                       onChange: event => setProjectQuery(event.target.value),
-                      placeholder: isChinese ? '搜索工作流' : 'Search workflows',
-                      'aria-label': isChinese ? '搜索工作流' : 'Search workflows',
+                      placeholder: isChinese ? '搜索画布' : 'Search canvases',
+                      'aria-label': isChinese ? '搜索画布' : 'Search canvases',
                       className: 'min-w-0 flex-1 bg-transparent text-xs outline-none',
                       style: { color: 'var(--isl-ink)' },
                     })}
                   />
                 </label>
-                <div {...projectListbox.getListboxProps({ className: 'max-h-[280px] overflow-y-auto', 'aria-label': isChinese ? '全部工作流' : 'All workflows' })}>
+                <div {...projectListbox.getListboxProps({ className: 'max-h-[280px] overflow-y-auto', 'aria-label': isChinese ? `「${projectName}」的 ${(projectList || []).length} 张画布` : `${(projectList || []).length} canvases in “${projectName}”` })}>
                   {filteredProjects.map(({ project, index }, position) => {
                     const isActive = index === projectIndex;
                     return (
@@ -258,42 +344,43 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
                         onClick={event => { if (!isActive) projectActions!.setActiveByIndex(index, canvasSwitchOriginFromEvent(event)); closeProjectMenu(); }}
                       >
                         <span aria-hidden='true' className='h-1.5 w-1.5 shrink-0 rounded-full' style={{ background: isActive ? 'var(--isl-mint)' : 'var(--isl-ink-ghost)' }} />
-                        <span className='min-w-0 flex-1 truncate text-left text-xs font-bold'>{project.title || (isChinese ? '未命名工作流' : 'Untitled workflow')}</span>
+                        <span className='min-w-0 flex-1 truncate text-left text-xs font-bold'>{project.title || (isChinese ? '未命名画布' : 'Untitled canvas')}</span>
                         {isActive && <Check size={11} className='shrink-0 opacity-70' />}
                       </button>
                     );
                   })}
                   {filteredProjects.length === 0 && (
                     <p className='m-0 px-2 py-1.5 text-[11px]' style={{ color: 'var(--isl-ink-ghost)' }}>
-                      {(projectList?.length || 0) === 0 ? (isChinese ? '还没有工作流' : 'No workflows yet') : (isChinese ? '没有匹配的工作流' : 'No matching workflows')}
+                      {isChinese ? '没有匹配的画布' : 'No matching canvases'}
                     </p>
                   )}
                 </div>
                 <div className='mx-1 my-1 h-px' style={{ background: 'var(--isl-border)' }} />
-                <button type='button' role='menuitem' className='isl-opt flex w-full items-center gap-2' disabled={(projectList?.length || 0) === 0} onClick={() => { closeProjectMenu(); setIsEditingTitle(true); }}>
+                <button type='button' role='menuitem' className='isl-opt flex w-full items-center gap-2' onClick={() => { closeProjectMenu(); setIsEditingTitle('canvas'); }}>
                   <Pencil size={14} />
-                  <span className='min-w-0 flex-1 text-left text-xs font-bold'>{isChinese ? '重命名当前工作流' : 'Rename workflow'}</span>
+                  <span className='min-w-0 flex-1 text-left text-xs font-bold'>{isChinese ? '重命名当前画布' : 'Rename canvas'}</span>
                 </button>
                 <button
                   type='button'
                   role='menuitem'
                   className='isl-opt flex w-full items-center gap-2'
-                  disabled={(projectList?.length || 0) === 0}
-                  style={{ color: 'var(--isl-coral-deep)' }}
+                  disabled={!canRemoveCanvas}
+                  title={canRemoveCanvas ? undefined : (isChinese ? '项目至少要有一张画布；删除整个项目请回首页' : 'A project keeps at least one canvas; delete the whole project from Home')}
+                  style={{ color: canRemoveCanvas ? 'var(--isl-coral-deep)' : 'var(--isl-ink-ghost)' }}
                   onClick={() => setConfirmingDelete(true)}
                 >
                   <Trash2 size={14} />
-                  <span className='min-w-0 flex-1 text-left text-xs font-bold'>{isChinese ? '删除当前工作流' : 'Delete workflow'}</span>
+                  <span className='min-w-0 flex-1 text-left text-xs font-bold'>{isChinese ? '删除当前画布' : 'Delete canvas'}</span>
                 </button>
-                {confirmingDelete && (
+                {confirmingDelete && canRemoveCanvas && (
                   <div
                     role='alertdialog'
-                    aria-label={isChinese ? '删除工作流确认' : 'Confirm workflow delete'}
+                    aria-label={isChinese ? '删除画布确认' : 'Confirm canvas delete'}
                     className='mx-1 mb-1 rounded-md border p-2'
                     style={{ borderColor: 'var(--isl-border)', background: 'var(--isl-surface-2)' }}
                   >
                     <p className='m-0 text-[11px] leading-4' style={{ color: 'var(--isl-ink-soft)' }}>
-                      {isChinese ? '确定删除“' + (title || '当前工作流') + '”？此操作不可撤销。' : 'Delete “' + (title || 'current workflow') + '”? This cannot be undone.'}
+                      {isChinese ? '确定删除画布“' + (title || '当前画布') + '”？画布里的节点会删除，不能撤销；项目里的其他画布不受影响。' : 'Delete canvas “' + (title || 'current canvas') + '”? Its nodes are removed and this cannot be undone; the other canvases stay.'}
                     </p>
                     <div className='mt-1.5 flex justify-end gap-1.5'>
                       <button type='button' className='isl-opt text-[11px] font-semibold' onClick={() => setConfirmingDelete(false)}>{isChinese ? '取消' : 'Cancel'}</button>

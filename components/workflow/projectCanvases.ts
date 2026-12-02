@@ -97,3 +97,37 @@ export function promoteProjectHeads(before: WorkflowProject[], after: WorkflowPr
   if (!promoted.size) return after;
   return after.map(project => (promoted.has(project.id) ? { ...project, ...promoted.get(project.id)! } : project));
 }
+
+// 每个项目上次打开的画布（极小配置，放 localStorage；只记 groupId → 画布 id）。从首页重新打开项目时回到这张画布，
+// 而不是总落在第一张画布上。读不到 / 画布已删时回到第一张画布。
+export const LAST_PROJECT_CANVAS_KEY = 'iris.project.lastCanvas.v1';
+
+function readLastCanvasMap(): Record<string, string> {
+  try {
+    const raw = globalThis.localStorage?.getItem(LAST_PROJECT_CANVAS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, string> : {};
+  } catch {
+    return {};
+  }
+}
+
+/** 记下某项目当前打开的画布。 */
+export function rememberProjectCanvas(projects: WorkflowProject[], canvasId: string | null | undefined): void {
+  if (!canvasId) return;
+  const canvas = projects.find(project => project.id === canvasId);
+  if (!canvas) return;
+  const groupId = projectGroupOf(canvas);
+  const map = readLastCanvasMap();
+  if (map[groupId] === canvasId) return;
+  map[groupId] = canvasId;
+  try { globalThis.localStorage?.setItem(LAST_PROJECT_CANVAS_KEY, JSON.stringify(map)); } catch { /* 存不了就只是回到第一张画布 */ }
+}
+
+/** 打开项目时该落在哪张画布：上次打开的那张（仍存在时），否则第一张；找不到项目时原样返回。 */
+export function resolveProjectEntryCanvas(projects: WorkflowProject[], canvasOrGroupId: string): string {
+  const canvases = projectCanvases(projects, canvasOrGroupId);
+  if (!canvases.length) return canvasOrGroupId;
+  const remembered = readLastCanvasMap()[projectGroupOf(canvases[0])];
+  return canvases.some(canvas => canvas.id === remembered) ? remembered : canvases[0].id;
+}
