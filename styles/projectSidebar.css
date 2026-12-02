@@ -216,17 +216,13 @@
   .project-sidebar__marker { animation: none; }
 }
 .project-sidebar__avatar {
+  /* 头像 = NaiwaAgent avatar 档（20px）：身份色环、运行中的绕环 dash、未读的整圈都由它画（styles/naiwa.css）。 */
   display: inline-grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  overflow: hidden;
-  border-radius: var(--isl-r-round, 999px);
-  box-shadow: 0 0 0 1.5px var(--ring, var(--isl-mint));
-  background: var(--isl-card);
+  width: 24px;
+  height: 24px;
 }
-.project-sidebar__avatar img { width: 20px; height: 20px; border-radius: var(--isl-r-round, 999px); }
 .project-sidebar__session-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-sidebar__time { flex: 0 0 auto; color: var(--isl-ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
 /* 「新」徽标（参考 Inspora sidebar-active-state）：Agent 在用户没看时回复了。小号、强调色底、斜体微斜。 */

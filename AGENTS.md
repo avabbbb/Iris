@@ -100,7 +100,7 @@ components/
   reverse/       Cut 的「故事版 · 逆向」子页（IrisStoryboardPage、ReverseWorkbench）
   agent/         内置 Agent 面板（IrisAgentPanel）、确认 / 计划 / 提问卡、Agent 连接页（AgentWorkspace.tsx 的 AgentConnectionsPage）
   studio/        共享外壳：StudioTopMenu、StudioRightDrawer、StudioHub、motionTokens
-  brand/         NaiwaThinking（奶蛙思考动画）
+  brand/         奶蛙动画系统：NaiwaAgent（唯一渲染件）、naiwaAgentModel.ts（状态 / 尺寸 / 身份色）、NaiwaPresenceLayer（画布在场）、NaiwaThinking（脸）
 services/
   browserAgentKernel.ts / browserAgentRuntime.ts   内置 Agent 内核（pi-agent-core）
   agentToolPolicy.ts       审批：read / write / exec 分级 + spend / delete 硬闸
@@ -208,7 +208,7 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
 - 新 UI 必须挂到真实入口；mock-only 面板不算交付。持续任务显示真实状态，不能用动画掩盖失败或未知提交。
 - UI 验收：真实入口截宽 / 中 / 最小三档或关键态（亮暗或改动对比），并生成独立 **HTML 可视化验收页**（`docs/blog/assets/<日期>-<主题>/preview.html`，含 Before / After 对比截图、交互 GIF 或 `.webm` / `.mp4` 录屏），push 前用本机 Chrome / Edge 打开给用户直观验收，同时直接复用到本次技术博客中。设计或动效改动前先查参考（Inspora、Awwwards、GSAP Showcase、Refero、zenless.tools、zzz-studio.app），在 [references.md](docs/design/references.md) 登记出处。
 - **卡片即内容**（Canvas-first，规划中）：画布上的 Agent / Turn / 产物卡默认不显示徽标、模型名、时间戳、版本、来源列表、按钮行，只在选中 / 悬停时出现；嵌入对话固定尺寸，未选中时滚轮缩放画布、选中后才滚动消息。细则见 DESIGN.md「Canvas-first Agent（规划中）」。
-- 奶蛙（`components/brand/NaiwaThinking.tsx`）是 Agent 的形象：只头部 + 托腮的手，用于思考 / 工作状态，不改造型与关键帧。
+- 奶蛙是 Agent 唯一的形象：只头部 + 托腮的手，不改造型与关键帧。业务代码只用 `components/brand/NaiwaAgent.tsx`（状态 / 尺寸 / 身份色环）与画布在场层 `NaiwaPresenceLayer` + `stores/useNaiwaPresenceStore.ts`，不直接用 `NaiwaThinking`、不另做第二套 Agent 动画（DESIGN.md §16.5，预览 `#/naiwa`）。
 
 ## 8. 文档放在哪
 

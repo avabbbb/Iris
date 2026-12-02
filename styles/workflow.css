@@ -1576,24 +1576,13 @@
 .workflow-node__plugin-card .agent-session-card__more { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 24px; border: 0; border-radius: var(--isl-r-sm); padding: 0 6px; color: var(--isl-ink-soft); background: transparent; font: inherit; font-size: 11px; font-weight: 600; line-height: 16px; }
 .workflow-node__plugin-card .agent-session-card__more:hover { color: var(--isl-ink); background: var(--isl-surface-2); }
 
-/* 会话卡运行轨迹（P1b）：状态用奶蛙表达（运行 = 思考动画；其余静止 + 外圈），颜色只用 --isl-*：
-   等待授权 --isl-sun、出错 --isl-coral、冲突 --isl-sun 虚线、完成未读 --isl-mint 点。身份行 / 轨迹都是 10–11px 弱色，内容优先。 */
+/* 会话卡运行轨迹（P1b）：状态用奶蛙动画系统表达（NaiwaAgent avatar 档，DESIGN §16.5），颜色只用 --isl-*：
+   等待授权 = 盾牌徽标 + 阳光环、出错 = 断环 + 珊瑚徽标、冲突 = 问号徽标、完成未读 = 整圈环（都在 styles/naiwa.css）。身份行 / 轨迹都是 10–11px 弱色，内容优先。 */
 .workflow-node__plugin-card.agent-session-card { position: relative; gap: 6px; }
-.agent-session-card__orb { position: relative; display: inline-grid; flex: none; width: 22px; height: 22px; place-content: center; border-radius: 50%; line-height: 0; }
-.agent-session-card__orb .naiwa-think { --naiwa-size: 20px; }
-.agent-session-card__orb:not([data-status='running']) .naiwa-think .nw-head,
-.agent-session-card__orb:not([data-status='running']) .naiwa-think .nw-pupil,
-.agent-session-card__orb:not([data-status='running']) .naiwa-think .nw-lid,
-.agent-session-card__orb:not([data-status='running']) .naiwa-think .nw-mouth { animation: none; }
+.agent-session-card__orb { position: relative; display: inline-grid; flex: none; width: 24px; height: 24px; place-content: center; line-height: 0; }
+/* 头像的状态（环 / 徽标 / 脸）全部由 NaiwaAgent（styles/naiwa.css）按真实会话状态画；这里只让已读 / 空闲的卡安静一点。 */
 .agent-session-card__orb[data-status='idle'],
 .agent-session-card__orb[data-status='seen'] { opacity: .72; }
-.agent-session-card__orb[data-status='approval'] { box-shadow: 0 0 0 2px var(--isl-sun); }
-.agent-session-card__orb[data-status='error'] { box-shadow: 0 0 0 2px var(--isl-coral); }
-.agent-session-card__orb[data-status='conflict'] { outline: 2px dashed var(--isl-sun); outline-offset: 0; }
-.agent-session-card__orb[data-status='unread']::after,
-.agent-session-card__orb[data-status='error']::after { content: ''; position: absolute; top: -1px; right: -1px; width: 7px; height: 7px; border: 1.5px solid var(--isl-card); border-radius: 50%; background: var(--isl-mint); }
-.agent-session-card__orb[data-status='error']::after { background: var(--isl-coral); }
-@media (prefers-reduced-motion: reduce) { .agent-session-card__orb[data-status='approval'] { box-shadow: 0 0 0 2px var(--isl-sun); } }
 .agent-session-card__status[data-status='approval'] { color: var(--isl-ink); }
 .agent-session-card__status[data-status='error'] { color: var(--isl-coral-deep); }
 .agent-session-card__status[data-status='conflict'] { color: var(--isl-ink); }

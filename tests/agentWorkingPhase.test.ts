@@ -10,7 +10,7 @@ describe('agentWorkingPhase', () => {
   });
 
   it('maps real turn states to orb states and labels', () => {
-    expect(agentWorkingPhase({ turnPhase: 'sending', messages: [user] })).toEqual({ state: 'breathing', label: '正在思考', steps: 0 });
+    expect(agentWorkingPhase({ turnPhase: 'sending', messages: [user] })).toEqual({ state: 'breathing', naiwa: 'thinking', label: '正在思考', steps: 0 });
     expect(agentWorkingPhase({ turnPhase: 'stopping', messages: [user] }).label).toBe('正在停止');
     expect(agentWorkingPhase({ turnPhase: 'sending', awaitingAsk: true, messages: [user] }).state).toBe('listening');
     expect(agentWorkingPhase({ turnPhase: 'awaitingConfirmation', messages: [user] }).label).toBe('等你确认');
@@ -19,7 +19,7 @@ describe('agentWorkingPhase', () => {
 
   it('follows the pending tool and counts steps', () => {
     const messages = [user, { role: 'tool', toolName: 'iris_workflow_inspect', status: 'success' }, { role: 'tool', toolName: 'iris_workflow_apply', status: 'pending' }];
-    expect(agentWorkingPhase({ turnPhase: 'sending', messages })).toEqual({ state: 'shaping', label: '正在修改画布', steps: 2 });
+    expect(agentWorkingPhase({ turnPhase: 'sending', messages })).toEqual({ state: 'shaping', naiwa: 'working', label: '正在修改画布', steps: 2 });
     expect(agentWorkingPhase({ turnPhase: 'sending', messages, language: 'en' }).label).toBe('Editing the canvas');
   });
 

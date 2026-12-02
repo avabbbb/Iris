@@ -65,11 +65,3 @@ export function isAgentSessionUnread(session: AgentSessionDirectoryItem, seenAt:
   return seen !== undefined && session.updatedAt > seen;
 }
 
-/** 并行会话用同一只奶蛙区分：按会话 id 稳定地取一个 --isl-* 色作为头像外环。 */
-export const AGENT_SESSION_RING_TOKENS = ['--isl-mint', '--isl-sun', '--isl-coral', '--isl-mint-deep', '--isl-ink-soft'] as const;
-
-export function agentSessionRingToken(sessionId: string): (typeof AGENT_SESSION_RING_TOKENS)[number] {
-  let hash = 0;
-  for (let index = 0; index < sessionId.length; index += 1) hash = (hash * 31 + sessionId.charCodeAt(index)) >>> 0;
-  return AGENT_SESSION_RING_TOKENS[hash % AGENT_SESSION_RING_TOKENS.length];
-}

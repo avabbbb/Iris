@@ -1,17 +1,17 @@
 import { Hash, Library, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, SquarePen, Trash2, User, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { listBrowserAgentSessions } from '../../services/browserAgentKernel';
 import { requestUiConfirm } from '../../services/uiConfirm';
 import { useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
-import { agentSessionRingToken, cleanAgentSessionTitle, isAgentSessionUnread, useAgentSessionDirectoryStore, type AgentSessionDirectoryItem } from '../../stores/useAgentSessionDirectoryStore';
+import { cleanAgentSessionTitle, isAgentSessionUnread, useAgentSessionDirectoryStore, type AgentSessionDirectoryItem } from '../../stores/useAgentSessionDirectoryStore';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { AuthModal } from '../auth/AuthModal';
-import { NaiwaThinking } from '../brand/NaiwaThinking';
+import { NaiwaAgent } from '../brand/NaiwaAgent';
+import { naiwaStateForSessionRow, naiwaTintFor } from '../brand/naiwaAgentModel';
 import { requestWorkflowAgentDrawer } from '../workflow/agentDrawerRequest';
 import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
 import { useWorkflowStore } from '../workflow/store';
@@ -248,8 +248,8 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
                             data-state={running ? 'running' : unread ? 'unread' : isActive ? 'active' : 'idle'}
                             data-testid={'project-session'}
                           >
-                            <span className={'project-sidebar__avatar'} style={{ '--ring': `var(${agentSessionRingToken(session.id)})` } as CSSProperties} aria-hidden={'true'}>
-                              {running ? <NaiwaThinking size={20} bubble={false} /> : <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} />}
+                            <span className={'project-sidebar__avatar'} aria-hidden={'true'}>
+                              <NaiwaAgent state={naiwaStateForSessionRow({ running, unread })} tint={naiwaTintFor(session.id)} size={'avatar'} />
                             </span>
                             <span className={'project-sidebar__session-title'}>{session.title || (zh ? '新对话' : 'New chat')}</span>
                             {running && <span className={'project-sidebar__marker'} aria-hidden={'true'} />}

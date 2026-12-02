@@ -1,0 +1,165 @@
+/* 奶蛙 Agent 动画系统（components/brand/NaiwaAgent.tsx、NaiwaPresenceLayer.tsx；规格 docs/design/DESIGN.md §16.5）。
+   状态 = 外环（ring）+ 脸的关键帧 + 小徽标；身份 = 外环颜色（--naiwa-tint）。只用 token；圆只给头像 / 环 / 点 / 徽标。
+   脸的底层关键帧（nw-*，3.6s 托腮思考）在 styles/naiwaThinking.css，这里按 data-state 覆盖成别的动作。 */
+
+:root {
+  /* 身份色：并行 Agent 的外环。阳光 / 珊瑚留给批准 / 失败，不做身份色。均在 #0a0a0b 上 ≥ 3:1（非文字图形）。 */
+  --naiwa-tint-mint: var(--isl-mint);
+  --naiwa-tint-sky: #5b9cf0;
+  --naiwa-tint-violet: #9a7cf0;
+  --naiwa-tint-peach: #f0a35b;
+  --naiwa-tint-leaf: #7fd65b;
+  --naiwa-tint-rose: #e07ab8;
+}
+
+.naiwa {
+  --naiwa-ring-w: 2px;
+  --naiwa-ring-gap: 2px;
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--naiwa-px, 32px);
+  height: var(--naiwa-px, 32px);
+  line-height: 0;
+  isolation: isolate;
+}
+.naiwa[data-size='avatar'] { --naiwa-ring-w: 1.5px; --naiwa-ring-gap: 1.5px; }
+.naiwa[data-size='body'] { --naiwa-ring-w: 2.5px; --naiwa-ring-gap: 3px; }
+.naiwa[data-size='guide'] { --naiwa-ring-w: 3px; --naiwa-ring-gap: 4px; }
+.naiwa__face { grid-area: 1 / 1; display: grid; place-items: center; transition: transform var(--motion-base) var(--ease-soft-out), opacity var(--motion-base) var(--ease-standard); }
+
+/* ── 外环 ── */
+.naiwa__ring {
+  position: absolute;
+  inset: calc(-1 * (var(--naiwa-ring-gap) + var(--naiwa-ring-w)));
+  width: calc(100% + 2 * (var(--naiwa-ring-gap) + var(--naiwa-ring-w)));
+  height: calc(100% + 2 * (var(--naiwa-ring-gap) + var(--naiwa-ring-w)));
+  overflow: visible;
+  pointer-events: none;
+  z-index: -1;
+  transform: rotate(-90deg);
+}
+.naiwa__ring circle { fill: none; vector-effect: non-scaling-stroke; stroke-width: var(--naiwa-ring-w); transition: stroke var(--motion-base) var(--ease-standard), opacity var(--motion-base) var(--ease-standard); }
+.naiwa__track { stroke: var(--naiwa-tint); opacity: .4; }
+.naiwa__arc { stroke: var(--naiwa-tint); stroke-linecap: round; stroke-dasharray: 0 100; opacity: 0; transform-box: view-box; transform-origin: 20px 20px; }
+.naiwa__ripple { stroke: var(--naiwa-tint); opacity: 0; transform-box: view-box; transform-origin: 20px 20px; }
+
+/* faint（idle）：只有一圈 40% 身份色细环。 */
+.naiwa[data-ring='none'] .naiwa__ring { display: none; }
+/* orbit（thinking）：一段短弧慢转。dash（working）：一段 dash 绕环跑。held（moving / asking / approval）：dash 停在原处。 */
+.naiwa[data-ring='orbit'] .naiwa__track,
+.naiwa[data-ring='dash'] .naiwa__track,
+.naiwa[data-ring='held'] .naiwa__track { opacity: .22; }
+.naiwa[data-ring='orbit'] .naiwa__arc,
+.naiwa[data-ring='dash'] .naiwa__arc,
+.naiwa[data-ring='held'] .naiwa__arc { opacity: 1; stroke-dasharray: 22 78; animation: naiwa-spin 1.6s linear infinite; }
+.naiwa[data-ring='orbit'] .naiwa__arc { stroke-dasharray: 14 86; animation-duration: 2.8s; }
+.naiwa[data-ring='held'] .naiwa__arc { animation-play-state: paused; }
+/* working + progress：确定进度弧，不转。 */
+.naiwa[data-progress] .naiwa__arc { animation: none; stroke-dasharray: var(--naiwa-progress, 0) 100; transition: stroke-dasharray var(--motion-base) var(--ease-soft-out); }
+/* ripple（listening）：两圈外扩涟漪。 */
+.naiwa[data-ring='ripple'] .naiwa__track { opacity: .9; }
+.naiwa[data-ring='ripple'] .naiwa__ripple { animation: naiwa-ripple 1.4s var(--ease-soft-out) infinite; }
+.naiwa[data-ring='ripple'] .naiwa__ripple.is-late { animation-delay: .7s; }
+/* flash（placing）：整圈亮一下。 */
+.naiwa[data-ring='flash'] .naiwa__arc { stroke-dasharray: 100 0; animation: naiwa-flash 420ms var(--ease-soft-out) both; }
+/* close（done）：环收拢成整圈并停住。 */
+.naiwa[data-ring='close'] .naiwa__track { opacity: .22; }
+.naiwa[data-ring='close'] .naiwa__arc { opacity: 1; animation: naiwa-close 480ms var(--ease-emphasis) both; }
+/* broken（error）：断成 4 段虚线，仍是身份色（MagicOS：in its own colour, never red）；红色只在徽标与文字上。 */
+.naiwa[data-ring='broken'] .naiwa__track { opacity: 1; stroke-dasharray: 16 9; }
+/* ghost（stopped）：灰色细虚线。 */
+.naiwa[data-ring='ghost'] .naiwa__track { opacity: 1; stroke: var(--isl-ink-ghost); stroke-dasharray: 3 5; }
+/* approval：外加一圈阳光色描边。 */
+.naiwa[data-state='approval'] .naiwa__track { opacity: 1; stroke: var(--isl-sun); }
+
+@keyframes naiwa-spin { to { transform: rotate(360deg); } }
+@keyframes naiwa-ripple { 0% { opacity: .55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.32); } }
+@keyframes naiwa-flash { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: .35; } }
+@keyframes naiwa-close { 0% { stroke-dasharray: 22 78; } 100% { stroke-dasharray: 100 0; } }
+
+/* ── 徽标（右下角圆点，黑字；颜色 = 语义） ── */
+.naiwa__badge {
+  position: absolute;
+  right: -12%;
+  bottom: -12%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: max(8px, calc(var(--naiwa-px) * .36));
+  height: max(8px, calc(var(--naiwa-px) * .36));
+  border-radius: var(--isl-r-round);
+  color: var(--isl-on-accent);
+  background: var(--naiwa-tint);
+  box-shadow: 0 0 0 1.5px var(--app-bg, #0a0a0b);
+  line-height: 1;
+  animation: naiwa-badge-in var(--spring-expressive-duration, 565ms) var(--spring-expressive, var(--ease-emphasis)) both;
+}
+.naiwa__glyph { font-size: max(7px, calc(var(--naiwa-px) * .26)); font-weight: 800; font-style: normal; }
+.naiwa__badge[data-badge='shield'] { background: var(--isl-sun); }
+.naiwa__badge[data-badge='alert'] { background: var(--isl-coral); }
+.naiwa__badge[data-badge='stop'] { color: var(--isl-ink); background: var(--isl-surface-2); }
+.naiwa__badge[data-badge='question'] { background: var(--isl-mint); }
+@keyframes naiwa-badge-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+
+/* ── 「…」思考气泡：原作按 44–72px 设计；32px 胶囊里缩到 0.6 挪到头顶右上（原 agentWorking.css 的规则搬到这里）。 ── */
+.naiwa[data-size='composer'] .naiwa-think__bubble { top: auto; right: auto; bottom: calc(100% - 7px); left: 70%; transform: scale(.6); transform-origin: 0 100%; }
+.naiwa[data-size='body'] .naiwa-think__bubble { transform: scale(.75); transform-origin: 0 100%; }
+
+/* ── 脸：每个状态一套动作（覆盖 naiwaThinking.css 的 3.6s 托腮循环；thinking 保持原样） ── */
+.naiwa:not([data-state='thinking']) .naiwa-think .nw-head,
+.naiwa:not([data-state='thinking']) .naiwa-think .nw-pupil,
+.naiwa:not([data-state='thinking']) .naiwa-think .nw-lid,
+.naiwa:not([data-state='thinking']) .naiwa-think .nw-mouth { animation: none; transition: transform var(--motion-base) var(--ease-soft-out); }
+/* idle：每 4.8s 眨一次眼。 */
+.naiwa[data-state='idle'] .naiwa-think .nw-lid { animation: nw-blink 4.8s var(--ease-standard) infinite; }
+/* listening：正视、瞳孔略大，头随节奏轻点。 */
+.naiwa[data-state='listening'] .naiwa-think .nw-pupil { transform: scale(1.1); }
+.naiwa[data-state='listening'] .naiwa-think .nw-head { animation: nw-nod 1.4s var(--ease-soft-out) infinite; }
+/* working：眼睛左右扫读，眼皮微压（专注）。 */
+.naiwa[data-state='working'] .naiwa-think .nw-pupil { animation: nw-scan 1.6s ease-in-out infinite; }
+.naiwa[data-state='working'] .naiwa-think .nw-lid { transform: translateY(36px); }
+/* moving：身体朝运动方向倾 8°，眼看前方。 */
+.naiwa[data-state='moving'] .naiwa-think .nw-head { transform: rotate(8deg); }
+.naiwa[data-state='moving'] .naiwa-think .nw-pupil { transform: translate(22px, -4px); }
+/* placing：放下——下沉再弹回一次，顺便眨眼。 */
+.naiwa[data-state='placing'] .naiwa-think .nw-head { animation: nw-place 420ms var(--ease-emphasis) both; }
+.naiwa[data-state='placing'] .naiwa-think .nw-lid { animation: nw-blink-once 420ms var(--ease-standard) both; }
+/* asking / approval：头歪、看向右下的卡片，静止（静止本身就是信号）。 */
+.naiwa:is([data-state='asking'], [data-state='approval']) .naiwa-think .nw-head { transform: rotate(-8deg); }
+.naiwa:is([data-state='asking'], [data-state='approval']) .naiwa-think .nw-pupil { transform: translate(16px, 18px); }
+.naiwa:is([data-state='asking'], [data-state='approval']) .naiwa-think .nw-mouth { transform: rotate(-5deg); }
+/* done：眯眼笑 + 轻跳一次，停在笑脸。 */
+.naiwa[data-state='done'] .naiwa-think .nw-lid { transform: translateY(66px); }
+.naiwa[data-state='done'] .naiwa-think .nw-mouth { transform: rotate(-9deg) translateX(-6px); }
+.naiwa[data-state='done'] .naiwa-think .nw-head { animation: nw-hop 480ms var(--ease-emphasis) both; }
+/* error：眼皮半垂、眼往下看。 */
+.naiwa[data-state='error'] .naiwa-think .nw-lid { transform: translateY(92px); }
+.naiwa[data-state='error'] .naiwa-think .nw-pupil { transform: translate(0, 22px); }
+.naiwa[data-state='error'] .naiwa-think .nw-mouth { transform: rotate(7deg) translateX(6px); }
+/* stopped：闭眼、身体下沉（睡着了）。 */
+.naiwa[data-state='stopped'] .naiwa-think .nw-lid { transform: translateY(142px); }
+.naiwa[data-state='stopped'] .naiwa-think .nw-head { transform: translateY(36px) rotate(-4deg); }
+.naiwa[data-state='stopped'] .naiwa__face { opacity: .82; }
+
+@keyframes nw-blink { 0%, 93%, 100% { transform: translateY(0); } 96% { transform: translateY(142px); } }
+@keyframes nw-blink-once { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(142px); } }
+@keyframes nw-nod { 0%, 100% { transform: rotate(0deg) translateY(0); } 40% { transform: rotate(-2deg) translateY(14px); } }
+@keyframes nw-scan { 0%, 100% { transform: translate(-20px, 4px); } 50% { transform: translate(20px, 4px); } }
+@keyframes nw-place { 0% { transform: translateY(0); } 40% { transform: translateY(70px); } 100% { transform: translateY(0); } }
+@keyframes nw-hop { 0% { transform: translateY(0); } 45% { transform: translateY(-56px); } 100% { transform: translateY(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .naiwa .naiwa-think .nw-head,
+  .naiwa .naiwa-think .nw-pupil,
+  .naiwa .naiwa-think .nw-lid,
+  .naiwa .naiwa-think .nw-mouth,
+  .naiwa__arc,
+  .naiwa__ripple,
+  .naiwa__badge { animation: none !important; }
+  .naiwa__face, .naiwa__ring circle { transition-duration: 120ms; }
+  /* 循环停在可读的静态：working 显示 1/4 弧，done 直接是整圈。 */
+  .naiwa[data-ring='close'] .naiwa__arc { stroke-dasharray: 100 0; }
+  .naiwa[data-ring='flash'] .naiwa__arc { opacity: .35; }
+}
