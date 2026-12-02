@@ -9,6 +9,13 @@ import { CanvasAgentCoordinatorBar, requestCanvasCoordinatorDesk } from '../comp
 import { WorkflowSidebar } from '../components/workflow/WorkflowSidebar';
 import { NaiFamilyWorldOverlay } from '../components/workflow/NaiFamilyWorldOverlay';
 import { NaiFamilyHudOverlay } from '../components/workflow/NaiFamilyHudOverlay';
+import { AgentMultiThreadStrip, SPAWN_CANVAS_THREAD_EVENT } from '../components/agent/AgentMultiThreadStrip';
+import {
+  canFoldSelectionIntoAlternates,
+  foldSelectionIntoAlternatesPatch,
+  isSequenceDeliverableNode,
+  setNodesArchivedState,
+} from '../components/workflow/sequenceArchive';
 import { NaiwaSprite, resolveClayPose } from '../components/brand/NaiwaSprite';
 import { readApprovalMode, writeApprovalMode } from '../services/agentToolPolicy';
 import { playNaiwaChime } from '../services/naiwaSpriteAudio';
@@ -367,5 +374,131 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
     });
     expect(discussWithAgent).toHaveBeenCalledWith(['img-1']);
     expect(NAIFAMILY_DRAG_MIME).toBe('application/x-iris-naifamily-buddy');
+  });
+
+  it('MagicOS Sequence View ↔ Exploration Archive & Fold-to-Alternates: folds variants losslessly, archives/restores without deletion, and filters Sequence deliverables', () => {
+    const note = { ...createWorkflowNode('note-1', 'text', { x: 0, y: 0 }, { content: '草稿思路' }), title: '探索草稿' };
+    const imgA = { ...createWorkflowNode('img-a', 'image', { x: 100, y: 100 }, { href: 'https://example.com/a.png', status: 'success' }), title: '主图方案 A' };
+    const imgB = { ...createWorkflowNode('img-b', 'image', { x: 460, y: 100 }, { href: 'https://example.com/b.png', status: 'success' }), title: '探索方案 B' };
+    const imgC = { ...createWorkflowNode('img-c', 'image', { x: 820, y: 100 }, { href: 'https://example.com/c.png', status: 'success' }), title: '探索方案 C' };
+    const connections = [{ id: 'e-1', fromNodeId: 'img-b', toNodeId: 'img-c' }];
+
+    expect(isSequenceDeliverableNode(note)).toBe(false);
+    expect(isSequenceDeliverableNode(imgA)).toBe(true);
+    expect(canFoldSelectionIntoAlternates([note, imgA, imgB, imgC], ['img-a', 'img-b', 'img-c']).ok).toBe(true);
+
+    // 1. Fold 3 exploration image variants into 1 primary node with 2 alternates (zero asset loss!)
+    const folded = foldSelectionIntoAlternatesPatch([note, imgA, imgB, imgC], connections, ['img-a', 'img-b', 'img-c']);
+    expect(folded).not.toBeNull();
+    expect(folded!.primaryId).toBe('img-a');
+    expect(folded!.foldedCount).toBe(2);
+    expect(folded!.nextNodes).toHaveLength(2); // note + img-a (holding img-b & img-c as alternates)
+    const primaryAfter = folded!.nextNodes.find(n => n.id === 'img-a')!;
+    expect(primaryAfter.metadata.alternates).toHaveLength(2);
+    expect(primaryAfter.metadata.sequenceAdopted).toBe(true);
+
+    // 2. Archive exploration note & restore without deletion
+    const archived = setNodesArchivedState(folded!.nextNodes, ['note-1'], true);
+    expect(archived.find(n => n.id === 'note-1')?.metadata.archived).toBe(true);
+    expect(archived.find(n => n.id === 'note-1')?.isVisible).toBe(false);
+    const restored = setNodesArchivedState(archived, ['note-1'], false);
+    expect(restored.find(n => n.id === 'note-1')?.metadata.archived).toBeUndefined();
+    expect(restored.find(n => n.id === 'note-1')?.isVisible).toBe(true);
+
+    // 3. WorkflowSidebar UI: Sequence toggle + Archived tray + Fold button
+    const project = createWorkflowProject('产品宣传片');
+    project.nodes = [note, imgA, imgB];
+    project.selectedNodeIds = ['img-a', 'img-b'];
+    const onProjectChange = vi.fn();
+
+    render(
+      <WorkflowSidebar
+        open={true}
+        docked={true}
+        onOpenChange={vi.fn()}
+        outerGap={12}
+        project={project}
+        onProjectChange={onProjectChange}
+        language="zho"
+        assetLibrary={{ folders: [], items: [] }}
+        onRenameAsset={vi.fn()}
+        onRemoveAsset={vi.fn()}
+        onCreateFolder={vi.fn()}
+        onRenameFolder={vi.fn()}
+        onRemoveFolder={vi.fn()}
+      />,
+    );
+
+    // Fold button appears for 2 selected images
+    fireEvent.click(screen.getByTestId('layers-fold-alternates-btn'));
+    expect(onProjectChange).toHaveBeenCalledWith(expect.objectContaining({
+      selectedNodeIds: ['img-a'],
+      nodes: expect.arrayContaining([expect.objectContaining({ id: 'img-a' })]),
+    }));
+
+    // Switch to Sequence view -> hides text note row
+    fireEvent.click(screen.getByTestId('layers-view-sequence'));
+    expect(screen.queryByTestId('layer-row-note-1')).toBeNull();
+    expect(screen.getByTestId('layer-row-img-a')).toBeInTheDocument();
+  });
+
+  it('TapNow-style Multi-Agent Chatbox Strip: projects Coordinator + canvas session threads + live parallel handoff feed + manual spawn thread button', () => {
+    const project = createWorkflowProject('多 Agent 短片');
+    const sessionNode = {
+      ...createWorkflowNode('agent-1', 'plugin:agent-session', { x: 200, y: 120 }, {
+        agentSession: {
+          schemaVersion: 1,
+          host: 'iris',
+          origin: 'discuss',
+          references: [],
+          createdAt: new Date().toISOString(),
+          sessionId: 'sess-a1',
+          lastTurn: {
+            status: 'done',
+            prompt: '润色镜头 1',
+            excerpt: '已完成镜头 1 光影设定',
+            at: new Date().toISOString(),
+          },
+        },
+      }),
+      title: '镜头 1 光影线程',
+    };
+    project.nodes = [sessionNode];
+    useCanvasAgentStore.setState({
+      live: {
+        'agent-1': {
+          phase: 'running',
+          preview: '正在处理选区光影…',
+          approval: { id: 'appr-1', title: '确认生成镜头 1 高清图', cost: '$0.04' },
+          updatedAt: Date.now(),
+        },
+      },
+    });
+
+    const onFocusCanvasNode = vi.fn();
+    const onSpawn = vi.fn();
+    window.addEventListener(SPAWN_CANVAS_THREAD_EVENT, onSpawn);
+
+    render(
+      <AgentMultiThreadStrip
+        project={project}
+        activeSessionId={null}
+        mainSending={false}
+        mainHasConfirmation={false}
+        language="zho"
+        onFocusCanvasNode={onFocusCanvasNode}
+      />,
+    );
+
+    expect(screen.getByTestId('agent-roster-coordinator')).toHaveTextContent('总台');
+    expect(screen.getByTestId('agent-roster-thread-agent-1')).toHaveTextContent('镜头 1 光影线程');
+    expect(screen.getByTestId('agent-chatbox-parallel-feed')).toHaveTextContent('等你确认');
+
+    fireEvent.click(screen.getByTestId('agent-roster-thread-agent-1'));
+    expect(onFocusCanvasNode).toHaveBeenCalledWith('agent-1');
+
+    fireEvent.click(screen.getByTestId('agent-roster-spawn-thread'));
+    expect(onSpawn).toHaveBeenCalledTimes(1);
+    window.removeEventListener(SPAWN_CANVAS_THREAD_EVENT, onSpawn);
   });
 });

@@ -102,6 +102,8 @@ export const NAIFAMILY_DRAG_MIME = 'application/x-iris-naifamily-buddy';
 
 export interface NaiFamilyChoreographyState {
   projectId: string | null;
+  /** MagicOS 防画布过载：all = 全部探索节点；sequence = 仅聚焦主成片 Sequence 成果 */
+  canvasLayerView: 'all' | 'sequence';
   sketchFrames: SketchGroupFrame[];
   laserWires: LaserWireSpec[];
   actors: StageActorSpec[];
@@ -119,6 +121,7 @@ export interface NaiFamilyChoreographyState {
   hoveredDropNodeId: string | null;
 
   setProjectScope: (projectId: string) => void;
+  setCanvasLayerView: (mode: 'all' | 'sequence') => void;
   setSketchFrames: (frames: SketchGroupFrame[]) => void;
   upsertSketchFrame: (frame: SketchGroupFrame) => void;
   setLaserWires: (wires: LaserWireSpec[]) => void;
@@ -145,6 +148,7 @@ export interface NaiFamilyChoreographyState {
 }
 
 const INITIAL_VISUALS = {
+  canvasLayerView: 'all' as 'all' | 'sequence',
   sketchFrames: [] as SketchGroupFrame[],
   laserWires: [] as LaserWireSpec[],
   actors: [] as StageActorSpec[],
@@ -170,6 +174,8 @@ export const useNaiFamilyChoreographyStore = create<NaiFamilyChoreographyState>(
     if (get().projectId === projectId) return;
     set({ projectId, ...INITIAL_VISUALS });
   },
+
+  setCanvasLayerView: canvasLayerView => set({ canvasLayerView }),
 
   setSketchFrames: sketchFrames => set({ sketchFrames }),
   upsertSketchFrame: frame =>

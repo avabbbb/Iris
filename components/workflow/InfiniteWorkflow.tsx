@@ -64,6 +64,7 @@ import { WorkflowMiniMap } from './WorkflowMiniMap';
 import { WorkflowQuickToggles, type WorkflowEdgesDisplayMode } from './WorkflowQuickToggles';
 import { CanvasAgentCoordinatorBar } from './CanvasAgentCoordinatorBar';
 import { CanvasPreferencesPopover, OPEN_CANVAS_ANNOTATE_EVENT } from './CanvasPreferencesPopover';
+import { SPAWN_CANVAS_THREAD_EVENT } from '../agent/AgentMultiThreadStrip';
 import { CanvasAnnotateOverlay, type CanvasAnnotationSubmitPayload } from './CanvasAnnotateOverlay';
 import { NaiFamilyWorldOverlay } from './NaiFamilyWorldOverlay';
 import { NaiFamilyHudOverlay } from './NaiFamilyHudOverlay';
@@ -88,6 +89,7 @@ import {
   collectDroppedFilesIncludingFolders,
   triageDroppedFilesBatch,
 } from '../../services/localMediaFirstMinute';
+import { isSequenceDeliverableNode } from './sequenceArchive';
 import { runCanvasLocalCutoutQa, runCanvasLocalRegionRepair } from '../../services/creativeAgentTools';
 import { WorkflowNode } from './WorkflowNode';
 import { workflowNodePluginContextFromProject } from './nodePluginSdk';
@@ -3109,6 +3111,19 @@ export function InfiniteWorkflow({
     return () => window.removeEventListener('keydown', onTabOnboarding, true);
   }, []);
 
+  useEffect(() => {
+    const onSpawnThread = () => {
+      const selected = selectedIdsRef.current;
+      if (selected.length > 0) {
+        void discussWithAgent(selected);
+      } else {
+        void askAgentAt(viewportCenter(), '');
+      }
+    };
+    window.addEventListener(SPAWN_CANVAS_THREAD_EVENT, onSpawnThread);
+    return () => window.removeEventListener(SPAWN_CANVAS_THREAD_EVENT, onSpawnThread);
+  }, [askAgentAt, discussWithAgent, viewportCenter]);
+
   // 按钮触发的视角变化（适配 / 放大缩小 / 重置）走一个欠阻尼弹簧，带一点点回弹；滚轮和捏合仍然即时跟手。
   // 和 focusBounds 一样逐帧 patchProject，叠加层（工具条、提示栏、网格）按 viewport 计算，所以始终对齐。
   const animateViewport = useCallback((target: { x: number; y: number; k: number }) => {
@@ -3635,9 +3650,13 @@ export function InfiniteWorkflow({
     };
   }, [project.viewport.k, project.viewport.x, project.viewport.y, rootSize?.height, rootSize?.width]);
 
+  const canvasLayerView = useNaiFamilyChoreographyStore(state => state.canvasLayerView);
+  const setCanvasLayerView = useNaiFamilyChoreographyStore(state => state.setCanvasLayerView);
+
   const renderNodes = useMemo(() => {
     const visible = displayNodes.filter(node => {
       if (node.isVisible === false || hiddenByBatch.has(node.id) || hiddenBySubgraph.has(node.id)) return false;
+      if (canvasLayerView === 'sequence' && !isSequenceDeliverableNode(node)) return false;
       if (!cullingEnabled) return true;
       if (selectedNodes.has(node.id)) return true;
       if (interactionPreview?.kind === 'node' && interactionPreview.positions.has(node.id)) return true;
@@ -3651,7 +3670,7 @@ export function InfiniteWorkflow({
     // 子画布框先渲染（位于子节点下层）；折叠时只保留标题条高度。
     const frames = visible.filter(node => node.type === 'subgraph').map(node => (node.metadata.collapsed ? { ...node, height: 72 } : node));
     return [...frames, ...visible.filter(node => node.type !== 'subgraph')];
-  }, [collapsedAlternateDocks, cullingEnabled, displayNodes, expandedAlternateStacks, hiddenByBatch, hiddenBySubgraph, interactionPreview, selectedNodes, visibleWorldRect]);
+  }, [canvasLayerView, collapsedAlternateDocks, cullingEnabled, displayNodes, expandedAlternateStacks, hiddenByBatch, hiddenBySubgraph, interactionPreview, selectedNodes, visibleWorldRect]);
 
   const connectionNodes = useMemo(() => {
     const visibleIds = new Set(renderNodes.map(node => node.id));
@@ -3876,8 +3895,10 @@ export function InfiniteWorkflow({
             const to = project.nodes.find(node => node.id === connection.toNodeId);
             // 折叠批次以封面节点（叠放卡片所在位置）代表整组：封面的连线照常显示，其余成员的连线隐藏。
             const batchHidden = (id: string) => hiddenByBatch.has(id) && !collapsedBatchHeadIds.has(id);
+            const sequenceHidden = (node: WorkflowNodeData | undefined) => canvasLayerView === 'sequence' && (!node || !isSequenceDeliverableNode(node));
             return from?.isVisible !== false && to?.isVisible !== false && !batchHidden(connection.fromNodeId) && !batchHidden(connection.toNodeId)
-              && !hiddenBySubgraph.has(connection.fromNodeId) && !hiddenBySubgraph.has(connection.toNodeId);
+              && !hiddenBySubgraph.has(connection.fromNodeId) && !hiddenBySubgraph.has(connection.toNodeId)
+              && !sequenceHidden(from) && !sequenceHidden(to);
           })}
           selectedId={selectedConnectionId}
           active={connectionDrag}
@@ -4285,6 +4306,23 @@ export function InfiniteWorkflow({
       }} />
         </div>}
       </>}
+      {canvasLayerView === 'sequence' && (
+        <div
+          className="nf-sequence-pill"
+          data-testid="canvas-sequence-mode-pill"
+          data-workflow-overlay
+          onPointerDown={event => event.stopPropagation()}
+        >
+          <span>
+            {language === 'en'
+              ? `Sequence view · ${renderNodes.length} deliverable(s)`
+              : `成片视图 · 仅展示 ${renderNodes.length} 个采用成果`}
+          </span>
+          <button type="button" onClick={() => setCanvasLayerView('all')}>
+            {language === 'en' ? 'Show all' : '返回全部探索'}
+          </button>
+        </div>
+      )}
       <CanvasPreferencesPopover
         projectId={project.id}
         projectTitle={project.title}

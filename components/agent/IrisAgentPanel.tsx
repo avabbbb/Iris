@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AtSign, BookMarked, Box, Brush, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Minimize2, Plus, Quote, RotateCw, Send, SlidersHorizontal, Square, Trash2, Video, X, Zap } from 'lucide-react';
 import { NaiwaSprite } from '../brand/NaiwaSprite';
+import { AgentMultiThreadStrip } from './AgentMultiThreadStrip';
 import { playNaiwaChime } from '../../services/naiwaSpriteAudio';
 import { NAIFAMILY_DRAG_MIME, useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
 import { requestCanvasAnnotateMode, requestCanvasPreferencesPopover } from '../workflow/CanvasPreferencesPopover';
@@ -2293,6 +2294,16 @@ const userApiKeysRef = useRef(userApiKeys);
             </button>
           </div>
         </div>
+      )}
+      {variant !== 'page' && (
+        <AgentMultiThreadStrip
+          project={project}
+          activeSessionId={activeSessionId}
+          mainSending={sending}
+          mainHasConfirmation={Boolean(confirmation)}
+          language={language}
+          onFocusCanvasNode={onFocusNode}
+        />
       )}
       {/* 拖文件到整段对话（消息区或输入框）上：立体拖放卡；松手走现有 dropComposerFiles（图片上画布并引用，视频作附件）。 */}
       <section
