@@ -35,6 +35,7 @@ import {
 import { HomeDropFolder } from './HomeDropFolder';
 import { PixelScatter, useFlyingMenu } from './FlyingMenu';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
+import { NaiwaSprite } from '../brand/NaiwaSprite';
 import '../../styles/projectHome.css';
 
 export const HOME_CROSSFADE_MS = 420;
@@ -77,20 +78,31 @@ function CardBody({ item, zh, busy, dragOver, onUpload }: { item: HomeStripItem;
     return (
       <button type={'button'} className={'iris-home__drop'} onClick={onUpload} disabled={Boolean(busy)} data-testid={'home-dropzone'}>
         {busy ? <Loader2 size={22} className={'animate-spin'} /> : <HomeDropFolder active={dragOver} />}
-        <strong>{busy || (dragOver ? (zh ? '松手新建项目' : 'Release to start a project') : (zh ? '把图片或视频拖到这里' : 'Drop an image or video here'))}</strong>
-        {!busy && <span>{dragOver ? (zh ? '图片和视频会放进一张新画布' : 'Images and videos land on a new canvas') : (zh ? '或点击上传' : 'or click to upload')}</span>}
+        <strong>{busy || (dragOver ? (zh ? '松手新建项目' : 'Release to start a project') : (zh ? '从你正在创作的东西开始 · 拖入图片或视频' : "Let's create something · Drop an image or video"))}</strong>
+        {!busy && <span>{dragOver ? (zh ? '图片和视频会放进一张新画布，奶蛙立刻陪你开工' : 'Media lands on a new canvas with Naiwa ready') : (zh ? '或点击上传 · 进画布立刻 $0 本机抠图 / 拆镜' : 'or click to upload · instant $0 local cutout & storyboard')}</span>}
       </button>
     );
   }
   if (item.kind === 'sample') {
     const seed = buildSampleCanvasSeed(zh ? 'zho' : 'en');
     return (
-      <div className={'iris-home__placeholder is-sample'}>
+      <div className={'iris-home__placeholder is-sample'} data-testid={'home-sample-live-preview'}>
         <span className={'iris-home__badge'}>{zh ? '示例' : 'Sample'}</span>
-        <div className={'iris-home__sample-nodes'} aria-hidden={'true'}>
-          {seed.nodes.map(node => <span key={node.id} className={node.type === 'text' ? 'is-text' : 'is-shot'}>{node.title.replace(/^示例 · |^Sample · /, '')}</span>)}
+        <div className={'iris-home-nf-stage'} aria-hidden={'true'}>
+          <div className={'iris-home-nf-stage__row'}>
+            <span className={'iris-home-nf-stage__buddies'}>
+              <NaiwaSprite character={'naiwa'} state={'think'} tone={'amber'} size={28} forceVisible />
+              <NaiwaSprite character={'egg'} state={'idle'} tone={'mint'} size={24} forceVisible />
+            </span>
+            <span className={'iris-home-nf-stage__pill'}>
+              {zh ? '免 Key · 进画布按 Tab 试跑' : 'No-Key · Press Tab inside'}
+            </span>
+          </div>
+          <div className={'iris-home__sample-nodes'}>
+            {seed.nodes.map(node => <span key={node.id} className={node.type === 'text' ? 'is-text' : 'is-shot'}>{node.title.replace(/^示例 · |^Sample · /, '')}</span>)}
+          </div>
         </div>
-        <span className={'iris-home__placeholder-note'}>{zh ? `${seed.nodes.length} 个节点 · 浏览与编辑免 Key` : `${seed.nodes.length} nodes · browse & edit without a key`}</span>
+        <span className={'iris-home__placeholder-note'}>{zh ? `${seed.nodes.length} 个节点 · 浏览与本地处理免 Key` : `${seed.nodes.length} nodes · browse & local prep free`}</span>
       </div>
     );
   }

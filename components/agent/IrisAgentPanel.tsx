@@ -1,5 +1,9 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AtSign, BookMarked, Box, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Minimize2, Plus, Quote, RotateCw, Send, Square, Trash2, Video, X, Zap } from 'lucide-react';
+import { AtSign, BookMarked, Box, Brush, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Minimize2, Plus, Quote, RotateCw, Send, SlidersHorizontal, Square, Trash2, Video, X, Zap } from 'lucide-react';
+import { NaiwaSprite } from '../brand/NaiwaSprite';
+import { playNaiwaChime } from '../../services/naiwaSpriteAudio';
+import { NAIFAMILY_DRAG_MIME, useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
+import { requestCanvasAnnotateMode, requestCanvasPreferencesPopover } from '../workflow/CanvasPreferencesPopover';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { AgentVoiceRibbon } from './AgentVoiceRibbon';
 import { AgentComposerContext } from './AgentComposerContext';
@@ -2095,6 +2099,23 @@ const userApiKeysRef = useRef(userApiKeys);
     focusComposer();
   };
   const activeSessionTitle = sessionList.find(session => session.id === activeSessionId)?.title || t('agentPanel.newChat');
+  const selectedCanvasNode = useMemo(() => {
+    const id = project.selectedNodeIds?.[0];
+    return id ? liveNodes.find(item => item.id === id) || null : null;
+  }, [liveNodes, project.selectedNodeIds]);
+  // 奶蛙轻提示音联动（默认静音，仅用户开启后按收到/完成/等待播放 0KB Web Audio 柔音）
+  const prevSendingRef = useRef(sending);
+  const prevConfirmIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!prevSendingRef.current && sending) playNaiwaChime('ack');
+    else if (prevSendingRef.current && !sending) playNaiwaChime('done');
+    prevSendingRef.current = sending;
+  }, [sending]);
+  useEffect(() => {
+    const nextId = confirmation?.id ?? null;
+    if (nextId && nextId !== prevConfirmIdRef.current) playNaiwaChime('waiting');
+    prevConfirmIdRef.current = nextId;
+  }, [confirmation?.id]);
   const headerLeading = useContext(AgentHeaderLeadingContext);
   const conversationEmpty = !messages.some(message => message.role === 'user' || message.role === 'assistant' || message.role === 'tool');
   const setupGate = Boolean(setupBlocker);
@@ -2200,6 +2221,79 @@ const userApiKeysRef = useRef(userApiKeys);
           <DrawerChromeCollapse />
         </span>
       </header>
+      {variant !== 'page' && (
+        <div className="agent-magicos-bar" data-testid="agent-magicos-context-bar">
+          <div className="agent-magicos-bar__where" title={selectedCanvasNode ? `${project.title} › ${selectedCanvasNode.title}` : project.title}>
+            <span className="agent-magicos-bar__buddies">
+              <span
+                className="agent-magicos-bar__seat"
+                draggable
+                data-buddy-rail-seat="naiwa"
+                data-testid="agent-bar-buddy-naiwa"
+                title={language === 'zho' ? '把奶蛙拖到画布任意节点，手动开独立线程' : 'Drag Naiwa onto any node to start a scoped thread'}
+                onDragStart={event => {
+                  const payload = { character: 'naiwa' as const, name: language === 'zho' ? '奶蛙' : 'Naiwa', tone: 'amber' as const };
+                  event.dataTransfer.setData(NAIFAMILY_DRAG_MIME, JSON.stringify(payload));
+                  event.dataTransfer.effectAllowed = 'copy';
+                  useNaiFamilyChoreographyStore.getState().setDraggingBuddy(payload);
+                }}
+                onDragEnd={() => {
+                  useNaiFamilyChoreographyStore.getState().setDraggingBuddy(null);
+                  useNaiFamilyChoreographyStore.getState().setHoveredDropNodeId(null);
+                }}
+              >
+                <NaiwaSprite character="naiwa" action={sending ? 'work' : 'peek'} tone={confirmation ? 'amber' : 'mint'} size={20} />
+              </span>
+              <span
+                className="agent-magicos-bar__seat"
+                draggable
+                data-buddy-rail-seat="egg"
+                data-testid="agent-bar-buddy-egg"
+                title={language === 'zho' ? '把奶蛋拖到画布任意节点，手动开独立线程' : 'Drag Naidan onto any node to start a scoped thread'}
+                onDragStart={event => {
+                  const payload = { character: 'egg' as const, name: language === 'zho' ? '奶蛋' : 'Naidan', tone: 'mint' as const };
+                  event.dataTransfer.setData(NAIFAMILY_DRAG_MIME, JSON.stringify(payload));
+                  event.dataTransfer.effectAllowed = 'copy';
+                  useNaiFamilyChoreographyStore.getState().setDraggingBuddy(payload);
+                }}
+                onDragEnd={() => {
+                  useNaiFamilyChoreographyStore.getState().setDraggingBuddy(null);
+                  useNaiFamilyChoreographyStore.getState().setHoveredDropNodeId(null);
+                }}
+              >
+                <NaiwaSprite character="egg" state={sending ? 'write' : 'idle'} tone="mint" size={18} />
+              </span>
+            </span>
+            <span className="agent-magicos-bar__crumb">
+              {language === 'zho' ? '当前在' : 'Now in'} <b>{project.title}</b>
+              {selectedCanvasNode && <> › <b>{selectedCanvasNode.title}</b></>}
+            </span>
+          </div>
+          <div className="agent-magicos-bar__actions">
+            <button
+              type="button"
+              className="agent-magicos-bar__btn"
+              data-testid="agent-drawer-annotate-btn"
+              title={language === 'zho' ? '在画布上直接圈画给 Agent' : 'Circle & annotate on canvas'}
+              onClick={() => requestCanvasAnnotateMode()}
+            >
+              <Brush size={12} aria-hidden="true" />
+              <span>{language === 'zho' ? '圈画' : 'Draw'}</span>
+            </button>
+            <button
+              type="button"
+              className="agent-magicos-bar__btn"
+              data-testid="agent-drawer-prefs-btn"
+              data-prefs-trigger
+              title={language === 'zho' ? '我的偏好与奶蛙精灵设置' : 'Preferences & Naiwa sprite'}
+              onClick={() => requestCanvasPreferencesPopover()}
+            >
+              <SlidersHorizontal size={12} aria-hidden="true" />
+              <span>{language === 'zho' ? '偏好' : 'Prefs'}</span>
+            </button>
+          </div>
+        </div>
+      )}
       {/* 拖文件到整段对话（消息区或输入框）上：立体拖放卡；松手走现有 dropComposerFiles（图片上画布并引用，视频作附件）。 */}
       <section
         className="workflow-agent__body"

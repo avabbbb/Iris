@@ -1,4 +1,4 @@
-import { Hash, Library, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, SquarePen, Trash2, User, X } from 'lucide-react';
+import { Hash, Library, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Radio, Search, SquarePen, Trash2, User, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
@@ -13,6 +13,7 @@ import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { AuthModal } from '../auth/AuthModal';
 import { NaiwaThinking } from '../brand/NaiwaThinking';
 import { requestWorkflowAgentDrawer } from '../workflow/agentDrawerRequest';
+import { requestCanvasCoordinatorDesk } from '../workflow/CanvasAgentCoordinatorBar';
 import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
 import { useWorkflowStore } from '../workflow/store';
 import type { WorkflowProject } from '../workflow/types';
@@ -231,8 +232,24 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
                     )}
                   </div>
                 )}
-                {!collapsed && visible.length > 0 && (
+                {!collapsed && isCurrent && (
                   <ul className={'project-sidebar__sessions'} aria-label={zh ? `${label} 的 Agent 会话` : `Agent sessions in ${label}`}>
+                    <li>
+                      <button
+                        type={'button'}
+                        className={'project-sidebar__session'}
+                        data-testid={'project-sidebar-coordinator'}
+                        title={zh ? '打开总台：查看并行会话与派发任务' : 'Open Coordinator Desk'}
+                        onClick={() => {
+                          setCanvasView('spatial');
+                          requestCanvasCoordinatorDesk();
+                          if (overlay) hideOverlay();
+                        }}
+                      >
+                        <Radio size={13} aria-hidden={'true'} />
+                        <span className={'project-sidebar__session-title'}>{zh ? '总台' : 'Coordinator'}</span>
+                      </button>
+                    </li>
                     {visible.map(session => {
                       const isActive = isCurrent && session.id === directory.activeId;
                       const running = isActive && directory.busy;
@@ -256,6 +273,30 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
                             {unread
                               ? <span className={'project-sidebar__unread project-sidebar__badge'} role={'status'} aria-label={zh ? '有新回复' : 'New reply'}>{zh ? '新' : 'New'}</span>
                               : <span className={'project-sidebar__time'}>{running ? (zh ? '进行中' : 'Running') : timelineRelativeTime(session.updatedAt, zh ? 'zho' : 'en')}</span>}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {!collapsed && !isCurrent && visible.length > 0 && (
+                  <ul className={'project-sidebar__sessions'} aria-label={zh ? `${label} 的 Agent 会话` : `Agent sessions in ${label}`}>
+                    {visible.map(session => {
+                      return (
+                        <li key={session.id}>
+                          <button
+                            type={'button'}
+                            className={'project-sidebar__session'}
+                            onClick={() => openSession(canvas.id, session.id)}
+                            title={session.title}
+                            data-state={'idle'}
+                            data-testid={'project-session'}
+                          >
+                            <span className={'project-sidebar__avatar'} style={{ '--ring': `var(${agentSessionRingToken(session.id)})` } as CSSProperties} aria-hidden={'true'}>
+                              <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} />
+                            </span>
+                            <span className={'project-sidebar__session-title'}>{session.title || (zh ? '新对话' : 'New chat')}</span>
+                            <span className={'project-sidebar__time'}>{timelineRelativeTime(session.updatedAt, zh ? 'zho' : 'en')}</span>
                           </button>
                         </li>
                       );

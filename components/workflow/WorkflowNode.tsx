@@ -27,6 +27,8 @@ import type { WorkflowNodePresence } from './presence';
 import type { WorkflowLayerPreview } from './layerPreview';
 import { WorkflowLayerCandidates } from './WorkflowLayerCandidates';
 import { WorkflowVideoTrimBar } from './WorkflowVideoTrimBar';
+import { NaiwaSprite } from '../brand/NaiwaSprite';
+import { useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
 
 function WorkflowPluginSurface({ plugin, pluginContext }: { plugin: WorkflowNodePluginDefinition; pluginContext: WorkflowNodePluginContext }) {
   return <>
@@ -429,6 +431,7 @@ export function WorkflowNode({
     ? summarizeCameraControl({ camera: node.metadata.config?.camera, cameraMovement: node.metadata.config?.cameraMovement, rig3d: node.metadata.cameraRig }, language)
     : '';
   const liftMotion = !reduceMotion && lifted;
+  const isBuddyDropTarget = useNaiFamilyChoreographyStore(state => state.hoveredDropNodeId === node.id);
   return (
     <motion.div
       data-workflow-node-id={node.id}
@@ -436,7 +439,9 @@ export function WorkflowNode({
       data-locked={node.isLocked ? 'true' : undefined}
       data-pinned={node.metadata.pinned ? 'true' : undefined}
       data-color-tag={node.metadata.colorTag || undefined}
-      className={`workflow-node workflow-node--${node.type}${selected ? ' is-selected' : ''}${node.isLocked ? ' is-locked' : ''}${isDropTarget ? ' is-drop-target' : ''}${lifted ? ' is-lifted' : ''}${contextSource ? ' is-context-source' : ''}${isContextCard ? ' is-context-card' : ''}${isAgentSession ? ' is-agent-session' : ''}`}
+      data-buddy-drop-target={isBuddyDropTarget ? 'true' : undefined}
+      data-work-mode={status === 'loading' ? (hasMediaReference ? 'refine' : 'create') : undefined}
+      className={`workflow-node workflow-node--${node.type}${selected ? ' is-selected' : ''}${node.isLocked ? ' is-locked' : ''}${isDropTarget ? ' is-drop-target' : ''}${lifted ? ' is-lifted' : ''}${contextSource ? ' is-context-source' : ''}${isContextCard ? ' is-context-card' : ''}${isAgentSession ? ' is-agent-session' : ''}${status === 'loading' ? (hasMediaReference ? ' is-naiwa-refining' : ' is-naiwa-working') : ''}`}
       role="group"
       aria-label={language === 'en' ? `${node.title} workflow node` : `${node.title} 工作流节点`}
       tabIndex={0}
@@ -497,6 +502,33 @@ export function WorkflowNode({
       </button>
       </div>
       </>}
+      {status === 'loading' && (
+        <div
+          className="workflow-node__naiwa-perch"
+          data-testid={hasMediaReference ? 'workflow-node-naiwa-refine' : 'workflow-node-naiwa-work'}
+        >
+          <NaiwaSprite
+            character="naiwa"
+            state={hasMediaReference ? 'tidy' : 'gen'}
+            action="work"
+            tone={hasMediaReference ? 'mint' : 'amber'}
+            size={24}
+          />
+          <span className="workflow-node__naiwa-pill">
+            {hasMediaReference
+              ? (language === 'en' ? 'Refining…' : '局部修改中')
+              : (language === 'en' ? 'Generating…' : '生成中')}
+          </span>
+        </div>
+      )}
+      {status === 'success' && presence?.actor === 'agent' && (
+        <div className="workflow-node__naiwa-perch" data-testid="workflow-node-naiwa-carry">
+          <NaiwaSprite character="egg" state="done" action="carry" tone="mint" size={22} />
+          <span className="workflow-node__naiwa-pill is-done">
+            {language === 'en' ? 'Done' : '已完成'}
+          </span>
+        </div>
+      )}
       {status === 'error' && <span className="workflow-node__error-badge" title={node.metadata.error}>!</span>}
       {runState?.state === 'stale' && <WorkflowStaleBadge reason={runState.reason} language={language} />}
       {presence && <WorkflowPresenceChip presence={presence} language={language} />}

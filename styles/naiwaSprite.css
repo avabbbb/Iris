@@ -1,0 +1,705 @@
+/* Iris 奶家人（奶蛙 × 奶蛋）克制极简工业风样式（对标 TapNow 纯暗灰哑光 + 1px 发丝线，零花哨霓虹） */
+
+:root {
+  --naiwa-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%,
+    1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%,
+    1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%,
+    0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1
+  );
+  --nf-surface: #16171b;
+  --nf-surface-hover: #212329;
+  --nf-surface-btn: #25272e;
+  --nf-line: rgba(255, 255, 255, 0.10);
+  --nf-line-hover: rgba(255, 255, 255, 0.22);
+  --nf-dot-gold: #d9b86c;
+  --nf-dot-mint: #5cb899;
+  --nf-dot-sky: #6fa8dc;
+}
+
+.naiwa-sprite {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.naiwa-sprite__svg,
+.naiwa-sprite__clay {
+  display: block;
+  object-fit: contain;
+  transform-origin: bottom center;
+  transition: transform 320ms var(--naiwa-spring);
+}
+.naiwa-sprite__clay {
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+}
+
+/* 克制微动效（极轻、绝不抢眼） */
+.naiwa-sprite--carry .naiwa-sprite__svg,
+.naiwa-sprite--carry .naiwa-sprite__clay {
+  animation: naiwa-carry-bob 2.4s ease-in-out infinite;
+}
+.naiwa-sprite--work .naiwa-sprite__svg,
+.naiwa-sprite--work .naiwa-sprite__clay {
+  animation: naiwa-work-hop 1.7s ease-in-out infinite;
+}
+.naiwa-sprite--peek .naiwa-sprite__svg,
+.naiwa-sprite--peek .naiwa-sprite__clay {
+  animation: naiwa-peek-tilt 3s ease-in-out infinite;
+}
+.naiwa-sprite--perch .naiwa-sprite__svg,
+.naiwa-sprite--perch .naiwa-sprite__clay {
+  animation: naiwa-perch-idle 2.8s ease-in-out infinite;
+}
+
+.naiwa-sprite__wait-q {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--nf-dot-gold);
+  color: #141518;
+  font-size: 9px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+}
+
+/* 卡片顶缘克制停靠容器 */
+.workflow-node__naiwa-perch {
+  position: absolute;
+  top: -26px;
+  right: 10px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.workflow-node__naiwa-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--nf-line);
+  background: rgba(22, 23, 27, 0.92);
+  color: var(--isl-ink-soft);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.workflow-node__naiwa-pill.is-done {
+  color: var(--nf-dot-mint);
+}
+
+/* 信息设计型节点微状态（MagicOS 发现：极克制区分空白生成 vs 已有资产修改，绝不用花哨呼吸强发光） */
+.workflow-node.is-naiwa-working {
+  border-color: rgba(217, 184, 108, 0.55);
+}
+.workflow-node.is-naiwa-refining {
+  border-color: rgba(92, 184, 153, 0.58);
+  border-style: dashed;
+}
+.workflow-node[data-buddy-drop-target='true'] {
+  border-color: rgba(255, 255, 255, 0.48) !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25) !important;
+}
+
+/* 偏好卡双皮肤预览 + 音频波形 canvas */
+.tn-sprite-skin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tn-sprite-skin-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px 8px;
+  border: 1px solid var(--nf-line);
+  border-radius: 10px;
+  background: var(--isl-surface-2);
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+.tn-sprite-skin-card__duo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.tn-sprite-skin-card[aria-pressed='true'] {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--isl-ink);
+}
+.tn-sprite-sound-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.tn-sprite-sound-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border: 1px solid var(--nf-line);
+  border-radius: 8px;
+  background: var(--isl-surface-2);
+  color: var(--isl-ink-soft);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tn-sprite-sound-btn[aria-pressed='true'] {
+  border-color: rgba(255, 255, 255, 0.32);
+  color: var(--isl-ink);
+  background: rgba(255, 255, 255, 0.06);
+}
+.tn-wave-canvas {
+  display: block;
+}
+
+/* ==================== LAYER 1 & 3: 克制空间层（零霓虹光晕） ==================== */
+.nf-world-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 28;
+}
+.nf-sketch-frame {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+.nf-sketch-frame svg {
+  display: block;
+  overflow: visible;
+}
+.nf-sketch-frame__path {
+  fill: rgba(255, 255, 255, 0.014);
+  stroke: var(--nf-accent, rgba(255, 255, 255, 0.28));
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 2800;
+  stroke-dashoffset: 0;
+  opacity: 0.62;
+  transition: opacity 420ms ease;
+}
+.nf-sketch-frame--drawing .nf-sketch-frame__path {
+  animation: nf-sketch-draw 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.nf-sketch-frame--faded .nf-sketch-frame__path {
+  stroke-width: 1;
+  opacity: 0.22;
+}
+.nf-sketch-frame__label {
+  position: absolute;
+  top: -22px;
+  left: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.nf-laser-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.nf-laser-wire__core {
+  fill: none;
+  stroke: var(--nf-wire, rgba(255, 255, 255, 0.35));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.78;
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  transition: stroke-dashoffset 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nf-laser-wire.is-drawn .nf-laser-wire__core {
+  stroke-dashoffset: 0;
+}
+
+.nf-stage-actor {
+  position: absolute;
+  z-index: 36;
+  transform: translate(-50%, -50%);
+  transition: left 620ms var(--naiwa-spring), top 620ms var(--naiwa-spring);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.nf-stage-actor__thought {
+  margin-bottom: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--nf-line);
+  background: rgba(22, 23, 27, 0.92);
+  color: var(--isl-ink-soft);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Layer 3: 对标 TapNow 实机「好了 2 件」极简哑光小胶囊 */
+.nf-convergence-chip {
+  position: absolute;
+  z-index: 42;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 7px;
+  border: 1px solid var(--nf-line);
+  border-radius: 999px;
+  background: rgba(24, 25, 30, 0.94);
+  color: var(--isl-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.nf-convergence-chip:hover {
+  border-color: var(--nf-line-hover);
+  background: var(--nf-surface-hover);
+}
+.nf-convergence-chip__buddies {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ==================== LAYER 2: 对标 TapNow 顶部哑光极简进度条 ==================== */
+.nf-progress-pill {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 62;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border: 1px solid var(--nf-line);
+  border-radius: 999px;
+  background: rgba(22, 23, 27, 0.88);
+  backdrop-filter: blur(14px);
+  font-size: 11.5px;
+  color: var(--isl-ink-soft);
+  white-space: nowrap;
+}
+.nf-progress-pill__stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.nf-progress-pill__stage.is-active {
+  color: var(--isl-ink);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.nf-progress-pill__stage.is-done {
+  color: var(--isl-ink);
+}
+.nf-progress-pill__sep {
+  width: 12px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.14);
+  display: inline-block;
+  margin-right: 4px;
+}
+.nf-progress-pill__dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 8px;
+  font-weight: 800;
+  color: #121316;
+  background: transparent;
+  border: 1.3px solid rgba(255, 255, 255, 0.28);
+}
+.nf-progress-pill__stage.is-active .nf-progress-pill__dot,
+.nf-progress-pill__stage.is-done .nf-progress-pill__dot {
+  background: var(--stage-color, #d9b86c);
+  border-color: var(--stage-color, #d9b86c);
+}
+.nf-progress-pill__count {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--isl-ink-soft);
+}
+
+/* ==================== LAYER 4: 对标 TapNow「N 个奶家人在等你」哑光队列 ==================== */
+.nf-wait-stack {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  z-index: 84;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(356px, calc(100% - 32px));
+  pointer-events: none;
+}
+.nf-wait-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 8px;
+  border: 1px solid var(--nf-line);
+  border-radius: 999px;
+  background: rgba(24, 25, 30, 0.94);
+  color: var(--isl-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(14px);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.nf-wait-pill:hover {
+  border-color: var(--nf-line-hover);
+  background: var(--nf-surface-hover);
+}
+.nf-wait-pill__avatars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.nf-decision-card {
+  pointer-events: auto;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--nf-line);
+  border-radius: 12px;
+  background: rgba(22, 23, 27, 0.96);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nf-decision-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nf-decision-card__actor {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--isl-ink);
+}
+.nf-decision-card__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.nf-decision-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--nf-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.nf-decision-next:hover {
+  color: var(--isl-ink);
+  border-color: var(--nf-line-hover);
+}
+.nf-decision-card__title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--isl-ink);
+  line-height: 1.45;
+}
+.nf-decision-card__sub {
+  font-size: 11px;
+  color: var(--isl-ink-soft);
+  line-height: 1.45;
+}
+.nf-decision-card__opts {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.nf-decision-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border: 1px solid var(--nf-line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--isl-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.nf-decision-opt:hover {
+  border-color: var(--nf-line-hover);
+  background: var(--nf-surface-hover);
+}
+.nf-decision-opt.is-primary {
+  background: var(--nf-surface-btn);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.nf-decision-opt__badge {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--isl-ink-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+/* ==================== LAYER 5: 对标 TapNow 极简哑光向导 + 自动避让 ==================== */
+.nf-guide-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: 118px;
+  transform: translateX(-50%);
+  z-index: 82;
+  width: min(332px, calc(100% - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--nf-line);
+  border-radius: 12px;
+  background: rgba(22, 23, 27, 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: bottom 380ms var(--naiwa-spring);
+}
+.nf-guide-bubble.is-dodged {
+  bottom: 368px;
+}
+.nf-guide-bubble__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nf-guide-bubble__who {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.nf-guide-bubble__title {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--isl-ink);
+}
+.nf-guide-bubble__step {
+  display: block;
+  font-size: 10.5px;
+  color: var(--isl-ink-soft);
+}
+.nf-guide-bubble__close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  cursor: pointer;
+}
+.nf-guide-bubble__close:hover {
+  background: var(--nf-surface-hover);
+  color: var(--isl-ink);
+}
+.nf-guide-bubble__body {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--isl-ink-soft);
+}
+.nf-guide-bubble__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.nf-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 10px;
+  border: 1px solid var(--nf-line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+.nf-guide-btn:hover:not(:disabled) {
+  border-color: var(--nf-line-hover);
+  color: var(--isl-ink);
+  background: var(--nf-surface-hover);
+}
+.nf-guide-btn.is-primary {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: var(--nf-surface-btn);
+  color: var(--isl-ink);
+  font-weight: 600;
+}
+.nf-kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--isl-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* 右侧 MagicOS 栏内嵌可拖拽奶家人座位（零额外画布悬浮浮条） */
+.agent-magicos-bar__buddies {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.agent-magicos-bar__seat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: grab;
+  transition: background-color 140ms ease;
+}
+.agent-magicos-bar__seat:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.agent-magicos-bar__seat:active {
+  cursor: grabbing;
+}
+
+/* ==================== 首页示例卡极简哑光预览 ==================== */
+.iris-home-nf-stage {
+  position: relative;
+  width: 100%;
+  max-width: 376px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--nf-line);
+  background: rgba(255, 255, 255, 0.025);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.iris-home-nf-stage__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.iris-home-nf-stage__buddies {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.iris-home-nf-stage__pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--nf-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--isl-ink-soft);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+/* ==================== KEYFRAMES ==================== */
+@keyframes nf-sketch-draw {
+  0% { stroke-dashoffset: 2800; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes naiwa-carry-bob {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-3px); }
+}
+@keyframes naiwa-work-hop {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-3px) rotate(-3deg); }
+  70% { transform: translateY(-1px) rotate(3deg); }
+}
+@keyframes naiwa-peek-tilt {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+@keyframes naiwa-perch-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .naiwa-sprite__svg,
+  .naiwa-sprite__clay,
+  .nf-sketch-frame__path,
+  .nf-stage-actor,
+  .nf-guide-bubble {
+    animation: none !important;
+    transition: none !important;
+  }
+}

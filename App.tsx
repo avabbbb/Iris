@@ -99,9 +99,9 @@ const App: React.FC = () => {
     // docked (reflow) on desktop, overlay on medium viewports.
     const mediumViewport = useMediaQuery('(max-width: 1023px)');
     const [desktopRightOpen, setDesktopRightOpen] = useState(() => {
-        // Closed by default so a first visit sees one clear canvas; the drawer
-        // opens from the Agent button and remembers the user's choice after that.
-        try { return localStorage.getItem('workflowRightPanelOpenV3') === 'true'; } catch { return false; }
+        // MagicOS-style three-column workspace on desktop: right Agent chatbox docks open by default;
+        // if the user explicitly collapses it, respect their persisted choice.
+        try { return localStorage.getItem('workflowRightPanelOpenV3') !== 'false'; } catch { return true; }
     });
     const [mobileRightOpen, setMobileRightOpen] = useState(false);
     const rightOpen = mediumViewport ? mobileRightOpen : desktopRightOpen;

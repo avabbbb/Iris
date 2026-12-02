@@ -1,4 +1,5 @@
 import '../../styles/tapnowFeatures.css';
+import '../../styles/tapnowCanvas.css';
 import { FAN_SPRING, fanPose } from '../ui/ImageFan';
 import { WorkflowTemplateModal } from './WorkflowTemplateModal';
 import { applyCameraFragmentToPrompt } from './cameraControl';
@@ -62,6 +63,31 @@ import { buildProductionBible, buildStoryboardView } from './productionBible';
 import { WorkflowMiniMap } from './WorkflowMiniMap';
 import { WorkflowQuickToggles, type WorkflowEdgesDisplayMode } from './WorkflowQuickToggles';
 import { CanvasAgentCoordinatorBar } from './CanvasAgentCoordinatorBar';
+import { CanvasPreferencesPopover, OPEN_CANVAS_ANNOTATE_EVENT } from './CanvasPreferencesPopover';
+import { CanvasAnnotateOverlay, type CanvasAnnotationSubmitPayload } from './CanvasAnnotateOverlay';
+import { NaiFamilyWorldOverlay } from './NaiFamilyWorldOverlay';
+import { NaiFamilyHudOverlay } from './NaiFamilyHudOverlay';
+import {
+  NAIFAMILY_DRAG_MIME,
+  useNaiFamilyChoreographyStore,
+  type DecisionQueueEntry,
+  type DraggingBuddyPayload,
+} from '../../stores/useNaiFamilyChoreographyStore';
+import {
+  advanceNaiFamilyZeroKeyStep,
+  armInitialNaiFamilyGuide,
+  dispatchDroppedBuddyOnCanvas,
+  presentTriagedBatchOutcome,
+  reactToUserDroppedImageNode,
+  reactToUserDroppedVideoNode,
+  runLocalCutoutOnImageNode,
+  runLocalVideoKeyframesOnNode,
+  type ChoreographyHostCallbacks,
+} from './naiFamilyOnboardingChoreographer';
+import {
+  collectDroppedFilesIncludingFolders,
+  triageDroppedFilesBatch,
+} from '../../services/localMediaFirstMinute';
 import { runCanvasLocalCutoutQa, runCanvasLocalRegionRepair } from '../../services/creativeAgentTools';
 import { WorkflowNode } from './WorkflowNode';
 import { workflowNodePluginContextFromProject } from './nodePluginSdk';
@@ -525,6 +551,12 @@ export function InfiniteWorkflow({
   const [keyboardConnectionSourceId, setKeyboardConnectionSourceId] = useState<string | null>(null);
   const [createMenu, setCreateMenu] = useState<WorkflowCreateMenuState | null>(null);
   const [regionPickNodeId, setRegionPickNodeId] = useState<string | null>(null);
+  const [annotateMode, setAnnotateMode] = useState(false);
+  useEffect(() => {
+    const onToggleAnnotate = () => setAnnotateMode(active => !active);
+    window.addEventListener(OPEN_CANVAS_ANNOTATE_EVENT, onToggleAnnotate);
+    return () => window.removeEventListener(OPEN_CANVAS_ANNOTATE_EVENT, onToggleAnnotate);
+  }, []);
   const [contextMenu, setContextMenu] = useState<WorkflowContextMenuState | null>(null);
   const [templateModal, setTemplateModal] = useState<'browse' | 'save' | null>(null);
   const [renameSignal, setRenameSignal] = useState<{ nodeId: string; nonce: number } | null>(null);
@@ -1887,24 +1919,34 @@ export function InfiniteWorkflow({
     }
   }, [offerUndecodableVideoFix, patchProject]);
 
-  const addMediaAt = useCallback(async (file: File, center: WorkflowPoint, expectedProjectId = projectRef.current.id) => {
+  const addMediaAt = useCallback(async (
+    file: File,
+    center: WorkflowPoint,
+    expectedProjectId = projectRef.current.id,
+    options?: { suppressReaction?: boolean; batchId?: string; batchIndex?: number },
+  ): Promise<string | null> => {
     let type: WorkflowMediaRecord['type'];
     try {
       type = workflowMediaType(file);
     } catch (error) {
       setNotice(displayError(error, '媒体文件导入失败'));
-      return;
+      return null;
     }
     // 入库可能要做解码探测、首次下载 ~31MB ffmpeg core 并转码，耗时数秒到数十秒：
     // 先放「导入中」占位节点，避免拖入后画布毫无反应；完成后原地替换，失败则移除并提示。
     const nodeId = nanoid();
     const placeholderSize = fitWorkflowMediaSize(type);
     const placeholder = {
-      ...createWorkflowNode(nodeId, type, { x: center.x - placeholderSize.width / 2, y: center.y - placeholderSize.height / 2 }, { name: file.name, uploading: true, uploadBytes: file.size }),
+      ...createWorkflowNode(nodeId, type, { x: center.x - placeholderSize.width / 2, y: center.y - placeholderSize.height / 2 }, {
+        name: file.name,
+        uploading: true,
+        uploadBytes: file.size,
+      }),
+      ...(options?.batchId ? { batchId: options.batchId, batchIndex: options.batchIndex ?? 0, batchGroupSource: 'auto' as const } : {}),
       ...placeholderSize,
       freeResize: false,
     };
-    if (!applyOps([{ type: 'add_node', node: placeholder }])) return;
+    if (!applyOps([{ type: 'add_node', node: placeholder }])) return null;
     let record: WorkflowMediaRecord | undefined;
     let backgroundPreview = false;
     try {
@@ -1925,29 +1967,40 @@ export function InfiniteWorkflow({
       const currentNode = projectRef.current.nodes.find(item => item.id === nodeId);
       if (!mountedRef.current || projectRef.current.id !== expectedProjectId || !currentNode) {
         await discardWorkflowMediaRecord(record.storageKey);
-        return;
+        return null;
       }
       const { type: _type, warning, pendingPreview, ...metadata } = record;
       const size = fitWorkflowMediaSize(type, record.naturalWidth, record.naturalHeight);
       const nodeCenter = { x: currentNode.position.x + currentNode.width / 2, y: currentNode.position.y + currentNode.height / 2 };
-      commitFrame(projectRef.current.nodes.map(item => item.id === nodeId ? {
-        ...item,
-        ...size,
-        position: { x: nodeCenter.x - size.width / 2, y: nodeCenter.y - size.height / 2 },
-        metadata: { ...item.metadata, ...metadata, error: undefined, uploading: false },
-      } : item), projectRef.current.connections);
+      let landedNode: WorkflowNodeData | null = null;
+      commitFrame(projectRef.current.nodes.map(item => {
+        if (item.id !== nodeId) return item;
+        landedNode = {
+          ...item,
+          ...size,
+          position: { x: nodeCenter.x - size.width / 2, y: nodeCenter.y - size.height / 2 },
+          metadata: { ...item.metadata, ...metadata, error: undefined, uploading: false },
+        };
+        return landedNode;
+      }), projectRef.current.connections);
       releaseWorkflowMediaRecord(record.storageKey);
+      if (!options?.suppressReaction && landedNode) {
+        if (type === 'image') reactToUserDroppedImageNode(landedNode, language);
+        else if (type === 'video') reactToUserDroppedVideoNode(landedNode, language);
+      }
       // 浏览器解不了的视频：节点已可用，预览代理后台生成；其它降级只提示。
       if (pendingPreview) {
         backgroundPreview = true;
         void buildVideoPreviewInBackground(nodeId, record.storageKey, file);
       } else if (warning) setNotice(warning);
+      return nodeId;
     } catch (error) {
       if (record) await discardWorkflowMediaRecord(record.storageKey);
-      if (!mountedRef.current || projectRef.current.id !== expectedProjectId) return;
+      if (!mountedRef.current || projectRef.current.id !== expectedProjectId) return null;
       if (projectRef.current.nodes.some(item => item.id === nodeId)) applyOps([{ type: 'delete_nodes', ids: [nodeId] }]);
       // 用户主动取消：静默移除占位。
       if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice(displayError(error, '媒体文件导入失败'));
+      return null;
     } finally {
       // 已转交后台预览时，取消句柄与进度归后台任务所有。
       if (!backgroundPreview) {
@@ -1955,7 +2008,7 @@ export function InfiniteWorkflow({
         setIngestStages(({ [nodeId]: _done, ...rest }) => rest);
       }
     }
-  }, [applyOps, buildVideoPreviewInBackground, commitFrame]);
+  }, [applyOps, buildVideoPreviewInBackground, commitFrame, language]);
 
   const addSharedMediaAt = useCallback(async (media: WorkflowSharedMedia, center: WorkflowPoint) => {
     if (/^https?:\/\//i.test(media.href)) {
@@ -1986,8 +2039,61 @@ export function InfiniteWorkflow({
     }
   }, [addMediaAt, applyOps]);
 
+  const importFilesWithTriage = useCallback(async (files: File[], point: WorkflowPoint) => {
+    const expectedProjectId = projectRef.current.id;
+    const triage = await triageDroppedFilesBatch(files, language);
+    if (!mountedRef.current || projectRef.current.id !== expectedProjectId) return;
+
+    const foldBatchId = triage.keptMediaFiles.length > 3 ? `triage-stack-${nanoid(6)}` : undefined;
+    const landedIds: string[] = [];
+    for (let index = 0; index < triage.keptMediaFiles.length; index += 1) {
+      if (!mountedRef.current || projectRef.current.id !== expectedProjectId) return;
+      const column = foldBatchId ? 0 : index % 4;
+      const row = foldBatchId ? 0 : Math.floor(index / 4);
+      const id = await addMediaAt(
+        triage.keptMediaFiles[index],
+        { x: point.x + column * 380 + (foldBatchId ? index * 10 : 0), y: point.y + row * 300 + (foldBatchId ? index * 8 : 0) },
+        expectedProjectId,
+        { suppressReaction: true, batchId: foldBatchId, batchIndex: foldBatchId ? index : undefined },
+      );
+      if (id) landedIds.push(id);
+    }
+    if (mountedRef.current && projectRef.current.id === expectedProjectId && naiFamilyHostRef.current) {
+      presentTriagedBatchOutcome(triage, landedIds, point, naiFamilyHostRef.current);
+    }
+  }, [addMediaAt, language]);
+
   const dropMedia = useCallback((event: ReactDragEvent<HTMLDivElement>) => {
     event.preventDefault();
+    const buddyRaw = typeof event.dataTransfer?.getData === 'function'
+      ? event.dataTransfer.getData(NAIFAMILY_DRAG_MIME)
+      : '';
+    if (buddyRaw) {
+      event.stopPropagation();
+      useNaiFamilyChoreographyStore.getState().setDraggingBuddy(null);
+      useNaiFamilyChoreographyStore.getState().setHoveredDropNodeId(null);
+      try {
+        const buddy = JSON.parse(buddyRaw) as DraggingBuddyPayload;
+        const point = Number.isFinite(event.clientX) && Number.isFinite(event.clientY)
+          ? screenToWorkflow(event.clientX, event.clientY)
+          : viewportCenter();
+        const nodeEl = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-workflow-node-id]') : null;
+        const hitId = nodeEl?.getAttribute('data-workflow-node-id') || null;
+        const hitNode = hitId
+          ? projectRef.current.nodes.find(n => n.id === hitId) || null
+          : projectRef.current.nodes.find(n =>
+              n.isVisible !== false
+              && point.x >= n.position.x && point.x <= n.position.x + (n.width || 300)
+              && point.y >= n.position.y && point.y <= n.position.y + (n.height || 220),
+            ) || null;
+        if (naiFamilyHostRef.current) {
+          dispatchDroppedBuddyOnCanvas(buddy, point, hitNode, naiFamilyHostRef.current);
+        }
+      } catch {
+        // Ignore malformed buddy drag payload
+      }
+      return;
+    }
     if (event.dataTransfer?.types?.includes('Files')) {
       const dropTarget = event.target instanceof Element
         ? event.target.closest('.workflow-node--image, .workflow-node--video, .workflow-node--audio')
@@ -2019,7 +2125,25 @@ export function InfiniteWorkflow({
       void addSharedMediaAt(sharedMedia, point);
       return;
     }
+    const items = Array.from(event.dataTransfer?.items || []);
+    const hasDroppedDirectory = items.some(item => {
+      const entry = (item as DataTransferItem & { webkitGetAsEntry?: () => FileSystemEntry | null }).webkitGetAsEntry?.();
+      return Boolean(entry?.isDirectory);
+    });
+    if (hasDroppedDirectory) {
+      const dt = event.dataTransfer;
+      void (async () => {
+        const folderFiles = await collectDroppedFilesIncludingFolders(dt);
+        if (folderFiles.length) await importFilesWithTriage(folderFiles, point);
+      })();
+      return;
+    }
     const files = workflowDropFiles(event.dataTransfer);
+    // 拖入 4+ 个杂乱文件时自动触发本机 $0 智能分诊 + 去重 + 折叠，防止画布沦为信息垃圾场
+    if (files.length >= 4) {
+      void importFilesWithTriage(files, point);
+      return;
+    }
     const mediaFiles = files.filter(item => {
       try { workflowMediaType(item); return true; } catch { return false; }
     });
@@ -2036,11 +2160,16 @@ export function InfiniteWorkflow({
         if (!mountedRef.current || projectRef.current.id !== expectedProjectId) return;
         const column = index % 4;
         const row = Math.floor(index / 4);
-        await addMediaAt(mediaFiles[index], { x: point.x + column * 380, y: point.y + row * 300 }, expectedProjectId);
+        await addMediaAt(
+          mediaFiles[index],
+          { x: point.x + column * 380, y: point.y + row * 300 },
+          expectedProjectId,
+          { suppressReaction: mediaFiles.length > 1 },
+        );
       }
       if (skipped > 0 && mountedRef.current) setNotice('已导入 ' + mediaFiles.length + ' 个媒体文件，跳过 ' + skipped + ' 个不支持的文件');
     })();
-  }, [addMediaAt, addSharedMediaAt, screenToWorkflow, viewportCenter]);
+  }, [addMediaAt, addSharedMediaAt, importFilesWithTriage, screenToWorkflow, viewportCenter]);
 
   const localPoint = useCallback((clientX: number, clientY: number): WorkflowPoint => {
     const rect = rootRef.current?.getBoundingClientRect();
@@ -2777,18 +2906,208 @@ export function InfiniteWorkflow({
     if (result.ok && 'fallback' in result && result.fallback) { setNotice('附近没有空位，会话卡放在了画布右侧'); focusNode(result.nodeId); }
   }, [closeCreateMenu, focusNode, selectNodes]);
 
-  /** 「与 Agent 讨论」：选区旁的空位放一张会话卡，选中素材绑定为引用；同一选区还没发出的卡片只定位不新建。 */
-  const discussWithAgent = useCallback(async (ids: string[]) => {
+  /** 「与 Agent 讨论」：选区旁的空位放一张会话卡，选中素材绑定为引用；传入 initialPrompt 时直接发起本轮对话。 */
+  const discussWithAgent = useCallback(async (ids: string[], initialPrompt?: string) => {
     const members = projectRef.current.nodes.filter(node => ids.includes(node.id) && !isAgentSessionNode(node) && node.isVisible !== false);
     const bounds = selectionBounds(members);
     if (!members.length || !bounds) { setNotice('先选中要讨论的素材'); return; }
     const references = agentSessionReferencesFromNodes(arrangementOrder(members, ids));
-    const result = await createAgentSessionCard({ projectId: projectRef.current.id, requestId: canvasAgentRequestId(), origin: 'discuss', anchor: bounds, references });
+    const trimmed = initialPrompt?.trim() || '';
+    const result = await createAgentSessionCard({ projectId: projectRef.current.id, requestId: canvasAgentRequestId(), origin: 'discuss', anchor: bounds, references, ...(trimmed ? { prompt: trimmed } : {}) });
     if (result.ok === false) { setNotice(result.error); return; }
     selectNodes([]);
-    useCanvasAgentStore.getState().requestFocus(result.nodeId);
+    if (trimmed) {
+      pushCanvasAgentSend({ projectId: projectRef.current.id, cardNodeId: result.nodeId, text: trimmed, references });
+    } else {
+      useCanvasAgentStore.getState().requestFocus(result.nodeId);
+    }
     if ('fallback' in result && result.fallback) { setNotice('选区附近没有空位，会话卡放在了画布右侧'); focusNode(result.nodeId); }
   }, [focusNode, selectNodes]);
+
+  /** TapNow 画布直接圈画 ① 提交：命中节点时注入归一化区域上下文并建会话卡，命中空白画布则带坐标发给 Agent。 */
+  const handleCanvasAnnotationSubmit = useCallback((payload: CanvasAnnotationSubmitPayload) => {
+    const hitNode = payload.hitNode;
+    if (hitNode) {
+      if (hitNode.type === 'image' && payload.region) {
+        pushAgentGroup({
+          nodeIds: [hitNode.id],
+          label: `${hitNode.title || '图片'} · 圈画标注 ①`,
+          visualRegion: {
+            nodeId: hitNode.id,
+            nodeTitle: hitNode.title || '图片',
+            region: payload.region,
+            featherPx: 4,
+          },
+        });
+      }
+      const prefix = payload.region
+        ? `[圈画标注 ① · 区域 (${Math.round(payload.region.x * 100)}%,${Math.round(payload.region.y * 100)}% ${Math.round(payload.region.w * 100)}%×${Math.round(payload.region.h * 100)}%)] `
+        : '[圈画标注 ①] ';
+      void discussWithAgent([hitNode.id], `${prefix}${payload.instruction}`);
+      setNotice(language === 'en' ? `Annotation ① sent for "${hitNode.title}"` : `已将「${hitNode.title}」的圈画标注 ① 发给 Agent`);
+      return;
+    }
+    void askAgentAt(payload.worldPoint, `[圈画了空白画布 (${Math.round(payload.worldPoint.x)}, ${Math.round(payload.worldPoint.y)})] ${payload.instruction}`);
+    setNotice(language === 'en' ? 'Blank canvas annotation ① sent to Agent' : '已将空白画布圈画标注 ① 发给 Agent');
+  }, [askAgentAt, discussWithAgent, language]);
+
+  const naiFamilyOwnImageRef = useRef<HTMLInputElement>(null);
+  const naiFamilyHostRef = useRef<ChoreographyHostCallbacks | null>(null);
+  naiFamilyHostRef.current = {
+    language,
+    getNodes: () => projectRef.current.nodes,
+    applyOps,
+    selectNodes,
+    focusBounds: box => focusBounds(box.x, box.y, box.x + box.width, box.y + box.height),
+    focusNode,
+    askAgentAt: (world, text) => { void askAgentAt(world, text); },
+    discussWithAgent: (ids, prompt) => { void discussWithAgent(ids, prompt); },
+    openSettings: onOpenSettings,
+    pickOwnImageFile: () => { naiFamilyOwnImageRef.current?.click(); },
+    setNotice: message => setNotice(message),
+  };
+
+  const handleNaiFamilyAction = useCallback((actionId: string, entry?: DecisionQueueEntry) => {
+    const host = naiFamilyHostRef.current;
+    if (!host) return;
+    const store = useNaiFamilyChoreographyStore.getState();
+
+    if (actionId === 'onboarding-next-step') {
+      void advanceNaiFamilyZeroKeyStep(host);
+      return;
+    }
+    if (actionId === 'onboarding-pick-image') {
+      host.pickOwnImageFile();
+      return;
+    }
+    if (actionId === 'dismiss-guide') {
+      store.setGuide(null);
+      store.setOnboarding({ dismissed: true });
+      return;
+    }
+    if (actionId === 'queue-next') {
+      store.nextQueueItem();
+      return;
+    }
+    if (actionId === 'open-settings') {
+      store.setQueueOpen(false);
+      host.openSettings?.();
+      return;
+    }
+    if (actionId.startsWith('dismiss-queue-item:')) {
+      const id = actionId.slice('dismiss-queue-item:'.length);
+      store.removeQueueItem(id);
+      return;
+    }
+    if (actionId.startsWith('own-asset-cutout:')) {
+      const nodeId = actionId.slice('own-asset-cutout:'.length);
+      const target = projectRef.current.nodes.find(n => n.id === nodeId);
+      if (!target) return;
+      void (async () => {
+        let src: string | null = target.metadata.href || null;
+        if (!src && target.metadata.storageKey) {
+          try {
+            const blob = await loadWorkflowMediaBlob(target.metadata.storageKey, undefined);
+            src = URL.createObjectURL(blob);
+            await runLocalCutoutOnImageNode(target, src, host);
+            URL.revokeObjectURL(src);
+            return;
+          } catch {
+            src = null;
+          }
+        }
+        await runLocalCutoutOnImageNode(target, src, host);
+      })();
+      return;
+    }
+    if (actionId.startsWith('own-video-keyframes:')) {
+      const nodeId = actionId.slice('own-video-keyframes:'.length);
+      const target = projectRef.current.nodes.find(n => n.id === nodeId);
+      if (!target) return;
+      void (async () => {
+        let src: string | null = target.metadata.href || null;
+        if (!src && target.metadata.storageKey) {
+          try {
+            const blob = await loadWorkflowMediaBlob(target.metadata.storageKey, undefined);
+            src = URL.createObjectURL(blob);
+            await runLocalVideoKeyframesOnNode(target, src, host);
+            URL.revokeObjectURL(src);
+            return;
+          } catch {
+            src = null;
+          }
+        }
+        await runLocalVideoKeyframesOnNode(target, src, host);
+      })();
+      return;
+    }
+    if (actionId.startsWith('triage-agent:')) {
+      const ids = actionId.slice('triage-agent:'.length).split(',').filter(Boolean);
+      if (entry) store.removeQueueItem(entry.id);
+      if (ids.length) {
+        host.discussWithAgent(
+          ids,
+          language === 'en' ? 'Review these triaged assets and plan a shot sequence' : '请基于这批整理好的素材帮我规划镜头序列',
+        );
+      }
+      return;
+    }
+    if (actionId.startsWith('own-asset-agent:')) {
+      const nodeId = actionId.slice('own-asset-agent:'.length);
+      if (entry) store.removeQueueItem(entry.id);
+      host.discussWithAgent(
+        [nodeId],
+        language === 'en' ? 'Draft a 3-shot storyboard based on this image' : '请按这张参考图拆一份 3 镜分镜脚本',
+      );
+      return;
+    }
+    if (actionId.startsWith('quick-dispatch:')) {
+      const char = actionId.slice('quick-dispatch:'.length) === 'egg' ? 'egg' : 'naiwa';
+      const buddy: DraggingBuddyPayload = char === 'egg'
+        ? { character: 'egg', name: language === 'en' ? 'Naidan' : '短腿奶蛋', tone: 'mint' }
+        : { character: 'naiwa', name: language === 'en' ? 'Naiwa' : '奶蛙', tone: 'amber' };
+      const selectedId = selectedIdsRef.current[0];
+      const hitNode = selectedId ? projectRef.current.nodes.find(n => n.id === selectedId) || null : null;
+      dispatchDroppedBuddyOnCanvas(buddy, viewportCenter(), hitNode, host);
+    }
+  }, [language, viewportCenter]);
+
+  useEffect(() => {
+    const store = useNaiFamilyChoreographyStore.getState();
+    store.setProjectScope(project.id);
+    const isFreshOrSample =
+      project.nodes.length === 0
+      || project.title.startsWith('示例')
+      || project.title.startsWith('Sample');
+    if (isFreshOrSample) {
+      armInitialNaiFamilyGuide(language);
+    }
+  }, [project.id, project.nodes.length, project.title, language]);
+
+  useEffect(() => {
+    const onTabOnboarding = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) {
+        return;
+      }
+      const state = useNaiFamilyChoreographyStore.getState();
+      if (!state.guide?.visible || state.onboardingStep >= 4 || state.onboardingBusy) return;
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (target.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+          return;
+        }
+        if (target.closest('[role="dialog"], [role="menu"], [aria-modal="true"]')) return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (naiFamilyHostRef.current) {
+        void advanceNaiFamilyZeroKeyStep(naiFamilyHostRef.current);
+      }
+    };
+    window.addEventListener('keydown', onTabOnboarding, true);
+    return () => window.removeEventListener('keydown', onTabOnboarding, true);
+  }, []);
 
   // 按钮触发的视角变化（适配 / 放大缩小 / 重置）走一个欠阻尼弹簧，带一点点回弹；滚轮和捏合仍然即时跟手。
   // 和 focusBounds 一样逐帧 patchProject，叠加层（工具条、提示栏、网格）按 viewport 计算，所以始终对齐。
@@ -3172,10 +3491,10 @@ export function InfiniteWorkflow({
     return () => { observer.disconnect(); mutation.disconnect(); window.removeEventListener('resize', placeToolbar); };
   }, [placeToolbar]);
   const promptWorkflowWidth = workflowWidth;
-  // The prompt bar belongs to the node but reads as a wide, landscape composer:
-  // about 2x the node's on-screen width, 680-960px, clamped to the workflow area.
+  // Keep the floating prompt bar compact and tidy (460-640px) so it stops occluding neighbor nodes;
+  // expanded mode still opens up to 960px when explicitly toggled.
   const overlayScreenWidth = overlayBounds ? (overlayBounds.right - overlayBounds.left) * project.viewport.k : 0;
-  const compactPromptWidth = Math.min(promptWorkflowWidth - 16, Math.max(680, Math.min(960, overlayScreenWidth * 2)));
+  const compactPromptWidth = Math.min(promptWorkflowWidth - 24, Math.max(460, Math.min(640, overlayScreenWidth * 1.45)));
   // 放大态（LibTV 式）：居中的大编辑框，宽 ≤960px（不比紧凑态窄），避开底部 dock。
   const promptWidth = promptExpanded ? Math.max(360, Math.min(promptWorkflowWidth - 32, 960)) : compactPromptWidth;
   const promptLeft = promptExpanded
@@ -3184,8 +3503,8 @@ export function InfiniteWorkflow({
   const configLeft = Math.max(8, Math.min(overlayCenter - 210, workflowWidth - 428));
   const promptRootHeight = rootSize?.height || 700;
   const promptBelowTop = overlayBounds ? project.viewport.y + overlayBounds.bottom * project.viewport.k + 12 : 0;
-  // 下方放不下时翻到节点工具条上方，并用 bottom 锚定：提示词框实际多高都只向上长，底部参数栏不会再钻到工具条下面。
-  const promptAbove = !promptExpanded && overlayBounds !== null && promptBelowTop + 220 > promptRootHeight - 60;
+  // 下方放不下时翻到节点工具条上方，并用 bottom 锚定。
+  const promptAbove = !promptExpanded && overlayBounds !== null && promptBelowTop + 220 > promptRootHeight - 64;
   const promptTop = promptExpanded ? Math.max(8, (promptRootHeight - 60 - 520) / 2) : overlayBounds ? promptBelowTop : 0;
   const promptBottom = promptRootHeight - toolbarTop + 8;
   const gridSize = 24 * project.viewport.k;
@@ -3427,6 +3746,13 @@ export function InfiniteWorkflow({
       onDragOverCapture={event => {
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        if (useNaiFamilyChoreographyStore.getState().draggingBuddy) {
+          const nodeEl = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-workflow-node-id]') : null;
+          const hoverId = nodeEl?.getAttribute('data-workflow-node-id') || null;
+          if (useNaiFamilyChoreographyStore.getState().hoveredDropNodeId !== hoverId) {
+            useNaiFamilyChoreographyStore.getState().setHoveredDropNodeId(hoverId);
+          }
+        }
       }}
       onDropCapture={dropMedia}
       onDoubleClick={event => {
@@ -3781,6 +4107,14 @@ export function InfiniteWorkflow({
           />;
         })}
         </AnimatePresence>
+        <NaiFamilyWorldOverlay
+          language={language}
+          onFocusNodes={ids => {
+            if (!ids.length) return;
+            selectNodes(ids);
+            window.requestAnimationFrame(() => frameSelection());
+          }}
+        />
         {selectionStyle && <div className="workflow-selection-box" style={selectionStyle} />}
       </div>
       {!overlayHidden && overlayBounds && selectedNodeData.length > 0 && selectedNodeData.every(node => !node.isLocked) && <>
@@ -3814,6 +4148,9 @@ export function InfiniteWorkflow({
             }}
             onFocusRegionForAgent={id => {
               setRegionPickNodeId(id);
+            }}
+            onAnnotate={() => {
+              setAnnotateMode(true);
             }}
             onGenerateAsset={(id, kind) => {
               const source = projectRef.current.nodes.find(item => item.id === id);
@@ -3948,11 +4285,50 @@ export function InfiniteWorkflow({
       }} />
         </div>}
       </>}
+      <CanvasPreferencesPopover
+        projectId={project.id}
+        projectTitle={project.title}
+        hideTrigger={Boolean(agentOpen)}
+        language={language}
+      />
       <CanvasAgentCoordinatorBar
         projectId={project.id}
         nodes={project.nodes}
         language={language}
         onFocusNode={focusNode}
+        onDispatchPrompt={text => { void askAgentAt(viewportCenter(), text); }}
+      />
+      <NaiFamilyHudOverlay
+        projectId={project.id}
+        nodes={project.nodes}
+        language={language}
+        onAction={handleNaiFamilyAction}
+        onFocusNode={focusNode}
+      />
+      <input
+        ref={naiFamilyOwnImageRef}
+        type="file"
+        accept="image/*,video/*,.json"
+        multiple
+        hidden
+        data-testid="naifamily-own-image-input"
+        onChange={event => {
+          const picked = Array.from(event.target.files || []);
+          event.currentTarget.value = '';
+          if (picked.length === 1) {
+            void addMediaAt(picked[0], viewportCenter(), projectRef.current.id);
+          } else if (picked.length > 1) {
+            void importFilesWithTriage(picked, viewportCenter());
+          }
+        }}
+      />
+      <CanvasAnnotateOverlay
+        active={annotateMode}
+        viewport={project.viewport}
+        nodes={displayNodes}
+        language={language}
+        onClose={() => setAnnotateMode(false)}
+        onSubmit={handleCanvasAnnotationSubmit}
       />
       <WorkflowHostStrip clips={hostClips} liveHosts={liveCreativeHosts} language={language} onFocusClip={focusNode} />
       <WorkflowQuickToggles
@@ -3972,8 +4348,8 @@ export function InfiniteWorkflow({
         const rect = rootRef.current?.getBoundingClientRect();
         patchProject({ viewport: { ...viewportRef.current, x: (rect?.width || 1000) / 2 - x * viewportRef.current.k, y: (rect?.height || 700) / 2 - y * viewportRef.current.k } });
       }} />}
-      {notice && <div role="status" aria-live="polite" data-workflow-overlay style={{ position: 'absolute', zIndex: 80, right: 14, top: 58, maxWidth: 320, padding: '7px 10px', border: '1px solid var(--wf-border)', borderRadius: 7, color: 'var(--wf-text)', background: 'var(--wf-panel)', fontSize: 12 }}>{notice}</div>}
-      {noKeyRunNodeId && <div role="alertdialog" aria-label={language === 'zho' ? '配置 AI 服务' : 'Set up an AI service'} data-testid="workflow-no-key-guide" data-workflow-overlay onPointerDown={event => event.stopPropagation()} style={{ position: 'absolute', zIndex: 95, right: 14, top: 58, maxWidth: 340, padding: '12px 14px', border: '1px solid var(--wf-border)', borderRadius: 8, color: 'var(--wf-text)', background: 'var(--wf-panel)', fontSize: 12, display: 'grid', gap: 8 }}>
+      {notice && <div role="status" aria-live="polite" data-workflow-overlay style={{ position: 'absolute', zIndex: 80, right: 14, top: 102, maxWidth: 320, padding: '7px 10px', border: '1px solid var(--wf-border)', borderRadius: 7, color: 'var(--wf-text)', background: 'var(--wf-panel)', fontSize: 12 }}>{notice}</div>}
+      {noKeyRunNodeId && <div role="alertdialog" aria-label={language === 'zho' ? '配置 AI 服务' : 'Set up an AI service'} data-testid="workflow-no-key-guide" data-workflow-overlay onPointerDown={event => event.stopPropagation()} style={{ position: 'absolute', zIndex: 95, right: 14, top: 102, maxWidth: 340, padding: '12px 14px', border: '1px solid var(--wf-border)', borderRadius: 8, color: 'var(--wf-text)', background: 'var(--wf-panel)', fontSize: 12, display: 'grid', gap: 8 }}>
         <strong>{language === 'zho' ? '还没有配置 AI 服务' : 'No AI service set up yet'}</strong>
         <span>{language === 'zho' ? '生成需要你自己的 AI 服务 Key 或 Base URL。Key 只保存在本机浏览器，生成时直接发给你选择的服务。' : 'Generating needs your own AI service key or Base URL. The key stays in this browser and goes only to the service you choose.'}</span>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
