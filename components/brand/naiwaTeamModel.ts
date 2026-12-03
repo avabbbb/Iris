@@ -39,12 +39,17 @@ export function naiwaTeamMembersFromCanvasLive(live: Record<string, NaiwaCanvasL
   return Object.keys(live).sort().flatMap(cardId => {
     const state = naiwaStateFromCanvasLive(live[cardId]);
     if (!state) return [];
-    let tint = naiwaTintFor(cardId);
-    if (tint === 'mint') tint = 'sky';
-    const character = NAIWA_TINT_CHARACTER[tint];
-    const name = NAIWA_CHARACTER_NAME[character][language === 'en' ? 'en' : 'zho'];
-    return [{ id: cardId, name, tint, character, state, role: shortRole(live[cardId].tool || live[cardId].prompt) }];
+    return [{ id: cardId, ...naiwaCanvasMember(cardId, language), state, role: shortRole(live[cardId].tool || live[cardId].prompt) }];
   });
+}
+
+/** 一张画布会话卡是哪位家人（按卡片 id 稳定取；跳过 mint，领队奶蛙之外不出现第二只奶蛙）。团队图与画布在场共用，名字和颜色一致。 */
+export function naiwaCanvasMember(cardId: string, language: 'en' | 'zho' = 'zho') {
+  let tint = naiwaTintFor(cardId);
+  if (tint === 'mint') tint = 'sky';
+  const character = NAIWA_TINT_CHARACTER[tint];
+  const name = NAIWA_CHARACTER_NAME[character][language === 'en' ? 'en' : 'zho'];
+  return { name, tint, character };
 }
 
 /** 领队（主 Agent 奶蛙）。 */

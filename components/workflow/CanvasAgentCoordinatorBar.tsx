@@ -5,7 +5,7 @@
 
 import { ArrowUp, CheckCircle2, ChevronDown, Crosshair, Loader2, ShieldAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
+import { canvasLiveBelongsTo, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
 import {
   NAIFAMILY_DRAG_MIME,
   useNaiFamilyChoreographyStore,
@@ -74,7 +74,8 @@ export function CanvasAgentCoordinatorBar({
   const sessionNodes = nodes.filter(node => node.isVisible !== false && isAgentSessionNode(node));
 
   const entries = sessionNodes.map(node => {
-    const live = liveMap[node.id];
+    const raw = liveMap[node.id];
+    const live = canvasLiveBelongsTo(raw, projectId, true) ? raw : undefined;
     const meta = node.metadata.agentSession;
     const status = deriveAgentSessionStatus({
       phase: live?.phase,

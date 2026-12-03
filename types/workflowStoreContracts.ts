@@ -128,6 +128,8 @@ export interface AgentSessionApproval {
   queued?: number;
   /** Agent 在用表单提问（iris_ask）：卡片不代答，只给「去回答」。 */
   ask?: boolean;
+  /** 这次确认落在哪个画布节点上（命令参数里的 nodeId / nodeIds 第一个，且还在画布上）：奶蛙停在这个节点上等你。 */
+  targetNodeId?: string;
 }
 
 export interface WorkflowClipPayload<TNode = unknown, TConnection = unknown> {

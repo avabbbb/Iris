@@ -17,6 +17,7 @@ import { useAgentConnectionStore } from '../../stores/useAgentConnectionStore';
 import { createWorkflowNode } from './constants';
 import { applyWorkflowMutation, workflowDocumentOperationsFromFrames } from './draftAuthority';
 import { InfiniteWorkflow } from './InfiniteWorkflow';
+import { CanvasAgentPresenceBridge } from './CanvasAgentPresenceBridge';
 import { WorkflowGenerationCapabilitiesProvider, type WorkflowSharedMedia } from './WorkflowConfigPanel';
 import { useWorkflowStore } from './store';
 import type { WorkflowModelOptions } from './WorkflowNodePromptBar';
@@ -561,6 +562,8 @@ assetLibrary={assetLibrary}
             </button>
           </div>
         )}
+        {/* 当前画布的会话卡 → 奶蛙在场 + 「等你确认」卡（只投影这张画布，见 CanvasAgentPresenceBridge）。 */}
+        {activeProject && <CanvasAgentPresenceBridge projectId={activeProject.id} nodes={activeProject.nodes} language={language} />}
         <WorkflowGenerationCapabilitiesProvider resolve={resolveGenerationCapability} sharedMedia={sharedMedia}>
           {activeProject ? (
             <InfiniteWorkflow

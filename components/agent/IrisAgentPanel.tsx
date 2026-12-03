@@ -57,7 +57,7 @@ import { CanvasSelectionChips, canvasSelectionReferenceNodes } from './CanvasSel
 import { ContextCardReview, defaultContextCardTitle, type ContextCardReviewDraft } from './ContextCardReview';
 import { commitContextCard, planContinueDiscussion, type ContextCardSourceMessage } from '../workflow/contextCard';
 import { agentSessionTurnReferences, bindAgentSessionCard, isAgentSessionNode, recordAgentSessionTurn } from '../workflow/agentSessionCard';
-import { useCanvasAgentStore, type CanvasAgentApprovalHandler, type CanvasAgentStopHandler } from '../../stores/useCanvasAgentStore';
+import { canvasLiveFor, useCanvasAgentStore, type CanvasAgentApprovalHandler, type CanvasAgentStopHandler } from '../../stores/useCanvasAgentStore';
 import { agentHarnessIdentity, currentTurnMessages, reduceAgentSessionTrace, resolveCardApprovalDecision, type AgentSessionApproval } from '../workflow/agentSessionTrace';
 import { CanvasSessionRunners, defaultRunnerStorage, type CanvasRunnerRequest, type CanvasRunnerState, type CanvasSessionRunnerDeps } from './canvasSessionRunners';
 import { cardApprovalFrom, runnerLive } from './canvasRunnerProjection';
@@ -1798,9 +1798,10 @@ const userApiKeysRef = useRef(userApiKeys);
   const canvasLive = useCanvasAgentStore(state => state.live);
   const emptyTeamLanguage: 'en' | 'zho' = language === 'zho' ? 'zho' : 'en';
   const emptyTeam = useMemo(() => {
-    const members = naiwaTeamMembersFromCanvasLive(canvasLive, emptyTeamLanguage);
+    // 只算这张画布上的卡片（live 按卡片 id 存，别的画布上的 Agent 不进这里的团队）。
+    const members = naiwaTeamMembersFromCanvasLive(canvasLiveFor(canvasLive, project.id, new Set(liveNodes.map(node => node.id))), emptyTeamLanguage);
     return members.length ? { leader: naiwaTeamLeader('idle', emptyTeamLanguage), members } : undefined;
-  }, [canvasLive, emptyTeamLanguage]);
+  }, [canvasLive, emptyTeamLanguage, project.id, liveNodes]);
   const canvasBusyRef = useRef(false);
   // 刚由画布发起的一轮：会话 id 写进节点前（或托管 Agent 没有会话 id）也能找到对应卡片。
   const canvasTurnRef = useRef<{ cardId: string; sessionId: string } | null>(null);
@@ -1875,7 +1876,7 @@ const userApiKeysRef = useRef(userApiKeys);
           // 没有可用模型 / 本机 Agent 离线：面板里给出原有的引导，卡片上给一句话和去处。
           connectionBlocked();
           const missingModel = !isTauri() && !browserRouteSignature;
-          store.setLive(card.id, {
+          store.setLive(card.id, { projectId: project.id,
             phase: 'error',
             preview: '',
             prompt: request.text,
@@ -1903,11 +1904,11 @@ const userApiKeysRef = useRef(userApiKeys);
         }
         canvasTurnRef.current = { cardId: card.id, sessionId };
         canvasTurnCards.current.add(card.id);
-        store.setLive(card.id, { phase: 'running', preview: '', prompt: request.text });
+        store.setLive(card.id, { projectId: project.id, phase: 'running', preview: '', prompt: request.text });
         const liveNow = useWorkflowStore.getState().projects.find(item => item.id === project.id)?.nodes || nodes;
         await dispatchOutgoing(buildOutgoing({ text: request.text, quote: null, references: agentSessionTurnReferences(meta, liveNow), attachments: [] }));
       } catch (error) {
-        store.setLive(card.id, { phase: 'error', preview: '', prompt: request.kind === 'send' ? request.text : undefined, error: errorMessage(error), errorKind: 'failed' });
+        store.setLive(card.id, { projectId: project.id, phase: 'error', preview: '', prompt: request.kind === 'send' ? request.text : undefined, error: errorMessage(error), errorKind: 'failed' });
       } finally {
         canvasBusyRef.current = false;
         // 处理完一个后让 effect 再看一眼队列（同一 tick 里到达的请求）。
@@ -1951,7 +1952,7 @@ const userApiKeysRef = useRef(userApiKeys);
       const tool = turn.phase === 'awaitingConfirmation'
         ? (language === 'zho' ? '等待你确认' : 'awaiting approval')
         : [...after].reverse().find(item => item.role === 'tool' && item.status === 'pending')?.title;
-      store.setLive(cardId, { phase: 'running', preview: assistant?.text || '', prompt, trace, ...(approval ? { approval } : {}), ...(tool ? { tool } : {}) });
+      store.setLive(cardId, { projectId: project.id, phase: 'running', preview: assistant?.text || '', prompt, trace, ...(approval ? { approval } : {}), ...(tool ? { tool } : {}) });
       return;
     }
     if (!canvasTurnCards.current.has(cardId)) return;
@@ -1959,7 +1960,7 @@ const userApiKeysRef = useRef(userApiKeys);
     const traceKey = (value: unknown) => JSON.stringify(value ?? null);
     if (failure) {
       const completedKey = failure.id;
-      if (previous?.phase !== 'error' || traceKey(previous.trace) !== traceKey(trace)) store.setLive(cardId, { phase: 'error', preview: '', prompt, error: failure.text, errorKind: setupBlocker === 'credential' ? 'no-model' : 'failed', trace, completedKey });
+      if (previous?.phase !== 'error' || traceKey(previous.trace) !== traceKey(trace)) store.setLive(cardId, { projectId: project.id, phase: 'error', preview: '', prompt, error: failure.text, errorKind: setupBlocker === 'credential' ? 'no-model' : 'failed', trace, completedKey });
       if (drawerOpen) store.markSeen(cardId, completedKey);
       return;
     }
@@ -1967,13 +1968,13 @@ const userApiKeysRef = useRef(userApiKeys);
     const aborted = turnStoppedRef.current || after.some(item => item.role === 'system' && item.text === abortedNoticeText(language));
     if (!assistant) {
       // 这一轮结束了但没有正文（停在思考 / 工具中途，或模型只调了工具）：卡片不能一直挂着「运行中」。
-      if (previous?.phase === 'running' || previous?.phase === 'queued') store.setLive(cardId, { phase: 'done', preview: '', prompt, trace, completedKey: userMessage.id, ...(aborted ? { stopped: true } : {}) });
+      if (previous?.phase === 'running' || previous?.phase === 'queued') store.setLive(cardId, { projectId: project.id, phase: 'done', preview: '', prompt, trace, completedKey: userMessage.id, ...(aborted ? { stopped: true } : {}) });
       return;
     }
     const entryId = assistant.id && !assistant.id.startsWith('stream-') ? assistant.id : undefined;
     const completedKey = previous?.completedKey && previous.phase === 'done' && !entryId ? previous.completedKey : (entryId || assistant.id);
     if (previous?.phase !== 'done' || previous.preview !== assistant.text || traceKey(previous.trace) !== traceKey(trace) || previous.completedKey !== completedKey || Boolean(previous.stopped) !== aborted) {
-      store.setLive(cardId, { phase: 'done', preview: assistant.text, prompt, trace, completedKey, ...(aborted ? { stopped: true } : {}) });
+      store.setLive(cardId, { projectId: project.id, phase: 'done', preview: assistant.text, prompt, trace, completedKey, ...(aborted ? { stopped: true } : {}) });
     }
     // Drawer 正显示这个会话：完成即已读。
     if (drawerOpen) store.markSeen(cardId, completedKey);
@@ -2024,7 +2025,7 @@ const userApiKeysRef = useRef(userApiKeys);
   // 后台运行 → 卡片投影；结束时把摘录记到节点（与面板那一轮同一个 recordAgentSessionTurn）。
   projectRunnerRef.current = state => {
     const nodes = useWorkflowStore.getState().projects.find(item => item.id === project.id)?.nodes || projectRef.current.nodes;
-    useCanvasAgentStore.getState().setLive(state.request.cardNodeId, runnerLive(state, { nodes, language: languageRef.current === 'zho' ? 'zho' : 'en' }));
+    useCanvasAgentStore.getState().setLive(state.request.cardNodeId, { projectId: project.id, ...runnerLive(state, { nodes, language: languageRef.current === 'zho' ? 'zho' : 'en' }) });
   };
   finishRunnerRef.current = state => {
     if (state.phase !== 'done') return;

@@ -4,7 +4,7 @@
 // 飞行 520ms 弹簧（先蓄力、冲过头、回稳；瞳孔一路看着目标，落地压扁一下）并留一条淡出的虚线轨迹、分组时框四角的身份色角标。
 // 数据只来自 useNaiwaPresenceStore；这里不计时、不编造进度。减弱动效：不升起、不移动、不扫光、描边静止。
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { useNaiwaPresenceStore, type NaiwaPresenceAgent } from '../../stores/useNaiwaPresenceStore';
+import { runNaiwaApproval, useNaiwaPresenceStore, type NaiwaApprovalAction, type NaiwaPresenceAgent } from '../../stores/useNaiwaPresenceStore';
 import { NaiwaAgent, useNaiwaState } from './NaiwaAgent';
 import { NAIWA_SIZE_PX, naiwaTintVar, type NaiwaState } from './naiwaAgentModel';
 import { naiwaLookFrom, type NaiwaLook } from './naiwaPixelArt';
@@ -79,15 +79,62 @@ function targetRect(target: NaiwaPresenceAgent['target'], byId: Map<string, Naiw
 
 /** 身体左上角：TapNow 式站在节点右上角上——小脚踩在节点上沿、身子一半伸出右边；同一节点上的第 n 个 Agent 向左错开；点目标居中。 */
 /**
- * 防重叠：同一节点上的第 k 个 Agent 沿上沿往左排成一小串（每个让出 0.8 个身位、再高 4 格，像排队站在边上），
+ * 防重叠：同一节点上的第 k 个 Agent 沿上沿往左排成一小串（每个让出一整个身位 + 道具：NAIWA_SLOT_STEP 个身位、再高 4 格，像排队站在边上），
  * 只有第 0 个（最先到的）显示 caption 与思考气泡，后面的只露身子——caption 往右伸，排队的往左站，互不压住。
+ * 身位按精灵画框算：右手边的画笔 / 棋盘格小图、头顶的「?」字形会伸出 32px 框外 2–4 格（naiwaPixelArt OVERLAYS_FULL），
+ * 所以一步要比框宽（原来的 0.8 个身位会让后一只的画笔戳进前一只身子里）。
  */
+export const NAIWA_SLOT_STEP = 1.25;
 export function bodyAt(rect: Rect, slot: number, px: number, scale: number) {
   const isPoint = rect.width === 0 && rect.height === 0;
   return {
-    left: isPoint ? rect.x - px / 2 + slot * (px + 4 * scale) : rect.x + rect.width - px * 0.7 - slot * px * 0.8,
+    left: isPoint ? rect.x - px / 2 + slot * px * NAIWA_SLOT_STEP : rect.x + rect.width - px * 0.7 - slot * px * NAIWA_SLOT_STEP,
     top: isPoint ? rect.y - px / 2 : rect.y - px * 0.86 - slot * 4 * scale,
   };
+}
+
+const WAITING_STATES = new Set<NaiwaState>(['approval', 'asking']);
+
+/** 「<名字> 等你确认」卡：挂在等待的节点右上方（creature 头顶左边），先不 / 改一下 / 确认 调登记的处理函数。 */
+function NaiwaApprovalCard({ agent, anchor, scale, language, onCollapse }: { agent: NaiwaPresenceAgent; anchor: { left: number; top: number }; scale: number; language: 'en' | 'zho'; onCollapse: () => void }) {
+  const approval = agent.approval!;
+  const zh = language !== 'en';
+  const handled = useNaiwaPresenceStore(state => Boolean(state.approvalHandlers[agent.id]));
+  const act = (action: NaiwaApprovalAction) => { runNaiwaApproval(agent.id, action); };
+  const heading = approval.ask ? (zh ? '在问你' : 'has a question') : (zh ? '等你确认' : 'needs your OK');
+  const confirm = approval.confirmLabel || (approval.ask ? (zh ? '去回答' : 'Answer') : (zh ? '确认' : 'Confirm'));
+  const labelId = `naiwa-approval-${agent.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  return (
+    <div className={'naiwa-approval'} style={{ left: anchor.left, top: anchor.top, '--s': String(scale) } as CSSProperties} data-testid={'naiwa-approval-card'} data-agent={agent.id}>
+      <div
+        className={'naiwa-approval__card'}
+        role={'group'}
+        aria-labelledby={labelId}
+        data-workflow-overlay
+        onPointerDown={event => event.stopPropagation()}
+        onDoubleClick={event => event.stopPropagation()}
+        onKeyDown={event => {
+          event.stopPropagation();
+          if (event.key === 'Escape') { event.preventDefault(); onCollapse(); }
+        }}
+      >
+        <div className={'naiwa-approval__head'}>
+          <NaiwaAgent state={agent.state} tint={agent.tint} character={agent.character} size={'avatar'} bubble={false} />
+          <span id={labelId} className={'naiwa-approval__who'}><b>{agent.name}</b> {heading}</span>
+          <button type={'button'} className={'naiwa-approval__close'} aria-label={zh ? '收起' : 'Collapse'} title={zh ? '收起' : 'Collapse'} onClick={onCollapse}>
+            <svg viewBox={'0 0 16 16'} width={12} height={12} aria-hidden={'true'}><path d={'M4 4l8 8M12 4l-8 8'} /></svg>
+          </button>
+        </div>
+        <p className={'naiwa-approval__title'}>{approval.title}</p>
+        {approval.detail && <p className={'naiwa-approval__detail'}>{approval.detail}</p>}
+        <div className={'naiwa-approval__actions'}>
+          <button type={'button'} disabled={!handled} onClick={() => act('decline')} data-action={'decline'}>{zh ? '先不' : 'Not now'}</button>
+          <button type={'button'} disabled={!handled} onClick={() => act('revise')} data-action={'revise'}>{zh ? '改一下' : 'Revise'}</button>
+          <button type={'button'} className={'naiwa-approval__primary'} data-tone={approval.confirmTone === 'neutral' ? 'neutral' : undefined} disabled={!handled || approval.confirmDisabled} onClick={() => act('confirm')} data-action={'confirm'}>{confirm}</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** 一句一句换的思考气泡：每 3s 换一句（180ms 交叉淡化在 CSS 里）。 */
@@ -113,8 +160,14 @@ const PAD = 5;
 function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language }: { agent: NaiwaPresenceAgent; rect: Rect; from: Rect | null; slot: number; scale: number; hasContent: boolean; language: 'en' | 'zho' }) {
   const state = useNaiwaState(agent.state);
   const px = NAIWA_SIZE_PX.body * scale;
-  // 同一节点排队的（slot > 0）只露身子，不出 caption / 思考气泡（防重叠）。
-  const caption = slot > 0 ? '' : agent.caption ?? naiwaCaption(state, agent.name, language);
+  // 等你确认：节点上挂确认卡（可收起成 caption 上的「打开」）；同一节点只有第一个等待的 Agent 挂卡（后面的排队）。
+  const waiting = WAITING_STATES.has(state) && Boolean(agent.approval);
+  const [collapsed, setCollapsed] = useState(false);
+  const approvalKey = agent.approval ? agent.approval.title + '\u0000' + (agent.approval.confirmLabel || '') : '';
+  useEffect(() => { setCollapsed(false); }, [approvalKey]);
+  const showCard = waiting && !collapsed;
+  // 同一节点排队的（slot > 0）只露身子，不出 caption / 思考气泡（防重叠）；卡片打开时 caption 让给卡片头。
+  const caption = slot > 0 || showCard ? '' : agent.caption ?? naiwaCaption(state, agent.name, language);
   // 换句的计时不因中途飞行 / 放置而重来；只在 thinking / working 时显示。
   const rotating = useThought(agent.thought);
   const thought = THOUGHT_STATES.has(state) && slot === 0 ? rotating : { text: '', index: 0 };
@@ -156,6 +209,9 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language }:
           <line x1={trailFrom.left + px / 2} y1={trailFrom.top + px / 2} x2={bodyLeft + px / 2} y2={bodyTop + px / 2} style={{ '--trail-w': `${2 * scale}px` } as CSSProperties} />
         </svg>
       )}
+      {waiting && !isPoint && (
+        <div className={'naiwa-presence__waiting'} style={{ left: rect.x - 3, top: rect.y - 3, width: rect.width + 6, height: rect.height + 6, '--wait-w': `${1.5 * scale}px` } as CSSProperties} aria-hidden={'true'} data-testid={'naiwa-presence-waiting'} />
+      )}
       {agent.bracket && !isPoint && (
         <div className={'naiwa-presence__brackets'} style={{ left: rect.x - 10, top: rect.y - 10, width: rect.width + 20, height: rect.height + 20, '--bracket-w': `${2 * scale}px`, '--bracket-len': `${16 * scale}px` } as CSSProperties} aria-hidden={'true'}>
           <i data-corner={'tl'} /><i data-corner={'tr'} /><i data-corner={'bl'} /><i data-corner={'br'} />
@@ -167,9 +223,14 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language }:
             <NaiwaAgent state={state} tint={agent.tint} character={agent.character} look={look} bubble={!thought.text} size={'body'} leader={agent.leader} progress={state === 'working' ? agent.progress : undefined} />
             {thought.text && <span key={thought.index + thought.text} className={'naiwa-presence__thought'} data-testid={'naiwa-presence-thought'}>{thought.text}</span>}
           </span>
-          {caption && <span className={'naiwa-presence__caption'} data-shimmer={state === 'working' || state === 'thinking' ? '' : undefined}>{caption}</span>}
+          {caption && waiting && collapsed ? (
+            <button type={'button'} className={'naiwa-presence__caption naiwa-presence__reopen'} data-workflow-overlay onPointerDown={event => event.stopPropagation()} onClick={() => setCollapsed(false)} data-testid={'naiwa-approval-reopen'}>
+              {caption}<span aria-hidden={'true'}> · </span>{language === 'en' ? 'Open' : '打开'}
+            </button>
+          ) : caption ? <span className={'naiwa-presence__caption'} data-shimmer={state === 'working' || state === 'thinking' ? '' : undefined}>{caption}</span> : null}
         </div>
       </div>
+      {showCard && slot === 0 && <NaiwaApprovalCard agent={agent} anchor={{ left: rect.x + rect.width + (isPoint ? px / 2 : 0), top: bodyTop - 6 * scale }} scale={scale} language={language} onCollapse={() => setCollapsed(true)} />}
       <span className={'naiwa-presence__sr'} role={'status'} aria-live={'polite'}>{caption ? `${agent.name}：${caption}` : ''}</span>
     </div>
   );

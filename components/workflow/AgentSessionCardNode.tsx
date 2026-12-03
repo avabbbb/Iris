@@ -9,7 +9,7 @@ import { AGENT_SESSION_CARD_SIZE, AGENT_SESSION_PLUGIN_ID, AGENT_SESSION_TYPE, a
 import { dispatchWorkflowCommand } from '../../services/workflowDispatcher';
 import { setContextCardHighlight } from './contextCardHighlight';
 import { requestWorkflowAgentDrawer, type WorkflowAgentDrawerTarget } from './agentDrawerRequest';
-import { decideCanvasAgentApproval, pushCanvasAgentOpen, pushCanvasAgentSend, stopCanvasAgentRun, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
+import { canvasLiveBelongsTo, decideCanvasAgentApproval, pushCanvasAgentOpen, pushCanvasAgentSend, stopCanvasAgentRun, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
 import {
   agentSessionStatusLabel,
   deriveAgentSessionStatus,
@@ -159,7 +159,9 @@ function ApprovalRow({ approval, onDecide, onOpen }: { approval: AgentSessionApp
 
 export function AgentSessionCardSurface({ node, context }: NodePluginRenderProps) {
   const meta = node.metadata.agentSession;
-  const live = useCanvasAgentStore(state => state.live[node.id]);
+  // 卡片 id 只在一张画布里唯一：别的画布写的同名卡片投影不算这张卡片的。
+  const rawLive = useCanvasAgentStore(state => state.live[node.id]);
+  const live = canvasLiveBelongsTo(rawLive, context.projectId, true) ? rawLive : undefined;
   const focusCardId = useCanvasAgentStore(state => state.focusCardId);
   const harness = useCanvasAgentStore(state => state.harness);
   const seenKey = useCanvasAgentStore(state => state.seen[node.id]);

@@ -109,7 +109,67 @@
 
 .naiwa-presence__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
+/* 等你确认（TapNow「Sunny 等你确认」）：等待的节点外 3px 一圈身份色细描边（不发光）；确认卡挂在节点右上方、奶蛙头顶左边，
+   floating 材质实底圆角矩形（不是胶囊），按钮是圆角矩形，主按钮薄荷底黑字。卡片按 1/缩放 反缩放，屏幕上保持原尺寸。 */
+.naiwa-presence__waiting {
+  position: absolute;
+  border: var(--wait-w, 1.5px) solid var(--naiwa-tint);
+  border-radius: calc(var(--isl-r, 12px) + 3px);
+  animation: naiwa-fade 200ms var(--ease-soft-out) both;
+}
+.naiwa-approval { position: absolute; width: 0; height: 0; pointer-events: none; }
+.naiwa-approval__card {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 264px;
+  box-sizing: border-box;
+  transform: scale(var(--s, 1));
+  transform-origin: 100% 100%;
+  pointer-events: auto;
+  border: 1px solid var(--craft-float-stroke, var(--isl-border));
+  /* 同心：外 20 − 内边距 12 = 按钮 8。 */
+  border-radius: var(--craft-r-lg, 20px);
+  padding: 12px;
+  color: var(--isl-ink);
+  background: var(--craft-float-bg, var(--isl-card));
+  box-shadow: var(--craft-float-shadow, var(--isl-shadow));
+  animation: naiwa-approval-in 200ms var(--craft-ease-out, var(--ease-soft-out)) both;
+  cursor: default;
+}
+@keyframes naiwa-approval-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+.naiwa-approval__head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 24px; align-items: center; gap: 8px; }
+.naiwa-approval__who { overflow: hidden; color: var(--isl-ink-soft); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.naiwa-approval__who b { color: color-mix(in srgb, var(--naiwa-tint) 70%, #ffffff); font-weight: 600; }
+.naiwa-approval__close {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 6px; color: var(--isl-ink-soft); background: transparent; cursor: pointer;
+}
+.naiwa-approval__close svg path { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+.naiwa-approval__close:hover { background: var(--craft-hover); color: var(--isl-ink); }
+.naiwa-approval__title { margin: 8px 0 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--isl-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.naiwa-approval__detail { margin: 2px 0 0; font-size: 12px; line-height: 16px; color: var(--isl-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.naiwa-approval__actions { display: flex; gap: 6px; margin-top: 10px; }
+.naiwa-approval__actions button {
+  min-width: 0; height: 28px; padding: 0 10px;
+  border: 0; border-radius: 8px;
+  color: var(--isl-ink); background: var(--craft-selected);
+  font: inherit; font-size: 12px; font-weight: 600; line-height: 28px; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--craft-d-1, 120ms) var(--craft-ease-out, ease-out);
+}
+.naiwa-approval__actions button:hover:not(:disabled) { background: var(--craft-pressed); }
+.naiwa-approval__actions .naiwa-approval__primary { margin-left: auto; overflow: hidden; text-overflow: ellipsis; color: var(--isl-on-accent, #06201d); background: var(--isl-mint, #3ad9c9); }
+.naiwa-approval__actions .naiwa-approval__primary:hover:not(:disabled) { background: color-mix(in srgb, var(--isl-mint, #3ad9c9) 88%, #ffffff); }
+.naiwa-approval__actions .naiwa-approval__primary[data-tone='neutral'] { color: var(--isl-ink); background: var(--craft-selected); }
+.naiwa-approval__actions .naiwa-approval__primary[data-tone='neutral']:hover:not(:disabled) { background: var(--craft-pressed); }
+.naiwa-approval__actions button:disabled { opacity: .45; cursor: not-allowed; }
+.naiwa-approval__card button:focus-visible, .naiwa-presence__reopen:focus-visible { outline: 2px solid var(--isl-mint, #3ad9c9); outline-offset: 2px; }
+.naiwa-presence__reopen { pointer-events: auto; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
+.naiwa-presence__reopen:hover { background: color-mix(in srgb, var(--isl-card) 80%, #ffffff); }
+
 @media (prefers-reduced-motion: reduce) {
+  .naiwa-approval__card, .naiwa-presence__waiting { animation: none; }
+  .naiwa-approval__actions button { transition: none; }
   .naiwa-presence__handoff line { animation: none; opacity: .7; }
   .naiwa-presence__body { transition: none; }
   .naiwa-presence__rise { animation: naiwa-fade 120ms linear both; }

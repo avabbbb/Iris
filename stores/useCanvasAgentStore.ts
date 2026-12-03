@@ -19,6 +19,8 @@ export type CanvasAgentRequest =
 export type CanvasAgentLivePhase = 'queued' | 'running' | 'done' | 'error';
 
 export interface CanvasAgentLive {
+  /** 卡片所在的画布（WorkflowProject id）。卡片 id 只在一张画布里唯一：读的一方按它只看当前画布（缺省 = 旧写入，按节点是否在这张画布上判断）。 */
+  projectId?: string;
   phase: CanvasAgentLivePhase;
   /** 流式回复的前几行（纯文本）。 */
   preview: string;
@@ -123,7 +125,7 @@ export function pushCanvasAgentSend(input: { projectId: string; cardNodeId: stri
   const live = state.live[input.cardNodeId];
   if (live && (live.phase === 'queued' || live.phase === 'running')) return false;
   state.push({ id: canvasAgentRequestId(), kind: 'send', projectId: input.projectId, cardNodeId: input.cardNodeId, text, references: input.references });
-  state.setLive(input.cardNodeId, { phase: 'queued', preview: '', prompt: text });
+  state.setLive(input.cardNodeId, { projectId: input.projectId, phase: 'queued', preview: '', prompt: text });
   return true;
 }
 
@@ -142,4 +144,22 @@ export function decideCanvasAgentApproval(input: { cardNodeId: string; approvalI
 export function stopCanvasAgentRun(cardNodeId: string): boolean {
   const handler = useCanvasAgentStore.getState().stopHandler;
   return handler ? handler(cardNodeId) : false;
+}
+
+/** 这一条实时投影属于这张画布吗：写了 projectId 就按它比；没写（旧写入）时退回「卡片节点在这张画布上」。 */
+export function canvasLiveBelongsTo(live: CanvasAgentLive | undefined, projectId: string | null | undefined, cardOnCanvas?: boolean): live is CanvasAgentLive {
+  if (!live) return false;
+  if (!projectId) return true;
+  if (live.projectId) return live.projectId === projectId;
+  return cardOnCanvas !== false;
+}
+
+/** 只留当前画布的实时投影（团队图、侧栏、在场层都只看当前画布，不把别的画布上的 Agent 算进来）。 */
+export function canvasLiveFor(live: Record<string, CanvasAgentLive>, projectId: string | null | undefined, cardIds?: ReadonlySet<string>): Record<string, CanvasAgentLive> {
+  if (!projectId) return live;
+  const out: Record<string, CanvasAgentLive> = {};
+  for (const [cardId, entry] of Object.entries(live)) {
+    if (canvasLiveBelongsTo(entry, projectId, cardIds ? cardIds.has(cardId) : undefined)) out[cardId] = entry;
+  }
+  return out;
 }

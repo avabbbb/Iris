@@ -3,7 +3,7 @@
 // 严格对齐 TapNow Less-is-More：画布内绝不悬浮额外停机坪，抓拖奶家人收归右侧栏与总台。
 import { ArrowRight, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useMemo } from 'react';
-import { useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
+import { canvasLiveBelongsTo, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
 import {
   useNaiFamilyChoreographyStore,
   type DecisionQueueEntry,
@@ -47,7 +47,7 @@ export function NaiFamilyHudOverlay({
 
   const liveApprovalEntries = useMemo<DecisionQueueEntry[]>(() => {
     return nodes
-      .filter(node => node.isVisible !== false && isAgentSessionNode(node) && Boolean(liveMap[node.id]?.approval))
+      .filter(node => node.isVisible !== false && isAgentSessionNode(node) && canvasLiveBelongsTo(liveMap[node.id], projectId, true) && Boolean(liveMap[node.id]?.approval))
       .map((node, index) => {
         const approval = liveMap[node.id]?.approval;
         return {
@@ -73,7 +73,7 @@ export function NaiFamilyHudOverlay({
           ],
         };
       });
-  }, [en, liveMap, nodes]);
+  }, [en, liveMap, nodes, projectId]);
 
   const allQueueItems = useMemo(
     () => [...liveApprovalEntries, ...localQueueItems],

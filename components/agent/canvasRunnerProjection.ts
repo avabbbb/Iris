@@ -11,6 +11,15 @@ import type { CanvasRunnerState } from './canvasSessionRunners';
 
 type Lang = 'en' | 'zho';
 
+/** 确认请求落在哪个节点：命令参数里的 nodeId / nodeIds / targetNodeId / id，取第一个还在画布上的。 */
+export function approvalTargetNodeId(request: AgentConfirmRequest | undefined, nodes: readonly WorkflowNode[]): string | undefined {
+  const args = request?.args;
+  if (!args) return undefined;
+  const raw = [args.nodeIds, args.nodeId, args.targetNodeId, args.toNodeId, args.id];
+  const ids = raw.flatMap(value => (Array.isArray(value) ? value : [value])).filter((value): value is string => typeof value === 'string' && value.length > 0);
+  return ids.find(id => nodes.some(node => node.id === id));
+}
+
 /** 一项待批准的确认 → 卡片审批行。普通工具的询问标题写「工具 · 目标」，付费 / 删除仍用确认卡那句人话。 */
 export function cardApprovalFrom(input: {
   id: string;
@@ -27,6 +36,7 @@ export function cardApprovalFrom(input: {
   const waitingStep = [...trace.steps].reverse().find(step => step.status === 'running');
   const cost = request?.kind === 'generation' ? copy.detail : undefined;
   const toolTitle = request?.kind === 'other' && waitingStep ? waitingStep.label + (waitingStep.target ? ' · ' + waitingStep.target : '') : '';
+  const targetNodeId = approvalTargetNodeId(request, input.nodes);
   return {
     id: input.id,
     title: toolTitle || copy.title,
@@ -36,6 +46,7 @@ export function cardApprovalFrom(input: {
     ...(input.blocked ? { blocked: true } : {}),
     ...(isRunPlanRequest(request) ? { plan: true } : {}),
     ...(input.queued ? { queued: input.queued } : {}),
+    ...(targetNodeId ? { targetNodeId } : {}),
   };
 }
 

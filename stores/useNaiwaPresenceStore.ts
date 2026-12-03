@@ -6,6 +6,27 @@ import type { NaiwaCharacter, NaiwaState, NaiwaTint } from '../types/naiwa';
 
 export type NaiwaPresenceTarget = { nodeId: string } | { x: number; y: number };
 
+/** 「<名字> 等你确认」卡（TapNow 式，挂在等待的节点上）：一句要确认什么 + 先不 / 改一下 / 确认。 */
+export interface NaiwaPresenceApproval {
+  /** 要确认的事（一句人话，同 Drawer 确认卡的标题）。 */
+  title: string;
+  /** 第二行：费用、原因（可选）。 */
+  detail?: string;
+  /** 主按钮文字（缺省「确认」；付费生成写「确认 · 预估 …」）。 */
+  confirmLabel?: string;
+  /** 主按钮不能点（缺省可点）。 */
+  confirmDisabled?: boolean;
+  /** 主按钮不是「批准」而是「去看看」（预算门挡住时）：中性底色，不用薄荷。 */
+  confirmTone?: 'accent' | 'neutral';
+  /** Agent 在提问（不是审批）：标题写「在问你」，主按钮「去回答」。 */
+  ask?: boolean;
+}
+
+/** 确认卡上的三个按钮。 */
+export type NaiwaApprovalAction = 'decline' | 'revise' | 'confirm';
+/** 谁在等确认，谁注册处理函数（画布会话桥、新手教程…）；返回 false = 没处理（过期的确认）。 */
+export type NaiwaApprovalHandler = (action: NaiwaApprovalAction) => boolean | void;
+
 export interface NaiwaPresenceAgent {
   id: string;
   /** 只在这张画布（WorkflowProject id）上显示；缺省 = 任何画布。 */
@@ -32,6 +53,8 @@ export interface NaiwaPresenceAgent {
   leader?: boolean;
   /** 刚从谁手里接过活（agent id）：画一条从那位身上到自己身上的白色点线，NAIWA_HANDOFF_MS 后消失。 */
   handoffFrom?: string;
+  /** 在等你（approval / asking）时节点上挂的确认卡；按钮调 approvalHandlers[id]。 */
+  approval?: NaiwaPresenceApproval;
 }
 
 interface NaiwaPresenceStore {
@@ -44,6 +67,10 @@ interface NaiwaPresenceStore {
   handoff: (fromId: string, toId: string) => void;
   remove: (id: string) => void;
   clear: (canvasId?: string) => void;
+  /** 确认卡按钮的处理函数登记处（按 Agent id）：卡片只调这里，不认识背后是哪条审批流。 */
+  approvalHandlers: Record<string, NaiwaApprovalHandler>;
+  /** 登记一个 Agent 的确认处理函数；返回注销函数（只注销自己登记的那一个）。 */
+  registerApproval: (id: string, handler: NaiwaApprovalHandler) => () => void;
 }
 
 /** 与 styles/naiwa.css 的 --naiwa-flight-ms、moving 精灵条、craft --craft-d-4 一致。 */
@@ -88,4 +115,20 @@ export const useNaiwaPresenceStore = create<NaiwaPresenceStore>((set, get) => ({
   clear: canvasId => set(state => ({
     agents: canvasId ? Object.fromEntries(Object.entries(state.agents).filter(([, agent]) => agent.canvasId && agent.canvasId !== canvasId)) : {},
   })),
+  approvalHandlers: {},
+  registerApproval: (id, handler) => {
+    set(state => ({ approvalHandlers: { ...state.approvalHandlers, [id]: handler } }));
+    return () => set(state => {
+      if (state.approvalHandlers[id] !== handler) return state;
+      const { [id]: _gone, ...rest } = state.approvalHandlers;
+      return { approvalHandlers: rest };
+    });
+  },
 }));
+
+/** 确认卡按钮 → 登记的处理函数。没有登记（或处理函数说没处理）返回 false。 */
+export function runNaiwaApproval(id: string, action: NaiwaApprovalAction): boolean {
+  const handler = useNaiwaPresenceStore.getState().approvalHandlers[id];
+  if (!handler) return false;
+  return handler(action) !== false;
+}
