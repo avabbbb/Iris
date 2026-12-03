@@ -1443,7 +1443,7 @@ export const translations = {
             setDefaultModel: '设为默认',
             removeModel: (name: string) => `删除模型 ${name}`,
             addModelPlaceholder: '输入模型 ID 并回车添加',
-            modelDefaultHint: '点击模型名称设为默认（蓝色高亮），点击 × 删除',
+            modelDefaultHint: '点击模型名称设为默认（高亮），点击 × 删除',
             pricingTitle: '价格规则',
             pricingDetails: '按 Key、产品模型和计费单位维护，可随时增删改。',
             addPricingRule: '+ 新增规则',

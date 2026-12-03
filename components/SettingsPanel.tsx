@@ -1900,7 +1900,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             <h4 id="settings-key-dialog-title" className="text-base font-extrabold text-[var(--isl-ink)]">
                                 {t(editingKeyId ? 'settingsExtra.keyDialog.editTitle' : 'settingsExtra.keyDialog.addTitle')}
                             </h4>
-                            <button type="button" title={t('settingsExtra.keyDialog.close')} aria-label={t('settingsExtra.keyDialog.close')} onClick={handleCancelEdit} className="rounded-full p-1.5 text-[var(--isl-ink-soft)] transition hover:bg-black/5">
+                            <button type="button" title={t('settingsExtra.keyDialog.close')} aria-label={t('settingsExtra.keyDialog.close')} onClick={handleCancelEdit} className="rounded-[var(--craft-r-sm)] p-1.5 text-[var(--isl-ink-soft)] transition hover:bg-[var(--craft-hover)] hover:text-[var(--isl-ink)]">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12" /></svg>
                             </button>
                         </div>
@@ -1937,13 +1937,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             </div>
 
                             <label className="block">
-                                <span className={`mb-1.5 block text-sm font-medium ${isDark ? 'text-[#D0D5DD]' : 'text-[#344054]'}`}>{t('settingsExtra.keyDialog.requestUrl')}</span>
+                                <span className={`mb-1.5 block text-sm font-medium text-[var(--isl-ink)]`}>{t('settingsExtra.keyDialog.requestUrl')}</span>
                                 <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} onKeyDown={event => event.stopPropagation()} onKeyUp={event => event.stopPropagation()} placeholder={t('settingsExtra.keyDialog.requestUrlPlaceholder')} className={`${inputClass} flv-safe-input`} name="baseUrl" autoComplete="url" inputMode="url" />
                             </label>
 
                             <div className="settings-key-dialog__key-row flex gap-2">
                                 <label className="min-w-0 flex-1">
-                                    <span className={`mb-1.5 block text-sm font-medium ${isDark ? 'text-[#D0D5DD]' : 'text-[#344054]'}`}>{t('settingsExtra.keyDialog.apiKey')}</span>
+                                    <span className={`mb-1.5 block text-sm font-medium text-[var(--isl-ink)]`}>{t('settingsExtra.keyDialog.apiKey')}</span>
                                     <input
                                         value={apiKey}
                                         onChange={(event) => setApiKey(event.target.value)}
@@ -2015,14 +2015,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             )}
 
                             {provider === 'runningHub' && (
-                                <div className={`rounded-xl px-3 py-2 text-xs leading-5 ${isDark ? 'bg-[#161A22] text-[#98A2B3]' : 'bg-[#F8FAFC] text-[#667085]'}`}>
+                                <div className={`rounded-xl px-3 py-2 text-xs leading-5 bg-[var(--isl-surface-2)] text-[var(--isl-ink-soft)]`}>
                                     {t('settingsExtra.keyDialog.runningHubNote')}
                                 </div>
                             )}
 
                             <div>
                                 <div className={`mb-2 flex items-center justify-between`}>
-                                    <span className={`text-sm font-medium ${isDark ? 'text-[#D0D5DD]' : 'text-[#344054]'}`}>{t('settingsExtra.keyDialog.apiUsedFor')}</span>
+                                    <span className={`text-sm font-medium text-[var(--isl-ink)]`}>{t('settingsExtra.keyDialog.apiUsedFor')}</span>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                     {CREATIVE_CAPABILITIES.map(capability => (
@@ -2030,14 +2030,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                             key={capability}
                                             type="button"
                                             onClick={() => toggleCapability(capability)}
-                                            className={`rounded-full border px-3 py-2 text-sm font-medium transition ${
+                                            className={`rounded-[var(--isl-r-sm)] border px-3 py-2 text-sm font-medium transition ${
                                                 capabilities.includes(capability)
-                                                    ? isDark
-                                                        ? 'border-blue-500 bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/30'
-                                                        : 'border-blue-500 bg-blue-50 text-blue-700 ring-1 ring-blue-200'
-                                                    : isDark
-                                                        ? 'border-[#2A3140] bg-[#1B2029] text-[#667085] hover:bg-[#252C39]'
-                                                        : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#98A2B3] hover:bg-[#F2F4F7]'
+                                                    ? 'border-[var(--isl-mint)] bg-[var(--isl-mint-bg)] text-[var(--isl-ink)]'
+                                                    : 'border-[var(--isl-border)] bg-[var(--isl-surface-2)] text-[var(--isl-ink-soft)] hover:bg-[var(--craft-hover)]'
                                             }`}
                                         >
                                             {capabilities.includes(capability) ? '✓ ' : ''}{t(capabilityLabelKeys[capability])}
@@ -2049,7 +2045,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             {/* 模型管理 */}
                             <div>
                                 <div className={`mb-2 flex items-center justify-between`}>
-                                    <span className={`text-sm font-medium ${isDark ? 'text-[#D0D5DD]' : 'text-[#344054]'}`}>{t('settingsExtra.keyDialog.modelList')}</span>
+                                    <span className={`text-sm font-medium text-[var(--isl-ink)]`}>{t('settingsExtra.keyDialog.modelList')}</span>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -2058,14 +2054,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         }}
                                         disabled={!apiKey.trim() || isFetchingModels}
                                         className={'rounded-full border px-2.5 py-1 text-[11px] font-medium transition disabled:opacity-40 ' + (
-                                            isDark ? 'border-[#4B5B78] text-[#7CB4FF] hover:bg-[#1B2330]' : 'border-[#B2CCFF] text-[#175CD3] hover:bg-[#EEF4FF]'
+                                            'border-[var(--isl-border)] text-[var(--isl-mint)] hover:bg-[var(--craft-hover)]'
                                         )}
                                     >
                                         {isFetchingModels ? t('settingsExtra.keyDialog.fetching') : t('settingsExtra.keyDialog.fetchModels')}
                                     </button>
                                 </div>
                                 {fetchError && (
-                                    <div className={`mb-2 rounded-xl px-3 py-1.5 text-xs ${isDark ? 'bg-[#3A1616] text-[#FDA29B]' : 'bg-[#FEF3F2] text-[#B42318]'}`}>
+                                    <div className={`mb-2 rounded-xl px-3 py-1.5 text-xs bg-[color-mix(in_srgb,var(--isl-coral)_14%,transparent)] text-[var(--isl-coral)]`}>
                                         {modelDiscoveryUnavailable ? fetchError : t('settingsExtra.keyDialog.fetchFailed', fetchError)} {t('settingsExtra.keyDialog.manualAddHint')}
                                     </div>
                                 )}
@@ -2074,8 +2070,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         {editModels.map(m => (
                                             <span key={m.id} className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${
                                                 editDefaultModel === m.id
-                                                    ? isDark ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40' : 'bg-blue-50 text-blue-600 border border-blue-200'
-                                                    : isDark ? 'bg-[#1B2029] text-[#98A2B3]' : 'bg-[#F2F4F7] text-[#667085]'
+                                                    ? 'bg-[var(--isl-mint-bg)] text-[var(--isl-ink)] border border-[var(--isl-mint)]'
+                                                    : 'bg-[var(--isl-surface-2)] text-[var(--isl-ink-soft)]'
                                             }`}>
                                                 <button type="button" onClick={() => setEditDefaultModel(m.id)} title={t('settingsExtra.keyDialog.setDefaultModel')}>{m.name || m.id}</button>
                                                 {(!m.capability || m.capability === 'text') && <ThinkingLevelBadge model={m} language={thinkingBadgeLanguage} />}
@@ -2095,7 +2091,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     <button type="button" onClick={handleAddModel} className={`${chipClass} flv-elastic shrink-0 whitespace-nowrap`}>{t('settingsExtra.mapping.add')}</button>
                                 </div>
                                 {editModels.length > 0 && (
-                                    <div className={`mt-1.5 text-[11px] ${isDark ? 'text-[#667085]' : 'text-[#98A2B3]'}`}>
+                                    <div className={`mt-1.5 text-[11px] text-[var(--isl-ink-ghost)]`}>
                                         {t('settingsExtra.keyDialog.modelDefaultHint')}
                                     </div>
                                 )}
@@ -2127,7 +2123,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                             </select>
                                             <input aria-label={t('settingsExtra.keyDialog.unitPrice')} type="number" min="0" step="0.0001" value={rule.rate} onChange={event => setEditPricingRules(current => current.map(item => item.id === rule.id ? { ...item, rate: Number(event.target.value) || 0 } : item))} className={`${inputClass} text-xs`} />
                                             <select aria-label={t('settingsExtra.keyDialog.currency')} value={rule.currency} onChange={event => setEditPricingRules(current => current.map(item => item.id === rule.id ? { ...item, currency: event.target.value as 'USD' | 'CNY' } : item))} className={`${inputClass} text-xs`}><option value="USD">USD</option><option value="CNY">CNY</option></select>
-                                            <button type="button" aria-label={t('settingsExtra.keyDialog.removePricingRule')} onClick={() => setEditPricingRules(current => current.filter(item => item.id !== rule.id))} className="isl-chip px-3 text-xs text-red-500">{t('settingsExtra.api.delete')}</button>
+                                            <button type="button" aria-label={t('settingsExtra.keyDialog.removePricingRule')} onClick={() => setEditPricingRules(current => current.filter(item => item.id !== rule.id))} className="isl-chip px-3 text-xs text-[var(--isl-coral)]">{t('settingsExtra.api.delete')}</button>
                                         </motion.div>
                                     ))}
                                     {editPricingRules.length === 0 && <p className="settings-group__detail settings-group__note">{t('settingsExtra.keyDialog.noPricingRules')}</p>}
@@ -2143,8 +2139,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     const percent = editBudgetPolicy.monthlyLimit > 0 ? Math.min(100, used / editBudgetPolicy.monthlyLimit * 100) : 0;
                                     return <div className="mb-3 rounded-2xl bg-[var(--isl-card)] p-3">
                                         <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--isl-ink-soft)]"><span>{t('settingsExtra.keyDialog.monthRecorded')} {sameCurrency ? formatCost(usage.currentMonthCostCents, usage.currency) : t('settingsExtra.keyDialog.currencyMismatch')}</span><span>{Math.round(percent)}%</span></div>
-                                        <div className="h-2 overflow-hidden rounded-full bg-[var(--isl-surface-2)]"><motion.div initial={false} animate={{ width: `${percent}%` }} transition={{ type: 'spring', stiffness: 360, damping: 32 }} className={`h-full rounded-full ${percent >= editBudgetPolicy.warningPercent ? 'bg-amber-500' : 'bg-emerald-500'}`} /></div>
-                                        {usage.pendingCostCalls > 0 && <div className="mt-2 text-[10px] text-amber-600">{t('settingsExtra.keyDialog.pendingCostNotice', usage.pendingCostCalls)}</div>}
+                                        <div className="h-2 overflow-hidden rounded-full bg-[var(--isl-surface-2)]"><motion.div initial={false} animate={{ width: `${percent}%` }} transition={{ type: 'spring', stiffness: 360, damping: 32 }} className={`h-full rounded-full ${percent >= editBudgetPolicy.warningPercent ? 'bg-[var(--isl-sun)]' : 'bg-[var(--isl-mint)]'}`} /></div>
+                                        {usage.pendingCostCalls > 0 && <div className="mt-2 text-[10px] text-[var(--isl-sun)]">{t('settingsExtra.keyDialog.pendingCostNotice', usage.pendingCostCalls)}</div>}
                                     </div>;
                                 })()}
                                 {editBudgetPolicy.enabled && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={{ type: 'spring', stiffness: 380, damping: 32 }} className="settings-budget-grid grid gap-2 md:grid-cols-4">
@@ -2169,11 +2165,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             {/* extraConfig（如 Google Veo projectId） */}
                             <div>
                                 <div className={`mb-2 flex items-center justify-between`}>
-                                    <span className={`text-sm font-medium ${isDark ? 'text-[#D0D5DD]' : 'text-[#344054]'}`}>{t('settingsExtra.keyDialog.advanced')}</span>
-                                    <span className={`text-[11px] ${isDark ? 'text-[#667085]' : 'text-[#98A2B3]'}`}>{t('settingsExtra.keyDialog.thirdPartyCompatible')}</span>
+                                    <span className={`text-sm font-medium text-[var(--isl-ink)]`}>{t('settingsExtra.keyDialog.advanced')}</span>
+                                    <span className={`text-[11px] text-[var(--isl-ink-ghost)]`}>{t('settingsExtra.keyDialog.thirdPartyCompatible')}</span>
                                 </div>
                                 <div className="settings-extra-grid grid gap-2 md:grid-cols-2">
-                                    <div className={`md:col-span-2 text-xs font-semibold ${isDark ? 'text-[#98A2B3]' : 'text-[#667085]'}`}>{t('settingsExtra.keyDialog.apiFormat')}</div>
+                                    <div className={`md:col-span-2 text-xs font-semibold text-[var(--isl-ink-soft)]`}>{t('settingsExtra.keyDialog.apiFormat')}</div>
                                     <select
                                         value={extraConfig.requestFormat || ''}
                                         onChange={(e) => updateExtraConfig('requestFormat', e.target.value)}
@@ -2205,7 +2201,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         placeholder={t('settingsExtra.keyDialog.projectIdPlaceholder')}
                                         className={`${inputClass} flv-safe-input`}
                                     />
-                                    <div className={`md:col-span-2 mt-1 text-xs font-semibold ${isDark ? 'text-[#98A2B3]' : 'text-[#667085]'}`}>{t('settingsExtra.keyDialog.modelTestSettings')}</div>
+                                    <div className={`md:col-span-2 mt-1 text-xs font-semibold text-[var(--isl-ink-soft)]`}>{t('settingsExtra.keyDialog.modelTestSettings')}</div>
                                     <input
                                         value={extraConfig.testTimeoutMs || ''}
                                         onChange={(e) => updateExtraConfig('testTimeoutMs', e.target.value)}
@@ -2225,7 +2221,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     placeholder={t('settingsExtra.keyDialog.testPromptPlaceholder')}
                                     className={`${inputClass} mt-2 min-h-18 resize-y`}
                                 />
-                                <div className={`mb-1 mt-3 text-xs font-semibold ${isDark ? 'text-[#98A2B3]' : 'text-[#667085]'}`}>{t('settingsExtra.keyDialog.configJson')}</div>
+                                <div className={`mb-1 mt-3 text-xs font-semibold text-[var(--isl-ink-soft)]`}>{t('settingsExtra.keyDialog.configJson')}</div>
                                 <textarea
                                     value={extraConfig.configJson || ''}
                                     onChange={(e) => updateExtraConfig('configJson', e.target.value)}
@@ -2237,7 +2233,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             </details>
                         </div>
 
-                        <div className={`settings-key-dialog__footer shrink-0 border-t px-6 py-4 ${isDark ? 'border-[#2A3140] bg-[#12151B]' : 'border-[#E4E7EC] bg-white'}`}>
+                        <div className={`settings-key-dialog__footer shrink-0 border-t px-6 py-4 border-[var(--isl-border)]`}>
                             <div className="settings-key-dialog__footer-actions flex items-center gap-2">
                                 <button
                                     type="button"
@@ -2259,8 +2255,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             {validationResult && (
                                 <div className={`mt-3 rounded-xl px-3 py-2 text-sm ${
                                     validationResult.ok
-                                        ? isDark ? 'bg-[#123524] text-[#75E0A7]' : 'bg-[#ECFDF3] text-[#027A48]'
-                                        : isDark ? 'bg-[#3A1616] text-[#FDA29B]' : 'bg-[#FEF3F2] text-[#B42318]'
+                                        ? 'bg-[var(--isl-mint-bg)] text-[var(--isl-mint)]'
+                                        : 'bg-[color-mix(in_srgb,var(--isl-coral)_14%,transparent)] text-[var(--isl-coral)]'
                                 }`}>
                                     {validationResult.ok
                                         ? t('settingsExtra.keyDialog.validationSuccess')

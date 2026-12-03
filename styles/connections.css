@@ -277,7 +277,10 @@
 .settings-dialog .settings-group__empty { color: var(--isl-ink-soft); }
 .settings-dialog__title { margin: 0; color: var(--isl-ink); font-size: var(--craft-t-title); font-weight: 600; line-height: 24px; }
 .settings-dialog__lede { margin: 2px 0 0; color: var(--isl-ink-soft); font-size: var(--craft-t-body); line-height: 20px; }
-.settings-dialog__head-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--craft-s-1); }
+/* Header wraps instead of crushing the title: the title block keeps ≥240px, the actions drop below it on a phone. */
+.settings-dialog .settings-dialog__header { flex-wrap: wrap; row-gap: var(--craft-s-2); }
+.settings-dialog .settings-dialog__header > div:first-child { flex: 1 1 240px; min-width: 0; }
+.settings-dialog__head-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--craft-s-1); margin-left: auto; }
 .settings-dialog .settings-dialog__close {
   display: inline-grid;
   place-items: center;

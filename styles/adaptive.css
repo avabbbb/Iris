@@ -610,32 +610,39 @@ body,
 
   .settings-dialog__tabs { display: none; }
 
+  /* Mobile master list = one quiet well of rows (DESIGN §17.11), not a stack of bordered cards. */
   .settings-dialog__mobile-nav {
-    display: grid;
-    gap: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     margin-bottom: var(--space-3);
+    border-radius: var(--craft-r-lg);
+    padding: var(--craft-s-1);
+    background: var(--craft-content-raised);
+    box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
   }
 
   .settings-dialog__mobile-nav button {
     display: flex;
     min-width: 0;
-    min-height: 56px;
+    min-height: 52px;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    border: 1px solid var(--isl-border);
-    border-radius: 14px;
-    padding: 10px 12px;
+    border: 0;
+    border-radius: calc(var(--craft-r-lg) - var(--craft-s-1));
+    padding: 8px 10px 8px 12px;
     color: var(--isl-ink);
-    background: var(--isl-card);
+    background: transparent;
     text-align: left;
     touch-action: manipulation;
+    transition: background var(--craft-d-1) var(--craft-ease-out);
   }
 
   .settings-dialog__mobile-nav button > span:first-child {
     display: grid;
     min-width: 0;
-    gap: 3px;
+    gap: 2px;
   }
 
   .settings-dialog__mobile-nav strong,
@@ -646,23 +653,35 @@ body,
     white-space: nowrap;
   }
 
+  .settings-dialog__mobile-nav strong {
+    font-size: var(--craft-t-body);
+    font-weight: 600;
+  }
+
   .settings-dialog__mobile-nav small {
     color: var(--isl-ink-soft);
-    font-size: 11px;
+    font-size: var(--craft-t-small);
   }
 
   .settings-dialog__mobile-nav button > span:last-child {
     flex: 0 0 auto;
-    color: var(--isl-ink-soft);
-    font-size: 22px;
+    color: var(--isl-ink-ghost);
+    font-size: 18px;
     line-height: 1;
   }
 
   .settings-dialog__mobile-nav button:hover,
-  .settings-dialog__mobile-nav button:focus-visible {
-    border-color: var(--isl-mint);
-    background: var(--isl-mint-bg);
+  .settings-dialog__mobile-nav button:active {
+    background: var(--craft-hover);
   }
+
+  .settings-dialog__mobile-nav button:focus-visible {
+    outline: none;
+    box-shadow: var(--craft-focus);
+  }
+
+  /* Detail open: the master list steps aside (「返回设置」 brings it back), so the detail starts at the top. */
+  .settings-dialog__tabs.is-detail ~ .settings-dialog__mobile-nav { display: none; }
 
   .settings-dialog__body:not(.is-detail) { display: none; }
 

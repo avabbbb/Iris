@@ -10,7 +10,8 @@ import {
 } from '../../services/deepseekExtensions';
 
 interface DeepSeekExtensionsSectionProps {
-    isDark: boolean;
+    /** 已不再使用（Iris 只有深色，颜色全部走 token）；保留以兼容调用方。 */
+    isDark?: boolean;
     t: (key: string, ...args: unknown[]) => string;
     /** 外壳样式；嵌在 AI 服务抽屉「更多设置」里时传入抽屉的分区样式。 */
     className?: string;
@@ -40,11 +41,11 @@ function useDeepSeekExtensionState(): { settings: DeepSeekExtensionSettings; com
  * 入口：AI 服务抽屉「更多设置」，仅当该服务 Base URL 为 api.deepseek.com 时渲染；开关是全局存储（所有 DeepSeek 官方服务共用）。
  * 只影响 Base URL 为 api.deepseek.com 的请求；兼容探测的结论（扩展与 Agent 工具不能共存等）显示在下方。
  */
-export function DeepSeekExtensionsSection({ isDark, t, className }: DeepSeekExtensionsSectionProps) {
+export function DeepSeekExtensionsSection({ t, className }: DeepSeekExtensionsSectionProps) {
     const copy = (name: string, ...args: unknown[]) => t('settingsExtra.deepseekExt.' + name, ...args);
     const { settings, compat } = useDeepSeekExtensionState();
-    const inkClass = isDark ? 'text-[#D0D5DD]' : 'text-[#344054]';
-    const softClass = isDark ? 'text-[#667085]' : 'text-[#98A2B3]';
+    const inkClass = 'text-[var(--isl-ink)]';
+    const softClass = 'text-[var(--isl-ink-soft)]';
     const exclusive = compat.filter(record => record.mode === 'exclusive');
 
     const rows: Array<{ key: keyof DeepSeekExtensionSettings; label: string; hint: string; testId: string }> = [
@@ -54,7 +55,7 @@ export function DeepSeekExtensionsSection({ isDark, t, className }: DeepSeekExte
     ];
 
     return (
-        <section className={className ?? cx('rounded-2xl p-4', isDark ? 'bg-[#161A22]' : 'bg-[#F8FAFC]')} data-testid="deepseek-extensions">
+        <section className={className ?? 'rounded-2xl bg-[var(--isl-surface-2)] p-4'} data-testid="deepseek-extensions">
             <div className="flex items-start justify-between gap-4">
                 <div>
                     <div className={cx('text-sm font-medium', inkClass)}>{copy('title')}</div>
@@ -67,24 +68,24 @@ export function DeepSeekExtensionsSection({ isDark, t, className }: DeepSeekExte
                 {rows.map(row => {
                     const checked = settings[row.key];
                     return (
-                        <div key={row.key} className={cx('flex items-center justify-between gap-4 rounded-xl border px-3 py-2.5', isDark ? 'border-[#2A3140]' : 'border-[#E4E7EC]')}>
+                        <div key={row.key} className={'flex items-center justify-between gap-4 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--craft-hover)]'}>
                             <div className="min-w-0">
                                 <div className={cx('text-sm font-medium', inkClass)}>{row.label}</div>
                                 <div className={cx('mt-0.5 text-[11px] leading-relaxed', softClass)}>{row.hint}</div>
                             </div>
                             <label className="inline-flex shrink-0 cursor-pointer items-center gap-2">
-                                <span className={cx('text-[11px] font-semibold', checked ? 'text-emerald-600' : softClass)}>{checked ? copy('on') : copy('off')}</span>
+                                <span className={cx('text-[11px] font-semibold', checked ? 'text-[var(--isl-mint)]' : softClass)}>{checked ? copy('on') : copy('off')}</span>
+                                <span className="conn-switch">
                                 <input
                                     type="checkbox"
                                     role="switch"
-                                    className="sr-only"
+                                    className="conn-switch__input"
                                     data-testid={row.testId}
                                     checked={checked}
                                     aria-label={row.label}
                                     onChange={event => saveDeepSeekExtensionSettings({ [row.key]: event.target.checked })}
                                 />
-                                <span className={cx('relative inline-flex h-6 w-11 items-center rounded-full transition-colors', checked ? 'bg-green-500' : isDark ? 'bg-[#3A4458]' : 'bg-[#D0D5DD]')}>
-                                    <span className={cx('inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform', checked ? 'translate-x-6' : 'translate-x-1')} />
+                                <span className="conn-switch__track" aria-hidden="true"><span className="conn-switch__thumb" /></span>
                                 </span>
                             </label>
                         </div>
@@ -92,7 +93,7 @@ export function DeepSeekExtensionsSection({ isDark, t, className }: DeepSeekExte
                 })}
             </div>
             {(compat.length > 0) && (
-                <div className="mt-3 space-y-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-300" data-testid="deepseek-ext-compat" aria-live="polite">
+                <div className="mt-3 space-y-1.5 rounded-xl bg-[color-mix(in_srgb,var(--isl-sun)_12%,transparent)] px-3 py-2 text-[11px] text-[var(--isl-sun)]" data-testid="deepseek-ext-compat" aria-live="polite">
                     {settings.safetyCheck && exclusive.map(record => (
                         <div key={'safety-' + record.provider + record.model} className="font-semibold">{copy('safetyBlocked', record.model)}</div>
                     ))}
@@ -101,7 +102,7 @@ export function DeepSeekExtensionsSection({ isDark, t, className }: DeepSeekExte
                             {record.mode === 'exclusive' ? copy('compatExclusive', record.model, formatUntil(record.until)) : copy('compatUnsupported', record.model, formatUntil(record.until))}
                         </div>
                     ))}
-                    <button type="button" className="mt-1 rounded-lg border border-amber-500/40 px-2 py-0.5 font-semibold hover:bg-amber-400/20" onClick={() => clearDeepSeekExtensionCompat()}>
+                    <button type="button" className="mt-1 rounded-[var(--isl-r-sm)] px-2 py-0.5 font-semibold hover:bg-[color-mix(in_srgb,var(--isl-sun)_16%,transparent)]" onClick={() => clearDeepSeekExtensionCompat()}>
                         {copy('reprobe')}
                     </button>
                 </div>

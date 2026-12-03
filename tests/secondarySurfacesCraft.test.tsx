@@ -109,4 +109,24 @@ describe('secondary surfaces · Settings, Skill Hub, Agent assets', () => {
     expect(chat).not.toMatch(/\.chat-side__ops-wrap,[\s\S]*?\{[^}]*border-top/);
     expect(rule('.chat-side__connector-thumb')).not.toMatch(/border: 1px/);
   });
+
+  it('Settings at 375px: header wraps instead of crushing the title, mobile master list is one well of quiet rows, key dialog uses tokens', () => {
+    const conn = strip(read('styles/connections.css'));
+    expect(conn).toMatch(/\.settings-dialog \.settings-dialog__header \{[^}]*flex-wrap: wrap/);
+    expect(conn).toMatch(/\.settings-dialog \.settings-dialog__header > div:first-child \{[^}]*flex: 1 1 240px/);
+    const adaptive = strip(read('styles/adaptive.css'));
+    const navRule = adaptive.match(/\.settings-dialog__mobile-nav \{([^}]*)\}/)?.[1] ?? '';
+    expect(navRule).toMatch(/background: var\(--craft-content-raised\)/);
+    const rowRule = adaptive.match(/\.settings-dialog__mobile-nav button \{([^}]*)\}/)?.[1] ?? '';
+    expect(rowRule).toMatch(/border: 0/);
+    expect(rowRule).not.toMatch(/border: 1px/);
+    expect(adaptive).toMatch(/\.settings-dialog__tabs\.is-detail ~ \.settings-dialog__mobile-nav \{ display: none; \}/);
+    const panel = read('components/SettingsPanel.tsx');
+    const start = panel.indexOf('className="isl-shell settings-key-dialog ');
+    const dialog = panel.slice(start, panel.indexOf('</motion.div>', panel.indexOf('settings-key-dialog__footer-actions', start)));
+    expect(start).toBeGreaterThan(0);
+    expect(dialog).not.toMatch(/#[0-9A-Fa-f]{6}\b/);
+    expect(dialog).not.toMatch(/\b(?:bg|text|border|ring)-(?:blue|red|amber|emerald|green)-\d/);
+    expect(read('components/settings/DeepSeekExtensionsSection.tsx')).not.toMatch(/#[0-9A-Fa-f]{6}\b/);
+  });
 });
