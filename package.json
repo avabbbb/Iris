@@ -136,7 +136,7 @@
     "playwright": "^1.60.0",
     "postject": "^1.0.0-alpha.6",
     "tailwindcss": "^4.2.2",
-    "tar": "^7.5.20",
+    "tar": "^8.1.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
     "vitest": "^4.1.12",
@@ -144,6 +144,7 @@
   },
   "description": "Iris — an open-source, local-first AI creative layer for professional editing tools.",
   "overrides": {
+    "ws": "^8.23.1",
     "miniflare": {
       "undici": "^7.30.2",
       "sharp": "^0.35.5"
