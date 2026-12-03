@@ -1,4 +1,5 @@
-// 奶家人像素精灵的渲染件（数据在 naiwaPixelArt.ts）。NaiwaAgent（状态环）与 NaiwaSprite（奶家人精灵）都用它画脸，不另画一份。
+// 奶家人像素精灵的渲染件（数据在 naiwaPixelArt.ts）。NaiwaAgent 与 NaiwaSprite（奶家人精灵）都用它画，不另画一份。
+// 没有外环、没有徽标圆点（2026-12-03）：精灵光着站在画布 / 列表上，状态全在逐帧动作 + 旁边的小像素字形里，身份色是身上那一小块 `i`（读 --naiwa-tint）。
 // 一个状态 = 一条横向精灵条：每个不同的帧在 <defs> 里画一次（每种颜色一条 path），条上用 <use> 排开，CSS 用 steps() 一格一格地平移。
 // 只做整数倍缩放（每格 1–4px），shape-rendering: crispEdges，像素永远不糊。头按视觉重心（不是包围盒）对齐到框的正中。
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -13,15 +14,18 @@ import {
   naiwaFramePaths,
   naiwaOpticalOffset,
   naiwaStripMs,
+  naiwaWithCrown,
   type NaiwaCharacter,
+  type NaiwaExpr,
   type NaiwaLod,
+  type NaiwaOverlay,
   type NaiwaLook,
   type NaiwaStrip,
 } from './naiwaPixelArt';
 import '../../styles/naiwa.css';
 
-/** 叠层（zZ、星星、汗滴、速度线、…）需要的边距（格）；头像档不画叠层。 */
-export const NAIWA_PIXEL_MARGIN: Record<NaiwaLod, number> = { full: 5, micro: 0 };
+/** 旁边的小字形（… ? ! ✓ zZ、星星、汗滴、速度线）需要的边距（格）：完整档 5 格，头像档 3 格（只画 … ? ! ✓ z 汗滴）。 */
+export const NAIWA_PIXEL_MARGIN: Record<NaiwaLod, number> = { full: 5, micro: 3 };
 
 export interface NaiwaPixelProps {
   character: NaiwaCharacter;
@@ -33,8 +37,10 @@ export interface NaiwaPixelProps {
   box?: number;
   /** 瞳孔看向（-1 / 0 / 1），跟随型帧才用。 */
   look?: NaiwaLook;
-  /** 关掉头顶的「…」点点（旁边已经有一句思考气泡时）。 */
+  /** 关掉旁边的「…」点点（旁边已经有一句思考气泡时）。 */
   bubble?: boolean;
+  /** 领队：圆顶上戴一顶金色小王冠。 */
+  crown?: boolean;
   className?: string;
 }
 
@@ -63,9 +69,15 @@ function useLanding(state: NaiwaState): boolean {
   return landing;
 }
 
-const DOTS = new Set(['dot1', 'dot2', 'dot3']);
+const DOTS = new Set<NaiwaOverlay>(['dot1', 'dot2', 'dot3']);
+/** 旁边已有一句思考气泡时，去掉精灵自己的「…」。 */
+function withoutDots(expr: NaiwaExpr): NaiwaExpr {
+  if (!expr.overlay) return expr;
+  const list = (Array.isArray(expr.overlay) ? expr.overlay : [expr.overlay]).filter(name => !DOTS.has(name));
+  return { ...expr, overlay: list.length ? list : undefined };
+}
 
-export function NaiwaPixel({ character, state, lod, scale, box, look = [0, 0], bubble = true, className = '' }: NaiwaPixelProps) {
+export function NaiwaPixel({ character, state, lod, scale, box, look = [0, 0], bubble = true, crown = false, className = '' }: NaiwaPixelProps) {
   const landing = useLanding(state);
   const strip: NaiwaStrip = landing ? NAIWA_LAND_STRIP : NAIWA_STRIPS[state];
   const grid = NAIWA_GRID[lod];
@@ -77,7 +89,9 @@ export function NaiwaPixel({ character, state, lod, scale, box, look = [0, 0], b
     const unique = new Map<string, { id: string; paths: ReturnType<typeof naiwaFramePaths> }>();
     const sequence: string[] = [];
     strip.frames.forEach(expr => {
-      const frame = naiwaComposeFrame(character, lod, bubble || !expr.overlay || !DOTS.has(expr.overlay) ? expr : { ...expr, overlay: undefined }, look);
+      const shown = bubble ? expr : withoutDots(expr);
+      const base = naiwaComposeFrame(character, lod, shown, look);
+      const frame = crown ? naiwaWithCrown(base, lod, shown) : base;
       const paths = naiwaFramePaths(frame);
       const key = paths.map(path => path.ink + path.d).join('|');
       if (!unique.has(key)) unique.set(key, { id: `naiq-${raw}-${unique.size}`, paths });
@@ -85,7 +99,7 @@ export function NaiwaPixel({ character, state, lod, scale, box, look = [0, 0], b
     });
     return { defs: [...unique.values()], order: sequence };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [strip, character, lod, bubble, lookKey, raw]);
+  }, [strip, character, lod, bubble, crown, lookKey, raw]);
   const optical = useMemo(() => naiwaOpticalOffset(character, lod), [character, lod]);
   const size = box ?? grid * scale;
   const spritePx = grid * scale;
@@ -105,10 +119,10 @@ export function NaiwaPixel({ character, state, lod, scale, box, look = [0, 0], b
   } as CSSProperties;
   const animated = order.length > 1;
   return (
-    <span className={`naiq ${className}`.trim()} data-character={character} data-lod={lod} data-frames={order.length} data-landing={landing ? '' : undefined} style={style} aria-hidden={'true'}>
+    <span className={`naiq ${className}`.trim()} data-character={character} data-lod={lod} data-frames={order.length} data-crown={crown ? '' : undefined} data-landing={landing ? '' : undefined} style={style} aria-hidden={'true'}>
       <span className={'naiq__view'} style={{ left, top, width: frameW, height: frameW }}>
         <svg
-          key={`${state}-${landing ? 'land' : ''}-${character}-${lod}-${lookKey}`}
+          key={`${state}-${landing ? 'land' : ''}-${character}-${lod}-${lookKey}-${crown ? 'c' : ''}`}
           className={'naiq__strip'}
           data-animated={animated ? '' : undefined}
           width={frameW * order.length}
@@ -120,7 +134,7 @@ export function NaiwaPixel({ character, state, lod, scale, box, look = [0, 0], b
           <defs>
             {defs.map(frame => (
               <g key={frame.id} id={frame.id} transform={`translate(${margin} ${margin})`}>
-                {frame.paths.map(path => <path key={path.ink} d={path.d} fill={NAIWA_PALETTE[path.ink]} />)}
+                {frame.paths.map(path => <path key={path.ink} d={path.d} data-ink={path.ink} style={{ fill: NAIWA_PALETTE[path.ink] }} />)}
               </g>
             ))}
           </defs>

@@ -1,0 +1,21 @@
+/* 奶家人团队图（components/brand/NaiwaTeam.tsx）：照 TapNow Super Agent 组织图。领队戴王冠在上，实线弯弧到任务条再分给家人，交接给下一位用虚线。
+   精灵光着放（没有环）；只有 compact 版里的列表头像带 TapNow 侧栏的状态记号（listMark）。只用 token。 */
+.naiwa-team { position: relative; color: var(--isl-ink); font-family: var(--isl-font); }
+.naiwa-team__lines { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.naiwa-team__line { fill: none; stroke: var(--isl-ink-ghost, rgba(255, 255, 255, .28)); stroke-width: 1.5px; }
+.naiwa-team__line.is-dashed { stroke-dasharray: 3 5; }
+.naiwa-team__member { position: absolute; display: grid; justify-items: center; gap: 6px; margin: 0; translate: -50% -50%; }
+.naiwa-team__member[data-leader] { gap: 8px; }
+.naiwa-team__member figcaption { display: grid; justify-items: center; gap: 1px; white-space: nowrap; font-size: 11px; line-height: 14px; }
+.naiwa-team__member figcaption strong { color: var(--naiwa-tint); font-weight: 650; }
+.naiwa-team__member figcaption em { color: var(--isl-ink-soft); font-style: normal; font-size: 10.5px; }
+.naiwa-team__task { position: absolute; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border: 1px solid var(--isl-border); border-radius: var(--isl-r-sm); background: var(--isl-card); font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; translate: -50% -50%; }
+.naiwa-team__task span { color: var(--isl-ink-soft); font-weight: 500; font-size: 11px; }
+.naiwa-team__task span:empty { display: none; }
+
+/* compact：侧栏会话组里的一行。领队 + 一根短竖线 + 家人小头像（微微叠在一起）+ 「2 在做 · 1 等你」。 */
+.naiwa-team--compact { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 0; font-size: 11px; }
+.naiwa-team__stem { width: 10px; height: 1.5px; background: var(--isl-ink-ghost, rgba(255, 255, 255, .28)); }
+.naiwa-team__crew { display: inline-flex; align-items: center; gap: 9px; }
+.naiwa-team__summary { color: var(--isl-ink-soft); white-space: nowrap; }
+.naiwa-team__summary:empty { display: none; }

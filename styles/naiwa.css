@@ -1,9 +1,10 @@
 /* 奶蛙 Agent 动画系统（components/brand/NaiwaAgent.tsx、NaiwaPixel.tsx、NaiwaPresenceLayer.tsx；规格 docs/design/DESIGN.md §16.5）。
-   状态 = 平滑矢量外环（ring）+ 像素精灵表情（steps() 逐帧）+ 小徽标；身份 = 角色轮廓 + 外环颜色（--naiwa-tint）。只用 token；圆只给头像 / 环 / 点 / 徽标。
+   2026-12-03 起没有外环、没有徽标圆点：像素精灵光着站着（TapNow 的小生物就是这样），脚下一行软阴影是精灵自己的格子。
+   身份 = 家人 + 身上一小块身份色（精灵里的 `i` 格读 --naiwa-tint）；状态 = steps() 逐帧动作 + 旁边的小像素字形（都在精灵条里）。只用 token。
    时长对齐 craft.css：状态切换 120 / 200 / 320ms 缓动；空间飞行 520ms 弹簧（--naiwa-flight：先往后蓄一下，冲过头一点再回稳）。 */
 
 :root {
-  /* 身份色：并行 Agent 的外环。阳光 / 珊瑚留给批准 / 失败，不做身份色。均在 #0a0a0b 上 ≥ 3:1（非文字图形）。 */
+  /* 身份色：并行 Agent 身上的小叶子 / 发夹（精灵 `i` 格）与画布上的蛇形描边、角标、轨迹。阳光 / 珊瑚留给「!」/ 失败，不做身份色。均在 #0a0a0b 上 ≥ 3:1（非文字图形）。 */
   --naiwa-tint-mint: var(--isl-mint);
   --naiwa-tint-sky: #5b9cf0;
   --naiwa-tint-violet: #9a7cf0;
@@ -16,8 +17,6 @@
 }
 
 .naiwa {
-  --naiwa-ring-w: 2px;
-  --naiwa-ring-gap: 2px;
   position: relative;
   display: inline-grid;
   flex: none;
@@ -26,89 +25,20 @@
   height: var(--naiwa-px, 32px);
   line-height: 0;
   isolation: isolate;
+  overflow: visible;
 }
-.naiwa[data-size='avatar'] { --naiwa-ring-w: 1.5px; --naiwa-ring-gap: 1.5px; }
-.naiwa[data-size='composer'] { --naiwa-ring-gap: 3px; }
-.naiwa[data-size='body'] { --naiwa-ring-w: 2.5px; --naiwa-ring-gap: 4px; }
-.naiwa[data-size='guide'] { --naiwa-ring-w: 3px; --naiwa-ring-gap: 6px; }
-/* 像素头是方格画，四角会顶到圆环：环与头之间的间隙比矢量头时大一点（20 / 32 / 48 / 64 → 1.5 / 3 / 4 / 6px）。 */
+/* 精灵本身就是全部：没有环、没有底色圆、没有描边圈（tests/naiwaAgentSystem.test.tsx 守着）。旁边的字形画在精灵的边距里，会超出框一点，所以 overflow: visible。 */
 .naiwa__face { grid-area: 1 / 1; display: grid; place-items: center; }
 
-/* ── 外环 ── */
-.naiwa__ring {
-  position: absolute;
-  inset: calc(-1 * (var(--naiwa-ring-gap) + var(--naiwa-ring-w)));
-  width: calc(100% + 2 * (var(--naiwa-ring-gap) + var(--naiwa-ring-w)));
-  height: calc(100% + 2 * (var(--naiwa-ring-gap) + var(--naiwa-ring-w)));
-  overflow: visible;
-  pointer-events: none;
-  z-index: -1;
-  transform: rotate(-90deg);
-}
-.naiwa__ring circle { fill: none; vector-effect: non-scaling-stroke; stroke-width: var(--naiwa-ring-w); transition: stroke var(--motion-base) var(--ease-standard), opacity var(--motion-base) var(--ease-standard); }
-.naiwa__track { stroke: var(--naiwa-tint); opacity: .4; }
-.naiwa__arc { stroke: var(--naiwa-tint); stroke-linecap: round; stroke-dasharray: 0 100; opacity: 0; transform-box: view-box; transform-origin: 20px 20px; }
-.naiwa__ripple { stroke: var(--naiwa-tint); opacity: 0; transform-box: view-box; transform-origin: 20px 20px; }
-
-/* faint（idle）：只有一圈 40% 身份色细环。 */
-.naiwa[data-ring='none'] .naiwa__ring { display: none; }
-/* orbit（thinking）：一段短弧慢转。dash（working）：一段 dash 绕环跑。held（moving / asking / approval）：dash 停在原处。 */
-.naiwa[data-ring='orbit'] .naiwa__track,
-.naiwa[data-ring='dash'] .naiwa__track,
-.naiwa[data-ring='held'] .naiwa__track { opacity: .22; }
-.naiwa[data-ring='orbit'] .naiwa__arc,
-.naiwa[data-ring='dash'] .naiwa__arc,
-.naiwa[data-ring='held'] .naiwa__arc { opacity: 1; stroke-dasharray: 22 78; animation: naiwa-spin 1.6s linear infinite; }
-.naiwa[data-ring='orbit'] .naiwa__arc { stroke-dasharray: 14 86; animation-duration: 2.8s; }
-.naiwa[data-ring='held'] .naiwa__arc { animation-play-state: paused; }
-/* working + progress：确定进度弧，不转。 */
-.naiwa[data-progress] .naiwa__arc { animation: none; stroke-dasharray: var(--naiwa-progress, 0) 100; transition: stroke-dasharray var(--motion-base) var(--ease-soft-out); }
-/* ripple（listening）：两圈外扩涟漪。 */
-.naiwa[data-ring='ripple'] .naiwa__track { opacity: .9; }
-.naiwa[data-ring='ripple'] .naiwa__ripple { animation: naiwa-ripple 1.4s var(--ease-soft-out) infinite; }
-.naiwa[data-ring='ripple'] .naiwa__ripple.is-late { animation-delay: .7s; }
-/* flash（placing）：整圈亮一下。 */
-.naiwa[data-ring='flash'] .naiwa__arc { stroke-dasharray: 100 0; animation: naiwa-flash 420ms var(--ease-soft-out) both; }
-/* close（done）：环收拢成整圈并停住。 */
-.naiwa[data-ring='close'] .naiwa__track { opacity: .22; }
-.naiwa[data-ring='close'] .naiwa__arc { opacity: 1; animation: naiwa-close 480ms var(--ease-emphasis) both; }
-/* broken（error）：断成 4 段虚线，仍是身份色（MagicOS：in its own colour, never red）；红色只在徽标与文字上。 */
-.naiwa[data-ring='broken'] .naiwa__track { opacity: 1; stroke-dasharray: 16 9; }
-/* dim（queued）：环暗下去，奶家人睡着（闭眼下沉 + zZ 在精灵条里）。 */
-.naiwa[data-ring='dim'] .naiwa__track { opacity: .18; }
-/* ghost（stopped）：灰色细虚线。 */
-.naiwa[data-ring='ghost'] .naiwa__track { opacity: 1; stroke: var(--isl-ink-ghost); stroke-dasharray: 3 5; }
-/* approval：外加一圈阳光色描边。 */
-.naiwa[data-state='approval'] .naiwa__track { opacity: 1; stroke: var(--isl-sun); }
-
-@keyframes naiwa-spin { to { transform: rotate(360deg); } }
-@keyframes naiwa-ripple { 0% { opacity: .55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.32); } }
-@keyframes naiwa-flash { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: .35; } }
-@keyframes naiwa-close { 0% { stroke-dasharray: 22 78; } 100% { stroke-dasharray: 100 0; } }
-
-/* ── 徽标（右下角圆点，黑字；颜色 = 语义） ── */
-.naiwa__badge {
-  position: absolute;
-  right: -12%;
-  bottom: -12%;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: max(8px, calc(var(--naiwa-px) * .36));
-  height: max(8px, calc(var(--naiwa-px) * .36));
-  border-radius: var(--isl-r-round);
-  color: var(--isl-on-accent);
-  background: var(--naiwa-tint);
-  box-shadow: 0 0 0 1.5px var(--app-bg, #0a0a0b);
-  line-height: 1;
-  animation: naiwa-badge-in var(--spring-expressive-duration, 565ms) var(--spring-expressive, var(--ease-emphasis)) both;
-}
-.naiwa__glyph { font-size: max(7px, calc(var(--naiwa-px) * .26)); font-weight: 800; font-style: normal; }
-.naiwa__badge[data-badge='shield'] { background: var(--isl-sun); }
-.naiwa__badge[data-badge='alert'] { background: var(--isl-coral); }
-.naiwa__badge[data-badge='stop'] { color: var(--isl-ink); background: var(--isl-surface-2); }
-.naiwa__badge[data-badge='question'] { background: var(--isl-mint); }
-@keyframes naiwa-badge-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+/* 唯一的例外：侧栏 / 会话列表头像的状态记号（listMark，照 TapNow 侧栏）。画布、对话、卡片里的精灵不带。 */
+.naiwa__list-ring { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); overflow: visible; pointer-events: none; transform: rotate(-45deg); }
+.naiwa__list-ring circle { fill: none; stroke: var(--naiwa-tint); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.naiwa[data-list-mark='waiting'] .naiwa__list-ring circle { stroke-dasharray: 4 3.2; }
+.naiwa[data-list-mark='failed'] .naiwa__list-ring circle { stroke: var(--isl-coral); stroke-dasharray: 4 3.2; }
+.naiwa[data-list-mark='working'] .naiwa__list-ring circle { stroke-dasharray: 75 25; stroke-linecap: round; }
+.naiwa[data-list-mark='quiet'] .naiwa__face { filter: grayscale(1); opacity: .62; }
+.naiwa__list-badge { position: absolute; top: -4px; right: -5px; display: grid; place-items: center; width: 9px; height: 9px; border-radius: var(--isl-r-round, 999px); color: var(--isl-on-accent, #0a0a0b); background: var(--naiwa-tint); font: 800 7px/1 var(--isl-font, system-ui); }
+.naiwa[data-list-mark='failed'] .naiwa__list-badge { background: var(--isl-coral); }
 
 /* ── 像素精灵（NaiwaPixel）：一条横向精灵条，steps() 一格一格平移；整数倍缩放 + crispEdges，像素不糊。 ── */
 .naiq { position: relative; display: block; flex: none; overflow: visible; line-height: 0; pointer-events: none; }
@@ -125,14 +55,13 @@
 .naiwa[data-state='approval'] .naiwa__face { transition-duration: var(--craft-d-2, 200ms); }
 .naiwa__face { transition: opacity var(--craft-d-3, 320ms) var(--craft-ease-out, ease-out), filter var(--craft-d-3, 320ms) var(--craft-ease-out, ease-out); }
 
+/* 想（TapNow 的 thinking）：身子往右上那朵思考云歪 12°，停一会儿再站直；以脚为轴。整格像素一起转，不加模糊。 */
+.naiwa[data-state='thinking'] .naiq__view { transform-origin: 50% 85%; animation: naiwa-tilt 3.6s var(--craft-ease-out, ease-out) infinite; }
+@keyframes naiwa-tilt { 0%, 38% { transform: rotate(0deg); } 48%, 86% { transform: rotate(12deg); } 96%, 100% { transform: rotate(0deg); } }
+
 @media (prefers-reduced-motion: reduce) {
   /* 精灵条不播，停在每个状态最好认的那一帧（NaiwaStrip.rest：done 停在笑脸、working 停在专注、thinking 停在往上看）。 */
   .naiq__strip[data-animated] { animation: none !important; transform: translateX(calc(var(--naiq-rest) * var(--naiq-fw) * -1)); }
-  .naiwa__arc,
-  .naiwa__ripple,
-  .naiwa__badge { animation: none !important; }
-  .naiwa__face, .naiwa__ring circle { transition-duration: 120ms; }
-  /* 循环停在可读的静态：working 显示 1/4 弧，done 直接是整圈。 */
-  .naiwa[data-ring='close'] .naiwa__arc { stroke-dasharray: 100 0; }
-  .naiwa[data-ring='flash'] .naiwa__arc { opacity: .35; }
+  .naiwa__face { transition-duration: 120ms; }
+  .naiwa[data-state='thinking'] .naiq__view { animation: none; }
 }

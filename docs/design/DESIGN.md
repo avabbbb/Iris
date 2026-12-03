@@ -386,7 +386,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
   - 中栏最宽 680px：Agent 消息是 16px 圆角卡（`--isl-card`、发丝线、`--isl-shadow-sm`），用户消息右对齐气泡（`--isl-surface-2`，18/18/6/18 圆角）；角色小字不显示，消息操作悬停 / 聚焦时浮出。
   - 输入框：底部居中一条圆角矩形（12px，`--isl-r-input`，「给 Iris 发消息」；2026-12-01 起不再是胶囊），+、Skill / 模型小 chip、审批、语音、发送都在框内，不另起工具条；≤560px 时 Skill / 模型只留图标。
   - 左栏可见（≥900px）时对话里的设置提示卡隐藏（左栏 AI 服务卡已给出「添加 API Key」）。减弱动效时关掉过渡。头像只用奶蛙（§16.4）。
-- **项目侧栏**（`components/project/ProjectSidebar.tsx`、`styles/projectSidebar.css`，2026-12-01）：聊天视图左侧的停靠面板（§9.2 玻璃外壳、`--isl-r-lg` 圆角；连接视图与首页不显示；**画布视图不常驻**——见下条 logo 菜单，只以浮层 `data-overlay` 打开）。头部 logo（返回首页）+ 项目名 + 收起（宽屏收成 48px 图标栏并记在 `iris.projectSidebar.collapsed.v1`；≤1023px 默认收起、展开时覆盖内容 + 遮罩）；新对话 / 搜索（筛选画布名与会话标题）/ 素材库；「画布」分区列出项目的**全部画布**（`+` 新建、双击或悬停铅笔重命名、悬停垃圾桶删除——仅当项目有不止一张画布，删除走确认），每张画布下嵌套它自己的 Agent 会话：每行奶蛙头像（`NaiwaAgent` avatar 档，按会话 id 稳定取身份色环，§16.5）、单行省略的标题（`minmax(0, 1fr)` 列 + ellipsis，时间列不收缩）、相对时间或「进行中」，Agent 在用户没看时回复了 → 「新」小徽标（`--isl-r-xs`、强调色底；黑字 `--isl-on-accent` 压薄荷底 ≥ 4.5:1；斜体微斜）。当前会话整行压暗（`color-mix` 墨色 9%）+ 加粗 + 左侧 2px 强调色竖条，当前画布行同样压暗；进行中在标题后加 6px 强调色呼吸点（减弱动效时静止）。行带 `data-state`（running / unread / active / idle）。参考 Inspora sidebar-active-state（references.md）。会话目录由 `IrisAgentPanel` 投影到 `stores/useAgentSessionDirectoryStore.ts`（只读投影，不存消息、不落盘；未读状态只在内存）。底部是账号。
+- **项目侧栏**（`components/project/ProjectSidebar.tsx`、`styles/projectSidebar.css`，2026-12-01）：聊天视图左侧的停靠面板（§9.2 玻璃外壳、`--isl-r-lg` 圆角；连接视图与首页不显示；**画布视图不常驻**——见下条 logo 菜单，只以浮层 `data-overlay` 打开）。头部 logo（返回首页）+ 项目名 + 收起（宽屏收成 48px 图标栏并记在 `iris.projectSidebar.collapsed.v1`；≤1023px 默认收起、展开时覆盖内容 + 遮罩）；新对话 / 搜索（筛选画布名与会话标题）/ 素材库；「画布」分区列出项目的**全部画布**（`+` 新建、双击或悬停铅笔重命名、悬停垃圾桶删除——仅当项目有不止一张画布，删除走确认），每张画布下嵌套它自己的 Agent 会话：每行奶蛙头像（`NaiwaAgent` avatar 档 + `listMark`，按会话 id 稳定取家人与身份色，§16.5）、单行省略的标题（`minmax(0, 1fr)` 列 + ellipsis，时间列不收缩）、相对时间或「进行中」，Agent 在用户没看时回复了 → 「新」小徽标（`--isl-r-xs`、强调色底；黑字 `--isl-on-accent` 压薄荷底 ≥ 4.5:1；斜体微斜）。当前会话整行压暗（`color-mix` 墨色 9%）+ 加粗 + 左侧 2px 强调色竖条，当前画布行同样压暗；进行中在标题后加 6px 强调色呼吸点（减弱动效时静止）。行带 `data-state`（running / unread / active / idle）。参考 Inspora sidebar-active-state（references.md）。会话目录由 `IrisAgentPanel` 投影到 `stores/useAgentSessionDirectoryStore.ts`（只读投影，不存消息、不落盘；未读状态只在内存）。底部是账号。
 - **画布 logo 菜单**（`components/studio/CanvasLogoMenu.tsx`、`styles/canvasLogoMenu.css`，2026-12-01）：画布视图不再有 48px 侧栏图标栏，图层 / 资产 / 本地面板从左边缘开始。顶栏左上角 logo + 「Iris」字标是菜单触发器：`--isl-r-sm` 圆角矩形，hover 是同形状的 `--isl-surface-2` 底 + `--isl-border` 描边，展开时 `--isl-border-strong` 描边，**不是胶囊**；焦点环 2px `--isl-mint`。菜单 248px、`.isl-pop` + `--isl-r` 圆角，复用 `FlyingMenu`（从左上飞出 240ms `--spring-snappy`、逐项 25ms 错开、开合各迸 12 颗像素，收回 160ms）；每项 = 图标（`--isl-ink-soft`）+ 标签（12px，单行省略）+ 快捷键位（有才显示，`--isl-ink-ghost`）；画布分区眉标 10px 大写，当前画布强调色 + 700；分隔线 1px `--isl-border`。≤639px 隐藏字标只留 logo，菜单宽 `min(248px, 100vw − 16px)`。减弱动效：无像素、无飞行、直接开合。只用 token。
 - **聊天输入框增强**（chat2，2026-12-01，参考 Inspora，见 references.md；样式 `styles/chatComposerPlus.css`，抽屉与整页共用）：只用 token，圆角矩形（`--isl-r-*`），不画胶囊；只有头像和圆点是圆的；减弱动效时全部静止。
   - 语音：录音时输入框顶部一条薄荷丝带波形（三条错相正弦、两端 mask 淡出，装饰性——Web Speech API 不给音量，不冒充电平表）+ 一行实时转写（`aria-live="polite"`，空时「正在聆听…」）；录音中麦克风是薄荷浅底圆角方块；浏览器没有 SpeechRecognition 时麦克风不显示。
@@ -411,29 +411,31 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 ### 16.4 连接页与奶蛙
 
 - 连接视图（原 Agent 视图）是连接与状态页（`AgentConnectionsPage`，`components/agent/AgentWorkspace.tsx`、`styles/agentLink.css`）：连接指引 / 连接状态 / 运行日志，事实用两列网格，日志行 `max-content | 4.5ch | 1fr`。没有聊天区（聊天在「聊天」视图，§16.1）。
-- **奶蛙（Naiwa）** 是 Agent 的形象（2026-12-03 起）：**大头 Q 版像素**奶家人——暖黄大圆头、头顶两颗鼓眼泡、大眼睛、软腮红、一双小脚暗示身体；**只有头 + 小脚，不画全身**（用户：全身很怪）。并发 Agent 是奶家人里的其他成员（§16.5）。
-  - 静态 logo：`public/favicon.png`（顶栏、抽屉头部）。
-  - 脸：`components/brand/naiwaPixelArt.ts`（手画网格、调色板、表情、每个状态的逐帧精灵条）+ `NaiwaPixel.tsx`（渲染）。原创：参考图只取风格，没有描摹或复制任何既有形象（奶龙 / 奶蛙表情包等），见项目 notes `naiwa-q/ip-note.md`。旧的 `NaiwaThinking.tsx`（OfferU 托腮底图）不再被 `NaiwaAgent` 使用，文件暂留。**业务代码不直接用这些**，一律经 §16.5 的 `NaiwaAgent`（或奶家人精灵 `NaiwaSprite`，同一套像素）。
+- **奶蛙（Naiwa）** 是 Agent 的形象（2026-12-03 二改）：**一整团暖黄的蛋形 / 圆顶小生物**——头和身体是同一团，没有脖子、没有头顶眼泡 / 耳朵 / 角；顶窄底宽，底部两侧微微外撇；两只**呆呆的绿眼睛**（3×3 实心绿 + 1 格瞳孔，睁大时外上角一格白高光）分得很开、长在圆顶两侧；细细一条嘴，和奶油色肚皮之间隔一行暖黄；灰褐小脚。**没有描边**，平涂 + 左上高光 / 右下阴影；表情是一本正经的呆（参考图只取风格）。并发 Agent 是奶家人里的其他成员，共用同一副身体（§16.5）。
+  - 静态 logo：`public/favicon.png` 等由像素网格直接生成（§16.5「logo」）。
+  - 脸：`components/brand/naiwaPixelArt.ts`（手画网格、调色板、表情、每个状态的逐帧精灵条）+ `NaiwaPixel.tsx`（渲染）。原创：参考图只取风格，没有描摹或复制任何既有形象（奶龙 / 奶蛙表情包等），见项目 notes `naiwa-q/ip-note.md`。旧的 `NaiwaThinking.tsx`（OfferU 托腮底图）不再被 `NaiwaAgent` 使用，文件暂留。**业务代码不直接用这些**，一律经 §16.5 的 `NaiwaAgent`（或团队图 `NaiwaTeam`，同一套像素）。
   - 工作胶囊（`.agent-orb-pill`，`--isl-r-sm` 圆角矩形）：`NaiwaAgent`（composer 档）+ 静态阶段标签，状态全部来自真实事件（`agentWorkingPhase` 的 `naiwa` 字段）；字不扫光、不打字机；换阶段时旧胶囊模糊 + 右滑 + 淡出（`--motion-medium`），新胶囊淡入。
 
-### 16.5 奶蛙动画系统（2026-12-02，Phase 0）
+### 16.5 奶蛙动画系统（2026-12-02 Phase 0；2026-12-03 去环重画）
 
-一套状态 / 动效 / 尺寸 / 身份，真实 Agent 与新手教程的脚本回放共用。代码：`components/brand/naiwaAgentModel.ts`（纯数据与映射）、`naiwaPixelArt.ts` + `NaiwaPixel.tsx`（奶家人像素精灵，2026-12-03）、`NaiwaAgent.tsx`（唯一渲染件 + `useNaiwaState` 管一次性动作的回落）、`NaiwaPresenceLayer.tsx` + `stores/useNaiwaPresenceStore.ts`（画布在场）、`styles/naiwa.css` / `naiwaPresence.css`。预览页 `#/naiwa`（`NaiwaGallery.tsx`，不在导航里）。
+一套状态 / 动效 / 尺寸 / 身份，真实 Agent 与新手教程的脚本回放共用。代码：`components/brand/naiwaAgentModel.ts`（纯数据与映射）、`naiwaPixelArt.ts` + `NaiwaPixel.tsx`（奶家人像素精灵）、`NaiwaAgent.tsx`（唯一渲染件 + `useNaiwaState` 管一次性动作的回落）、`NaiwaTeam.tsx`（多 Agent 团队图）、`NaiwaPresenceLayer.tsx` + `stores/useNaiwaPresenceStore.ts`（画布在场）、`styles/naiwa.css` / `naiwaPresence.css` / `naiwaTeam.css`。预览页 `#/naiwa`（`NaiwaGallery.tsx`，不在导航里）。
 
-- **奶家人像素精灵**（2026-12-03，用户：「大头 Q 版，像 TapNow 的像素小团子」）：手画网格——完整档 16×16、头像档 10×10 简化版（LOD）；8 色调色板（描边 `#2a1c12` / 暖黄 `#f8cd4f` / 高光 / 阴影 / 奶白 / 腮红 / 舌头 / 汗滴），1 格深色描边，瞳孔与描边同色。六个角色、六种轮廓：**奶蛙**（主 Agent，头顶鼓眼泡）、**奶蛋**（蛋形头 + 锯齿蛋壳）、**奶兔**（竖长耳）、**奶猫**（三角耳）、**奶鼠**（大圆耳）、**奶豆**（头顶豆芽）。只做整数倍缩放（每格 1–4px）、`shape-rendering: crispEdges`；头按视觉重心（描边加权、脚只算一半）而不是包围盒对齐到环心，四舍五入到整像素。表情 = 每个状态一条横向精灵条（不同帧在 `<defs>` 里各画一次，`<use>` 排开），CSS `steps()` 一格一格平移；想停久一点就重复那一帧。
-- **身份 = 角色轮廓 + 外环颜色，状态 = 环 + 脸 + 徽标 + 文字**（参照 MagicOS sigil ring：“identity is the shape and pigment; status is the ring”）。奶家人都是暖黄头；`NaiwaAgent` 不给 `character` 时按 tint 取家人（mint 奶蛙 · sky 奶蛋 · violet 奶兔 · peach 奶猫 · leaf 奶鼠 · rose 奶豆），所以只传 `naiwaTintFor(sessionId)` 的地方也拿到稳定的「角色 + 环色」。身份色 `--naiwa-tint-*`：mint（`--isl-mint`）/ sky `#5b9cf0` / violet `#9a7cf0` / peach `#f0a35b` / leaf `#7fd65b` / rose `#e07ab8`，`naiwaTintFor(sessionId)` 稳定取色；阳光 / 珊瑚只给批准 / 失败。
-- **尺寸四档（整数倍）**：avatar 20 = 10 格 × 2（侧栏会话、步骤行、画布会话卡头像；徽标只在问 / 批 / 错时出现）· composer 32 = 16 × 2（对话胶囊）· body 48 = 16 × 3（画布身体；原 44）· guide 64 = 16 × 4（教程气泡；原 72）。小于 20 不提供。环与头的间隙 1.5 / 3 / 4 / 6px（像素头四角会顶到圆环）。
-- **状态**（环 · 脸 · 徽标 · 节奏；依据 notes 研究报告 agent-anim-report：身份永不变，状态只在环上——Working dash 绕环、Blocked dash 停住、Done 环闭合、Failed 断成身份色虚线、Queued 睡着）：
-  - `idle` 40% 细环 · 轻点头（整格上下，0.8s 一拍）+ 4.8s 眨眼一次（30 帧 × 160ms）· — · 循环；`queued` 暗环 · 闭眼下沉一格、头顶 zZ 一大一小交替（睡着，2 帧 × 800ms）· — · 静止；`listening` 两圈涟漪 1.4s · 亮晶晶正视、嘴「o」、点头（4 × 350ms）· 麦克风 · 循环；`thinking` 短弧 2.8s 慢转 · 往左上看 → 眨眼 → 往右上看 → 回正，嘴歪，头顶像素「…」一点点加（12 × 300ms）· 循环；`working` dash 1.6s 绕环（给 progress 时为确定进度弧）· 眼皮压下来专注、瞳孔左右扫读、忙碌小跳（8 × 200ms）· 循环。
-  - `moving` dash 停住 · 蹲（预备）→ 拉长冲出 + 速度线、瞳孔看飞去的方向 → 回正（6 × 104ms = 520ms）；身体按 `--naiwa-flight` 弹簧平移 520ms（0–12% 反向蓄力 −5%、冲过头 +6.7%、75% 回稳）并留一条淡出的身份色虚线轨迹；到达回 `arriveAs` 前先播落地（压扁 → 拉长 → 站好，300ms）。`placing` 整圈闪一次 · 压扁 → 弹起 → 眨眼（5 × 105ms）· 一次（回到进入前）。
-  - `asking` / `approval` dash **停在原处**（静止本身就是信号）· 亮晶晶的眼睛看右下的卡片，偶尔眨眼 · `?`（薄荷）/ 盾牌（阳光，外加阳光环）· 静止。
-  - `done` 环 480ms 收拢成整圈 · 「啊哈」：瞪眼一下 → 眯眼大笑跳起、两边冒像素星星 → 落地压扁 → 停在笑脸（6 × 96ms）· ✓（身份色）· 一次，1.6s 后 `useNaiwaState` 回 idle；`error` 环断成 4 段虚线（身份色，不变红）· ×× 眼、波浪嘴、一滴汗 · `!`（珊瑚）+ 文字 · 静止；`stopped` 灰细虚线 · 闭眼下沉、去饱和 · 停止方块 · 静止。
-  - 小尺寸（LOD）：20px 用 10 格简化版——眼睛是 2×2 黑亮眼珠 + 1 格高光，笑眼 ^、出错 v、闭眼一横，嘴 1–2 格；叠层（zZ、星星、汗滴、速度线、…）只在 16 格完整档画。
-  - 状态切换（不是空间运动）用缓动：120 / 200 / 320ms（craft token）；弹簧只给飞行。
-  - 过渡：循环 ↔ 循环交叉淡化 220ms；进一次性动作直接起跳，跑完由 `useNaiwaState` 回落；渲染件自己不计时。
-- **映射**：对话胶囊 `agentWorkingPhase().naiwa`（问 → asking、批 → approval、停 → stopped、其余按阶段 thinking / working）；画布会话卡 `naiwaStateFromSessionStatus`；侧栏会话行 `naiwaStateForSessionRow`（运行 working、未读 done）。
-- **画布在场**（TapNow 式，`NaiwaPresenceLayer` 挂在 `.workflow-world` 里随平移缩放）：48px 像素身体站在目标节点右上沿，瞳孔看着它正在处理的节点中心（飞行时看飞去的方向）（下沿压进节点 28%，从节点后升起 320ms，不是淡入；身体按 1/缩放反缩放并夹在 0.6–2.5 倍；同节点多个 Agent 向左错开）；头顶一句思考气泡（thinking / working 时，`thought` 给数组则每 3s 换一句，180ms 淡入）；旁边一行 caption（`--isl-card` 实底、发丝线、`--isl-r-sm`，working / thinking 时字上 2.4s 慢扫光）；进度只在 working / placing：**有内容**的节点（媒体 / 正文 / 分组框）画目标外 5px 的蛇形描边（两条身份色短线从奶蛙所在的右上角出发，一条走右边 → 底边、一条走上边 → 左边，1.8s 在左下角会合；有进度时为确定描边），**空白**节点改画内部低对比微光骨架（MagicOS：边框只给有内容的帧）；`bracket` 时框四角身份色 L 角标（16px 臂、2px）。读屏：每个 Agent 一条 `role=status` 的「名字：caption」。数据只来自 `useNaiwaPresenceStore`（`upsert / moveTo / patch / remove / clear`），不模拟光标、不编造进度。
-- **减弱动效**：所有循环停止，像素精灵停在每个状态最好认的一帧（`NaiwaStrip.rest`：done 笑脸、thinking 往上看、working 专注）；done 直接整圈 + 勾；身体不升起、不平移（120ms 透明度）；caption 不扫光、不浮动、无轨迹；蛇形描边改为静态整圈，微光改为静态浅底。减弱透明度不涉及（没有玻璃）。
+- **光着的小生物，没有环**（2026-12-03，用户：TapNow 的像素小生物身边没有圈）：`NaiwaAgent` 只渲染像素精灵本身——没有外环、没有底色圆、没有徽标圆点、没有投影（守卫测试）。**身份 = 哪个家人 + 身上一小块身份色**（精灵里的 `i` 格读 `--naiwa-tint`：奶蛙右上斜坡的两格小叶子、其他家人的发夹）；**状态 = 精灵自己的逐帧动作与姿势 + 旁边一个小像素字形**（… 想、? 等你回答、! 等你确认、✓ / 终点旗 完成、× 眼 + 汗滴 出错、zZ 排队、) 在听、速度线 飞）+ 读屏文字。阳光 / 珊瑚只给「!」/ 失败，不做身份色。
+- **奶家人**：手画网格——完整档 16×16、头像档 10×10 简化版（LOD）；调色板：五官深色 `#3b2a14`（只给瞳孔 / 嘴 / 闭眼线 / × 眼，身体没有描边）、暖黄 `#f6d84a`、高光 `#fff1a8`、阴影 `#dcae2e`、奶油肚皮 `#fbefc6`、灰褐手脚 `#6b6250`、绿眼 `#74b843`、白、腮红、舌头、汗滴、阳光、薄荷、灰（字形 / 思考云）+ 身份色 `i`。六个成员**共用奶蛙的身体**，只差一个小特征：**奶蛙**（主 Agent，光圆顶）、**奶蛋**（下半身锯齿蛋壳）、**奶兔**（短兔耳）、**奶猫**（三角耳）、**奶鼠**（两侧大圆耳）、**奶豆**（头顶豆芽）。`NaiwaAgent` 不给 `character` 时按 tint 取家人（mint 奶蛙 · sky 奶蛋 · violet 奶兔 · peach 奶猫 · leaf 奶鼠 · rose 奶豆），`naiwaTintFor(sessionId)` 稳定取色。身份色 `--naiwa-tint-*`：mint（`--isl-mint`）/ sky `#5b9cf0` / violet `#9a7cf0` / peach `#f0a35b` / leaf `#7fd65b` / rose `#e07ab8`。只做整数倍缩放（每格 1–4px）、`shape-rendering: crispEdges`。表情 = 每个状态一条横向精灵条（`<defs>` 里每帧画一次，`<use>` 排开），CSS `steps()` 一格一格平移。
+- **尺寸四档（整数倍）**：avatar 20 = 10 格 × 2（侧栏会话、步骤行、会话卡头像）· composer 32 = 16 × 2（对话胶囊、聊天活卡头像）· body 32 = 16 × 2（画布身体：身子本身约 12 格 × 2 ≈ 24px，TapNow 式的小而锐；原 48）· guide 64 = 16 × 4（教程气泡、团队图领队）。小于 20 不提供。
+- **列表记号 `listMark`**（唯一的例外，照 TapNow 侧栏；只给「一行一个 Agent」的列表头像——侧栏会话行、团队图 compact 行；画布、对话、卡片里的精灵永远光着）：等你（asking / approval）= 身份色虚线环 + 右上身份色「?」小圆标；出错 = 珊瑚虚线环 + 「!」；在做（working / thinking / listening / moving / placing）= 270° 身份色实线弧；做完 / 空闲 / 停止 / 排队 = 精灵灰下去（去饱和 62%），没有环。函数 `naiwaListMark(state)`。
+- **状态**（脸 · 字形 · 节奏）：
+  - `idle` 呆呆正视、轻点头（整格上下）+ 4.8s 眨眼一次 · — · 循环；`queued` 闭眼下沉一格、zZ 一大一小交替（2 × 800ms）· 静止；`listening` 睁大眼（白高光）、嘴「o」、点头，右侧声波 ) · 循环；`thinking` 托腮、往左上看 → 眨眼 → 往右上看、嘴歪，右上灰色像素思考云里的点一个一个加；身子以脚为轴往云的方向歪 12° 再站直（3.6s）· 循环；`working` 眼皮压下来专注、拿一支身份色笔头的像素画笔在棋盘格小图上涂、忙碌小跳（8 × 200ms）· 循环。
+  - `moving` 蹲 → 拉长冲出 + 速度线、瞳孔看飞去的方向 → 回正（6 × 104ms = 520ms）；身体按 `--naiwa-flight` 弹簧平移 520ms 并留一条淡出的白色点线轨迹；到达前播落地（压扁 → 拉长 → 站好）。`placing` 压扁 → 弹起 → 眨眼（5 × 105ms）· 一次（回到进入前）。
+  - `asking` 一大一小的眼、歪嘴、挠头 + 白色「?」· 静止；`approval` 压低的斜眉 + 抱臂 + 阳光「!」· 静止（静止本身就是「卡住等你」的信号）。
+  - `done` 瞪眼一下 → 笑眯眼张嘴大笑跳起、腮红、两边像素星星、举起黑白格终点旗（头像档是薄荷 ✓）→ 落地压扁 → 停在笑脸（6 × 96ms）· 一次，1.6s 后 `useNaiwaState` 回 idle；`error` × 眼、波浪嘴、一滴汗 · 静止；`stopped` 闭眼下沉、去饱和 · 静止。
+  - 小尺寸（LOD）：20px 用 10 格简化版——眼睛 2×1（绿 + 瞳孔），闭眼 / 笑眼一横，出错 > <，嘴 1–2 格；字形用更小的头像档版本。
+  - 状态切换用缓动：120 / 200 / 320ms（craft token）；弹簧只给飞行。渲染件自己不计时，一次性动作由 `useNaiwaState` 回落。
+- **映射**：对话胶囊 `agentWorkingPhase().naiwa`（问 → asking、批 → approval、停 → stopped、其余按阶段 thinking / working）；聊天活卡头像同一映射（本轮在等审批时 → approval）；画布会话卡 `naiwaStateFromSessionStatus`；侧栏会话行 `naiwaStateForSessionRow`（运行 working、未读 done、等审批 approval），带 `listMark`。
+- **团队图 `NaiwaTeam`**（照 TapNow Super Agent 的多 Agent 组织图）：戴金色像素小王冠的奶蛙是领队（`leader`），实线弯弧连到一条「任务条」（领队把什么拆给了大家 + 「2 在做 · 1 等你」），再分给下面一排家人（名字用身份色、下面一行职责）；某个家人还要把结果交给下一位时用**点线**连到第二排。两种用法：`full` = 多 Agent 的空状态 / 团队总览；`compact` = 侧栏会话组里的一行（领队 + 短横线 + 家人小头像，头像带 `listMark`，末尾一句摘要）。只画排布和连线，不计时、不编造状态。
+- **画布在场**（TapNow 式，`NaiwaPresenceLayer` 挂在 `.workflow-world` 里随平移缩放）：32px 像素身体**站在目标节点的右上角上**——小脚踩在节点上沿、身子一半伸出右边；瞳孔看着它正在处理的节点中心（飞行时看飞去的方向）；从节点后升起 320ms，不是淡入；身体按 1/缩放反缩放并夹在 0.6–2.5 倍。**防重叠**：同一节点上的第 k 个 Agent 沿上沿往左排成一小串（每个让出 0.8 个身位、再高 4px），只有第一个显示 caption 与思考气泡。领队戴王冠；`handoff(from, to)` 时从领队身上拉一条白色点线到接手的家人，点沿线流动 1.6s 后淡出。头顶一句思考气泡（thinking / working，`thought` 给数组则每 3s 换一句）；旁边一行 caption（`--isl-card` 实底、发丝线、`--isl-r-sm`，working / thinking 时字上慢扫光）；进度只在 working / placing：**有内容**的节点画目标外 5px 的蛇形描边（两条身份色短线从奶蛙所在的右上角出发、在左下角会合；有进度时为确定描边），**空白**节点改画内部低对比微光骨架；`bracket` 时框四角身份色 L 角标。读屏：每个 Agent 一条 `role=status` 的「名字：caption」。数据只来自 `useNaiwaPresenceStore`（`upsert / moveTo / patch / handoff / remove / clear`），不模拟光标、不编造进度。
+- **logo**：`public/favicon.png`（及 manifest / apple-touch 图标）由奶蛙待命帧的像素网格直接生成（最近邻整数倍放大，透明底，不重绘），与产品里的精灵同一张网格。
+- **减弱动效**：所有循环停止，精灵停在每个状态最好认的一帧（`NaiwaStrip.rest`：done 笑脸、thinking 往上看、working 专注）；思考不歪头；身体不升起、不平移；caption 不扫光、无轨迹；交接点线静止；蛇形描边改为静态整圈，微光改为静态浅底。
 
 ## 17. Craft 语言（只有暗色，2026-12-03；取代 ZZZ 细节词汇）
 
@@ -506,7 +508,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 | 对话 | Right Drawer 里的内置 Agent 对话（§9.4、§16.2）；轮次时间轴与「回到最新消息」（`agentConversationNavModel.ts`） | 画布内 Agent Session 节点、Turn Card 投影、Drawer ↔ 卡片双向定位 |
 | 上下文 | @ 引用浮层与 chip（`AgentReferenceChip` / `AgentReferencePreview`）；画布编组「添加到 Agent」（`pushAgentGroup`） | 选中即开聊、连线即上下文、剪线移除、Context Card |
 | 审批 / 预算 | 确认卡、计划卡、提问卡（§11.2）；spend / delete 硬闸 | 并行 Agent 共用的预算 / 审批条 |
-| 形象 | 奶蛙动画系统（§16.5）：状态环、身份色环、画布在场身体 | 并行 Agent 接入在场层（会话写入事件驱动） |
+| 形象 | 奶蛙动画系统（§16.5）：光着的像素奶家人（无环）、列表记号、团队图、画布在场身体 | 并行 Agent 接入在场层（会话写入事件驱动） |
 | 执行视图 | Agent 页 = 连接与状态（§16.4） | Agent Workbench |
 | 时间视图 | Cut 剪辑器、浏览器内导出（§16.3） | 作品上的区间评论 → 精准返工 |
 
@@ -573,7 +575,7 @@ Storyboard 不再是独立子视图：分镜作为结构化 Storyboard 节点落
 
 ### E. 并行 Agent 与 Workbench 布局
 
-**并行 Agent**：一个 session 可把工作拆给多个并发 Agent。每个子 Agent 以 §16.5 的在场身体站在它负责的节点上沿，用身份色环（`--naiwa-tint-*`）区分；**奶蛙本身不改色、不改造型**（§16.4）。画布底部（或 Session 卡下沿）一条共享的预算 / 审批条：已用（薄荷）、待批准预估（阳光斜纹）、待批准数量、全部暂停。（2026-11-13 归档的“多 Agent 光标 / 子 Agent 色”从未实现，本条是新的规划。）
+**并行 Agent**：一个 session 可把工作拆给多个并发 Agent。每个子 Agent 以 §16.5 的在场身体站在它负责的节点上沿，用家人 + 身份色（`--naiwa-tint-*`）区分，没有环；**奶蛙本身不改色、不改造型**（§16.4）。画布底部（或 Session 卡下沿）一条共享的预算 / 审批条：已用（薄荷）、待批准预估（阳光斜纹）、待批准数量、全部暂停。（2026-11-13 归档的“多 Agent 光标 / 子 Agent 色”从未实现，本条是新的规划。）
 
 **Workbench**（Agent 视图，规划中）：
 

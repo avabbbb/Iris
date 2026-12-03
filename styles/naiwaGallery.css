@@ -37,7 +37,7 @@
 .naiwa-gallery__group { border: 1px dashed var(--isl-border-strong); border-radius: var(--isl-r-lg); }
 .naiwa-gallery__group span { position: absolute; left: 12px; top: 10px; color: var(--isl-ink-soft); font-size: 11px; font-weight: 600; }
 @media (max-width: 1100px) { .naiwa-gallery__section.is-split { grid-template-columns: minmax(0, 1fr); } }
-/* 奶家人角色表（2026-12-03）：像素大图 + 四档尺寸 + 名字；圆角矩形卡，圆只给头像 / 环。 */
+/* 奶家人角色表（2026-12-03）：像素大图 + 四档尺寸 + 名字；圆角矩形卡；精灵光着放，没有环。 */
 .naiwa-gallery__head > .naiwa { margin-right: 4px; }
 .naiwa-gallery__sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .naiwa-gallery__char { display: grid; gap: 14px; margin: 0; padding: 18px; border: 1px solid var(--isl-border); border-radius: var(--isl-r); background: var(--isl-card); }
@@ -59,3 +59,10 @@
 .naiwa-gallery__legible-cell { display: grid; justify-items: center; gap: 8px; }
 .naiwa-gallery__legible-cell em { color: var(--isl-ink-soft); font-size: 10.5px; font-style: normal; }
 .naiwa-gallery__row { min-height: 104px; }
+
+/* 团队图（NaiwaTeam）预览：左边完整组织图，右边侧栏紧凑版 + 空画布待命小队。 */
+.naiwa-gallery__team { display: grid; grid-template-columns: minmax(460px, auto) minmax(0, 1fr); gap: 32px; padding: 24px; border: 1px solid var(--isl-border); border-radius: var(--isl-r); background: var(--isl-surface-sunk, #0e0e10); }
+.naiwa-gallery__team-full { display: grid; place-items: center; }
+.naiwa-gallery__team-side { display: grid; align-content: start; gap: 14px; }
+.naiwa-gallery__team-compact { justify-self: start; width: 260px; padding: 6px 10px; border-radius: var(--isl-r-sm); background: var(--isl-card); }
+.naiwa-gallery__team-idle { display: flex; gap: 18px; justify-content: center; padding: 28px; }

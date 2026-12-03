@@ -28,6 +28,10 @@ export interface NaiwaPresenceAgent {
   from?: NaiwaPresenceTarget;
   /** 头顶思考气泡：一句（≤12 字为宜）；给数组时每 3s 换一句。只在 thinking / working 时显示。 */
   thought?: string | string[];
+  /** 领队（主 Agent）：戴王冠；把活交给家人时从它身上拉一条白色点线到接手的家人。 */
+  leader?: boolean;
+  /** 刚从谁手里接过活（agent id）：画一条从那位身上到自己身上的白色点线，NAIWA_HANDOFF_MS 后消失。 */
+  handoffFrom?: string;
 }
 
 interface NaiwaPresenceStore {
@@ -36,6 +40,8 @@ interface NaiwaPresenceStore {
   /** 飞到新目标：先进 moving，身体按 --naiwa-flight 弹簧平移 520ms（蓄力 → 冲过头 → 回稳）并留一条淡出的虚线轨迹，到达后变 arriveAs（精灵先落地压扁一下）。 */
   moveTo: (id: string, target: NaiwaPresenceTarget, arriveAs?: NaiwaState) => void;
   patch: (id: string, patch: Partial<Omit<NaiwaPresenceAgent, 'id'>>) => void;
+  /** 交接：from（通常是领队奶蛙）把活交给 to；to 记下 handoffFrom，画布上出现一条从 from 到 to 的白色点线，一会儿消失。 */
+  handoff: (fromId: string, toId: string) => void;
   remove: (id: string) => void;
   clear: (canvasId?: string) => void;
 }
@@ -43,6 +49,9 @@ interface NaiwaPresenceStore {
 /** 与 styles/naiwa.css 的 --naiwa-flight-ms、moving 精灵条、craft --craft-d-4 一致。 */
 export const NAIWA_MOVE_MS = 520;
 const moveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** 交接点线停留多久（点线沿线流动一遍再淡出）。 */
+export const NAIWA_HANDOFF_MS = 1600;
+const handoffTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const useNaiwaPresenceStore = create<NaiwaPresenceStore>((set, get) => ({
   agents: {},
@@ -58,6 +67,16 @@ export const useNaiwaPresenceStore = create<NaiwaPresenceStore>((set, get) => ({
       const live = get().agents[id];
       if (live && live.state === 'moving') set(state => ({ agents: { ...state.agents, [id]: { ...live, state: next } } }));
     }, NAIWA_MOVE_MS));
+  },
+  handoff: (fromId, toId) => {
+    if (!get().agents[fromId] || !get().agents[toId]) return;
+    clearTimeout(handoffTimers.get(toId));
+    set(state => ({ agents: { ...state.agents, [toId]: { ...state.agents[toId], handoffFrom: fromId } } }));
+    handoffTimers.set(toId, setTimeout(() => {
+      handoffTimers.delete(toId);
+      const live = get().agents[toId];
+      if (live && live.handoffFrom === fromId) set(state => ({ agents: { ...state.agents, [toId]: { ...live, handoffFrom: undefined } } }));
+    }, NAIWA_HANDOFF_MS));
   },
   patch: (id, patch) => set(state => (state.agents[id] ? { agents: { ...state.agents, [id]: { ...state.agents[id], ...patch } } } : state)),
   remove: id => set(state => {

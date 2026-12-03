@@ -53,9 +53,13 @@
 }
 @keyframes naiwa-shimmer-fill { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 
-/* 飞行轨迹：一条身份色虚线，与飞行同长（520ms）淡出。 */
+/* 飞行轨迹：一条白色点线（TapNow：white dotted trail），与飞行同长（520ms）淡出。 */
 .naiwa-presence__trail { position: absolute; overflow: visible; pointer-events: none; }
-.naiwa-presence__trail line { stroke: var(--naiwa-tint); stroke-width: var(--trail-w, 2px); stroke-dasharray: 2 7; stroke-linecap: round; opacity: 0; animation: naiwa-trail var(--naiwa-flight-ms, 520ms) ease-out both; }
+.naiwa-presence__trail line { stroke: var(--isl-ink, #f2f2f2); stroke-width: var(--trail-w, 2px); stroke-dasharray: 2 7; stroke-linecap: round; opacity: 0; animation: naiwa-trail var(--naiwa-flight-ms, 520ms) ease-out both; }
+/* 交接（领队 → 家人）：一条白色点线，点沿线从领队流向接手的家人，1.6s 后淡出。 */
+.naiwa-presence__handoff { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.naiwa-presence__handoff line { stroke: var(--isl-ink, #f2f2f2); stroke-width: var(--trail-w, 2px); stroke-dasharray: 2 7; stroke-linecap: round; opacity: .8; animation: naiwa-handoff 1.6s linear both; }
+@keyframes naiwa-handoff { 0% { stroke-dashoffset: 36; opacity: 0; } 15% { opacity: .85; } 80% { opacity: .85; } 100% { stroke-dashoffset: 0; opacity: 0; } }
 @keyframes naiwa-trail { 0% { opacity: .75; } 100% { opacity: 0; } }
 
 @keyframes naiwa-rise { 0% { opacity: 0; translate: 0 14px; } 40% { opacity: 1; } 100% { opacity: 1; translate: 0 0; } }
@@ -106,6 +110,7 @@
 .naiwa-presence__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
+  .naiwa-presence__handoff line { animation: none; opacity: .7; }
   .naiwa-presence__body { transition: none; }
   .naiwa-presence__rise { animation: naiwa-fade 120ms linear both; }
   .naiwa-presence__caption[data-shimmer] { animation: none; color: var(--isl-ink); background-image: none; background-color: var(--isl-card); }
