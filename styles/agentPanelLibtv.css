@@ -10,14 +10,16 @@
 .agent-header-menu{position:absolute;top:calc(100% + 6px);z-index:40;min-width:240px;border:1px solid var(--agent-line,var(--isl-border));border-radius:12px;background:var(--agent-panel,var(--isl-surface));box-shadow:0 12px 32px rgba(0,0,0,.18)}
 .agent-header-menu.is-left{left:0}.agent-header-menu.is-right{right:0}
 .agent-empty{display:flex;flex:1;flex-direction:column;justify-content:space-between;min-height:260px;padding:16px 14px 8px}
-.agent-empty__hero{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+.agent-empty__hero{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
 .agent-empty__naiwa{margin-bottom:4px}
 .agent-empty__sub{margin:0;max-width:34ch;color:var(--isl-ink-soft);font-size:var(--craft-t-small,12px);line-height:1.6}
 .agent-empty__hero h2{margin:0;font-size:15px;font-weight:700;color:var(--isl-ink)}
 .agent-empty__actions{display:flex;flex-direction:column;gap:6px}
-.agent-empty__row{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border:1px solid var(--agent-line,var(--isl-border));border-radius:10px;background:var(--agent-subtle,transparent);color:var(--isl-ink);font-size:12.5px;text-align:left;cursor:pointer}
+.agent-empty__row{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border:0;border-radius:var(--craft-r-sm,10px);background:transparent;transition:background var(--craft-d-1,120ms) var(--craft-ease-out,ease);color:var(--isl-ink);font-size:12.5px;text-align:left;cursor:pointer}
 .agent-empty__row span{flex:1}.agent-empty__row svg:last-child{color:var(--isl-ink-ghost)}
-.agent-empty__row:hover{border-color:var(--isl-border-strong,var(--isl-border))}
+.agent-empty__row:hover{background:var(--craft-hover)}
+.agent-empty__row:focus-visible{outline:none;box-shadow:var(--craft-focus)}
+.agent-empty__actions{gap:2px}
 .agent-pill{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:1px solid var(--agent-line,var(--isl-border));border-radius: var(--isl-r-sm);background:transparent;color:var(--isl-ink-soft);font-size:12px;cursor:pointer;white-space:nowrap}
 .agent-model-menu{width:280px;max-height:360px;display:flex;flex-direction:column}
 .agent-model-menu__head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 6px}

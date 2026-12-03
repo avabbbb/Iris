@@ -1688,3 +1688,115 @@
 
 /* 开发环境的 MOCK 角标：只在 import.meta.env.DEV 且 mock 模式下渲染 */
 .iris-mock-badge { position: fixed; top: 8px; right: 8px; z-index: 2147483000; border: 1px solid rgba(255, 255, 255, .5); border-radius: 6px; padding: 2px 8px; color: #fff; background: rgba(214, 64, 64, .92); font: 700 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+
+/* ── Craft · 画布（DESIGN §17，2026-12-03）：作品是焦点，工具安静、在需要时出现 ──
+   1. 底部工具条 = tools 材质，外圆角 14、内边距 4 → 按钮 10（同心）；按钮 32 / 36 偶数边长。
+   2. 选中态只是一层填充 + 薄荷图标，不再加薄荷描边框（一条工具条上不出现三四个亮框）。
+   3. 缩放手柄只在悬停 / 选中 / 键盘聚焦时出现，平时画面里只有作品。
+   4. 节点工具条 = floating 材质，选中时 200ms 上浮淡入；外圆角 14、内边距 4 → 按钮 10。 */
+.workflow-workspace .workflow-toolbar,
+.workflow-quick-toggles {
+  border: 1px solid var(--craft-tools-stroke);
+  border-radius: var(--craft-r-md);
+  padding: var(--craft-s-1);
+  background: var(--craft-tools-bg);
+  box-shadow: var(--craft-tools-shadow);
+  -webkit-backdrop-filter: var(--craft-blur);
+  backdrop-filter: var(--craft-blur);
+}
+.workflow-workspace .workflow-toolbar .isl-icon-btn,
+.workflow-workspace .workflow-toolbar .workflow-canvas-controls__revision,
+.workflow-quick-toggle {
+  border-color: transparent;
+  border-radius: calc(var(--craft-r-md) - var(--craft-s-1));
+  transition: background var(--craft-d-1) var(--craft-ease-out), color var(--craft-d-1) var(--craft-ease-out);
+}
+.workflow-quick-toggle { width: 32px; height: 32px; }
+.workflow-workspace .workflow-toolbar .isl-icon-btn:hover:not(:disabled),
+.workflow-quick-toggle:hover { background: var(--craft-hover); }
+.workflow-workspace .workflow-toolbar .isl-icon-btn--active,
+.workflow-quick-toggle.is-active {
+  border-color: transparent;
+  background: var(--craft-selected);
+  color: var(--isl-mint);
+  box-shadow: none;
+}
+.workflow-workspace .workflow-toolbar .isl-icon-btn:focus-visible,
+.workflow-quick-toggle:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+
+.workflow-node .workflow-resize {
+  opacity: 0;
+  transform: scale(0.8);
+  border-width: 1.5px;
+  border-radius: var(--craft-r-xs);
+  transition: opacity var(--craft-d-2) var(--craft-ease-out), transform var(--craft-d-2) var(--craft-ease-out);
+}
+.workflow-node:hover .workflow-resize,
+.workflow-node.is-selected .workflow-resize,
+.workflow-node .workflow-resize:focus-visible { opacity: 1; transform: none; }
+@media (hover: none) { .workflow-node.is-selected .workflow-resize { opacity: 1; transform: none; } }
+
+.workflow-node-toolbar-glass.workflow-node-toolbar-glass {
+  border: 1px solid var(--craft-float-stroke);
+  border-radius: var(--craft-r-md) !important;
+  padding: var(--craft-s-1) !important;
+  background: var(--craft-float-bg);
+  box-shadow: var(--craft-float-shadow);
+  /* spatial: the toolbar rises out of the node it belongs to → snappy spring (≈330ms), origin at its bottom edge */
+  transform-origin: 50% 100%;
+  animation: craft-toolbar-rise var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--craft-ease-out)) both;
+}
+@keyframes craft-toolbar-rise { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+.workflow-node-toolbar-glass.workflow-node-toolbar-glass button { border-radius: calc(var(--craft-r-md) - var(--craft-s-1)); }
+@media (prefers-reduced-motion: reduce) {
+  .workflow-node .workflow-resize, .workflow-workspace .workflow-toolbar .isl-icon-btn, .workflow-quick-toggle { transition: none; }
+  .workflow-node-toolbar-glass.workflow-node-toolbar-glass { animation: none; }
+}
+
+/* 「我的偏好」：不再是一颗带字的胶囊压在作品上——tools 材质的 32px 圆角矩形图标，有待处理项时才带出数字；
+   标签只给读屏（按钮自带 aria-label / title）。圆角 10 = 外 14 − 内边距 4（同心）。 */
+:root .tn-top-right-island {
+  top: 58px;
+  right: 14px;
+  padding: var(--craft-s-1);
+  border: 1px solid var(--craft-tools-stroke);
+  border-radius: var(--craft-r-md);
+  background: var(--craft-tools-bg);
+  box-shadow: var(--craft-tools-shadow);
+  -webkit-backdrop-filter: var(--craft-blur);
+  backdrop-filter: var(--craft-blur);
+}
+:root .tn-top-right-island__btn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  border-radius: calc(var(--craft-r-md) - var(--craft-s-1));
+  transition: background var(--craft-d-1) var(--craft-ease-out), color var(--craft-d-1) var(--craft-ease-out);
+}
+:root .tn-top-right-island__btn:hover,
+:root .tn-top-right-island__btn[aria-expanded="true"] { background: var(--craft-hover); }
+:root .tn-top-right-island__btn:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+:root .tn-top-right-island__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root .tn-top-right-island__badge { border-radius: var(--craft-r-xs); }
+
+/* 画布右侧 Agent 抽屉的空会话：与聊天页同一安静语言（用户 16:15 认可的 Chat 方向）——
+   顶部那句孤立的说明在有奶蛙空状态时隐藏（不再与居中的 composer / 奶蛙脱节）；四个入口退成安静的文字建议，去掉箭头。 */
+.agent-conversation:has(.agent-empty) .workflow-agent__empty,
+.agent-conversation:not(.agent-conversation--page) .workflow-agent__empty { display: none; }
+.agent-conversation:not(.agent-conversation--page) .agent-empty__actions { gap: 2px; }
+.agent-conversation:not(.agent-conversation--page) .agent-empty__row {
+  height: 32px;
+  border: 0;
+  border-radius: var(--craft-r-sm);
+  padding: 0 var(--craft-s-3);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-small);
+  transition: background var(--craft-d-1) var(--craft-ease-out), color var(--craft-d-1) var(--craft-ease-out);
+}
+.agent-conversation:not(.agent-conversation--page) .agent-empty__row:hover { background: var(--craft-hover); color: var(--isl-ink); }
+.agent-conversation:not(.agent-conversation--page) .agent-empty__row:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.agent-conversation:not(.agent-conversation--page) .agent-empty__row > svg:last-child { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .agent-conversation:not(.agent-conversation--page) .agent-empty__row { transition: none; }
+}

@@ -90,7 +90,7 @@
   height: 22px;
   place-content: center;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--craft-r-xs, 6px);
   color: #fff;
   background: rgba(20, 20, 22, .56);
   -webkit-backdrop-filter: blur(8px);
@@ -103,7 +103,7 @@
 .agent-conversation .agent-composer .workflow-agent__attachment > button:hover { opacity: 1; background: rgba(20, 20, 22, .78); transform: scale(1.06); }
 .agent-conversation .agent-composer .workflow-agent__attachment > button:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; opacity: 1; }
 
-/* ── 底栏：圆形 + / 胶囊 / 主按钮 ── */
+/* ── 底栏：+ / chip / 主按钮（同心圆角矩形） ── */
 .agent-conversation .agent-composer .agent-composer__controls { gap: 8px; padding-top: 2px; }
 .agent-conversation .agent-composer .agent-composer__tools { gap: 5px; }
 .agent-conversation .agent-composer .agent-attachment-control > button {
@@ -111,7 +111,7 @@
   height: 30px;
   flex: 0 0 30px;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--craft-r-sm, 10px);
   color: var(--isl-ink);
   background: var(--isl-surface-2);
   transition: background .15s ease, transform .15s ease;
@@ -202,11 +202,11 @@
 @keyframes agent-composer-spin { to { transform: rotate(360deg); } }
 @keyframes agent-composer-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
 
-/* 窄抽屉：工具都成 28px 圆形图标钮 */
+/* 窄抽屉：工具都成 28px 圆角方形图标钮（Craft：圆只给头像 / 状态点） */
 @container agentcomposer (max-width: 340px) {
   .agent-conversation .agent-composer .agent-composer__tools .agent-mode-control > button,
   .agent-conversation .agent-composer .agent-composer__tools > .agent-attachment-control > button {
-    flex: 0 0 28px; width: 28px; height: 28px; padding: 0 !important; border-radius: 50%;
+    flex: 0 0 28px; width: 28px; height: 28px; padding: 0 !important; border-radius: var(--craft-r-sm, 10px);
   }
   .agent-conversation .agent-composer .agent-composer__tools .agent-model-trigger { padding: 0 9px; }
 }
@@ -242,7 +242,7 @@
 .agent-turn-rail__preview p { display: -webkit-box; margin: 0; overflow: hidden; color: var(--isl-ink-soft); font-size: 11px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .agent-turn-rail__preview small { color: var(--isl-ink-ghost); font-size: 10px; }
 .agent-scroll-latest { position: absolute; right: 0; bottom: 8px; left: 0; z-index: 6; display: flex; justify-content: center; pointer-events: none; }
-.agent-scroll-latest__btn { position: relative; display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--agent-line, var(--isl-border)); border-radius: var(--isl-r-round); padding: 0; color: var(--isl-ink); background: var(--isl-card); box-shadow: var(--card-on-shell-shadow, 0 4px 14px rgba(0, 0, 0, .16)); cursor: pointer; pointer-events: auto; transition: background-color .12s ease; }
+.agent-scroll-latest__btn { position: relative; display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--agent-line, var(--isl-border)); border-radius: var(--craft-r-sm, 10px); padding: 0; color: var(--isl-ink); background: var(--isl-card); box-shadow: var(--card-on-shell-shadow, 0 4px 14px rgba(0, 0, 0, .16)); cursor: pointer; pointer-events: auto; transition: background-color .12s ease; }
 .agent-scroll-latest__btn:hover { background: var(--agent-subtle, var(--isl-surface-2)); }
 .agent-scroll-latest__btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--isl-mint) 60%, transparent); outline-offset: 2px; }
 .agent-scroll-latest__btn[data-tip]:hover::after, .agent-scroll-latest__btn[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; border-radius: 6px; padding: 3px 8px; color: var(--isl-card); background: var(--isl-ink); font-size: 11px; line-height: 1.5; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
@@ -372,7 +372,7 @@
 :root .agent-conversation .agent-composer .agent-composer__tools .agent-model-trigger > .agent-model-trigger__name { display: block; min-width: 0; max-width: none; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root .agent-conversation .agent-composer .agent-composer__tools .agent-model-trigger > .agent-model-trigger__effort { display: block; flex: none; overflow: visible; color: var(--state-think, var(--isl-ink-soft)); font-weight: 600; }
 /* 审批模式：28px 圆形图标钮，模式名在 tooltip / 读屏名 */
-:root .agent-conversation .agent-composer .agent-composer__tools .agent-approval-trigger { flex: 0 0 28px; width: 28px; height: 28px; padding: 0 !important; justify-content: center; border-radius: 50%; }
+:root .agent-conversation .agent-composer .agent-composer__tools .agent-approval-trigger { flex: 0 0 28px; width: 28px; height: 28px; padding: 0 !important; justify-content: center; border-radius: var(--craft-r-sm, 10px); }
 /* 非默认创作模式：小标签，可移除；不收缩（收缩的只有模型名），窄面板只留图标 + ✕ */
 .agent-mode-tag {
   display: inline-flex;
@@ -390,14 +390,14 @@
 }
 .agent-mode-tag > svg { flex: none; color: var(--isl-mint-deep, var(--isl-mint)); }
 .agent-mode-tag > span { white-space: nowrap; }
-.agent-mode-tag > button { display: grid; flex: none; width: 18px; height: 18px; place-items: center; border: 0; border-radius: 50%; padding: 0; color: var(--isl-ink-soft); background: transparent; cursor: pointer; }
+.agent-mode-tag > button { display: grid; flex: none; width: 18px; height: 18px; place-items: center; border: 0; border-radius: var(--craft-r-xs, 6px); padding: 0; color: var(--isl-ink-soft); background: transparent; cursor: pointer; }
 .agent-mode-tag > button:hover { color: var(--isl-ink); background: color-mix(in srgb, var(--isl-ink) 10%, transparent); }
 .agent-mode-tag > button:focus-visible { outline: 2px solid color-mix(in srgb, var(--isl-mint) 70%, transparent); outline-offset: 1px; }
 /* 窄（<340px）：模型胶囊只剩图标（名字与强度在 title），创作模式标签只剩图标 + ✕ */
 @container agentcomposer (max-width: 340px) {
   :root .agent-conversation .agent-composer .agent-composer__tools { gap: 4px; }
   :root .agent-conversation .agent-composer .agent-composer__tools > .agent-model-control { flex: none; }
-  :root .agent-conversation .agent-composer .agent-composer__tools .agent-model-trigger { width: 28px; padding: 0 !important; justify-content: center; border-radius: 50%; }
+  :root .agent-conversation .agent-composer .agent-composer__tools .agent-model-trigger { width: 28px; padding: 0 !important; justify-content: center; border-radius: var(--craft-r-sm, 10px); }
   :root .agent-conversation .agent-composer .agent-composer__tools .agent-model-trigger > .agent-model-trigger__name,
   :root .agent-conversation .agent-composer .agent-composer__tools .agent-model-trigger > .agent-model-trigger__effort { display: none; }
   .agent-mode-tag { padding-left: 6px; }

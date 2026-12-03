@@ -12,6 +12,7 @@ import { NaiwaSprite } from '../brand/NaiwaSprite';
 import { isAgentSessionNode } from './agentSessionCard';
 import { openAgentSessionInDrawer } from './AgentSessionCardNode';
 import type { WorkflowNode } from './types';
+import { useStudioHubStore } from '../../stores/useStudioHubStore';
 
 export interface NaiFamilyHudOverlayProps {
   projectId: string;
@@ -36,6 +37,8 @@ export function NaiFamilyHudOverlay({
   const setQueueOpen = useNaiFamilyChoreographyStore(state => state.setQueueOpen);
   const nextQueueItem = useNaiFamilyChoreographyStore(state => state.nextQueueItem);
   const guide = useNaiFamilyChoreographyStore(state => state.guide);
+  // 抽屉 / Hub 打开时向导让位（它在画布 HUD 层，不该盖在模态抽屉上）。
+  const hubOpen = useStudioHubStore(state => state.open);
   const onboardingBusy = useNaiFamilyChoreographyStore(state => state.onboardingBusy);
   const setGuide = useNaiFamilyChoreographyStore(state => state.setGuide);
   const setOnboarding = useNaiFamilyChoreographyStore(state => state.setOnboarding);
@@ -118,7 +121,7 @@ export function NaiFamilyHudOverlay({
       )}
 
       {/* Layer 5: 克制哑光情境向导（队列展开时自动上移避让） */}
-      {guide?.visible && (
+      {guide?.visible && !hubOpen && (
         <aside
           className={`nf-guide-bubble ${guideDodged ? 'is-dodged' : ''}`}
           data-testid="naifamily-guide-bubble"

@@ -8,9 +8,10 @@
 :root {
   --amb-card-filter: blur(20px) saturate(180%);
   --amb-shell: rgba(36, 36, 42, .5);
-  --amb-p1: rgba(58, 217, 201, .10);
-  --amb-p2: rgba(130, 120, 255, .12);
-  --amb-p3: rgba(240, 122, 114, .12);
+  /* Craft §17（2026-12-03）：淡紫 / 蜜桃环境光是装饰，去掉；只留顶部一缕极淡的薄荷，面板读作安静的 tools 材质。 */
+  --amb-p1: rgba(58, 217, 201, .04);
+  --amb-p2: transparent;
+  --amb-p3: transparent;
   --amb-shell-filter: blur(32px) saturate(115%);
   --amb-stroke: rgba(255, 255, 255, .1);
   --amb-edge: rgba(0, 0, 0, .5);

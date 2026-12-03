@@ -3070,14 +3070,17 @@ export function InfiniteWorkflow({
   useEffect(() => {
     const store = useNaiFamilyChoreographyStore.getState();
     store.setProjectScope(project.id);
+    // 只在还没有作品的画布上出现：已有图片 / 视频的画布（包括带素材的示例）不再盖一张引导卡在作品上。
+    const hasMedia = project.nodes.some(node => node.type === 'image' || node.type === 'video');
     const isFreshOrSample =
-      project.nodes.length === 0
-      || project.title.startsWith('示例')
-      || project.title.startsWith('Sample');
+      !hasMedia
+      && (project.nodes.length === 0
+        || project.title.startsWith('示例')
+        || project.title.startsWith('Sample'));
     if (isFreshOrSample) {
       armInitialNaiFamilyGuide(language);
     }
-  }, [project.id, project.nodes.length, project.title, language]);
+  }, [project.id, project.nodes, project.title, language]);
 
   useEffect(() => {
     const onTabOnboarding = (event: KeyboardEvent) => {
