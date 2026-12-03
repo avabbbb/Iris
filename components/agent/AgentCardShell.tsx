@@ -2,6 +2,7 @@ import { ChevronDown, X } from 'lucide-react';
 import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react';
 
 import '../../styles/agentCardShell.css';
+import '../../styles/harkToolCards.css';
 
 /**
  * Agent 卡片外壳：计划（PlanSteps）、提问（AgentAskCard）、审批（AgentConfirmCard）共用。

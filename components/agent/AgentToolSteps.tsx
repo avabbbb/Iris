@@ -1,4 +1,4 @@
-// 工具调用的步骤卡，参考 Inspora「Sandbox Boot Sequence」（Jeet）的启动清单：
+// 工具调用（2026-12-03 起按 Hark：一张活卡 + 结束后一行收据；展开后仍是下面这份步骤清单，参考 Inspora「Sandbox Boot Sequence」）：
 // 每个工具一行——待执行 = 点阵球（20px）/ 完成 = 实心勾 / 失败 = 实心叉，中文工具名 + 一句摘要，右侧等宽用时；
 // 当前行带浅色底。连续多个调用叠成一张卡，头部是步骤数、真实状态与总用时。没有进度条：总步数事先未知，不画假进度。
 // 原始数据（已脱敏）收在每行的「查看原始数据」里。
@@ -41,6 +41,12 @@ export function currentToolStepIndex(statuses: ReadonlyArray<WorkflowAgentDispla
   return statuses.findIndex(status => (status || 'pending') === 'pending');
 }
 
+/**
+ * Hark 式工具呈现（2026-12-03 用户 16:16）：一轮里的工具调用只占**一张**卡——
+ * 运行中 = 「活卡」：奶蛙头像 + 一句状态（当前步的名字）+ 当前在做什么（当前步摘要）+ 用时，多步时一个「第 k / N 步 ›」展开每一步，
+ * 不再堆一摞步骤行；结束 = 一行收据「N 个步骤 · 已完成 · 用时 ›」（单步写工具名），点开看每一步与原始数据。
+ * 数据只来自已有的工具事件；停止接现有的 stop / abort。
+ */
 export function AgentToolSteps({ tools, running, language = 'zho', onStop }: {
   tools: WorkflowAgentDisplayMessage[];
   running?: boolean;
@@ -48,6 +54,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop }: {
   /** 停止这一轮：接现有的 stop / abort（IrisAgentPanel.stop）；只在多步清单运行中显示。 */
   onStop?: () => void;
 }) {
+  const en = language === 'en';
   const live = Boolean(running) && tools.some(tool => (tool.status || 'pending') === 'pending');
   const current = currentToolStepIndex(tools.map(tool => tool.status), Boolean(running));
   const checklist = tools.length > 1;
@@ -56,35 +63,52 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop }: {
   const starts = tools.map(tool => tool.startedAt).filter((value): value is number => value !== undefined);
   const ends = tools.map(tool => tool.endedAt).filter((value): value is number => value !== undefined);
   const total = starts.length ? (live ? now : Math.max(...ends, ...starts)) - Math.min(...starts) : undefined;
-  // 收据式折叠（Hark 式渐进披露）：多步回合跑完后收成一行「N 个步骤 · 完成 · 用时 ›」，点开才看每一步；运行中始终展开。
-  const foldable = checklist && !running;
+  // 运行中是活卡（步骤列表按需展开）；结束后收成一行收据（单步也一样），点开才看每一步。
+  const foldable = !running;
   const [open, setOpen] = useState(false);
-  const folded = foldable && !open;
+  const folded = !open;
   const listId = `agent-steps-${tools[0]?.id ?? 'x'}`;
+  const focus = tools[current >= 0 ? current : tools.length - 1];
+  const focusSummary = useMemo(() => {
+    if (!focus) return '';
+    const state = focus.status || 'pending';
+    const result = focus.detail === focus.args ? undefined : focus.detail ?? (state === 'pending' ? undefined : focus.text);
+    const text = summarizeToolCall({ toolName: focus.toolName, args: focus.args, result, status: state, language }).text || (state === 'pending' ? focus.text : '') || '';
+    return text === (focus.title || '') ? '' : text;
+  }, [focus, language]);
+  const focusTitle = focus?.title || (en ? 'Tool call' : '工具调用');
+  const receiptLabel = checklist ? headline.count : focusTitle;
+  const orb = live && focus ? agentWorkingPhase({ turnPhase: 'sending', messages: [focus], language }).state : 'working';
   return (
-    <section className="agent-steps" data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-testid="agent-tool-steps" aria-label={language === 'en' ? 'Tool calls' : '工具调用'}>
-      {foldable && (
+    <section className="agent-steps" data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}>
+      {foldable ? (
         <button type="button" className="agent-steps__head agent-steps__receipt" data-testid="agent-steps-receipt" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}>
-          <span className="agent-steps__count">{headline.count}</span>
+          <span className="agent-steps__count">{receiptLabel}</span>
           <span className="agent-steps__state"><i aria-hidden="true" />{headline.state}</span>
           {total !== undefined && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
           <ChevronRight size={12} className="agent-steps__chev" aria-hidden="true" />
         </button>
-      )}
-      {checklist && !foldable && (
-        <header className="agent-steps__head">
-          <span className="agent-steps__count">{headline.count}</span>
-          <span className="agent-steps__state"><i aria-hidden="true" />{current >= 0
-            ? (language === 'en' ? `Step ${current + 1} of ${tools.length}` : `第 ${current + 1} / ${tools.length} 步`)
-            : headline.state}</span>
+      ) : (
+        <header className="agent-steps__head agent-steps__live" aria-live="polite">
+          <span className="agent-steps__avatar" aria-hidden="true"><AgentOrbIcon state={live ? orb : 'working'} size={32} /></span>
+          <span className="agent-steps__status">
+            <strong className="agent-steps__now">{live ? focusTitle : headline.state}</strong>
+            {focusSummary && <span className="agent-steps__detail" title={focusSummary}>{focusSummary}</span>}
+          </span>
           {total !== undefined && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
-          {live && onStop && (
+          {live && checklist && onStop && (
             <button type="button" className="agent-steps__stop" data-testid="agent-steps-stop" onClick={onStop}
-              aria-label={language === 'en' ? 'Stop this turn' : '停止这一轮'} title={language === 'en' ? 'Stop' : '停止'}>
-              <Square size={10} aria-hidden="true" /><span>{language === 'en' ? 'Stop' : '停止'}</span>
+              aria-label={en ? 'Stop this turn' : '停止这一轮'} title={en ? 'Stop' : '停止'}>
+              <Square size={10} aria-hidden="true" /><span>{en ? 'Stop' : '停止'}</span>
             </button>
           )}
         </header>
+      )}
+      {!foldable && checklist && (
+        <button type="button" className="agent-steps__toggle" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)} data-testid="agent-steps-toggle">
+          <span className="agent-steps__count">{current >= 0 ? (en ? `Step ${current + 1} of ${tools.length}` : `第 ${current + 1} / ${tools.length} 步`) : headline.count}</span>
+          <ChevronRight size={12} className="agent-steps__chev" aria-hidden="true" />
+        </button>
       )}
       <ol className="agent-steps__list" id={listId} hidden={folded}>
         {tools.map((tool, index) => <ToolStep key={tool.id} tool={tool} running={running} current={checklist && index === current} now={(tool.status || 'pending') === 'pending' ? now : 0} language={language} single={tools.length === 1} />)}

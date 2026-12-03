@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { WorkflowNode } from '../workflow/types';
 import type { AgentConfirmRequest } from '../../services/agentSpendMandate';
 import { translations } from '../../utils/translations';
@@ -33,6 +33,7 @@ export function AgentConfirmCard({
   summary, request, offerMandate, blocked, nodes, language, planMandateNote, mandateTasks, onMandateTasksChange, onDecide, queued = 0,
 }: AgentConfirmCardProps) {
   const t = translations[language].agentConfirm;
+  const zh = language !== 'en';
   const copy = describeAgentConfirmation(request, nodes, language, summary);
   const scopes = confirmScopesFor(request, { offerMandate });
   const root = useRef<HTMLElement>(null);
@@ -42,6 +43,8 @@ export function AgentConfirmCard({
   const sessionLabel = offerMandate ? t.sessionMandate : t.sessionTool;
 
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);
+  // Hark 式：一个主按钮，标签原地变化（允许 → 处理中…），不另起卡片。
+  const [phase, setPhase] = useState<'idle' | 'working'>('idle');
 
   return (
     <section
@@ -89,7 +92,7 @@ export function AgentConfirmCard({
       <AgentCardFoot>
         <AgentCardButton className="agent-confirm__deny" onClick={() => onDecide(false, 'once')}>{t.deny}</AgentCardButton>
         {canGrantSession && <AgentCardButton className="agent-confirm__allow--session" disabled={blocked} onClick={() => onDecide(true, 'session' satisfies AgentConfirmScope)}>{sessionLabel}</AgentCardButton>}
-        <AgentCardButton variant="primary" enterHint className="agent-confirm__allow" disabled={blocked} onClick={() => onDecide(true, 'once')}>{t.allowOnce}</AgentCardButton>
+        <AgentCardButton variant="primary" enterHint={phase === 'idle'} className="agent-confirm__allow" data-phase={phase} disabled={blocked || phase === 'working'} onClick={() => { setPhase('working'); onDecide(true, 'once'); }}>{phase === 'working' ? (zh ? '处理中…' : 'Working…') : t.allowOnce}</AgentCardButton>
       </AgentCardFoot>
     </section>
   );

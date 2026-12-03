@@ -1,0 +1,116 @@
+// #/cards：聊天工具卡预览页（像 #/naiwa，不在产品导航里）。2026-12-03 用户 16:16：工具组件按 Hark 的真实行为——
+// 安静的文字气泡；不是正文的都是自己的卡；长任务一张活卡、结束一行收据；结果按类型成卡；需要用户的问题永远在最后。
+// 这里用真实组件 + 示例数据（都标「示例」）摆出每一种卡，供截图与盲评；不调任何服务、不花钱。
+import { useState } from 'react';
+import { AgentToolSteps } from './AgentToolSteps';
+import { AgentConfirmCard } from './AgentConfirmCard';
+import { AgentAskCard } from './AgentAskCard';
+import { AgentWorkingOrb } from './AgentWorkingOrb';
+import { AgentMarkdown } from '../workflow/AgentMarkdown';
+import { ImageFan } from '../ui/ImageFan';
+import type { WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
+import type { AgentAskForm } from './agentAskForm';
+import '../../styles/agentChatPage.css';
+import '../../styles/harkToolCards.css';
+
+const t0 = Date.now() - 2_400;
+const tool = (id: string, status: WorkflowAgentDisplayMessage['status'], title: string, toolName: string, args?: string, detail?: string, start = 0, end?: number): WorkflowAgentDisplayMessage => ({
+  id: 'tool-' + id, role: 'tool', text: title, title, toolName, status, args, detail,
+  startedAt: t0 + start, ...(end !== undefined ? { endedAt: t0 + end } : {}),
+});
+
+const runningSteps = [
+  tool('a', 'success', '读取画布', 'iris_workflow_inspect', '{}', '读取了画布：5 个节点、0 条连线', 0, 23),
+  tool('b', 'success', '查找节点', 'iris_workflow_find', '{"query":"第 3 镜"}', '找到 1 个节点：示例 · 雨天街角', 30, 45),
+  tool('c', 'pending', '写备注', 'iris_workflow_note', '{"text":"第 3 镜改雨天"}', undefined, 60),
+];
+const doneSteps = runningSteps.map(step => ({ ...step, status: 'success' as const, endedAt: (step.startedAt || t0) + 400 }));
+
+const codeAndTable = [
+  '示例 · 分镜节奏（每段 5 秒）：',
+  '',
+  '| 镜头 | 时长 | 画面 | 节点 |',
+  '| --- | --- | --- | --- |',
+  '| 1 | 0–5s | 清晨厨房，蒸汽 | 示例 · 清晨厨房 |',
+  '| 2 | 5–11s | 拉花特写 | 示例 · 拉花 |',
+  '| 3 | 11–18s | 雨天街角，推门 | 示例 · 雨天街角 |',
+  '',
+  '```json',
+  '{ "ratio": "9:16", "shots": 3, "seconds": 18 }',
+  '```',
+].join('\n');
+
+const swatch = (a: string, b: string, label: string) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="480" height="320" fill="url(#g)"/><text x="24" y="296" font-family="sans-serif" font-size="20" fill="rgba(255,255,255,.75)">${label}</text></svg>`,
+);
+const photos = [
+  { id: 'p1', src: swatch('#3b2a1e', '#a8743f', '示例 · 清晨厨房'), alt: '示例 · 清晨厨房' },
+  { id: 'p2', src: swatch('#1d2a33', '#5f7f8f', '示例 · 雨天街角'), alt: '示例 · 雨天街角' },
+  { id: 'p3', src: swatch('#2b1f18', '#c9a27a', '示例 · 拉花'), alt: '示例 · 拉花' },
+];
+
+const askForm: AgentAskForm = {
+  context: [],
+  fields: [{
+    kind: 'radio', name: 'ratio', label: '示例 · 成片用哪个比例？', required: true,
+    options: [
+      { value: '9:16', label: '9:16 竖屏（短视频）', checked: true },
+      { value: '16:9', label: '16:9 横屏', checked: false },
+      { value: '1:1', label: '1:1 方形', checked: false },
+    ],
+  }],
+};
+
+function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section className="chat-cards-gallery__section" data-card={id} data-testid={'gallery-' + id}>
+      <h2 className="chat-cards-gallery__label">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export default function ChatCardsGallery() {
+  const [decided, setDecided] = useState('');
+  return (
+    <div className="chat-cards-gallery iris-chat-page" data-testid="chat-cards-gallery">
+      <div className="agent-conversation agent-conversation--page chat-cards-gallery__col">
+        <Section id="thread" title="线程：安静的文字 + 打字指示">
+          <div className="workflow-agent__messages">
+          <div className="workflow-agent__message workflow-agent__message--user"><span>你</span><p>示例 · 把第 3 个镜头改成雨天街景，其余不变。</p></div>
+          <div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text="好，我先读一下画布，再只动第 3 镜。" language="zho" /></div>
+          </div>
+          <div className="workflow-agent__working" data-testid="agent-typing"><AgentWorkingOrb state="breathing" label="正在思考…" meta={<span className="workflow-agent__typing" aria-hidden="true"><i /><i /><i /></span>} /></div>
+        </Section>
+        <Section id="live" title="长任务：一张活卡">
+          <AgentToolSteps tools={runningSteps} running onStop={() => undefined} language="zho" />
+        </Section>
+        <Section id="receipt" title="完成：一行收据（可展开）">
+          <AgentToolSteps tools={doneSteps} running={false} language="zho" />
+          <AgentToolSteps tools={[doneSteps[0]]} running={false} language="zho" />
+        </Section>
+        <Section id="result" title="结果：表格卡 + 代码卡">
+          <div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text={codeAndTable} language="zho" /></div>
+        </Section>
+        <Section id="photos" title="附件：正文之后，照片叠放">
+          <div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text="示例 · 三张参考已放进画布。" language="zho" /><ImageFan className="workflow-agent__message-fan" items={photos} /></div>
+        </Section>
+        <Section id="approval" title="审批卡：一个主按钮，标签原地变化">
+          <AgentConfirmCard
+            summary="示例 · 修改画布：把第 3 镜改成雨天街角"
+            request={{ kind: 'other', command: 'iris_workflow_update', tier: 'write', grantable: true, reason: '示例 · 会改动当前画布上的 1 个节点，可以撤销。' } as never}
+            nodes={[]}
+            language="zho"
+            mandateTasks={3}
+            onMandateTasksChange={() => undefined}
+            onDecide={(approved, scope) => setDecided(`${approved ? '允许' : '拒绝'} · ${scope}`)}
+          />
+          {decided && <p className="chat-cards-gallery__note">{decided}</p>}
+        </Section>
+        <Section id="question" title="提问：永远在最后，短">
+          <AgentAskCard form={askForm} language="zho" onSubmit={() => undefined} onCancel={() => undefined} />
+        </Section>
+      </div>
+    </div>
+  );
+}

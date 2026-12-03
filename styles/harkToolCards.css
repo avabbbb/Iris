@@ -1,0 +1,172 @@
+/* Hark 式聊天工具卡（2026-12-03 用户 16:16，DESIGN §17.10）。
+   规则：线程是安静的文字；不是正文的东西都是自己的卡，不混进正文。
+   - 长任务 = 一张「活卡」（奶蛙头像 + 一句状态 + 当前在做什么 + 用时），结束收成一行收据，可展开。
+   - 结果按类型成卡：代码卡（标题 / 语言 / 复制）、表格卡（标题行 + 少量列）、照片叠放；审批卡一个主按钮，标签原地变化。
+   - 需要用户的问题永远是最后一个元素，短；表单是挂在问题上的小卡。
+   - 「思考中」只有打字指示（三个点）。
+   材质用 craft.css 的 content / tools / floating；强调色只有薄荷；圆角是同心的圆角矩形，不用胶囊。 */
+
+/* ── 活卡 ───────────────────────────────────────── */
+.agent-steps[data-tone][data-live-card] {
+  margin: var(--craft-s-1) 0 var(--craft-s-3);
+  border: 1px solid var(--craft-tools-stroke);
+  border-left-width: 1px;
+  border-radius: var(--craft-r-md);
+  padding: var(--craft-s-1);
+  background: var(--craft-content-raised);
+  box-shadow: var(--craft-tools-shadow);
+  animation: craft-rise var(--craft-d-2) var(--craft-ease-out) both;
+}
+.agent-steps__live.agent-steps__head {
+  gap: var(--craft-s-3);
+  padding: var(--craft-s-2) var(--craft-s-2) var(--craft-s-2) var(--craft-s-1);
+  font-size: var(--craft-t-body);
+  line-height: 18px;
+}
+.agent-steps__avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; line-height: 0; }
+.agent-steps__status { display: grid; flex: 1 1 auto; min-width: 0; gap: 2px; }
+.agent-steps__now { min-width: 0; overflow: hidden; color: var(--isl-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.agent-steps__detail { min-width: 0; overflow: hidden; color: var(--isl-ink-soft); font-size: var(--craft-t-small); text-overflow: ellipsis; white-space: nowrap; }
+.agent-steps__live .agent-steps__elapsed { align-self: flex-start; padding-top: 2px; font-size: var(--craft-t-meta); }
+.agent-steps__live .agent-steps__stop { align-self: center; height: 28px; padding: 0 10px; border-radius: calc(var(--craft-r-md) - var(--craft-s-1)); }
+/* 「第 k / N 步 ›」：一行安静的展开钮，与头像右缘的文字对齐（36 + 12 + 4）。 */
+.agent-steps__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--craft-s-1);
+  width: max-content;
+  margin: 0 0 var(--craft-s-1) 52px;
+  border: 0;
+  border-radius: var(--craft-r-xs);
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font: inherit;
+  font-size: var(--craft-t-meta);
+  cursor: pointer;
+  transition: background var(--craft-d-1) var(--craft-ease-out), color var(--craft-d-1) var(--craft-ease-out);
+}
+.agent-steps__toggle .agent-steps__count { color: inherit; font-weight: 500; }
+.agent-steps__toggle:hover { background: var(--craft-hover); color: var(--isl-ink); }
+.agent-steps__toggle:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.agent-steps__toggle[aria-expanded='true'] .agent-steps__chev { transform: rotate(90deg); }
+.agent-steps[data-live-card] .agent-steps__list { margin: 0 0 var(--craft-s-1) 44px; }
+
+/* ── 收据：一行，可展开（单步也一样） ─────────────────── */
+.agent-steps[data-tone]:not([data-live-card]) { border-left-color: transparent; padding-left: 0; }
+.agent-steps__receipt.agent-steps__head { width: max-content; max-width: 100%; padding: 4px var(--craft-s-2); font-size: var(--craft-t-small); }
+.agent-steps[data-tone]:not([data-live-card]):not([data-folded]) .agent-steps__list {
+  margin-top: var(--craft-s-1);
+  border-radius: var(--craft-r-md);
+  padding: var(--craft-s-1);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
+}
+
+/* ── 打字指示：「思考中」唯一的样子（奶蛙 + 三个点，没有文字以外的装饰） ── */
+.workflow-agent__working .agent-orb-pill { padding: 2px var(--craft-s-3) 2px 2px; border-radius: var(--craft-r-md); background: var(--craft-content-raised); }
+.workflow-agent__working .agent-orb-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.workflow-agent__working .agent-orb-meta { display: inline-flex; align-items: center; gap: var(--craft-s-2); }
+.workflow-agent__typing { display: inline-flex; align-items: center; gap: 4px; padding: 0 2px; }
+.workflow-agent__typing > i { width: 5px; height: 5px; border-radius: 50%; background: var(--isl-ink-soft); animation: hark-typing 1.2s var(--craft-ease-in-out) infinite; }
+.workflow-agent__typing > i:nth-child(2) { animation-delay: 160ms; }
+.workflow-agent__typing > i:nth-child(3) { animation-delay: 320ms; }
+@keyframes hark-typing { 0%, 70%, 100% { opacity: 0.35; transform: none; } 35% { opacity: 1; transform: translateY(-2px); } }
+
+/* ── 审批卡（订单 / 审批式）：中性描边、薄荷只给主按钮；次要动作是左侧的文字按钮；一个主按钮原地变标签 ── */
+.flv-card.agent-confirm {
+  --card-accent: var(--isl-mint);
+  border-color: var(--craft-float-stroke);
+  border-radius: var(--craft-r-lg);
+  background: var(--craft-content-raised);
+  box-shadow: var(--craft-float-shadow);
+}
+.flv-card.agent-confirm:focus-visible { box-shadow: var(--craft-float-shadow), 0 0 0 1px color-mix(in srgb, var(--isl-mint) 45%, transparent); }
+.flv-card.agent-confirm .flv-card__icon { border-radius: var(--craft-r-sm); color: var(--isl-mint); background: color-mix(in srgb, var(--isl-mint) 12%, transparent); box-shadow: none; }
+.flv-card.agent-confirm .flv-card__label { color: var(--isl-ink-soft); font-weight: 500; }
+.flv-card.agent-confirm .agent-confirm__title { font-size: var(--craft-t-title); font-weight: 600; }
+.flv-card.agent-confirm .agent-confirm__comment { margin: var(--craft-s-2) 12px 0; color: var(--isl-ink-ghost); font-size: var(--craft-t-small); }
+.flv-card.agent-confirm .flv-card__foot { border-top: 0; padding: var(--craft-s-2); }
+.flv-card.agent-confirm .flv-card__foot-actions { width: 100%; }
+.flv-card.agent-confirm .agent-confirm__deny,
+.flv-card.agent-confirm .agent-confirm__allow--session {
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-weight: 500;
+}
+.flv-card.agent-confirm .agent-confirm__deny { margin-right: auto; }
+.flv-card.agent-confirm .agent-confirm__deny:hover:not(:disabled),
+.flv-card.agent-confirm .agent-confirm__allow--session:hover:not(:disabled) { background: var(--craft-hover); color: var(--isl-ink); }
+.flv-card.agent-confirm .flv-card__btn { height: 36px; border-radius: calc(var(--craft-r-lg) - var(--craft-s-2)); }
+.flv-card.agent-confirm .agent-confirm__allow { min-width: 112px; background: var(--isl-mint); color: var(--isl-on-accent); }
+.flv-card.agent-confirm .agent-confirm__allow:hover:not(:disabled) { background: color-mix(in srgb, var(--isl-mint) 88%, white); }
+.flv-card.agent-confirm .agent-confirm__allow[data-phase='working'] { opacity: 0.85; cursor: progress; }
+.flv-card.agent-confirm .agent-confirm__allow .flv-card__enter { border-color: color-mix(in srgb, var(--isl-on-accent) 25%, transparent); color: var(--isl-on-accent); background: transparent; }
+
+/* ── 提问卡：最后一个元素，短；选项是安静的行，表单是挂在问题上的小卡 ── */
+.flv-card.agent-ask {
+  --card-accent: var(--isl-mint);
+  border-color: var(--craft-float-stroke);
+  border-radius: var(--craft-r-lg);
+  background: var(--craft-content-raised);
+  box-shadow: var(--craft-float-shadow);
+}
+.flv-card.agent-ask:focus-visible { box-shadow: var(--craft-float-shadow), 0 0 0 1px color-mix(in srgb, var(--isl-mint) 45%, transparent); }
+.flv-card.agent-ask .flv-card__icon { border-radius: var(--craft-r-sm); color: var(--isl-mint); background: color-mix(in srgb, var(--isl-mint) 12%, transparent); box-shadow: none; }
+.flv-card.agent-ask .agent-ask__question { font-size: var(--craft-t-read); font-weight: 600; }
+.flv-card.agent-ask .agent-ask__options { gap: 2px; }
+.flv-card.agent-ask .agent-ask__option { border-color: transparent; border-radius: calc(var(--craft-r-lg) - var(--craft-s-2)); background: transparent; }
+.flv-card.agent-ask .agent-ask__option::before { display: none; }
+.flv-card.agent-ask .agent-ask__option:hover,
+.flv-card.agent-ask .agent-ask__option[data-active] { border-color: transparent; background: var(--craft-hover); }
+.flv-card.agent-ask .agent-ask__option[data-checked] { border-color: transparent; background: var(--craft-selected); }
+.flv-card.agent-ask .agent-ask__option[data-checked] .agent-ask__key { color: var(--isl-on-accent); background: var(--isl-mint); }
+.flv-card.agent-ask .flv-card__btn { height: 36px; border-radius: calc(var(--craft-r-lg) - var(--craft-s-2)); }
+.flv-card.agent-ask .flv-card__btn--primary { background: var(--isl-mint); color: var(--isl-on-accent); }
+.flv-card.agent-ask .flv-card__foot { border-top: 0; }
+
+/* ── 代码卡 / 表格卡：从正文里分出来的卡（标题行 + 内容），不混在段落里 ── */
+.agent-md__code {
+  margin: var(--craft-s-2) 0 var(--craft-s-3);
+  border: 0;
+  border-radius: var(--craft-r-md);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke), 0 12px 28px -20px rgba(0, 0, 0, 0.85);
+}
+.agent-md__code-head {
+  border-bottom: 1px solid var(--craft-tools-stroke);
+  padding: 6px 6px 6px 12px;
+  color: var(--isl-ink-soft);
+  font: 500 var(--craft-t-meta) / 16px var(--font-machine, ui-monospace, monospace);
+  text-transform: lowercase;
+}
+.agent-md__code-head button { border-radius: var(--craft-r-xs); color: var(--isl-ink-soft); font-size: var(--craft-t-meta); }
+.agent-md__code pre { padding: 12px; font-size: 12px; line-height: 1.6; }
+.agent-md__table {
+  margin: var(--craft-s-2) 0 var(--craft-s-3);
+  border-radius: var(--craft-r-md);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
+}
+.agent-md__table table { width: 100%; border-collapse: collapse; font-size: var(--craft-t-small); }
+.agent-md__table th { padding: 8px 12px; border-bottom: 1px solid var(--craft-tools-stroke); color: var(--isl-ink-soft); font-weight: 500; text-align: left; }
+.agent-md__table td { padding: 8px 12px; border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.agent-md__table tr:first-child td { border-top: 0; }
+
+/* ── 附件：正文之后成卡；多张照片叠放（已有 ImageFan），单张圆角 14 ── */
+.workflow-agent__message-attachments img { border-radius: var(--craft-r-md); box-shadow: inset 0 0 0 1px var(--craft-tools-stroke), 0 14px 28px -18px rgba(0, 0, 0, 0.85); }
+
+/* ── #/cards 预览页（只做排版，不是产品界面） ── */
+.chat-cards-gallery { height: 100vh; overflow-y: auto; background: var(--app-bg); color: var(--isl-ink); font-family: var(--isl-font); }
+.chat-cards-gallery__col { max-width: 640px; margin: 0 auto; padding: var(--craft-s-7) var(--craft-s-4) var(--craft-s-8); }
+.chat-cards-gallery__section { display: grid; gap: var(--craft-s-2); padding: var(--craft-s-5) 0; }
+.chat-cards-gallery__section + .chat-cards-gallery__section { border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.chat-cards-gallery__label { margin: 0 0 var(--craft-s-1); color: var(--isl-ink-ghost); font-size: var(--craft-t-meta); font-weight: 500; }
+.chat-cards-gallery .chat-cards-gallery__section .flv-card { max-height: none; overflow: visible; }
+.chat-cards-gallery__note { margin: 0; color: var(--isl-ink-soft); font-size: var(--craft-t-small); }
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-steps[data-tone][data-live-card] { animation: none; }
+  .workflow-agent__typing > i { animation: none; opacity: 0.7; }
+  .agent-steps__toggle { transition: none; }
+}

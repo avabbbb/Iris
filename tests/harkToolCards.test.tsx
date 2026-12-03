@@ -1,0 +1,63 @@
+// 守卫（2026-12-03 用户 16:16）：聊天工具组件按 Hark 的真实行为——一张活卡、结束一行收据、一个状态、审批主按钮原地变标签、
+// 提问卡安静的选项行；颜色只有薄荷与 craft token，没有紫色强调。
+import { readFileSync } from 'node:fs';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { AgentToolSteps } from '../components/agent/AgentToolSteps';
+import { AgentConfirmCard } from '../components/agent/AgentConfirmCard';
+import { WorkflowAgentMessages, type WorkflowAgentDisplayMessage } from '../components/workflow/WorkflowAgentMessages';
+
+const css = readFileSync('styles/harkToolCards.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const tool = (id: string, status: WorkflowAgentDisplayMessage['status'], title: string): WorkflowAgentDisplayMessage => ({
+  id: 'tool-' + id, role: 'tool', text: title, title, toolName: 'iris_workflow_inspect', status, startedAt: 1000, ...(status === 'pending' ? {} : { endedAt: 1400 }),
+});
+
+describe('Hark tool cards', () => {
+  it('a running turn is ONE live card: Naiwa avatar, the current step as the status line, steps behind a toggle', () => {
+    render(<AgentToolSteps tools={[tool('a', 'success', '读取画布'), tool('b', 'pending', '写备注')]} running onStop={vi.fn()} />);
+    const card = screen.getByTestId('agent-tool-steps');
+    expect(card).toHaveAttribute('data-live-card');
+    expect(card.querySelector('.agent-steps__avatar .agent-orb, .agent-steps__avatar [class*="naiwa"]')).not.toBeNull();
+    expect(card.querySelector('.agent-steps__now')?.textContent).toBe('写备注');
+    const toggle = within(card).getByTestId('agent-steps-toggle');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(card.querySelector('.agent-steps__list')).toHaveAttribute('hidden');
+    fireEvent.click(toggle);
+    expect(card.querySelector('.agent-steps__list')).not.toHaveAttribute('hidden');
+  });
+
+  it('when done, even a single call collapses to a one-line receipt named after the tool', () => {
+    render(<AgentToolSteps tools={[tool('a', 'success', '读取画布')]} running={false} />);
+    const receipt = screen.getByTestId('agent-steps-receipt');
+    expect(receipt).toHaveTextContent('读取画布');
+    expect(receipt).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('one status at a time: no typing indicator while the live card is the last thing in the turn', () => {
+    const { rerender } = render(<WorkflowAgentMessages messages={[{ id: 'u', role: 'user', text: '整理' }, tool('a', 'pending', '读取画布')]} running />);
+    expect(screen.queryByTestId('agent-typing')).toBeNull();
+    rerender(<WorkflowAgentMessages messages={[{ id: 'u', role: 'user', text: '整理' }]} running />);
+    expect(screen.getByTestId('agent-typing').querySelector('.workflow-agent__typing')).not.toBeNull();
+  });
+
+  it('approval: one primary button whose label changes in place (允许 → 处理中…)', () => {
+    const onDecide = vi.fn();
+    render(<AgentConfirmCard summary="修改画布" request={{ kind: 'other', command: 'x', tier: 'write', grantable: true } as never} nodes={[]} language="zho" mandateTasks={3} onMandateTasksChange={vi.fn()} onDecide={onDecide} />);
+    const allow = document.querySelector('.agent-confirm__allow') as HTMLButtonElement;
+    fireEvent.click(allow);
+    expect(onDecide).toHaveBeenCalledWith(true, 'once');
+    expect(allow).toHaveTextContent('处理中…');
+    expect(allow).toBeDisabled();
+    expect(allow.getAttribute('data-phase')).toBe('working');
+  });
+
+  it('tokens only: mint accent, craft materials, concentric buttons, no violet, no pills, reduced motion', () => {
+    expect(css).toMatch(/\.flv-card\.agent-confirm \{[^}]*--card-accent: var\(--isl-mint\);/);
+    expect(css).toMatch(/\.flv-card\.agent-ask \{[^}]*--card-accent: var\(--isl-mint\);/);
+    expect(css).toMatch(/\.flv-card\.agent-confirm \.flv-card__btn \{[^}]*border-radius: calc\(var\(--craft-r-lg\) - var\(--craft-s-2\)\)/);
+    expect(css).not.toMatch(/violet|8b5cf6|state-think|999px|r-round/i);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.workflow-agent__typing > i \{ animation: none;/);
+    expect(readFileSync('RouterHost.tsx', 'utf8')).toMatch(/path="\/cards"/);
+  });
+});

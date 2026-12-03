@@ -14,6 +14,7 @@ import { splitQuote } from '../agent/agentQuote';
 import { translations } from '../../utils/translations';
 import { AgentCompactionLiveCard, type AgentCompactionLive } from '../agent/AgentCompaction';
 import { agentWorkingMeta, agentWorkingPhase, type AgentOrbState } from '../agent/agentWorkingPhase';
+import '../../styles/harkToolCards.css';
 
 export type { WorkflowAgentDisplayAttachment, WorkflowAgentDisplayMessage };
 
@@ -150,7 +151,8 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
         return footer ? [body, <Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [body];
       })}
       {compaction ? <AgentCompactionLiveCard live={compaction} language={language} /> : null}
-      {pill && <div className="workflow-agent__working"><AgentWorkingOrb state={pill.state} naiwa={pill.naiwa} label={pill.label} meta={<WorkingMeta steps={pill.steps ?? 0} startedAt={turnStartedAt} language={language} />} /></div>}
+      {/* Hark：同一时刻只有一个状态——本轮最后是工具活卡时，活卡就是状态；否则是奶蛙 + 打字点。 */}
+      {pill && segments.at(-1)?.kind !== 'tools' && <div className="workflow-agent__working" data-testid="agent-typing"><AgentWorkingOrb state={pill.state} naiwa={pill.naiwa} label={pill.label} meta={<><span className="workflow-agent__typing" aria-hidden="true"><i /><i /><i /></span><WorkingMeta steps={pill.steps ?? 0} startedAt={turnStartedAt} language={language} /></>} /></div>}
     </div>
   );
 }
