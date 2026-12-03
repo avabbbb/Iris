@@ -64,6 +64,7 @@ import { buildProductionBible, buildStoryboardView } from './productionBible';
 import { WorkflowMiniMap } from './WorkflowMiniMap';
 import { WorkflowQuickToggles, type WorkflowEdgesDisplayMode } from './WorkflowQuickToggles';
 import { CanvasPreferencesPopover, OPEN_CANVAS_ANNOTATE_EVENT } from './CanvasPreferencesPopover';
+import { placePromptBar } from './promptBarPlacement';
 import { CanvasAnnotateOverlay, canvasAnnotationPrompt, circledNumber, type CanvasAnnotationSubmitPayload } from './CanvasAnnotateOverlay';
 import { NaiFamilyWorldOverlay } from './NaiFamilyWorldOverlay';
 import { NaiFamilyHudOverlay } from './NaiFamilyHudOverlay';
@@ -3500,10 +3501,42 @@ export function InfiniteWorkflow({
   const configLeft = Math.max(8, Math.min(overlayCenter - 210, workflowWidth - 428));
   const promptRootHeight = rootSize?.height || 700;
   const promptBelowTop = overlayBounds ? project.viewport.y + overlayBounds.bottom * project.viewport.k + 12 : 0;
-  // 下方放不下时翻到节点工具条上方，并用 bottom 锚定。
-  const promptAbove = !promptExpanded && overlayBounds !== null && promptBelowTop + 220 > promptRootHeight - 64;
-  const promptTop = promptExpanded ? Math.max(8, (promptRootHeight - 60 - 520) / 2) : overlayBounds ? promptBelowTop : 0;
+  // 提示词条不压住邻居（TapNow）：下方 → 上方 → 右侧 → 左侧，取第一个在可见区里又不压住其他节点的位置（promptBarPlacement.ts）。
+  // 原来下方放不下就一律翻到上方，正好盖住上面那个节点。高度用量到的真实高度（首帧用估计值）。
+  // 提示词条只在单选时挂载：用回调 ref 量它（useElementSize 只在挂载时看一次 ref）。
+  const [promptBarEl, setPromptBarEl] = useState<HTMLDivElement | null>(null);
+  const [promptBarHeight, setPromptBarHeight] = useState(0);
+  useEffect(() => {
+    if (!promptBarEl) return;
+    const update = () => setPromptBarHeight(promptBarEl.offsetHeight);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(promptBarEl);
+    return () => observer.disconnect();
+  }, [promptBarEl]);
+  const promptPlacement = useMemo(() => {
+    if (promptExpanded || !overlayBounds || selectedNodeData.length !== 1) return null;
+    const { x, y, k } = project.viewport;
+    const toScreen = (left: number, top: number, right: number, bottom: number) => ({ left: x + left * k, top: y + top * k, right: x + right * k, bottom: y + bottom * k });
+    const selectedIds = new Set(selectedNodeData.map(node => node.id));
+    const obstacles = displayNodes
+      .filter(node => node.isVisible !== false && !selectedIds.has(node.id) && node.type !== 'subgraph')
+      .map(node => toScreen(node.position.x, node.position.y, node.position.x + node.width, node.position.y + node.height));
+    return placePromptBar({
+      anchor: toScreen(overlayBounds.left, overlayBounds.top, overlayBounds.right, overlayBounds.bottom),
+      toolbarTop,
+      width: promptWidth,
+      height: promptBarHeight,
+      rootWidth: promptWorkflowWidth,
+      rootHeight: promptRootHeight,
+      obstacles,
+    });
+  }, [displayNodes, overlayBounds?.bottom, overlayBounds?.left, overlayBounds?.right, overlayBounds?.top, project.viewport, promptBarHeight, promptExpanded, promptRootHeight, promptWidth, promptWorkflowWidth, selectedNodeData, toolbarTop]);
+  const promptAbove = promptPlacement?.side === 'above';
+  const promptTop = promptExpanded ? Math.max(8, (promptRootHeight - 60 - 520) / 2) : promptPlacement ? promptPlacement.top : overlayBounds ? promptBelowTop : 0;
   const promptBottom = promptRootHeight - toolbarTop + 8;
+  const promptBarLeft = promptPlacement ? promptPlacement.left : promptLeft;
   const gridSize = 24 * project.viewport.k;
   // 画布视图下顶栏是透明浮层，但两侧停靠面板让出的顶栏下方那条（面板 margin-top）不在画布里，
   // 会露出外层实底。把画布当前的底色 + 网格（含平移偏移）同步给 .studio-layout 当背景，让那两条与画布无缝。
@@ -4284,7 +4317,7 @@ export function InfiniteWorkflow({
             }}
           />
         </div>
-        {selectedNodeData.length === 1 && workflowPromptBarTarget(selectedNodeData[0]) && <div data-workflow-overlay style={{ position: 'absolute', zIndex: promptExpanded ? 90 : 69, left: promptLeft, ...(promptAbove ? { bottom: promptBottom } : { top: promptTop }) }}>
+        {selectedNodeData.length === 1 && workflowPromptBarTarget(selectedNodeData[0]) && <div ref={setPromptBarEl} data-workflow-overlay data-testid="workflow-prompt-bar-anchor" data-side={promptPlacement?.side} style={{ position: 'absolute', zIndex: promptExpanded ? 90 : 69, left: promptBarLeft, ...(promptAbove ? { bottom: promptBottom } : { top: promptTop }) }}>
       <WorkflowNodePromptBar width={promptWidth} expanded={promptExpanded} onToggleExpanded={() => { const id = selectedNodeData[0].id; setExpandedPromptNodeId(current => (current === id ? null : id)); }} node={selectedNodeData[0]} nodes={project.nodes} connections={project.connections} t={t} theme={theme} language={language} userApiKeys={userApiKeys} dynamicModelOptions={dynamicModelOptions} onOpenSettings={onOpenSettings} onEnhancePrompt={onEnhancePrompt} isEnhancingPrompt={isEnhancingPrompt} onChange={metadata => applyOps([{ type: 'update_node', id: selectedNodeData[0].id, metadata }])} onPromptIntent={intent => { promptIntentRef.current = intent; }} onRun={() => { const intent = promptIntentRef.current?.targetNodeId === selectedNodeData[0].id ? promptIntentRef.current : undefined; promptIntentRef.current = null; onRunNode(selectedNodeData[0].id, intent || undefined); }} onStop={onStopNode ? () => onStopNode(selectedNodeData[0].id) : undefined} focusSignal={promptFocusSignal} onDisconnectReference={fromNodeId => { const targetId = selectedNodeData[0].id; const conn = project.connections.find(c => c.toNodeId === targetId && c.fromNodeId === fromNodeId); if (!conn) return; applyOps([{ type: 'delete_connections', ids: [conn.id] }]); }} onReorderReference={nextIds => handleReorderReferences(selectedNodeData[0].id, nextIds)} assetFolders={assetFolders} assetItems={assetSuggestions} assetLibrary={assetLibrary} onSelectWorkflowReference={selectedNodeData[0] ? (nodeId => handleSelectWorkflowReference(nodeId, selectedNodeData[0].id)) : undefined} onAddReferenceFiles={selectedNodeData[0] ? (files => handleAddReferenceFiles(files, selectedNodeData[0].id)) : undefined} onSelectAsset={selectedNodeData[0] ? (assetId => handleSelectAsset(assetId, selectedNodeData[0].id)) : undefined} onResolvePastedMentions={mentions => handleResolvePastedMentions(mentions, selectedNodeData[0].id)} onPasteUnresolvedMentions={labels => setNotice('未能唯一匹配引用：' + labels.map(label => '@' + label).join('、') + '，已保留为普通文字。')} onSlashShortcut={(shortcut, remaining) => handleSlashCommand(shortcut, selectedNodeData[0].id, remaining)} onSpawnCameraNode={(fragment: string, value: CameraControlValue) => {
         const source = selectedNodeData[0];
         if (!source || source.isLocked) return;
