@@ -11,10 +11,13 @@ afterEach(() => useWorkspaceStore.setState({ language: 'zho' }));
 describe('foundation surfaces use the active locale', () => {
   it('renders the Agent connection surface in English', async () => {
     render(<AgentConnectionsPage project={null} language="en" />);
-    expect(screen.getByRole('heading', { name: 'Drive the canvas from DeepSeek Harness (DSH)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Connections' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'DeepSeek Harness (DSH)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Setup/ })).toBeInTheDocument();
     expect(screen.getByText(/Install the DSH profile/)).toBeInTheDocument();
     expect(screen.getByTestId('agent-dsh-status')).toHaveTextContent('npm publish and marketplace listing not done yet');
-    expect(screen.queryByText('用 DeepSeek Harness（DSH）指挥画布')).not.toBeInTheDocument();
+    expect(screen.queryByText('DeepSeek Harness（DSH）')).not.toBeInTheDocument();
+    expect(screen.queryByText('连接')).not.toBeInTheDocument();
   });
 
   it('renders the PromptBar model picker in English with viewport-safe dialog labeling', async () => {
