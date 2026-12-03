@@ -76,3 +76,37 @@ describe('secondary surfaces · styles', () => {
     expect(css()).toMatch(/@container connwell \(max-width: 440px\)/);
   });
 });
+
+describe('secondary surfaces · Settings, Skill Hub, Agent assets', () => {
+  it('Settings: AI services are well rows with one action; model mapping rows are whole-line disclosures; no dashed boxes', () => {
+    const list = read('components/settings/ChannelList.tsx');
+    expect(list).toMatch(/className="conn-well" data-testid="settings-channel-list"/);
+    expect(list).toMatch(/<ConnectionRow/);
+    expect(list).not.toMatch(/COLUMNS|border-t border/);
+    const panel = read('components/SettingsPanel.tsx').split('API Key 添加/编辑弹窗')[0];
+    expect(panel).not.toMatch(/border-dashed/);
+    expect(panel).toMatch(/className="conn-row__main conn-row__toggle"/);
+    expect(panel).not.toMatch(/#2A3140|#E4E7EC|#161A22/);
+    expect(read('components/settings/ExtensionPairingSection.tsx')).not.toMatch(/#[0-9A-Fa-f]{6}/);
+  });
+
+  it('Skill Hub: skills are one quiet well of rows (no card grid, no lift, no floating disc); secondary bits wait for hover', () => {
+    const hub = strip(read('styles/studioHub.css'));
+    expect(hub).toMatch(/\.studio-hub__grid \{[^}]*flex-direction: column;[^}]*border-radius: var\(--conn-well-r\)/);
+    expect(hub).toMatch(/\.studio-hub__card \{[^}]*border-radius: var\(--conn-row-r, 16px\)/);
+    expect(hub).not.toMatch(/\.studio-hub__card \{[^}]*(border: 1px|box-shadow)/);
+    expect(hub).not.toMatch(/\.studio-hub__card:hover[^{]*\{[^}]*transform/);
+    expect(hub).toMatch(/\.studio-hub__card-more \{[^}]*grid-column: 3/);
+    expect(hub).toMatch(/@media \(hover: none\)/);
+    expect(hub).toMatch(/\.studio-hub__library \.local-folder-hint \{[^}]*font-size: var\(--craft-t-small\)/);
+  });
+
+  it('Agent assets dock: grouped by spacing (no divider lines), quiet op buttons and asset rows without borders', () => {
+    const chat = strip(read('styles/agentChatPage.css'));
+    const rule = (sel: string) => chat.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}'))?.[1] ?? '';
+    expect(rule('.chat-side__op-btn')).toMatch(/border: 0/);
+    expect(rule('.chat-side__asset-row')).not.toMatch(/border: 1px/);
+    expect(chat).not.toMatch(/\.chat-side__ops-wrap,[\s\S]*?\{[^}]*border-top/);
+    expect(rule('.chat-side__connector-thumb')).not.toMatch(/border: 1px/);
+  });
+});

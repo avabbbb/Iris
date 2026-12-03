@@ -114,7 +114,7 @@
   gap: 10px;
   padding: 14px 56px 8px 20px;
 }
-.studio-hub__head h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.studio-hub__head h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: var(--craft-t-title); font-weight: 600; letter-spacing: -0.01em; }
 .studio-hub__count { color: var(--isl-ink-ghost); font-size: 12px; font-weight: 500; }
 .studio-hub__tools { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px; }
 
@@ -125,13 +125,14 @@
   height: 32px;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--flv-frost-edge);
-  border-radius: 10px;
+  border: 0;
+  border-radius: var(--craft-r-sm);
   padding: 0 10px;
   color: var(--isl-ink-ghost);
-  background: color-mix(in srgb, var(--isl-surface) 50%, transparent);
+  background: var(--craft-hover);
 }
-.studio-hub__search:focus-within { border-color: var(--isl-mint); }
+.studio-hub__search:focus-within { background: var(--craft-selected); }
+.studio-hub__search:has(input:focus-visible) { box-shadow: var(--craft-focus); }
 .studio-hub__search input { min-width: 0; flex: 1; border: 0; color: var(--isl-ink); background: transparent; font: inherit; font-size: 12px; outline: none; }
 
 .studio-hub__icon-btn,
@@ -150,7 +151,7 @@
   cursor: pointer;
 }
 .studio-hub__icon-btn { width: 32px; height: 32px; }
-.studio-hub__btn { height: 32px; padding: 0 10px; border-color: var(--flv-frost-edge); background: color-mix(in srgb, var(--isl-surface) 46%, transparent); color: var(--isl-ink); }
+.studio-hub__btn { height: 32px; padding: 0 10px; border-color: transparent; background: var(--craft-hover); color: var(--isl-ink); }
 .studio-hub__icon-btn:hover,
 .studio-hub__btn:hover { color: var(--isl-ink); background: color-mix(in srgb, var(--isl-ink) 8%, transparent); }
 .studio-hub__btn.is-primary { border-color: transparent; color: var(--isl-card); background: var(--isl-ink); }
@@ -164,25 +165,42 @@
 .studio-hub__chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 20px 10px; }
 .studio-hub__chip {
   height: 28px;
-  border: 1px solid var(--flv-frost-edge);
-  border-radius: var(--isl-r-sm);
+  border: 0;
+  border-radius: var(--craft-r-sm);
   padding: 0 12px;
   color: var(--isl-ink-soft);
-  background: color-mix(in srgb, var(--isl-surface) 34%, transparent);
+  background: transparent;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--craft-t-small);
   cursor: pointer;
+  transition: background var(--craft-d-1) var(--craft-ease-out), color var(--craft-d-1) var(--craft-ease-out);
 }
-.studio-hub__chip:hover { color: var(--isl-ink); }
-.studio-hub__chip[aria-pressed='true'] { border-color: transparent; color: var(--isl-card); background: var(--isl-ink); font-weight: 600; }
+.studio-hub__chip:hover { color: var(--isl-ink); background: var(--craft-hover); }
+.studio-hub__chip[aria-pressed='true'] { color: var(--isl-ink); background: var(--craft-selected); font-weight: 600; }
+.studio-hub__chip:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 
 .studio-hub__error { margin: 0 20px 8px; border-radius: 10px; padding: 7px 10px; color: var(--isl-coral-deep); background: color-mix(in srgb, var(--isl-coral) 14%, transparent); font-size: 12px; }
-.studio-hub__scroll { min-height: 0; flex: 1; overflow: auto; padding: 4px 20px 20px; }
+.studio-hub__scroll { container: hubscroll / inline-size; min-height: 0; flex: 1; overflow: auto; padding: 4px 20px 20px; }
 .studio-hub__empty { margin: 48px auto; max-width: 320px; color: var(--isl-ink-ghost); font-size: 13px; text-align: center; }
 
 /* —— 卡片网格 —— */
-.studio-hub__grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 14px; margin: 0; padding: 2px 2px 8px; list-style: none; }
-.studio-hub__grid.is-media { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; padding: 0; }
+/* Skills = one quiet well of rows (DESIGN §17.11): icon tile · name + one line · one action (使用); the source tag,
+   favourite and «…» appear on hover / focus (always on touch). Media keeps its thumbnail grid. */
+.studio-hub__grid {
+  --conn-well-r: var(--craft-r-lg);
+  --conn-row-r: calc(var(--conn-well-r) - var(--craft-s-1));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  border-radius: var(--conn-well-r);
+  padding: var(--craft-s-1);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
+  list-style: none;
+}
+.studio-hub__grid.is-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; border-radius: 0; padding: 0; background: none; box-shadow: none; }
 
 .studio-hub__media {
   position: relative;
@@ -197,140 +215,146 @@
 }
 .studio-hub__media:hover { border-color: color-mix(in srgb, var(--isl-ink) 22%, transparent); transform: translateY(-1px); }
 
-/* Skill 卡：Bleep App 卡片语言（Inspora · Rolando，登记见 docs/design/references.md），按暗色改写（Iris 只有暗色）。
-   半透明磨砂面（--flv-frost-*）+ 上沿更亮的 1px 细线 + 柔和宽阴影 + 16px 圆角；封面内缩 10px 自带 10px 圆角；
-   悬停微浮起、阴影加深、右上角露出圆形「…」。拖动时原位留空，手里的浮层缩到 0.9、阴影更深（useSkillCardDrag）。 */
+/* Skill row: concentric with the well (20 − 4 = 16); a fill on hover, no border, no lift, no shadow. */
 .studio-hub__card {
-  --card-hairline: color-mix(in srgb, var(--isl-ink) 9%, transparent);
-  --card-top: color-mix(in srgb, #fff 70%, transparent);
-  --card-shadow: 0 1px 2px color-mix(in srgb, var(--isl-ink) 6%, transparent), 0 10px 30px -14px color-mix(in srgb, var(--isl-ink) 22%, transparent);
-  --card-shadow-lift: 0 2px 6px color-mix(in srgb, var(--isl-ink) 8%, transparent), 0 22px 44px -18px color-mix(in srgb, var(--isl-ink) 34%, transparent);
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 32px;
+  align-items: center;
+  column-gap: var(--craft-s-2);
   min-width: 0;
-  flex-direction: column;
-  border: 1px solid var(--card-hairline);
-  border-radius: 16px;
-  padding: 10px;
+  min-height: 60px;
+  border-radius: var(--conn-row-r, 16px);
+  padding: var(--craft-s-2);
   color: var(--isl-ink);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--isl-card) 74%, transparent), color-mix(in srgb, var(--isl-card) 56%, transparent));
-  box-shadow: inset 0 1px 0 var(--card-top), var(--card-shadow);
   touch-action: manipulation;
-  transition: transform var(--spring-snappy-duration) var(--spring-snappy), box-shadow .2s ease, border-color .2s ease, opacity .15s ease;
-}
-:root[data-theme='dark'] .studio-hub__card {
-  --card-hairline: color-mix(in srgb, var(--isl-ink) 10%, transparent);
-  --card-top: color-mix(in srgb, var(--isl-ink) 16%, transparent);
-  --card-shadow: 0 1px 2px color-mix(in srgb, #000 30%, transparent), 0 14px 34px -16px color-mix(in srgb, #000 70%, transparent);
-  --card-shadow-lift: 0 2px 8px color-mix(in srgb, #000 36%, transparent), 0 26px 50px -18px color-mix(in srgb, #000 82%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--isl-ink) 8%, color-mix(in srgb, var(--isl-surface) 58%, transparent)), color-mix(in srgb, var(--isl-surface) 44%, transparent));
+  transition: background var(--craft-d-1) var(--craft-ease-out), opacity var(--craft-d-1) var(--craft-ease-out);
 }
 .studio-hub__card:hover,
 .studio-hub__card:focus-within,
-.studio-hub__card[data-menu='true'] { z-index: 2; border-color: color-mix(in srgb, var(--isl-ink) 16%, transparent); box-shadow: inset 0 1px 0 var(--card-top), var(--card-shadow-lift); transform: translateY(-2px); }
-.studio-hub__grid[data-dragging='true'] .studio-hub__card:not([data-dragging]) { transform: none; }
+.studio-hub__card[data-menu='true'] { z-index: 2; background: var(--craft-hover); }
 .studio-hub__card[data-off='true'] { opacity: .62; }
-/* 拖动中：原位留一个空格子（Bleep 原作不画虚线框）。 */
+/* 拖动中：原位留一个空行。 */
 .studio-hub__card[data-dragging='true'] { opacity: 0; transition: none; }
-/* 落点：插入侧一条强调色竖线。 */
+/* 落点：插入侧一条薄荷横线（列表是纵向的）。 */
 .studio-hub__card[data-drop]::after {
   content: '';
   position: absolute;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 3px;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  border-radius: 2px;
   background: var(--isl-mint);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--isl-mint) 60%, transparent);
 }
-.studio-hub__card[data-drop='before']::after { left: -9px; }
-.studio-hub__card[data-drop='after']::after { right: -9px; }
+.studio-hub__card[data-drop='before']::after { top: -2px; }
+.studio-hub__card[data-drop='after']::after { bottom: -2px; }
 
-.studio-hub__card-open { display: flex; min-width: 0; flex-direction: column; gap: 0; border: 0; border-radius: 10px; padding: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; user-select: none; -webkit-user-drag: none; }
-.studio-hub__card-open:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 4px; }
+.studio-hub__card-open {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--craft-s-3);
+  border: 0;
+  border-radius: calc(var(--conn-row-r, 16px) - var(--craft-s-2));
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.studio-hub__card-open:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+/* 40px icon tile, concentric with the row (16 − 8 = 8 → tile 10 reads the same at this size). */
 .studio-hub__card-cover {
   position: relative;
   display: grid;
-  height: 112px;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
   overflow: hidden;
   place-items: center;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--isl-ink) 6%, transparent);
-  background:
-    radial-gradient(120% 90% at 20% 10%, color-mix(in srgb, var(--isl-mint) 26%, transparent), transparent 60%),
-    radial-gradient(90% 80% at 90% 100%, color-mix(in srgb, var(--isl-sun) 22%, transparent), transparent 65%),
-    color-mix(in srgb, var(--isl-surface-2) 70%, transparent);
+  border-radius: var(--craft-r-sm);
+  background: var(--craft-selected);
 }
-.studio-hub__card-cover[data-tone-seed='1'] { background: radial-gradient(120% 90% at 80% 0%, color-mix(in srgb, var(--isl-coral) 24%, transparent), transparent 60%), radial-gradient(90% 80% at 0% 100%, color-mix(in srgb, var(--isl-mint) 20%, transparent), transparent 65%), color-mix(in srgb, var(--isl-surface-2) 70%, transparent); }
-.studio-hub__card-cover[data-tone-seed='2'] { background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--isl-sun) 26%, transparent), transparent 60%), color-mix(in srgb, var(--isl-surface-2) 70%, transparent); }
 .studio-hub__card-cover img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.studio-hub__card-cover .agent-skill-mark { width: 46px; height: 46px; }
-.studio-hub__card-body { display: grid; min-width: 0; gap: 1px; padding: 11px 4px 2px; }
-.studio-hub__card-body strong { overflow: hidden; font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
-.studio-hub__card-body em { overflow: hidden; color: var(--isl-ink-ghost); font-size: 10.5px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
-/* 两行说明，底部渐隐（Bleep：正文尾巴淡出）。 */
+.studio-hub__card-cover .agent-skill-mark { width: 24px; height: 24px; }
+.studio-hub__card-body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; min-width: 0; column-gap: var(--craft-s-2); row-gap: 2px; }
+.studio-hub__card-body strong { overflow: hidden; font-size: var(--craft-t-body); font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.studio-hub__card-body em { overflow: hidden; color: var(--isl-ink-ghost); font-size: var(--craft-t-meta); font-style: normal; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .studio-hub__card-desc {
-  display: -webkit-box;
-  min-height: 34px;
-  margin: 5px 0 0;
+  grid-column: 1 / -1;
   overflow: hidden;
   color: var(--isl-ink-soft);
-  font-size: 11.5px;
-  line-height: 17px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  -webkit-mask-image: linear-gradient(180deg, #000 45%, rgb(0 0 0 / .28) 100%);
-  mask-image: linear-gradient(180deg, #000 45%, rgb(0 0 0 / .28) 100%);
-}
-.studio-hub__card-foot { display: flex; min-width: 0; align-items: center; gap: 4px; margin-top: auto; padding: 8px 0 0 2px; }
-.studio-hub__card-foot .studio-hub__btn { height: 28px; border-radius: var(--isl-r-sm); padding: 0 12px; }
-.studio-hub__card-foot .studio-hub__like { margin-left: auto; border-radius: var(--isl-r-sm); }
-.studio-hub__meta-pill {
-  min-width: 0;
-  overflow: hidden;
-  border-radius: var(--isl-r-sm);
-  padding: 3px 9px;
-  color: var(--isl-ink-soft);
-  background: color-mix(in srgb, var(--isl-ink) 7%, transparent);
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 14px;
+  font-size: var(--craft-t-small);
+  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.studio-hub__meta-pill[data-source='mine'] { color: var(--isl-mint-deep, var(--isl-ink)); background: color-mix(in srgb, var(--isl-mint) 16%, transparent); }
+.studio-hub__card-foot { display: flex; grid-column: 2; grid-row: 1; min-width: 0; align-items: center; gap: var(--craft-s-1); }
+.studio-hub__card-foot .studio-hub__btn { height: 32px; border-radius: calc(var(--conn-row-r, 16px) - var(--craft-s-2)); padding: 0 var(--craft-s-3); }
+.studio-hub__card-foot .studio-hub__btn.is-primary { color: var(--isl-ink); background: var(--craft-selected); }
+.studio-hub__card-foot .studio-hub__btn.is-primary:hover:not(:disabled) { background: var(--craft-pressed); }
+.studio-hub__card-foot .studio-hub__like { border-radius: var(--craft-r-sm); }
+.studio-hub__meta-pill {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--craft-r-xs);
+  padding: 2px 6px;
+  color: var(--isl-ink-ghost);
+  font-size: var(--craft-t-meta);
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-hub__meta-pill[data-source='mine'] { color: var(--isl-mint); }
+/* secondary bits wait for hover / focus: the row shows one action at rest */
+.studio-hub__card-foot .studio-hub__meta-pill,
+.studio-hub__card-foot .studio-hub__like:not([aria-pressed='true']) { opacity: 0; transition: opacity var(--craft-d-1) var(--craft-ease-out); }
+.studio-hub__card:hover .studio-hub__card-foot > *,
+.studio-hub__card:focus-within .studio-hub__card-foot > * { opacity: 1; }
 
-/* 右上角「…」：悬停 / 聚焦 / 菜单打开时出现，压在封面右上角。 */
+/* «…»: the row's last cell, a quiet 32px square (no floating disc over a cover). */
 .studio-hub__card-more {
-  position: absolute;
-  z-index: 3;
-  top: 16px;
-  right: 16px;
   display: grid;
-  width: 28px;
-  height: 28px;
+  grid-column: 3;
+  grid-row: 1;
+  width: 32px;
+  height: 32px;
   place-items: center;
-  border: 1px solid var(--flv-frost-edge);
-  border-radius: var(--isl-r-round);
+  border: 0;
+  border-radius: calc(var(--conn-row-r, 16px) - var(--craft-s-2));
   padding: 0;
-  color: var(--isl-ink);
-  background: var(--flv-frost-fill-strong);
-  -webkit-backdrop-filter: var(--flv-frost-blur);
-  backdrop-filter: var(--flv-frost-blur);
-  box-shadow: var(--flv-frost-highlight), 0 4px 12px -4px color-mix(in srgb, #000 40%, transparent);
+  color: var(--isl-ink-soft);
+  background: transparent;
   cursor: pointer;
   opacity: 0;
-  transform: scale(.86);
-  transition: opacity .15s ease, transform var(--spring-snappy-duration) var(--spring-snappy);
+  transition: opacity var(--craft-d-1) var(--craft-ease-out), background var(--craft-d-1) var(--craft-ease-out);
 }
 .studio-hub__card:hover .studio-hub__card-more,
 .studio-hub__card:focus-within .studio-hub__card-more,
-.studio-hub__card[data-menu='true'] .studio-hub__card-more { opacity: 1; transform: none; }
-.studio-hub__card-more:hover { background: var(--flv-frost-fallback); }
-.studio-hub__card-more:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
+.studio-hub__card[data-menu='true'] .studio-hub__card-more { opacity: 1; }
+.studio-hub__card-more:hover { background: var(--craft-selected); color: var(--isl-ink); }
+.studio-hub__card-more:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 .studio-hub__grid[data-dragging='true'] .studio-hub__card-more { opacity: 0; }
-.studio-hub__card-menu { position: absolute; top: 50px; right: 12px; min-width: 160px; }
+.studio-hub__card-menu { position: absolute; top: calc(100% - 4px); right: 8px; min-width: 160px; }
 .studio-hub__card-menu button:disabled { opacity: .45; cursor: default; }
+@media (hover: none) {
+  .studio-hub__card-more,
+  .studio-hub__card-foot .studio-hub__meta-pill,
+  .studio-hub__card-foot .studio-hub__like { opacity: 1; }
+}
+@container hubscroll (max-width: 520px) {
+  .studio-hub__card { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .studio-hub__card-body em,
+  .studio-hub__card-foot .studio-hub__meta-pill,
+  .studio-hub__card-foot .studio-hub__like:not([aria-pressed='true']) { display: none; }
+  .studio-hub__card-more { opacity: 1; }
+}
 
 /* 手里的浮层（挂在 body 上，跟着指针）：缩到 0.9、阴影更深、略带磨砂。 */
 .studio-hub__ghost { position: fixed; z-index: 96; top: 0; left: 0; pointer-events: none; will-change: transform; }
@@ -341,13 +365,18 @@
   transform: scale(.9);
   -webkit-backdrop-filter: var(--flv-frost-blur);
   backdrop-filter: var(--flv-frost-blur);
-  box-shadow: inset 0 1px 0 var(--card-top), 0 6px 14px color-mix(in srgb, #000 22%, transparent), 0 34px 70px -18px color-mix(in srgb, #000 60%, transparent);
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  column-gap: var(--craft-s-3);
+  border-radius: 16px;
+  background: var(--craft-float-bg);
+  box-shadow: var(--craft-float-shadow);
   animation: studio-hub-lift 240ms cubic-bezier(.2, .9, .25, 1.15);
 }
-:root[data-theme='dark'] .studio-hub__ghost-card { background: linear-gradient(180deg, color-mix(in srgb, var(--isl-ink) 10%, color-mix(in srgb, var(--isl-surface) 86%, transparent)), color-mix(in srgb, var(--isl-surface) 80%, transparent)); }
+.studio-hub__ghost-card .studio-hub__card-foot { grid-column: 3; }
+.studio-hub__ghost-card .studio-hub__card-foot > * { opacity: 1; }
 .studio-hub__ghost-card[data-reduce='true'] { animation: none; }
 @keyframes studio-hub-lift { from { transform: scale(1); } to { transform: scale(.9); } }
-.studio-hub__ghost-use { display: inline-flex; height: 28px; align-items: center; border-radius: var(--isl-r-sm); padding: 0 12px; color: var(--isl-card); background: var(--isl-ink); font-size: 12px; font-weight: 600; }
+.studio-hub__ghost-use { display: inline-flex; height: 32px; align-items: center; border-radius: 8px; padding: 0 12px; color: var(--isl-ink); background: var(--craft-selected); font-size: 12px; font-weight: 600; }
 
 /* 拖动时输入框的投放区：画在遮罩之上（输入框本身被深色遮罩压暗）。 */
 .studio-hub__drop-zone {
@@ -390,9 +419,6 @@
 @media (prefers-reduced-motion: reduce) {
   .studio-hub__card,
   .studio-hub__card-more { transition: none; }
-  .studio-hub__card:hover,
-  .studio-hub__card:focus-within,
-  .studio-hub__card[data-menu='true'] { transform: none; }
   .studio-hub__ghost-card { animation: none; transform: scale(.94); }
 }
 
@@ -435,6 +461,38 @@
 
 .studio-hub__detail { padding-top: 0; }
 .studio-hub__library { min-height: 0; flex: 1; overflow: auto; padding: 0 20px 20px; }
+/* Library (Agent assets) in the Hark-quiet language: the folder browser's empty state is one well row —
+   «choose a folder» as the single action, the privacy line as its state; hints read at 12px, not 9px. */
+.studio-hub__library .local-folder-hint { color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; }
+.studio-hub__library .local-folder-browser:not(:has(.local-folder-connected)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--craft-s-3);
+  row-gap: 2px;
+  border-radius: var(--craft-r-lg);
+  padding: var(--craft-s-3) var(--craft-s-3) var(--craft-s-3) var(--craft-s-4);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
+}
+.studio-hub__library .local-folder-browser:not(:has(.local-folder-connected)) > .local-folder-toolbar { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; border: 0; background: none; }
+.studio-hub__library .local-folder-browser:not(:has(.local-folder-connected)) > .local-folder-hint { grid-column: 1; margin: 0; }
+.studio-hub__library .local-folder-browser:not(:has(.local-folder-connected)) > .local-folder-hint:first-of-type { color: var(--isl-ink); font-size: var(--craft-t-body); font-weight: 600; }
+.studio-hub__library .local-folder-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--craft-s-1);
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 var(--craft-s-3);
+  background: var(--craft-selected);
+  color: var(--isl-ink);
+  font-size: var(--craft-t-small);
+  font-weight: 600;
+}
+.studio-hub__library .local-folder-btn:hover:not(:disabled) { background: var(--craft-pressed); }
+.studio-hub__library .local-folder-btn:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 .studio-hub__toast { position: absolute; z-index: 5; left: 50%; bottom: 16px; width: max-content; max-width: calc(100% - 40px); margin: 0; transform: translateX(-50%); box-shadow: var(--flv-frost-shadow); }
 
 /* 窄宽度：侧栏收成图标栏，工具栏换行，搜索框撑满。 */

@@ -1,9 +1,11 @@
 import React from 'react';
 import { getExtensionBridge, type ExtensionBridgeStatus } from '../../services/extensionBridge';
 import { getLlmTransportMode } from '../../services/llmCorsProxy';
+import { ConnectionRow } from '../agent/ConnectionRow';
 
 interface ExtensionPairingSectionProps {
-    isDark: boolean;
+    /** Kept for callers; Iris is dark-only. */
+    isDark?: boolean;
     t: (key: string, ...args: unknown[]) => string;
 }
 
@@ -23,22 +25,11 @@ const STATUS_TONE: Record<ExtensionBridgeStatus, StatusTone> = {
     unsupported: 'warn',
 };
 
-const DOT_CLASS: Record<StatusTone, string> = {
-    ok: 'bg-emerald-500',
-    wait: 'bg-amber-400',
-    warn: 'bg-rose-500',
-    idle: 'bg-[#98A2B3]',
-};
-
-function cx(...parts: string[]): string {
-    return parts.filter(Boolean).join(' ');
-}
-
 /**
  * 网页画布与 Iris 浏览器插件的配对入口。批准与撤销只在插件 popup 中完成，
  * 这里只负责发起配对、展示状态和主动断开，避免网页单方面自批准。
  */
-export function ExtensionPairingSection({ isDark, t }: ExtensionPairingSectionProps) {
+export function ExtensionPairingSection({ t }: ExtensionPairingSectionProps) {
     const copy = (name: string, ...args: unknown[]) => t('settingsExtra.extension.' + name, ...args);
     const bridge = getExtensionBridge();
     const state = React.useSyncExternalStore(bridge.subscribe, bridge.getState);
@@ -54,48 +45,36 @@ export function ExtensionPairingSection({ isDark, t }: ExtensionPairingSectionPr
     const connected = status === 'approved' || status === 'pending' || status === 'none';
     const canPair = status === 'none' || status === 'rejected' || status === 'revoked' || status === 'disconnected' || status === 'idle';
     const canRetry = status === 'not-installed';
-    const inkClass = isDark ? 'text-[#D0D5DD]' : 'text-[#344054]';
-    const softClass = isDark ? 'text-[#667085]' : 'text-[#98A2B3]';
-    const buttonClass = cx(
-        'rounded-xl border px-3 py-1.5 text-xs font-semibold transition',
-        isDark ? 'border-[#2A3140] text-[#D0D5DD] hover:bg-[#1B2029]' : 'border-[#E4E7EC] text-[#344054] hover:bg-white',
-    );
+    const zh = /[\u4e00-\u9fff]/.test(copy('title'));
+    const tone = STATUS_TONE[status];
+    const action = canPair
+        ? <button type="button" className="conn-row__action" onClick={() => void bridge.connect({ requestPairing: true })}>{copy('pair')}</button>
+        : canRetry
+            ? <button type="button" className="conn-row__action" onClick={() => void bridge.connect()}>{copy('retry')}</button>
+            : connected
+                ? <button type="button" className="conn-row__action" onClick={() => bridge.disconnect()}>{copy('disconnect')}</button>
+                : undefined;
 
     return (
-        <div className={cx('rounded-2xl p-4', isDark ? 'bg-[#161A22]' : 'bg-[#F8FAFC]')}>
-            <div className="flex items-start justify-between gap-4">
-                <div>
-                    <div className={cx('text-sm font-medium', inkClass)}>{copy('title')}</div>
-                    <div className={cx('mt-1 text-xs', softClass)}>{copy('details')}</div>
-                </div>
-                <div className="flex shrink-0 gap-2">
-                    {canPair && (
-                        <button type="button" className={buttonClass} onClick={() => void bridge.connect({ requestPairing: true })}>
-                            {copy('pair')}
-                        </button>
-                    )}
-                    {canRetry && (
-                        <button type="button" className={buttonClass} onClick={() => void bridge.connect()}>
-                            {copy('retry')}
-                        </button>
-                    )}
-                    {connected && (
-                        <button type="button" className={buttonClass} onClick={() => bridge.disconnect()}>
-                            {copy('disconnect')}
-                        </button>
-                    )}
-                </div>
-            </div>
-            <div className="mt-3 flex items-center gap-2 text-xs" aria-live="polite">
-                <span className={cx('inline-block h-2 w-2 rounded-full', DOT_CLASS[STATUS_TONE[status]])} aria-hidden="true" />
-                <span className={inkClass}>{copy('status.' + status)}</span>
-                {state.extensionVersion && (
-                    <span className={softClass}>· {copy('version', state.extensionVersion)}</span>
+        <div className="conn-well" data-testid="extension-pairing">
+            <ConnectionRow
+                language={zh ? 'zho' : 'en'}
+                status={tone === 'ok' ? 'on' : tone === 'idle' ? 'idle' : 'warn'}
+                name={copy('title')}
+                state={<span aria-live="polite">{copy('status.' + status)}{state.extensionVersion ? ` · ${copy('version', state.extensionVersion)}` : ''}</span>}
+                action={action}
+                details={(
+                    <>
+                        <p>{copy('details')}</p>
+                        <p data-testid="llm-transport-mode" data-mode={transport}>{copy('transport.label')}：{copy('transport.' + transport)}</p>
+                        {canPair && connected && (
+                            <div className="conn-row__links">
+                                <button type="button" className="conn-link" onClick={() => bridge.disconnect()}>{copy('disconnect')}</button>
+                            </div>
+                        )}
+                    </>
                 )}
-            </div>
-            <div className={cx('mt-1.5 text-xs', softClass)} data-testid="llm-transport-mode" data-mode={transport}>
-                {copy('transport.label')}：{copy('transport.' + transport)}
-            </div>
+            />
         </div>
     );
 }

@@ -4,7 +4,8 @@ import { ProtocolSelect } from './settings/ProtocolSelect';
 import { TokenUsageSection, usageTabLabel } from './TokenUsageSection';
 import { saveBlob } from '../services/desktopNetwork';
 import React from 'react';
-import { CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import '../styles/connections.css';
 import { AnimatePresence, motion } from 'motion/react';
 import type { UserApiKey, AIProvider, AICapability, ModelItem, ProductModelMode, ApiPricingRule, ApiBudgetPolicy, RouteMappingBinding, RouteMappingTarget, RuntimeRouteCapability } from '../types';
 import { ChannelModelPicker } from './settings/ChannelModelPicker';
@@ -343,19 +344,19 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
     const targetBody = (target: RouteMappingTarget, modeLabel: string) => {
         const rows = rowsFor(target);
         const options = routeOptions(target);
-        return <div className="space-y-1.5">
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--isl-ink-ghost)]">{modeLabel}</div>
+        return <div className="settings-route-group">
+            <div className="settings-route-group__label">{modeLabel}</div>
             {rows.map((row, index) => {
                 const exposed = keyRouteOptions(row.key, capabilityForTarget(target));
                 const routeId = row.mapping.routeId.trim().toLowerCase();
                 const available = row.key.status !== 'error' && (exposed.length === 0 || exposed.some(value => value.trim().toLowerCase() === routeId));
-                return <motion.div key={`${row.key.id}:${row.index}`} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: index * 0.04, type: 'spring', stiffness: 420, damping: 32 }} className="flex items-center gap-2 rounded-lg bg-[var(--isl-surface-2)] px-2 py-1.5">
-                    <span className={`w-14 shrink-0 text-[10px] font-bold ${index === 0 ? 'text-[var(--isl-mint-deep)]' : 'text-[var(--isl-ink-soft)]'}`}>{index === 0 ? t('settingsExtra.mapping.primary') : t('settingsExtra.mapping.fallback', index)}</span>
-                    <span className="min-w-0 flex-1 truncate text-xs text-[var(--isl-ink)]">{row.key.name || PROVIDER_LABELS[row.key.provider] || row.key.provider} · {row.mapping.routeId}</span>
-                    <span className={`shrink-0 text-[10px] ${available ? 'text-emerald-600' : 'text-red-500'}`}>{available ? t('settingsExtra.mapping.available') : t('settingsExtra.mapping.unavailable')}</span>
-                    <button type="button" disabled={index === 0} onClick={() => moveRoute(target, index, -1)} className="isl-icon-btn h-6 w-6 text-[10px] disabled:opacity-25" aria-label={t('settingsExtra.mapping.moveUp')}>↑</button>
-                    <button type="button" disabled={index === rows.length - 1} onClick={() => moveRoute(target, index, 1)} className="isl-icon-btn h-6 w-6 text-[10px] disabled:opacity-25" aria-label={t('settingsExtra.mapping.moveDown')}>↓</button>
-                    <button type="button" onClick={() => removeRoute(row.key, row.index)} className="isl-icon-btn h-6 w-6 text-[10px] text-red-500" aria-label={t('settingsExtra.mapping.removeRoute')}>×</button>
+                return <motion.div key={`${row.key.id}:${row.index}`} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: index * 0.04, type: 'spring', stiffness: 420, damping: 32 }} className="settings-route-row">
+                    <span className="settings-route-row__order" data-primary={index === 0 ? 'true' : undefined}>{index === 0 ? t('settingsExtra.mapping.primary') : t('settingsExtra.mapping.fallback', index)}</span>
+                    <span className="settings-route-row__name">{row.key.name || PROVIDER_LABELS[row.key.provider] || row.key.provider} · {row.mapping.routeId}</span>
+                    <span className="settings-route-row__state" data-ok={available ? 'true' : 'false'}>{available ? t('settingsExtra.mapping.available') : t('settingsExtra.mapping.unavailable')}</span>
+                    <button type="button" disabled={index === 0} onClick={() => moveRoute(target, index, -1)} className="settings-route-row__btn" aria-label={t('settingsExtra.mapping.moveUp')}>↑</button>
+                    <button type="button" disabled={index === rows.length - 1} onClick={() => moveRoute(target, index, 1)} className="settings-route-row__btn" aria-label={t('settingsExtra.mapping.moveDown')}>↓</button>
+                    <button type="button" onClick={() => removeRoute(row.key, row.index)} className="settings-route-row__btn" data-tone="danger" aria-label={t('settingsExtra.mapping.removeRoute')}>×</button>
                 </motion.div>;
             })}
             <select aria-label={t('settingsExtra.mapping.addRoute', modeLabel)} value="" onChange={event => addRoute(target, event.target.value)} className="isl-well h-8 w-full px-2 text-xs text-[var(--isl-ink)] outline-none">
@@ -368,11 +369,14 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
     // 可折叠卡片外壳：标题 + 徽标 + 箭头 + 弹性展开
     const collapsibleCard = (targetKey: string, title: string, badge: string, badgeGood: boolean, children: React.ReactNode, testId?: string) => {
         const expanded = expandedTargets.has(targetKey);
-        return <div key={targetKey} data-testid={testId || `mapping-card-${targetKey}`} className="overflow-hidden rounded-xl border border-[var(--isl-border)] bg-[var(--isl-card)]">
-            <button type="button" aria-expanded={expanded} onClick={() => toggleTarget(targetKey)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition hover:bg-[var(--isl-surface-2)]">
-                <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-[var(--isl-ink)]">{title}</span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeGood ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}`}>{badge}</span>
-                <motion.span animate={{ rotate: expanded ? 180 : 0 }} transition={{ type: 'spring', stiffness: 420, damping: 30 }} className="shrink-0 text-[var(--isl-ink-ghost)]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg></motion.span>
+        return <div key={targetKey} data-testid={testId || `mapping-card-${targetKey}`} className="conn-row" data-status={badgeGood ? 'on' : 'idle'} data-open={expanded ? 'true' : 'false'}>
+            <button type="button" aria-expanded={expanded} onClick={() => toggleTarget(targetKey)} className="conn-row__main conn-row__toggle">
+                <span className="conn-row__dot" aria-hidden="true" />
+                <span className="conn-row__text">
+                    <span className="conn-row__name">{title}</span>
+                    <span className="conn-row__state">{badge}</span>
+                </span>
+                <span className="conn-row__chevcell" aria-hidden="true"><ChevronRight className="conn-row__chev" size={16} strokeWidth={1.75} /></span>
             </button>
             <AnimatePresence initial={false}>
                 {expanded && <motion.div
@@ -382,7 +386,7 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
                     transition={{ type: 'spring', stiffness: 360, damping: 34, mass: 0.9 }}
                     style={{ overflow: 'hidden' }}
                 >
-                    <div className="border-t border-[var(--isl-border)] px-3 py-2.5">{children}</div>
+                    <div className="conn-row__details">{children}</div>
                 </motion.div>}
             </AnimatePresence>
         </div>;
@@ -582,9 +586,9 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
                 list.push(target);
                 grouped.set(target.productModelId, list);
             });
-        return <div className="space-y-2">
-            <div><div className="text-sm font-extrabold text-[var(--isl-ink)]">{title}</div><div className="mt-0.5 text-xs text-[var(--isl-ink-soft)]">{detail}</div></div>
-            {grouped.size > 0 ? [...grouped.entries()].map(([modelId, targets]) => {
+        return <div className="conn-page__group settings-group">
+            <div className="settings-group__head"><h4 className="settings-group__title">{title}</h4><p className="settings-group__detail">{detail}</p></div>
+            <div className="conn-well">{grouped.size > 0 ? [...grouped.entries()].map(([modelId, targets]) => {
                 const model = getProductModel(modelId);
                 const displayName = model?.name || modelId;
                 const totalRows = targets.reduce((sum, target) => sum + rowsFor(target).length, 0);
@@ -595,52 +599,53 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
                 return collapsibleCard(`model:${modelId}`, `${displayName}`, totalRows ? t('settingsExtra.mapping.routeCount', totalRows) : t('settingsExtra.mapping.notConfigured'), totalRows > 0,
                     <div className="space-y-3">
                         {modeTargets.map(({ mode, target }, index) => <div key={`${modelId}:${target.mode}`}>
-                            {index > 0 && <div className="my-2 border-t border-[var(--isl-border)]" />}
                             {targetBody(target, mode)}
                         </div>)}
                     </div>, `mapping-card-${modelId}`);
-            }) : <div className="rounded-2xl border border-dashed border-[var(--isl-border)] settings-elevated settings-elevated--soft px-3 py-4 text-xs text-[var(--isl-ink-soft)]">{t('settingsExtra.mapping.notApplied', title)}</div>}
+            }) : <p className="conn-status-line settings-group__empty">{t('settingsExtra.mapping.notApplied', title)}</p>}</div>
         </div>;
     };
-    return <section className="space-y-3" data-testid="model-mapping-sections">
-        <div><div className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--isl-ink-ghost)]">{t('settingsExtra.mappingTitle')}</div><p className="mb-0 mt-1 text-xs leading-5 text-[var(--isl-ink-soft)]">{t('settingsExtra.mappingIntro')}</p></div>
-        {detectedSuggestions.length > 0 && <div className="rounded-2xl border border-[var(--isl-mint)] bg-[var(--isl-mint-bg)] p-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><div className="text-sm font-extrabold text-[var(--isl-mint-deep)]">{t('settingsExtra.mapping.detectedTitle', detectedSuggestions.length)}</div><div className="mt-1 text-xs text-[var(--isl-ink-soft)]">{t('settingsExtra.mapping.detectedDetails')}</div></div>
-                <button type="button" onClick={applyDetectedSuggestions} className="isl-chip isl-chip--active h-9 px-3 text-xs" aria-label={t('settingsExtra.mapping.applyAllSuggestions')}>{t('settingsExtra.mapping.applyAllSuggestions')}</button>
-            </div>
-            <div className="mt-2 grid gap-1 md:grid-cols-2">
+    return <section className="settings-stack" data-testid="model-mapping-sections">
+        <div className="settings-group__head"><h4 className="settings-group__title">{t('settingsExtra.mappingTitle')}</h4><p className="settings-group__detail">{t('settingsExtra.mappingIntro')}</p></div>
+        {detectedSuggestions.length > 0 && <div className="conn-well settings-suggest">
+            <div className="conn-row" data-status="on"><div className="conn-row__main">
+                <span className="conn-row__dot" aria-hidden="true" />
+                <div className="conn-row__text"><span className="conn-row__name">{t('settingsExtra.mapping.detectedTitle', detectedSuggestions.length)}</span><span className="conn-row__state">{t('settingsExtra.mapping.detectedDetails')}</span></div>
+                <button type="button" onClick={applyDetectedSuggestions} className="conn-row__action" data-tone="primary" aria-label={t('settingsExtra.mapping.applyAllSuggestions')}>{t('settingsExtra.mapping.applyAllSuggestions')}</button>
+            </div></div>
+            <div className="settings-suggest__list">
                 {detectedSuggestions.map(({ key, suggestion }) => {
                     const target = suggestion.target;
                     const model = target.kind === 'product-mode' ? getProductModel(target.productModelId) : undefined;
-                    return <div key={`${key.id}:${routeTargetKey(target)}:${suggestion.routeId}`} className="truncate rounded-lg bg-[var(--isl-surface)] px-2.5 py-1.5 text-[11px] text-[var(--isl-ink)]">{model?.name || t('settingsExtra.mapping.mediaModelFallback')} · {target.kind === 'product-mode' ? productModeLabel(target.mode) : ''} → {suggestion.routeId}</div>;
+                    return <div key={`${key.id}:${routeTargetKey(target)}:${suggestion.routeId}`} className="settings-suggest__item">{model?.name || t('settingsExtra.mapping.mediaModelFallback')} · {target.kind === 'product-mode' ? productModeLabel(target.mode) : ''} → {suggestion.routeId}</div>;
                 })}
             </div>
         </div>}
-        {runtimeSuggestions.length > 0 && <div className="rounded-2xl border border-[var(--isl-mint)] bg-[var(--isl-mint-bg)] p-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><div className="text-sm font-extrabold text-[var(--isl-mint-deep)]">{t('settingsExtra.mapping.runtimeSuggestionsTitle')}</div><div className="mt-1 text-xs text-[var(--isl-ink-soft)]">{t('settingsExtra.mapping.runtimeSuggestionsDetails')}</div></div>
-            </div>
-            <div className="mt-2 grid gap-1 md:grid-cols-2">
+        {runtimeSuggestions.length > 0 && <div className="conn-well settings-suggest">
+            <div className="conn-row" data-status="on"><div className="conn-row__main">
+                <span className="conn-row__dot" aria-hidden="true" />
+                <div className="conn-row__text"><span className="conn-row__name">{t('settingsExtra.mapping.runtimeSuggestionsTitle')}</span><span className="conn-row__state">{t('settingsExtra.mapping.runtimeSuggestionsDetails')}</span></div>
+            </div></div>
+            <div className="settings-suggest__list">
                 {runtimeSuggestions.map(({ provider, target, routeId }) => {
                     const productModelId = target.kind === 'product-mode' ? target.productModelId : '';
                     const model = target.kind === 'product-mode' ? getProductModel(target.productModelId) : undefined;
-                    return <div key={`${provider}:${routeTargetKey(target)}:${routeId}`} className="truncate rounded-lg bg-[var(--isl-surface)] px-2.5 py-1.5 text-[11px] text-[var(--isl-ink)]">{model?.name || productModelId} · {target.kind === 'product-mode' ? productModeLabel(target.mode) : ''} → {routeId}</div>;
+                    return <div key={`${provider}:${routeTargetKey(target)}:${routeId}`} className="settings-suggest__item">{model?.name || productModelId} · {target.kind === 'product-mode' ? productModeLabel(target.mode) : ''} → {routeId}</div>;
                 })}
             </div>
         </div>}
         {renderProductSection('image')}
         {renderProductSection('video')}
-        <div className="rounded-2xl border border-[var(--isl-border)] bg-[var(--isl-surface-2)] p-3">
-            <div className="mb-2 text-sm font-bold text-[var(--isl-ink)]">{t('settingsExtra.mapping.manualTitle')}</div>
+        <div className="conn-page__group settings-group">
+            <div className="settings-group__head"><h4 className="settings-group__title">{t('settingsExtra.mapping.manualTitle')}</h4></div>
             <div className="settings-route-add grid gap-2 md:grid-cols-[1.2fr_1fr_1.6fr_auto]">
                 <select aria-label={t('settingsExtra.mapping.productModel')} value={productModelId} onChange={event => { const next = getProductModel(event.target.value); setProductModelId(event.target.value); setProductMode(next?.capabilities.modes[0] || 'text-to-image'); setRouteChoice(''); }} className="isl-well h-9 px-2 text-xs text-[var(--isl-ink)] outline-none"><option value="">{t('settingsExtra.mapping.selectProductModel')}</option>{allProducts.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select>
                 <select aria-label={t('settingsExtra.mapping.generationMode')} value={productMode} disabled={!product} onChange={event => { setProductMode(event.target.value as ProductModelMode); setRouteChoice(''); }} className="isl-well h-9 px-2 text-xs text-[var(--isl-ink)] outline-none disabled:opacity-40">{(product?.capabilities.modes || []).map(mode => <option key={mode} value={mode}>{productModeLabel(mode)}</option>)}</select>
                 <select aria-label={t('settingsExtra.mapping.serviceRoute')} value={routeChoice} disabled={!product} onChange={event => setRouteChoice(event.target.value)} className="isl-well h-9 min-w-0 px-2 text-xs text-[var(--isl-ink)] outline-none disabled:opacity-40"><option value="">{t('settingsExtra.mapping.selectServiceRoute')}</option>{product ? routeOptions({ kind: 'product-mode', productModelId, mode: productMode }).map(option => <option key={option.value} value={option.value}>{option.label}</option>) : null}</select>
-                <button type="button" disabled={!product || !routeChoice} onClick={() => { addRoute({ kind: 'product-mode', productModelId, mode: productMode }, routeChoice); setRouteChoice(''); }} className="isl-chip px-3 text-xs disabled:opacity-40">{t('settingsExtra.mapping.add')}</button>
+                <button type="button" disabled={!product || !routeChoice} onClick={() => { addRoute({ kind: 'product-mode', productModelId, mode: productMode }, routeChoice); setRouteChoice(''); }} className="conn-row__action">{t('settingsExtra.mapping.add')}</button>
             </div>
         </div>
-        {collapsibleCard(
+        <div className="conn-well">{collapsibleCard(
             'open-model-studio',
             '开放模型与能力适配（BYO Model & Adapter）',
             openModelEntries.length > 0 ? `${openModelEntries.length} 项自定义` : '免发版接入新模型',
@@ -824,9 +829,9 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
                 </div>
             </div>,
             'open-model-studio-card',
-        )}
-        <div className="space-y-2"><div><div className="text-sm font-extrabold text-[var(--isl-ink)]">{t('settingsExtra.mapping.textAndAgent')}</div><div className="mt-0.5 text-xs text-[var(--isl-ink-soft)]">{t('settingsExtra.mapping.textAndAgentDetails')}</div></div>{RUNTIME_TARGETS.map(capability => renderTarget({ kind: 'runtime-capability', capability }, t(`settingsExtra.runtimeTarget.${capability}.label`)))}</div>
-        {userApiKeys.length === 0 && runtimeSuggestions.length === 0 && <div className="rounded-2xl border border-dashed border-[var(--isl-border)] settings-elevated settings-elevated--soft p-5 text-center text-xs text-[var(--isl-ink-soft)]">{t('settingsExtra.addMappingFirst')}</div>}
+        )}</div>
+        <div className="conn-page__group settings-group"><div className="settings-group__head"><h4 className="settings-group__title">{t('settingsExtra.mapping.textAndAgent')}</h4><p className="settings-group__detail">{t('settingsExtra.mapping.textAndAgentDetails')}</p></div><div className="conn-well">{RUNTIME_TARGETS.map(capability => renderTarget({ kind: 'runtime-capability', capability }, t(`settingsExtra.runtimeTarget.${capability}.label`)))}</div></div>
+        {userApiKeys.length === 0 && runtimeSuggestions.length === 0 && <p className="settings-group__detail settings-group__note">{t('settingsExtra.addMappingFirst')}</p>}
     </section>;
 }
 
@@ -1618,16 +1623,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             >
                 <div className="settings-dialog__header mb-6 flex items-center justify-between">
                     <div>
-                        <h3 id="settings-title" className="text-xl font-extrabold text-[var(--isl-ink)]">{t('settingsExtra.title')}</h3>
-                        <p className="mt-1 text-sm text-[var(--isl-ink-soft)]">{t('settingsExtra.description')}</p>
-                        <p className="mt-1 text-xs text-[var(--isl-ink-ghost)]">{t('settingsExtra.transfer.migrationHint')}</p>
+                        <h3 id="settings-title" className="settings-dialog__title">{t('settingsExtra.title')}</h3>
+                        <p className="settings-dialog__lede">{t('settingsExtra.description')}</p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="settings-dialog__head-actions">
                     <button
                         type="button"
                         data-testid="settings-header-import"
                         onClick={handleImportKeys}
-                        className="shrink-0 whitespace-nowrap rounded-lg border border-[var(--isl-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--isl-ink-soft)] transition hover:border-[var(--isl-border-strong)] hover:text-[var(--isl-ink)]"
+                        className="conn-link"
                     >
                         {t('settingsExtra.transfer.importConfig')}
                     </button>
@@ -1636,7 +1640,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         data-testid="settings-header-export"
                         onClick={handleExportKeys}
                         title={t('settingsExtra.transfer.exportConfigHint')}
-                        className="shrink-0 whitespace-nowrap rounded-lg border border-[var(--isl-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--isl-ink-soft)] transition hover:border-[var(--isl-border-strong)] hover:text-[var(--isl-ink)]"
+                        className="conn-link"
                     >
                         {t('settingsExtra.transfer.exportConfig')}
                     </button>
@@ -1645,11 +1649,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         aria-label={t('settingsExtra.close')}
                         title={t('settingsExtra.close')}
                         onClick={onClose}
-                        className={`settings-dialog__close flex h-10 w-10 items-center justify-center rounded-2xl border transition ${
-                            isDark ? 'border-[#2A3140] text-[#98A2B3] hover:bg-[#1B2029]' : 'border-[#E4E7EC] text-[#667085] hover:bg-[#F9FAFB]'
-                        }`}
+                        className="settings-dialog__close"
                     >
-                        ×
+                        <span aria-hidden="true">×</span>
                     </button>
                     </div>
                 </div>
@@ -1743,9 +1745,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     })}
                                 </div>
                             ) : (
-                                <div className="mt-3 rounded-xl border border-dashed border-[var(--isl-border)] settings-elevated settings-elevated--soft px-3 py-3 text-xs text-[var(--isl-ink-soft)]">
+                                <p className="settings-group__detail settings-group__note">
                                     {t('settingsExtra.runtime.noCredentials')}
-                                </div>
+                                </p>
                             )}
                             {runtimeProviders.some(item => item.provider === 'runningHub' && item.ready) && !userApiKeys.some(item => item.provider === 'runningHub') && (
                                 <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-300">
@@ -1754,17 +1756,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             )}
                         </section>
                     )}
-                    <section className="settings-api-section space-y-3">
+                    <section className="settings-api-section settings-group">
                         <div className="settings-api-section__header flex items-center justify-between">
-                            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--isl-ink-soft)]">
-                                <KeyRound size={14} className="text-[var(--isl-mint)]" aria-hidden="true" />
-                                <span>{t('settingsExtra.api.title')}</span>
-                            </div>
+                            <h4 className="settings-group__title">{t('settingsExtra.api.title')}</h4>
                             <div className="settings-api-actions flex items-center gap-2">
                                 <button
                                     type="button"
                                     onClick={() => { void handlePasteKeysFromClipboard(); }}
-                                    className="isl-chip px-2.5 py-1 text-[11px]"
+                                    className="conn-link"
                                 >
                                     {t('settingsExtra.transfer.pasteFromClipboard')}
                                 </button>
@@ -1772,8 +1771,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     type="button"
                                     onClick={handleExportKeysWithSecrets}
                                     data-testid="settings-export-with-keys"
-                                    title={t('settingsExtra.transfer.exportWithKeysHint')}
-                                    className="isl-chip px-2.5 py-1 text-[11px]"
+                                    title={`${t('settingsExtra.transfer.exportWithKeysHint')}\n${t('settingsExtra.transfer.migrationHint')}`}
+                                    className="conn-link"
                                 >
                                     {t('settingsExtra.transfer.exportWithKeys')}
                                 </button>
@@ -1782,7 +1781,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         type="button"
                                         onClick={handleBatchTest}
                                         disabled={isBatchTesting}
-                                        className="isl-chip px-2.5 py-1 text-[11px] disabled:opacity-50"
+                                        className="conn-link"
                                     >
                                         {isBatchTesting ? t('settingsExtra.api.testing') : t('settingsExtra.api.testAll')}
                                     </button>
@@ -1795,14 +1794,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         applyProviderPreset(PROVIDER_PRESETS[0], { resetKey: true, fillName: true });
                                         setShowKeyModal(true);
                                     }}
-                                    className="isl-chip isl-chip--active px-3 py-1.5 text-xs"
+                                    className="conn-row__action"
+                                    data-tone="primary"
                                 >
                                     {t('settingsExtra.addService')}
                                 </button>
                             </div>
                         </div>
 
-                        <div className="settings-service-list space-y-2">
+                        <div className="settings-service-list">
                             <ChannelList
                                 userApiKeys={userApiKeys}
                                 editingKeyId={editingKeyId}
@@ -1816,6 +1816,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                 t={t}
                             />
                         </div>
+                        <p className="settings-group__detail settings-group__note">{t('settingsExtra.transfer.migrationHint')}</p>
                     </section>
                     </>
                 )}
@@ -1823,39 +1824,39 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 {activeTab === 'models' && <RouteMappingEditor userApiKeys={userApiKeys} onUpdateApiKey={onUpdateApiKey} runtimeProviders={runtimeProviders} t={t} />}
 
                 {activeTab === 'security' && (
-                    <section className="space-y-3">
-                        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--isl-ink-soft)]">
-                            <ShieldCheck size={14} className="text-[var(--isl-mint)]" aria-hidden="true" />
-                            <span>{t('settingsExtra.security.title')}</span>
-                        </div>
-                        <div className={`flex items-center justify-between rounded-xl border border-[var(--isl-border)] p-4 ${isDark ? 'bg-[#161A22]' : 'bg-[#F8FAFC]'}`}>
-                            <div>
-                                <div className={`text-sm font-medium ${isDark ? 'text-[#D0D5DD]' : 'text-[#344054]'}`}>{t('settingsExtra.security.clearOnExit')}</div>
-                                <div className={`mt-1 text-xs ${isDark ? 'text-[#667085]' : 'text-[#98A2B3]'}`}>{t('settingsExtra.security.clearOnExitDetails')}</div>
+                    <section className="settings-stack">
+                        <div className="conn-page__group settings-group">
+                        <h4 className="settings-group__title">{t('settingsExtra.security.title')}</h4>
+                        <div className="conn-well">
+                            <div className="conn-row" data-status={clearKeysOnExit ? 'on' : 'off'}>
+                                <div className="conn-row__main">
+                                    <span className="conn-row__dot" aria-hidden="true" />
+                                    <div className="conn-row__text">
+                                        <span className="conn-row__name">{t('settingsExtra.security.clearOnExit')}</span>
+                                        <span className="conn-row__state conn-row__state--wrap">{t('settingsExtra.security.clearOnExitDetails')}</span>
+                                    </div>
+                                    <label className="conn-switch">
+                                        <input
+                                            type="checkbox"
+                                            className="conn-switch__input"
+                                            checked={clearKeysOnExit}
+                                            onChange={(event) => setClearKeysOnExit(event.target.checked)}
+                                            aria-label={t('settingsExtra.security.clearOnExit')}
+                                            title={t('settingsExtra.security.clearOnExit')}
+                                        />
+                                        <span className="conn-switch__track" aria-hidden="true"><span className="conn-switch__thumb" /></span>
+                                    </label>
+                                </div>
                             </div>
-                            <label className="ml-4 inline-flex shrink-0 cursor-pointer items-center">
-                                <input
-                                    type="checkbox"
-                                    className="sr-only"
-                                    checked={clearKeysOnExit}
-                                    onChange={(event) => setClearKeysOnExit(event.target.checked)}
-                                    aria-label={t('settingsExtra.security.clearOnExit')}
-                                    title={t('settingsExtra.security.clearOnExit')}
-                                />
-                                <span
-                                    className={`relative inline-flex h-6 w-11 items-center rounded-md transition-colors ${
-                                        clearKeysOnExit
-                                            ? 'bg-[var(--isl-mint)]'
-                                            : isDark ? 'bg-[#2A2E38]' : 'bg-[#D0D5DD]'
-                                    }`}
-                                >
-                                    <span className={`inline-block h-4 w-4 transform rounded-[4px] shadow transition-transform ${clearKeysOnExit ? 'translate-x-6 bg-[#0a0a0b]' : 'translate-x-1 bg-white'}`} />
-                                </span>
-                            </label>
+                            <div className="conn-row" data-status="on">
+                                <div className="conn-row__main">
+                                    <span className="conn-row__dot" aria-hidden="true" />
+                                    <div className="conn-row__text">
+                                        <span className="conn-row__state conn-row__state--wrap conn-row__state--ink">{t('settingsExtra.security.encryptedStorage')}</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs ${isDark ? 'border-[var(--isl-border)] text-[var(--isl-ink-soft)]' : 'border-[#E4E7EC] text-[#667085]'}`}>
-                            <CheckCircle2 size={14} className="shrink-0 text-[var(--isl-mint)]" aria-hidden="true" />
-                            <span>{t('settingsExtra.security.encryptedStorage')}</span>
                         </div>
                         <ExtensionPairingSection isDark={isDark} t={t} />
                     </section>
@@ -1981,7 +1982,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                 </div>
                             )}
 
-                            <details className="group rounded-xl border border-dashed border-[var(--isl-border)]" open={!!editingKeyId && !!(extraConfig.remark || extraConfig.websiteUrl)} data-testid="key-dialog-service-info">
+                            <details className="group rounded-xl border border-[var(--isl-border)]" open={!!editingKeyId && !!(extraConfig.remark || extraConfig.websiteUrl)} data-testid="key-dialog-service-info">
                                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[var(--isl-ink-soft)] [&::-webkit-details-marker]:hidden">
                                     <span className="min-w-0 truncate">{t('settingsExtra.keyDialog.moreInfo')}</span>
                                     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 opacity-60 transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
@@ -2129,7 +2130,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                             <button type="button" aria-label={t('settingsExtra.keyDialog.removePricingRule')} onClick={() => setEditPricingRules(current => current.filter(item => item.id !== rule.id))} className="isl-chip px-3 text-xs text-red-500">{t('settingsExtra.api.delete')}</button>
                                         </motion.div>
                                     ))}
-                                    {editPricingRules.length === 0 && <div className="rounded-2xl border border-dashed border-[var(--isl-border)] settings-elevated settings-elevated--soft px-3 py-5 text-center text-xs text-[var(--isl-ink-soft)]">{t('settingsExtra.keyDialog.noPricingRules')}</div>}
+                                    {editPricingRules.length === 0 && <p className="settings-group__detail settings-group__note">{t('settingsExtra.keyDialog.noPricingRules')}</p>}
                                 </div>
                             </div>
 

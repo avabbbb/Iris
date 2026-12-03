@@ -1,5 +1,6 @@
 import type { UserApiKey } from '../../types';
 import { getKeyModelIds } from '../../services/modelRefs';
+import { ConnectionRow } from '../agent/ConnectionRow';
 
 interface ChannelListProps {
   userApiKeys: UserApiKey[];
@@ -11,10 +12,6 @@ interface ChannelListProps {
   t: (key: string, ...args: unknown[]) => string;
 }
 
-// 名称 · 协议 · 模型数 · 地址 · 操作
-const COLUMNS = { gridTemplateColumns: 'minmax(0,1.4fr) 96px 56px minmax(0,1.6fr) auto' };
-const actionClass = 'rounded-md px-2 py-1 text-xs text-[var(--isl-ink-soft)] transition hover:bg-[var(--isl-surface-2)] hover:text-[var(--isl-ink)]';
-
 function displayAddress(url?: string): string {
   if (!url) return '';
   try {
@@ -25,63 +22,68 @@ function displayAddress(url?: string): string {
   }
 }
 
-function statusDot(status: UserApiKey['status']): string {
-  if (status === 'ok') return 'bg-green-500';
-  if (status === 'error') return 'bg-red-400';
-  return 'bg-yellow-400';
-}
-
+/**
+ * AI services as Hark-quiet rows (DESIGN §17.11): status dot · name (+ 默认) · one line
+ * "protocol · N models · address" · one action (编辑). Set-default / delete / the full
+ * address and verification state are disclosed in place.
+ */
 export function ChannelList({ userApiKeys, editingKeyId, providerLabel, onEdit, onDelete, onSetDefault, t }: ChannelListProps) {
+  const zh = t('settingsExtra.api.edit') === '编辑';
   if (userApiKeys.length === 0) {
     return (
-      <div className="rounded-xl border border-[var(--isl-border-strong)] bg-[var(--isl-surface-sunk)] settings-elevated settings-elevated--soft px-5 py-8 text-center text-sm text-[var(--isl-ink-soft)]">
-        <div className="font-bold text-[var(--isl-ink)]">{t('settingsExtra.emptyServicesTitle')}</div>
-        <div className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[var(--isl-ink-soft)]">{t('settingsExtra.emptyServicesHint')}</div>
+      <div className="conn-well" data-testid="settings-channel-empty">
+        <ConnectionRow
+          language={zh ? 'zho' : 'en'}
+          status="idle"
+          name={t('settingsExtra.emptyServicesTitle')}
+          state={t('settingsExtra.emptyServicesHint')}
+        />
       </div>
     );
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--isl-border)] settings-elevated" data-testid="settings-channel-list">
-      <div style={COLUMNS} className="grid items-center gap-3 bg-[var(--isl-surface-2)] px-3 py-1.5 text-[11px] font-semibold text-[var(--isl-ink-soft)]">
-        <span>名称</span>
-        <span>协议</span>
-        <span>模型</span>
-        <span>地址</span>
-        <span className="text-right">操作</span>
-      </div>
+    <div className="conn-well" data-testid="settings-channel-list">
       {userApiKeys.map(item => {
         const label = providerLabel(item);
         const statusTitle = item.status === 'ok'
           ? t('settingsExtra.api.verified')
           : item.status === 'error' ? t('settingsExtra.api.verificationFailed') : t('settingsExtra.api.unverified');
+        const models = getKeyModelIds(item).length;
+        const address = displayAddress(item.baseUrl) || t('settingsExtra.api.localConfiguration');
+        const protocol = item.extraConfig?.requestFormat || item.provider;
         return (
-          <div
+          <ConnectionRow
             key={item.id}
-            style={COLUMNS}
-            data-testid="settings-channel-row"
-            className={'grid items-center gap-3 border-t border-[var(--isl-border)] px-3 py-2 text-sm ' + (editingKeyId === item.id ? 'bg-[var(--isl-surface-2)]' : '')}
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <span className={'inline-block h-2 w-2 shrink-0 rounded-full ' + statusDot(item.status)} title={statusTitle} />
-              <span className="truncate font-medium text-[var(--isl-ink)]" title={label}>{label}</span>
-              {item.isDefault && (
-                <span className="shrink-0 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">{t('settingsExtra.api.default')}</span>
-              )}
-            </div>
-            <div className="truncate text-xs text-[var(--isl-ink-soft)]">{item.extraConfig?.requestFormat || item.provider}</div>
-            <div className="text-xs tabular-nums text-[var(--isl-ink-soft)]">{getKeyModelIds(item).length}</div>
-            <div className="truncate text-xs text-[var(--isl-ink-soft)]" title={item.baseUrl}>
-              {displayAddress(item.baseUrl) || t('settingsExtra.api.localConfiguration')}
-            </div>
-            <div className="flex justify-end gap-0.5">
-              {!item.isDefault && (
-                <button type="button" className={actionClass} onClick={() => onSetDefault(item.id)}>{t('settingsExtra.api.makeDefault')}</button>
-              )}
-              <button type="button" className={actionClass} onClick={() => onEdit(item)}>{t('settingsExtra.api.edit')}</button>
-              <button type="button" className={actionClass + ' hover:text-red-500'} onClick={() => onDelete(item)}>{t('settingsExtra.api.delete')}</button>
-            </div>
-          </div>
+            language={zh ? 'zho' : 'en'}
+            testId="settings-channel-row"
+            current={editingKeyId === item.id}
+            status={item.status === 'ok' ? 'on' : item.status === 'error' ? 'warn' : 'idle'}
+            name={(
+              <>
+                <span title={label}>{label}</span>
+                {item.isDefault && <span className="conn-tag">{t('settingsExtra.api.default')}</span>}
+              </>
+            )}
+            state={(
+              <>
+                <span className="conn-sr">{statusTitle} · </span>
+                {protocol} · {zh ? `${models} 个模型` : `${models} model${models === 1 ? '' : 's'}`} · <span title={item.baseUrl}>{address}</span>
+              </>
+            )}
+            action={<button type="button" className="conn-row__action" onClick={() => onEdit(item)}>{t('settingsExtra.api.edit')}</button>}
+            details={(
+              <>
+                <p>{statusTitle} · <span className="conn-mono">{item.baseUrl || t('settingsExtra.api.localConfiguration')}</span></p>
+                <div className="conn-row__links">
+                  {!item.isDefault && (
+                    <button type="button" className="conn-link" onClick={() => onSetDefault(item.id)}>{t('settingsExtra.api.makeDefault')}</button>
+                  )}
+                  <button type="button" className="conn-link" data-tone="danger" onClick={() => onDelete(item)}>{t('settingsExtra.api.delete')}</button>
+                </div>
+              </>
+            )}
+          />
         );
       })}
     </div>

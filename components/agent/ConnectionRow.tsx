@@ -21,6 +21,10 @@ interface ConnectionRowProps {
   stateProps?: Record<string, string>;
   defaultOpen?: boolean;
   headingLevel?: 2 | 3;
+  /** Accessible name of the details chevron; defaults to 详情 / Details. */
+  moreLabel?: string;
+  /** Marks the row as the one being edited / selected. */
+  current?: boolean;
 }
 
 /**
@@ -29,7 +33,7 @@ interface ConnectionRowProps {
  */
 export function ConnectionRow({
   name, state, status, action, details, detailsLabel, language = 'zho', testId, stateTestId, stateProps,
-  defaultOpen = false, headingLevel = 3,
+  defaultOpen = false, headingLevel = 3, moreLabel, current = false,
 }: ConnectionRowProps) {
   const [open, setOpen] = useState(defaultOpen);
   const detailsId = useId();
@@ -53,8 +57,8 @@ export function ConnectionRow({
         className="conn-row__more"
         aria-expanded={open}
         aria-controls={detailsId}
-        aria-label={zh ? '详情' : 'Details'}
-        title={zh ? '详情' : 'Details'}
+        aria-label={moreLabel || (zh ? '详情' : 'Details')}
+        title={moreLabel || (zh ? '详情' : 'Details')}
         onClick={() => setOpen(v => !v)}
       >
         <ChevronRight className="conn-row__chev" size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -62,7 +66,7 @@ export function ConnectionRow({
     )
   ) : null;
   return (
-    <div className="conn-row" data-status={status} data-open={open ? 'true' : 'false'} data-testid={testId}>
+    <div className="conn-row" data-status={status} data-open={open ? 'true' : 'false'} data-current={current ? 'true' : undefined} data-testid={testId}>
       <div className="conn-row__main">
         <span className="conn-row__dot" aria-hidden="true" />
         <div className="conn-row__text">
