@@ -79,4 +79,13 @@ describe('TapNow canvas replica · 选中 / 悬停 / 添加', () => {
     expect(onExclude).toHaveBeenCalledWith('img');
     expect(readFileSync('utils/translations.ts', 'utf8')).toContain("composerPlaceholder: '随心输入'");
   });
+
+  it('box-select: a dashed group box with corner dots and left/right grab handles wraps the selection', () => {
+    expect(css).toMatch(/\.workflow-group-box \{[^}]*border: 1px dashed/);
+    expect(css).toMatch(/\.workflow-group-box__corner \{[^}]*border-radius: 50%/);
+    expect(css).toMatch(/\.workflow-group-box__handle\.is-left/);
+    const src = readFileSync('components/workflow/InfiniteWorkflow.tsx', 'utf8');
+    expect(src).toContain('data-testid="workflow-group-box"');
+    expect(src).toMatch(/workflow-group-box__handle is-left" data-workflow-overlay onPointerDown=\{grab\}/);
+  });
 });

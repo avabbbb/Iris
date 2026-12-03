@@ -1838,3 +1838,28 @@
 .workflow-empty-view button:hover { background: color-mix(in srgb, #24252b 90%, transparent); }
 .workflow-empty-view button:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 @media (max-width: 760px) { .workflow-minimap-panel { display: none; } }
+
+/* 框选后的编组框（TapNow）：1px 浅色虚线、圆角 = 节点圆角 + 外扩；四角 6px 圆点，左右中点 10px 白色把手（可拖整组）。
+   框选拖动中的选择带：薄荷发丝线 + 极淡填充。 */
+.workflow-selection-box { border: 1px solid color-mix(in srgb, var(--isl-mint, #3ad9c9) 70%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--isl-mint, #3ad9c9) 6%, transparent); }
+.workflow-group-box { position: absolute; z-index: 60; box-sizing: border-box; border: 1px dashed rgba(236, 238, 242, 0.5); border-radius: 22px; pointer-events: none; animation: craft-fade-in var(--craft-d-2, 200ms) var(--craft-ease-out) both; }
+@keyframes craft-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.workflow-group-box__corner { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: rgba(236, 238, 242, 0.85); }
+.workflow-group-box__corner.is-tl { left: 3px; top: 3px; } .workflow-group-box__corner.is-tr { right: 3px; top: 3px; }
+.workflow-group-box__corner.is-bl { left: 3px; bottom: 3px; } .workflow-group-box__corner.is-br { right: 3px; bottom: 3px; }
+.workflow-group-box__handle { position: absolute; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #f2f3f5; box-shadow: 0 0 0 2px rgba(10, 10, 11, 0.7); pointer-events: auto; cursor: grab; }
+.workflow-group-box__handle.is-left { left: -5px; } .workflow-group-box__handle.is-right { right: -5px; }
+.workflow-group-box__handle:active { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .workflow-group-box { animation: none; } }
+
+/* 右键菜单（与「添加」面板同一套）：floating 材质 14px 圆角，行 = 图标 + 标签 + 右侧键帽，分组用细分隔线。 */
+.workflow-context-menu { min-width: 208px; padding: 6px; border: 1px solid var(--craft-float-stroke); border-radius: var(--craft-r-md, 14px); background: var(--craft-float-bg, #1b1c21); -webkit-backdrop-filter: var(--craft-blur); backdrop-filter: var(--craft-blur); box-shadow: var(--craft-float-shadow); color: #f2f3f5; gap: 1px; }
+.workflow-context-menu button { height: 32px; padding: 0 6px 0 9px; gap: 10px; border-radius: calc(var(--craft-r-md, 14px) - 6px); font-size: var(--craft-t-body, 13px); transition: background var(--craft-d-1, 120ms) var(--craft-ease-out); }
+.workflow-context-menu button:hover, .workflow-context-menu button:focus-visible { background: var(--craft-selected, rgba(255,255,255,.08)); outline: none; }
+.workflow-context-menu button:focus-visible { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--isl-mint, #3ad9c9) 60%, transparent); }
+.workflow-context-menu button > svg { flex: none; color: rgba(242, 243, 245, 0.72); }
+.workflow-context-menu button.is-danger, .workflow-context-menu button.is-danger > svg { color: #f07a72; }
+.workflow-context-menu .wf-ctx-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wf-ctx-key { flex: none; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--craft-r-xs, 6px); background: rgba(255, 255, 255, 0.06); color: var(--text-muted, #8b8d94); font: 600 10.5px/1 var(--font-machine, ui-monospace, monospace); }
+.wf-ctx-divider { height: 1px; margin: 4px 8px; background: rgba(255, 255, 255, 0.07); }
+.workflow-context-menu .wf-ctx-section-label { padding: 6px 9px 4px; color: var(--text-muted, #8b8d94); font-size: var(--craft-t-meta, 11px); }

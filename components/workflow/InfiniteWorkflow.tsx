@@ -2866,12 +2866,12 @@ export function InfiniteWorkflow({
       : item), projectRef.current.connections);
   }, [commitFrame]);
 
-  const createFromMenu = useCallback((type: WorkflowNodeType) => {
-    if (!createMenu) return;
+  /** 在世界坐标放一个新节点（「添加」面板与右键画布菜单共用）；可选从 / 向某个节点连好线。 */
+  const createNodeAt = useCallback((type: WorkflowNodeType, world: WorkflowPoint, link?: { sourceId?: string; targetId?: string }) => {
     const nodeId = nanoid();
     const node = type === 'plugin:code-project'
       ? {
-          ...createWorkflowNode(nodeId, type, createMenu.world, {
+          ...createWorkflowNode(nodeId, type, world, {
             status: 'success' as const,
             codeProject: createStarterCodeProjectState(nodeId, language),
           }),
@@ -2879,20 +2879,21 @@ export function InfiniteWorkflow({
           width: 560,
           height: 420,
         }
-      : createWorkflowNode(nodeId, type, createMenu.world);
-    let success: boolean;
-    if (createMenu.sourceId) {
-      success = applyOps([{ type: 'create_connected_node', fromNodeId: createMenu.sourceId, node }]);
-    } else if (createMenu.targetId) {
-      success = applyOps([
+      : createWorkflowNode(nodeId, type, world);
+    if (link?.sourceId) return applyOps([{ type: 'create_connected_node', fromNodeId: link.sourceId, node }]);
+    if (link?.targetId) {
+      return applyOps([
         { type: 'add_node', node },
-        { type: 'connect_nodes', fromNodeId: node.id, toNodeId: createMenu.targetId },
+        { type: 'connect_nodes', fromNodeId: node.id, toNodeId: link.targetId },
       ]);
-    } else {
-      success = applyOps([{ type: 'add_node', node }]);
     }
-    if (success) closeCreateMenu();
-  }, [applyOps, closeCreateMenu, createMenu, language]);
+    return applyOps([{ type: 'add_node', node }]);
+  }, [applyOps, language]);
+
+  const createFromMenu = useCallback((type: WorkflowNodeType) => {
+    if (!createMenu) return;
+    if (createNodeAt(type, createMenu.world, { sourceId: createMenu.sourceId, targetId: createMenu.targetId })) closeCreateMenu();
+  }, [closeCreateMenu, createMenu, createNodeAt]);
 
   /**
    * 统一把画布上的提问 / 讨论直接交接给共享的 Agent Chat（不再在画布上新建 plugin:agent-session 节点）。
@@ -4127,6 +4128,30 @@ export function InfiniteWorkflow({
         {/* 奶蛙在场层（components/brand/NaiwaPresenceLayer.tsx）：Agent 的身体站在它正在处理的节点上沿；数据来自 useNaiwaPresenceStore。 */}
         <NaiwaPresenceLayer nodes={project.nodes} zoom={project.viewport.k} canvasId={project.id} language={language} />
       </div>
+      {!overlayHidden && overlayBounds && selectedNodeData.length > 1 && (() => {
+        // TapNow 框选：多选松手后，一个虚线编组框把它们包起来（四角圆点、左右中点把手），上方只有一条共享工具条。
+        // 中点把手可以直接拖动整组（与拖任一选中节点相同）。
+        const pad = 14;
+        const k = project.viewport.k;
+        // 节点标题行画在节点上沿外 28px（世界单位），编组框要把标题也包进来，不让虚线穿过标题字。
+        const titlePad = pad + 28 * k;
+        const box = {
+          left: project.viewport.x + overlayBounds.left * k - pad,
+          top: project.viewport.y + overlayBounds.top * k - titlePad,
+          width: (overlayBounds.right - overlayBounds.left) * k + pad * 2,
+          height: (overlayBounds.bottom - overlayBounds.top) * k + pad + titlePad,
+        };
+        const lead = selectedNodeData.find(node => !node.isLocked);
+        const grab = (event: ReactPointerEvent<HTMLSpanElement>) => { if (lead) startNodeDrag(event as unknown as ReactPointerEvent<HTMLDivElement>, lead); };
+        return (
+          <div className="workflow-group-box" data-testid="workflow-group-box" aria-hidden="true" style={box}>
+            <span className="workflow-group-box__corner is-tl" /><span className="workflow-group-box__corner is-tr" />
+            <span className="workflow-group-box__corner is-bl" /><span className="workflow-group-box__corner is-br" />
+            <span className="workflow-group-box__handle is-left" data-workflow-overlay onPointerDown={grab} />
+            <span className="workflow-group-box__handle is-right" data-workflow-overlay onPointerDown={grab} />
+          </div>
+        );
+      })()}
       {!overlayHidden && overlayBounds && selectedNodeData.length > 0 && selectedNodeData.every(node => !node.isLocked) && <>
         <div ref={toolbarOverlayRef} data-workflow-overlay style={{ position: 'absolute', zIndex: 70, left: toolbarLeft, top: toolbarTop, transform: 'translateX(-50%)' }}>
           <WorkflowNodeToolbar
@@ -4511,6 +4536,8 @@ export function InfiniteWorkflow({
           onClose={() => setContextMenu(null)}
           count={contextMenu.type === 'node' ? Math.max(1, selectedIdsRef.current.length) : 1}
           onAddNode={() => { setContextMenu(null); openCreateMenu(contextMenu.x, contextMenu.y); }}
+          onCreateType={contextMenu.type === 'pane' ? (type => { const world = screenToWorkflow(contextMenu.x, contextMenu.y); setContextMenu(null); createNodeAt(type, world); }) : undefined}
+          onUpload={contextMenu.type === 'pane' ? (() => { createUploadPointRef.current = screenToWorkflow(contextMenu.x, contextMenu.y); setContextMenu(null); createUploadInputRef.current?.click(); }) : undefined}
           onPaste={() => { setContextMenu(null); void pasteSelection(); }}
           onSelectAll={() => { setContextMenu(null); selectNodes(projectRef.current.nodes.filter(node => node.isVisible !== false).map(node => node.id)); }}
           onFitView={() => { setContextMenu(null); fitView(); }}

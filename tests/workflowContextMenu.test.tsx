@@ -74,8 +74,8 @@ describe('WorkflowContextMenu', () => {
     const onFitView = vi.fn();
     render(<WorkflowContextMenu state={{ type: 'pane', x: 20, y: 20 }} onCopy={vi.fn()} onDelete={vi.fn()} onRun={vi.fn()} onAddNode={onAddNode} onPaste={onPaste} onSelectAll={onSelectAll} onFitView={onFitView} onClose={vi.fn()} />);
     expect(screen.getByRole('menu', { name: '画布菜单' })).toBeInTheDocument();
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['添加节点', '粘贴', '全选', '适应视图']);
-    fireEvent.click(screen.getByRole('menuitem', { name: '添加节点' }));
+    expect(screen.getAllByRole('menuitem').map(item => item.querySelector('.wf-ctx-label')?.textContent)).toEqual(['更多节点…', '粘贴', '全选', '适应视图']);
+    fireEvent.click(screen.getByRole('menuitem', { name: '更多节点…' }));
     fireEvent.click(screen.getByRole('menuitem', { name: '粘贴' }));
     fireEvent.click(screen.getByRole('menuitem', { name: '全选' }));
     fireEvent.click(screen.getByRole('menuitem', { name: '适应视图' }));
@@ -94,5 +94,18 @@ describe('WorkflowContextMenu', () => {
     view.unmount();
     render(<WorkflowContextMenu state={{ type: 'node', id: 'n1', x: 0, y: 0 }} language="en" onCopy={vi.fn()} onDelete={vi.fn()} onRun={vi.fn()} onClose={vi.fn()} />);
     expect(screen.queryByRole('menuitem', { name: 'Send to Cut' })).toBeNull();
+  });
+
+  it('pane menu mirrors the 添加 panel: 文本 T / 图片 I / 视频 V / 音频 A / 上传 U at the click point, letter keys work', () => {
+    const onCreateType = vi.fn();
+    const onUpload = vi.fn();
+    render(<WorkflowContextMenu state={{ type: 'pane', x: 20, y: 20 }} onCopy={vi.fn()} onDelete={vi.fn()} onRun={vi.fn()} onCreateType={onCreateType} onUpload={onUpload} onPaste={vi.fn()} onClose={vi.fn()} />);
+    const labels = screen.getAllByRole('menuitem').map(item => item.querySelector('.wf-ctx-label')?.textContent);
+    expect(labels.slice(0, 5)).toEqual(['文本', '图片', '视频', '音频', '上传']);
+    fireEvent.click(screen.getByRole('menuitem', { name: '视频' }));
+    expect(onCreateType).toHaveBeenCalledWith('video');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'u' });
+    expect(onUpload).toHaveBeenCalled();
+    expect(screen.getByRole('menuitem', { name: '粘贴' })).toHaveAttribute('aria-keyshortcuts', 'Control+V Meta+V');
   });
 });
