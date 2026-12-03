@@ -188,9 +188,10 @@ export function CanvasAnnotateOverlay({
 
   const rootW = layerRef.current?.clientWidth || 1000;
   const rootH = layerRef.current?.clientHeight || 700;
+  // 卡片不压住底部的圈画提示条（bottom 70 + 高约 36）：按卡片的大致高度往上夹（空白处的澄清卡更高）。
   const bubbleAt = (hit: HitResult) => ({
     left: Math.max(12, Math.min(hit.screenBox.left + 30, rootW - 316)),
-    top: Math.max(12, Math.min(hit.screenBox.top - 10, rootH - 220)),
+    top: Math.max(12, Math.min(hit.screenBox.top - 10, rootH - 116 - (hit.hitNode ? 140 : 236))),
   });
 
   const confirmDraft = () => {
@@ -354,7 +355,8 @@ export function CanvasAnnotateOverlay({
         <span>{en ? 'Click, circle an area, or draw an arrow (Esc to exit)' : '点一下、圈一圈，或拖个箭头（Esc 退出）'}</span>
       </div>
 
-      {marks.length > 0 && (
+      {/* 正在写某一处时先收起发送条（卡片在前，不叠在一起）；确认后再出现。 */}
+      {marks.length > 0 && !draft && (
         <form
           className="tn-annotate-send"
           data-annotate-ui

@@ -26,8 +26,11 @@ describe('C3 · 圈画 numbered marks', () => {
     stroke(overlay, [100, 100], [160, 140]);
     fireEvent.change(screen.getByLabelText('圈画修改指令'), { target: { value: '杯子换成玻璃' } });
     fireEvent.keyDown(screen.getByLabelText('圈画修改指令'), { key: 'Enter' });
+    expect(screen.getByTestId('canvas-annotate-send')).toBeInTheDocument();
     stroke(overlay, [250, 180], [300, 220]);
     expect(screen.getByTestId('canvas-annotate-pin-2')).toHaveTextContent('2');
+    // 写第二处时发送条先收起，不和卡片叠在一起。
+    expect(screen.queryByTestId('canvas-annotate-send')).toBeNull();
     fireEvent.change(screen.getByLabelText('圈画修改指令'), { target: { value: '背景压暗' } });
     fireEvent.click(screen.getByRole('button', { name: '确认' }));
     expect(screen.getByRole('button', { name: /标注 1：杯子换成玻璃/ })).toBeInTheDocument();
