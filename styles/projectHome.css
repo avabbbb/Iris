@@ -220,23 +220,26 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 34px;
-  padding: 0 6px 0 10px;
+  height: 38px;
+  padding: 0 6px 0 8px;
   border: 0;
   background: transparent;
-  color: var(--isl-ink-soft);
+  color: color-mix(in srgb, var(--isl-ink) 78%, transparent);
   font-size: var(--craft-t-body);
   text-align: left;
   cursor: pointer;
 }
-.iris-home__row-dot {
+.iris-home__row-thumb {
   flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--isl-r-round);
-  background: var(--isl-ink-ghost);
+  width: 30px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: var(--craft-r-xs);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
-.iris-home__row.is-selected .iris-home__row-dot { background: var(--isl-mint); }
+.iris-home__row-media { display: block; width: 100%; height: 100%; object-fit: cover; }
+.iris-home__row.is-selected .iris-home__row-thumb { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--isl-mint) 70%, transparent); }
 .iris-home__row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iris-home__row.is-selected .iris-home__row-title { color: var(--isl-ink); font-weight: 600; }
 .iris-home__row-time {
@@ -332,7 +335,10 @@
 }
 .iris-home__foot .iris-home__nav-item { flex: 1; }
 
-/* ── 中央舞台 ─────────────────────────────────────── */
+/* ── 中央舞台（2026-12-03 content-first）────────────────────────────────
+   一个焦点：选中的作品大预览（真封面、长软投影）→ 标题与一行事实 → 唯一的输入框 → 「最近」一行作品（尺度对比 ≈5:1）。
+   没有虚线框、没有连接线、没有快捷键提示行；拖放在整页任何地方接，只在拖动时出现提示。
+   一条列宽 --home-col 同时约束预览、标题、输入框与「最近」，四者左缘对齐（视觉上一根竖线）。 */
 .iris-home__stage {
   position: relative;
   z-index: 1;
@@ -341,7 +347,7 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  container: iris-home-stage / inline-size;
+  container: iris-home-stage / size;
 }
 .iris-home__reopen {
   position: absolute;
@@ -352,71 +358,53 @@
   align-items: center;
   gap: 6px;
   padding: 2px 8px 2px 2px;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-lg);
-  background: var(--isl-card);
+  border: 1px solid var(--craft-tools-stroke);
+  border-radius: var(--craft-r-sm);
+  background: var(--craft-tools-bg);
   color: var(--isl-ink-soft);
   cursor: pointer;
 }
+.iris-home__reopen img { width: 24px; height: 24px; }
 .iris-home__reopen:hover { color: var(--isl-ink); }
 
 .iris-home__center {
+  /* the column: as wide as the stage allows, but short screens shrink it so the shelf stays on screen */
+  --home-col: clamp(280px, min(820px, 100cqw - 64px, (100cqh - 372px) * 1.7778), 820px);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  width: 100%;
-  max-width: 920px;
+  align-items: stretch;
+  width: var(--home-col);
   margin: auto;
-  padding: 56px 24px 32px;
+  padding: var(--craft-s-6) 0 var(--craft-s-5);
 }
 
+.iris-home__focus { display: flex; flex-direction: column; }
 .iris-home__card {
   position: relative;
-  width: clamp(260px, 52cqw, 560px);
-  aspect-ratio: 16 / 10;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
-  border: 1px solid var(--isl-border);
   border-radius: var(--craft-r-lg);
   background: var(--craft-content);
-  box-shadow: var(--isl-shadow-lg);
-  transition: box-shadow var(--craft-d-3) var(--craft-ease-out), transform var(--craft-d-3) var(--craft-ease-out);
+  /* content layer lifted off the floor: hairline top light, a contact shadow and one long soft shadow — no outline */
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 2px 4px rgba(0, 0, 0, 0.45),
+    0 56px 110px -44px rgba(0, 0, 0, 0.95),
+    0 22px 48px -30px rgba(0, 0, 0, 0.8);
 }
-.iris-home__card.is-drop { border-style: dashed; border-color: var(--isl-border-strong); }
-:root[data-theme='dark'] .iris-home__card {
-  border-color: rgba(255, 255, 255, 0.07);
-  /* content layer lifted off the floor: one soft long shadow + a contact shadow, no hard outline */
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 2px 4px rgba(0, 0, 0, 0.5), 0 48px 96px -40px rgba(0, 0, 0, 0.95);
-}
-:root[data-theme='dark'] .iris-home__card.is-drop {
-  border-style: solid;
-  border-color: rgba(255, 255, 255, 0.13);
-  background: radial-gradient(120% 90% at 50% 0%, #17181c 0%, var(--craft-content) 70%);
-}
-:root[data-theme='dark'] .iris-home__card.is-drop::before {
-  position: absolute;
-  inset: 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.12);
-  border-radius: calc(var(--craft-r-lg) - 10px); /* concentric: outer 20 − inset 10 */
-  pointer-events: none;
-  content: '';
-}
-.iris-home__card.is-dragover {
-  border-color: var(--isl-mint);
-  background: var(--isl-mint-bg);
-  /* 拖入时的边缘高光（参考 Inspora file-upload-card）：外圈强调色光晕 + 内描边。 */
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--isl-mint) 28%, transparent), inset 0 0 0 1px var(--isl-mint), var(--isl-shadow-lg);
-}
+.iris-home__card.is-new { background: radial-gradient(120% 100% at 50% 0%, #15161a 0%, var(--craft-content) 70%); }
 .iris-home__layer {
   position: absolute;
   inset: 0;
   display: grid;
-  animation: iris-home-fade-in var(--home-crossfade) var(--ease-soft-out) both;
+  animation: iris-home-fade-in var(--home-crossfade) var(--craft-ease-out) both;
 }
 .iris-home__layer.is-leaving {
-  animation: iris-home-fade-out var(--home-crossfade) var(--ease-soft-out) both;
+  animation: iris-home-fade-out var(--home-crossfade) var(--craft-ease-out) both;
   pointer-events: none;
 }
-@keyframes iris-home-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes iris-home-fade-in { from { opacity: 0; transform: scale(1.012); } to { opacity: 1; transform: none; } }
 @keyframes iris-home-fade-out { from { opacity: 1; } to { opacity: 0; } }
 
 .iris-home__media {
@@ -433,409 +421,164 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 16px;
+  gap: var(--craft-s-3);
+  padding: var(--craft-s-4);
   color: var(--isl-ink-soft);
-  background-color: var(--isl-surface-sunk);
-  background-image: radial-gradient(color-mix(in srgb, var(--isl-ink) 16%, transparent) 1px, transparent 1.2px);
-  background-size: 14px 14px;
+  background: radial-gradient(90% 80% at 50% 40%, #17181d 0%, var(--craft-content) 75%);
 }
-.iris-home__placeholder-note { font-size: 11px; text-align: center; }
-.iris-home__badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 2px 8px;
-  border: 1px solid var(--isl-border-strong);
-  border-radius: var(--isl-r-sm);
-  background: var(--isl-card);
-  color: var(--isl-ink-soft);
-  font-size: 10px;
+.iris-home__placeholder-glyph {
+  color: rgba(242, 243, 245, 0.16);
+  font-size: var(--craft-t-hero);
   font-weight: 600;
+  letter-spacing: var(--craft-track-display);
 }
-.iris-home__sample-nodes {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  width: min(86%, 420px);
-}
-.iris-home__sample-nodes span {
-  min-width: 0;
-  overflow: hidden;
-  padding: 18px 6px;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r);
-  background: var(--isl-card);
-  color: var(--isl-ink-soft);
-  font-size: 10px;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.iris-home__sample-nodes span.is-text { border-left: 2px solid var(--isl-mint); }
+.iris-home__placeholder-note { font-size: var(--craft-t-small); text-align: center; }
 
-.iris-home__drop {
+/* 新画布：三块错落的「幽灵节点」暗示空间画布，文字居中；没有虚线、没有插画。 */
+.iris-home__new {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--craft-s-2);
+  padding: var(--craft-s-5);
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-body);
+  text-align: center;
+}
+.iris-home__new strong { position: relative; color: var(--isl-ink); font-size: var(--craft-t-title); font-weight: 600; letter-spacing: -0.01em; }
+.iris-home__new > span:not(.iris-home__new-ghosts) { position: relative; }
+.iris-home__new-ghosts { position: absolute; inset: 0; pointer-events: none; }
+.iris-home__new-ghosts i {
+  position: absolute;
+  border-radius: var(--craft-r-md);
+  background: rgba(255, 255, 255, 0.025);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.iris-home__new-ghosts i:nth-child(1) { top: 11%; left: 6%; width: 19%; aspect-ratio: 4 / 3; }
+.iris-home__new-ghosts i:nth-child(2) { bottom: 11%; left: 15%; width: 10%; aspect-ratio: 1; }
+.iris-home__new-ghosts i:nth-child(3) { top: 15%; right: 6%; width: 21%; aspect-ratio: 16 / 9; }
+.iris-home__blank {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: var(--craft-s-2);
+  padding: 6px 10px;
   border: 0;
+  border-radius: var(--craft-r-sm);
   background: transparent;
   color: var(--isl-ink-soft);
-  font-size: 11px;
+  font-size: var(--craft-t-small);
   cursor: pointer;
+  transition: color var(--craft-d-1) ease, background var(--craft-d-1) ease;
 }
-.iris-home__drop strong { color: var(--isl-ink); font-size: 13px; font-weight: 600; }
-.iris-home__drop:hover strong { color: var(--isl-mint-deep); }
+.iris-home__blank:hover { background: var(--craft-hover); color: var(--isl-ink); }
+.iris-home__blank:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 
-/* ── 拖放目标的立体文件夹（参考 Inspora file-upload-card）：后片 / 两张素材纸 / 前片。
-   静止：素材收在夹里；拖入（data-active）：素材抽出上浮、前片后仰（scaleY + skew 模拟），--spring-snappy。减弱动效无过渡、不浮动。 */
-.iris-home__dropfolder { width: 112px; height: 86px; overflow: visible; }
-.iris-home__dropfolder-back {
-  fill: var(--isl-surface-sunk, var(--isl-surface-2));
-  stroke: var(--isl-border);
-  stroke-width: 1;
-}
-.iris-home__dropfolder-sheet {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out));
-}
-.iris-home__dropfolder-sheet rect { fill: var(--isl-card); stroke: var(--isl-border-strong); stroke-width: 1; }
-.iris-home__dropfolder-sheet path { fill: none; stroke: var(--isl-mint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.iris-home__dropfolder-sheet circle { fill: var(--isl-mint); }
-.iris-home__dropfolder-sheet.is-b { transform: translateY(8px) rotate(-6deg); opacity: 0.85; }
-.iris-home__dropfolder-sheet.is-a { transform: translateY(10px); transition-delay: 30ms; }
-.iris-home__dropfolder-front {
-  fill: var(--isl-raised, var(--isl-card));
-  stroke: var(--isl-border-strong);
-  stroke-width: 1;
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out));
-}
-.iris-home__dropfolder-lip {
-  fill: none;
-  stroke: var(--isl-mint);
-  stroke-width: 2;
-  stroke-linecap: round;
-  transition: transform var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--ease-soft-out));
-}
-.iris-home__drop:hover .iris-home__dropfolder-front {
-  stroke: color-mix(in srgb, var(--isl-mint) 55%, transparent);
-}
-.iris-home__drop:hover .iris-home__dropfolder-sheet.is-a { transform: translateY(4px); }
-.iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-b { transform: translateY(-6px) rotate(-10deg); }
-.iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-a { transform: translateY(-10px) rotate(4deg); animation: iris-home-sheet-float 1.6s var(--ease-standard, ease-in-out) 330ms infinite alternate; }
-.iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-front { transform: scaleY(0.88) skewX(-4deg); }
-.iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-lip { transform: translateY(6px); }
-@keyframes iris-home-sheet-float { from { transform: translateY(-10px) rotate(4deg); } to { transform: translateY(-14px) rotate(2deg); } }
-.iris-home__drop-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: color-mix(in srgb, var(--isl-card) 95%, var(--isl-mint));
-  color: var(--isl-ink-soft);
-  font-size: 11px;
-  pointer-events: none;
-  animation: iris-home-fade-in var(--motion-fast, 160ms) var(--ease-soft-out) both;
-}
-.iris-home__drop-overlay strong { color: var(--isl-ink); font-size: 13px; font-weight: 600; }
-@media (prefers-reduced-motion: reduce) {
-  .iris-home__dropfolder-sheet,
-  .iris-home__dropfolder-front,
-  .iris-home__dropfolder-lip { transition: none; }
-  .iris-home__dropfolder[data-active='true'] .iris-home__dropfolder-sheet.is-a,
-  .iris-home__drop-overlay { animation: none; }
-}
-
-/* ── 预览卡信息行（2026-12-03 craft）：不再是一排等大小卡。卡底一层渐变压暗，数字在前、标签在后，
-   一行左对齐，「最近修改」推到右侧——信息靠字号与留白分层，不靠容器。逐项 60ms 错开淡入。 */
-.iris-home__facts {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 1;
-  display: flex;
-  align-items: baseline;
-  gap: 22px;
-  margin: 0;
-  padding: 56px 22px 18px;
-  list-style: none;
-  background: linear-gradient(to top, rgba(6, 6, 8, 0.82) 0%, rgba(6, 6, 8, 0.45) 55%, transparent 100%);
-  pointer-events: none;
-}
-.iris-home__fact {
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  animation: iris-home-fact-in var(--craft-d-3) var(--craft-ease-out) both;
-  animation-delay: calc(var(--i, 0) * 60ms + 120ms);
-}
-.iris-home__fact[data-fact='edited'] { margin-left: auto; flex-direction: row; }
-.iris-home__fact-label {
-  overflow: hidden;
-  color: rgba(242, 243, 245, 0.62);
-  font-size: var(--craft-t-meta);
-  line-height: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.iris-home__fact-value {
-  overflow: hidden;
-  color: var(--isl-ink);
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.iris-home__fact[data-fact='edited'] .iris-home__fact-value { font-size: var(--craft-t-small); font-weight: 500; color: rgba(242, 243, 245, 0.78); }
-@keyframes iris-home-fact-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .iris-home__fact { animation: none; }
-}
-@container iris-home (max-width: 600px) {
-  .iris-home__facts { gap: 14px; padding: 40px 14px 12px; }
-  .iris-home__fact-value { font-size: 14px; line-height: 18px; }
-}
-
-.iris-home__connector {
-  width: 1px;
-  height: 28px;
-  background: var(--isl-border-strong);
-}
-
-.iris-home__strip {
+/* 示例：节点按画布位置错落（大小不一），左上角「示例」标签。 */
+.iris-home__sample {
   position: relative;
   width: 100%;
-  padding: 6px 0;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, black 18%, black 82%, transparent);
-  mask-image: linear-gradient(90deg, transparent, black 18%, black 82%, transparent);
+  height: 100%;
+  background: radial-gradient(100% 90% at 30% 20%, #17191d 0%, var(--craft-content) 70%);
 }
-.iris-home__edge {
+.iris-home__badge {
   position: absolute;
-  top: 4px;
+  top: 12px;
+  left: 12px;
   z-index: 1;
-  color: var(--isl-ink-ghost);
+  padding: 2px 8px;
+  border-radius: var(--craft-r-xs);
+  background: rgba(10, 10, 11, 0.6);
+  color: var(--isl-ink-soft);
   font-size: var(--craft-t-meta);
-  font-weight: 500;
+  font-weight: 600;
 }
-.iris-home__edge.is-left { left: 18%; }
-.iris-home__track {
+.iris-home__sample-nodes { position: absolute; inset: 0; }
+.iris-home__sample-nodes span {
+  position: absolute;
   display: flex;
   align-items: flex-end;
-  gap: 12px;
-  width: max-content;
-  padding-top: 52px; /* 留给文件夹扇面抽出的画布缩略图 */
-  outline: none;
-  transition: transform var(--home-crossfade) var(--ease-soft-out);
-}
-.iris-home__track:focus-visible .iris-home__tile.is-selected { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
-.iris-home__tile {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 76px;
-  height: 48px;
+  padding: 8px 10px;
   overflow: hidden;
-  padding: 0;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--craft-r-sm);
-  background: var(--craft-content);
+  border-radius: var(--craft-r-md);
+  background: linear-gradient(160deg, #1d2024 0%, #15171a 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 18px 36px -22px rgba(0, 0, 0, 0.9);
   color: var(--isl-ink-soft);
-  cursor: pointer;
-  opacity: 0.62;
-  transform-origin: 50% 100%;
-  transition: border-color var(--craft-d-1) ease, box-shadow var(--craft-d-1) ease, opacity var(--craft-d-3) var(--craft-ease-out), transform var(--craft-d-3) var(--craft-ease-out);
+  font-size: var(--craft-t-small);
+  white-space: nowrap;
 }
-.iris-home__tile:hover { opacity: 0.9; }
-.iris-home__tile:hover { border-color: var(--isl-border-strong); }
-/* 键盘焦点由 listbox 的 aria-activedescendant 管（轨道 :focus-visible 时给选中项描边），格子本身不画浏览器焦点环。 */
-.iris-home__tile:focus { outline: none; }
-.iris-home__tile.is-selected { border-style: solid; border-color: color-mix(in srgb, var(--isl-mint) 80%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--isl-mint) 16%, transparent); opacity: 1; transform: scale(1.14); }
-.iris-home__tile[data-kind='blank']:not(.is-selected) { border-style: dashed; }
-.iris-home__tile-media { width: 100%; height: 100%; object-fit: cover; }
-.iris-home__tile-glyph { font-size: 11px; font-weight: 600; }
+.iris-home__sample-nodes span.is-text { background: linear-gradient(160deg, #16211f 0%, #131716 100%); box-shadow: inset 2px 0 0 var(--isl-mint), inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.iris-home__sample-nodes span:nth-child(1) { top: 16%; left: 7%; width: 24%; height: 30%; }
+.iris-home__sample-nodes span:nth-child(2) { top: 26%; left: 36%; width: 30%; height: 42%; }
+.iris-home__sample-nodes span:nth-child(3) { top: 12%; left: 71%; width: 22%; height: 34%; }
+.iris-home__sample-nodes span:nth-child(4) { top: 56%; left: 70%; width: 18%; height: 26%; }
+.iris-home__sample.is-small .iris-home__badge { top: 6px; left: 6px; padding: 1px 5px; font-size: 10px; }
+.iris-home__sample.is-small .iris-home__sample-nodes span { padding: 0; border-radius: var(--craft-r-xs); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
 
-/* ── 项目文件夹卡（参考 Inspora interactive-folder-cards）────────────────────
-   后片（带标签页）+ 夹在中间的封面「纸」+ 磨砂前片（§9.2 玻璃，同屏最多这一层叠在侧栏旁）。
-   选中 / 悬停：项目的画布以圆角缩略图从文件夹口扇形抽出（--spring-snappy ≈330ms），右上角小 × 收起。 */
-.iris-home__folder-wrap { position: relative; display: inline-flex; flex: 0 0 auto; }
-.iris-home__tile.iris-home__folder {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 92px;
-  height: 60px;
-  overflow: visible;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.iris-home__folder-back {
-  position: absolute;
-  inset: 6px 0 0;
-  border-radius: var(--isl-r-sm);
-  background: var(--isl-surface-2);
-  box-shadow: inset 0 0 0 1px var(--isl-border);
-}
-.iris-home__folder-back::before {
-  position: absolute;
-  top: -6px;
-  left: 0;
-  width: 38%;
-  height: 10px;
-  border-radius: var(--isl-r-xs) var(--isl-r-xs) 0 0;
-  background: var(--isl-surface-2);
-  box-shadow: inset 1px 1px 0 var(--isl-border), inset -1px 0 0 var(--isl-border);
-  content: '';
-}
-.iris-home__folder-paper {
-  position: absolute;
-  inset: 10px 6px 14px;
-  overflow: hidden;
-  border-radius: var(--isl-r-xs);
-  background: var(--isl-card);
-  transform: translateY(0);
-  transition: transform var(--spring-snappy-duration) var(--spring-snappy, var(--ease-soft-out));
-}
-.iris-home__folder-front {
-  position: absolute;
-  inset: 22px 0 0;
+/* 标题与事实：一行，标题左、事实右，基线对齐；靠字号区分，不靠容器。 */
+.iris-home__caption {
   display: flex;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 4px;
-  padding: 0 7px 5px;
-  border: 1px solid var(--glass-stroke);
-  border-radius: var(--isl-r-sm);
-  background: var(--glass-bg);
-  box-shadow: var(--isl-shadow-sm);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  color: var(--isl-ink);
-  transform-origin: 50% 100%;
-  transition: transform var(--spring-snappy-duration) var(--spring-snappy, var(--ease-soft-out));
-}
-.iris-home__folder-name { min-width: 0; overflow: hidden; font-size: 10px; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-.iris-home__folder-count { flex: 0 0 auto; color: var(--isl-ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
-.iris-home__folder.is-selected .iris-home__folder-front { border-color: var(--isl-mint); box-shadow: 0 0 0 2px var(--isl-mint-bg), var(--isl-shadow-sm); }
-.iris-home__folder-wrap[data-open='true'] .iris-home__folder-front { transform: perspective(240px) rotateX(-14deg); }
-.iris-home__folder-wrap[data-open='true'] .iris-home__folder-paper { transform: translateY(-4px); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .iris-home__folder-front { background: var(--isl-card); }
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .iris-home__folder-front { background: var(--isl-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
-
-.iris-home__fan {
-  position: absolute;
-  bottom: 22px;
-  left: 50%;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.iris-home__fan-card {
-  --offset: calc(var(--i) - (var(--n) - 1) / 2);
-  position: absolute;
-  bottom: 0;
-  left: -22px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 30px;
-  overflow: hidden;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-xs);
-  background: var(--isl-card);
-  box-shadow: var(--isl-shadow-sm);
-  color: var(--isl-ink-soft);
-  opacity: 0;
-  transform: translate(0, 4px) rotate(0deg) scale(.8);
-  transition:
-    transform var(--spring-snappy-duration) var(--spring-snappy, var(--ease-soft-out)),
-    opacity var(--motion-fast) var(--ease-standard);
-  transition-delay: calc(var(--i) * 30ms);
-}
-.iris-home__folder-wrap[data-open='true'] .iris-home__fan-card {
-  opacity: 1;
-  transform: translate(calc(var(--offset) * 26px), calc(-26px - (var(--n) - 1 - var(--i)) * 2px)) rotate(calc(var(--offset) * 8deg)) scale(1);
-}
-.iris-home__fan-media { width: 100%; height: 100%; object-fit: cover; }
-.iris-home__fan-glyph { font-size: 9px; font-weight: 600; }
-.iris-home__fan-close {
-  position: absolute;
-  top: -4px;
-  right: -6px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-round, 999px);
-  background: var(--isl-card);
-  color: var(--isl-ink-soft);
-  cursor: pointer;
-}
-.iris-home__fan-close:hover { color: var(--isl-ink); border-color: var(--isl-border-strong); }
-@media (prefers-reduced-motion: reduce) {
-  .iris-home__folder-front,
-  .iris-home__folder-paper,
-  .iris-home__fan-card { transition: none; }
-}
-
-.iris-home__heading {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 100%;
-  isolation: isolate;
-}
-.iris-home__hint { position: relative; }
-.iris-home__meta {
-  margin: 22px 0 0;
-  color: var(--isl-ink-ghost);
-  font-size: 12px;
-  letter-spacing: 0.01em;
-  text-align: center;
+  gap: var(--craft-s-1) var(--craft-s-5);
+  margin-top: var(--craft-s-5);
+  padding: 0 2px;
 }
 .iris-home__title {
+  min-width: 0;
   max-width: 100%;
-  margin: 6px 0 0;
+  margin: 0;
   overflow: hidden;
   color: var(--isl-ink);
   font-size: var(--craft-t-display);
   font-weight: 600;
   letter-spacing: var(--craft-track-display);
   line-height: 36px;
-  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.iris-home__meta {
+  margin: 0;
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-body);
+}
+.iris-home__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.iris-home__fact {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  animation: iris-home-fact-in var(--craft-d-3) var(--craft-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 50ms + 80ms);
+}
+.iris-home__fact-label { order: 2; color: var(--isl-ink-soft); font-size: var(--craft-t-small); white-space: nowrap; }
+.iris-home__fact-value { order: 1; color: var(--isl-ink); font-size: var(--craft-t-read); font-weight: 600; white-space: nowrap; }
+.iris-home__fact[data-fact='edited'] .iris-home__fact-label { display: none; }
+.iris-home__fact[data-fact='edited'] .iris-home__fact-value { color: var(--isl-ink-soft); font-size: var(--craft-t-small); font-weight: 500; }
+@keyframes iris-home-fact-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .iris-home__fact { animation: none; }
+}
 
+/* 唯一的动作：tools 材质输入框，附件图标在左、主按钮在右（内圆角 = 20 − 8）。 */
 .iris-home__composer {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: min(100%, 640px);
-  margin-top: 20px;
-  padding: 8px 8px 8px 18px;
+  gap: var(--craft-s-2);
+  margin-top: var(--craft-s-5);
+  padding: 8px;
   border: 1px solid var(--craft-tools-stroke);
   border-radius: var(--craft-r-lg);
   background: var(--craft-tools-bg);
@@ -844,23 +587,28 @@
   backdrop-filter: var(--craft-blur);
   transition: border-color var(--craft-d-2) ease, box-shadow var(--craft-d-2) ease;
 }
-.iris-home__composer:focus-within { border-color: rgba(255, 255, 255, 0.16); box-shadow: var(--craft-tools-shadow), 0 0 0 4px rgba(58, 217, 201, 0.10); }
-.iris-home__blank {
+.iris-home__composer:focus-within { border-color: rgba(255, 255, 255, 0.16); box-shadow: var(--craft-tools-shadow), 0 0 0 4px rgba(58, 217, 201, 0.1); }
+.iris-home__attach {
+  display: grid;
   flex: 0 0 auto;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
+  border-radius: calc(var(--craft-r-lg) - 8px);
   background: transparent;
   color: var(--isl-ink-soft);
-  font-size: var(--craft-t-small);
-  white-space: nowrap;
   cursor: pointer;
-  transition: color var(--craft-d-1) ease;
+  transition: background var(--craft-d-1) ease, color var(--craft-d-1) ease;
 }
-.iris-home__blank:hover { color: var(--isl-ink); }
+.iris-home__attach:hover:not(:disabled) { background: var(--craft-hover); color: var(--isl-ink); }
+.iris-home__attach:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 .iris-home__prompt {
   flex: 1;
   min-width: 0;
   height: 36px;
+  padding: 0 2px;
   border: 0;
   outline: none;
   background: transparent;
@@ -879,41 +627,196 @@
 }
 .iris-home__primary:active:not(:disabled) { transform: scale(0.97); }
 :root[data-theme='dark'] .iris-home__primary:not(:disabled) { color: var(--app-bg); }
+.iris-home__notice { min-height: 0; margin: 8px 4px 0; color: var(--isl-coral-deep, var(--isl-ink-soft)); font-size: var(--craft-t-small); }
+.iris-home__notice:empty { display: none; }
+.iris-home__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.iris-home__below {
+/* 「最近」：一行作品格，148 × 92 封面 + 下方两行内的完整标题；选中 = 封面外一圈薄强调色（不放大），作品就是主角。 */
+.iris-home__shelf { margin-top: var(--craft-s-6); }
+.iris-home__shelf-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(100%, 640px);
-  margin-top: 12px;
-  padding: 0 6px;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 2px 10px;
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-small);
+  font-weight: 600;
 }
-.iris-home__hint {
-  min-height: 16px;
-  margin: 0;
-  color: var(--isl-ink-ghost);
-  font-size: var(--craft-t-meta);
-  text-align: right;
+.iris-home__shelf-head .iris-home__count { color: var(--isl-ink-ghost); font-weight: 500; }
+.iris-home__track {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--craft-s-4);
+  margin: 0 -8px;
+  padding: 4px 8px 8px;
+  overflow-x: auto;
+  outline: none;
+  scroll-padding-inline: 8px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.iris-home__track::-webkit-scrollbar { display: none; }
+.iris-home__folder-wrap { position: relative; display: inline-flex; flex: 0 0 auto; scroll-snap-align: start; }
+.iris-home__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 148px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  text-align: left;
+  cursor: pointer;
+}
+.iris-home__tile:focus { outline: none; }
+.iris-home__tile-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 148px;
+  height: 92px;
+  overflow: hidden;
+  border-radius: var(--craft-r-md);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 14px 28px -18px rgba(0, 0, 0, 0.85);
+  color: var(--isl-ink-soft);
+  transition: box-shadow var(--craft-d-2) var(--craft-ease-out), transform var(--craft-d-3) var(--craft-spring);
+}
+.iris-home__tile:hover .iris-home__tile-thumb { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 18px 32px -18px rgba(0, 0, 0, 0.9); }
+.iris-home__tile.is-selected .iris-home__tile-thumb {
+  box-shadow: 0 0 0 2px var(--app-bg, #0a0a0b), 0 0 0 3.5px var(--isl-mint), 0 18px 32px -18px rgba(0, 0, 0, 0.9);
+}
+.iris-home__track:focus-visible .iris-home__tile.is-selected .iris-home__tile-thumb { box-shadow: var(--craft-focus); }
+.iris-home__tile-media { width: 100%; height: 100%; object-fit: cover; }
+.iris-home__tile-glyph { color: rgba(242, 243, 245, 0.3); font-size: 20px; font-weight: 600; }
+.iris-home__tile[data-kind='blank'] .iris-home__tile-thumb { background: rgba(255, 255, 255, 0.03); }
+.iris-home__tile[data-kind='blank']:hover .iris-home__tile-thumb { color: var(--isl-ink); }
+.iris-home__tile-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 2px; }
+.iris-home__folder-name {
+  display: -webkit-box;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--isl-ink) 80%, transparent);
+  font-size: var(--craft-t-small);
+  font-weight: 500;
+  line-height: 16px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.iris-home__tile.is-selected .iris-home__folder-name { color: var(--isl-ink); font-weight: 600; }
+.iris-home__folder-count { color: var(--isl-ink-ghost); font-size: var(--craft-t-meta); font-variant-numeric: tabular-nums; }
+/* 多画布的项目：封面后面叠出两层纸边（同心：内 14 − 偏移）。 */
+.iris-home__folder-wrap[data-stack='true'] .iris-home__tile-thumb { overflow: visible; }
+.iris-home__folder-wrap[data-stack='true'] .iris-home__tile-thumb::before,
+.iris-home__folder-wrap[data-stack='true'] .iris-home__tile-thumb::after {
+  position: absolute;
+  right: 8px;
+  left: 8px;
+  z-index: -1;
+  height: 12px;
+  border-radius: calc(var(--craft-r-md) - 4px) calc(var(--craft-r-md) - 4px) 0 0;
+  background: #1c1d22;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  content: '';
+}
+.iris-home__folder-wrap[data-stack='true'] .iris-home__tile-thumb::before { top: -5px; }
+.iris-home__folder-wrap[data-stack='true'] .iris-home__tile-thumb::after { top: -9px; right: 16px; left: 16px; background: #17181c; }
+.iris-home__folder-wrap[data-stack='true'] .iris-home__tile-thumb > * { border-radius: var(--craft-r-md); overflow: hidden; }
+.iris-home__folder-wrap { isolation: isolate; }
+
+/* 悬停多画布项目：画布缩略图从封面上沿扇形抽出（弹簧）。 */
+.iris-home__fan {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.iris-home__fan-card {
+  --offset: calc(var(--i) - (var(--n) - 1) / 2);
+  position: absolute;
+  bottom: 0;
+  left: -26px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: var(--craft-r-xs);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 18px -8px rgba(0, 0, 0, 0.9);
+  color: var(--isl-ink-soft);
+  animation: iris-home-fan-in var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--craft-ease-out)) both;
+  animation-delay: calc(var(--i) * 30ms);
+  transform: translate(calc(var(--offset) * 30px), calc(-8px - (var(--n) - 1 - var(--i)) * 2px)) rotate(calc(var(--offset) * 7deg));
+}
+@keyframes iris-home-fan-in { from { opacity: 0; transform: translate(0, 20px) scale(0.8); } }
+.iris-home__fan-media { width: 100%; height: 100%; object-fit: cover; }
+.iris-home__fan-glyph { font-size: 10px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .iris-home__fan-card { animation: none; }
+  .iris-home__tile-thumb { transition: none; }
 }
 
-/* 窄宽度：输入框单独一行，左链接 + 主按钮在下一行；边角标签隐藏。 */
+/* 拖动文件经过页面时才出现：舞台内一层强调色薄边 + 中央一句话（实线，不是虚线）。 */
+.iris-home__drop-overlay {
+  position: absolute;
+  inset: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--craft-r-xl);
+  background: color-mix(in srgb, var(--app-bg, #0a0a0b) 72%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--isl-mint) 70%, transparent), inset 0 0 80px -20px color-mix(in srgb, var(--isl-mint) 30%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-body);
+  pointer-events: none;
+  animation: iris-home-fade-in var(--craft-d-2) var(--craft-ease-out) both;
+}
+.iris-home__drop-overlay strong { color: var(--isl-ink); font-size: var(--craft-t-title); font-weight: 600; }
+.iris-home__drop-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  border-radius: var(--craft-r-md);
+  background: color-mix(in srgb, var(--isl-mint) 14%, transparent);
+  color: var(--isl-mint);
+  animation: iris-home-drop-bob 1.4s var(--craft-ease-in-out) infinite alternate;
+}
+@keyframes iris-home-drop-bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .iris-home__drop-overlay,
+  .iris-home__drop-mark { animation: none; }
+}
+
+/* 窄宽度：列宽占满，标题缩一档，输入框换行（输入在上，附件 + 主按钮在下）。 */
 @container iris-home-stage (width <= 560px) {
-  .iris-home__center { padding: 60px 14px 24px; }
-  .iris-home__card { width: 100%; }
-  .iris-home__composer { flex-wrap: wrap; padding: 8px; }
-  .iris-home__prompt { flex: 1 0 100%; order: -1; padding: 0 4px; }
-  .iris-home__title { font-size: 18px; line-height: 26px; }
-  .iris-home__edge { display: none; }
-  .iris-home__tile { width: 60px; height: 40px; }
-  .iris-home__tile.iris-home__folder { width: 76px; height: 52px; }
+  .iris-home__center { --home-col: calc(100cqw - 28px); padding-top: 60px; }
+  .iris-home__title { font-size: 22px; line-height: 28px; }
+  .iris-home__composer { flex-wrap: wrap; }
+  .iris-home__prompt { flex: 1 0 100%; order: -1; padding: 0 6px; }
+  .iris-home__primary { margin-left: auto; }
+  .iris-home__tile, .iris-home__tile-thumb { width: 120px; }
+  .iris-home__tile-thumb { height: 75px; }
+}
+@container iris-home-stage (height <= 640px) {
+  .iris-home__center { --home-col: clamp(280px, min(820px, 100cqw - 64px), 820px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .iris-home__layer,
   .iris-home__layer.is-leaving { animation: none; }
   .iris-home__layer.is-leaving { opacity: 0; }
-  .iris-home__track { transition: none; }
   .iris-home__backdrop-layer,
   .iris-home__backdrop-layer.is-leaving { animation: none; }
   .iris-home__backdrop-layer.is-leaving { opacity: 0; }

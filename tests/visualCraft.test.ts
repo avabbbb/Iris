@@ -71,10 +71,15 @@ describe('visual craft · rejected ZZZ traits stay out of main surfaces', () => 
     expect(go).toMatch(/font-weight: 600/);
   });
 
-  it('the project-home card nests its inner drop frame concentrically', () => {
+  it('project home is content-first: big focal cover, no dashed frame, concentric composer', () => {
     const home = strip(read('styles/projectHome.css'));
-    expect(home).toMatch(/\.iris-home__card \{[^}]*border-radius: var\(--craft-r-lg\)/);
-    expect(home).toMatch(/is-drop::before \{[^}]*inset: 10px;[^}]*border-radius: calc\(var\(--craft-r-lg\) - 10px\)/);
+    expect(home).toMatch(/\.iris-home__card \{[^}]*aspect-ratio: 16 \/ 9;[^}]*border-radius: var\(--craft-r-lg\)/);
+    // focal ≥ 5× the recent tiles (820 vs 148 at 1440): scale contrast, not a row of equal cards
+    expect(home).toMatch(/--home-col: clamp\(280px, min\(820px/);
+    expect(home).not.toMatch(/dashed|is-drop::before/);
     expect(home).toMatch(/\.iris-home__primary \{[^}]*border-radius: calc\(var\(--craft-r-lg\) - 8px\)/);
+    expect(home).toMatch(/\.iris-home__attach \{[^}]*border-radius: calc\(var\(--craft-r-lg\) - 8px\)/);
+    const tsx = read('components/home/ProjectHome.tsx');
+    expect(tsx).not.toMatch(/iris-home__connector|←\s*\/\s*→ 切换 · 回车打开'\)\)/);
   });
 });

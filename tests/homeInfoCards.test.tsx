@@ -44,13 +44,14 @@ describe('home preview info cards (Inspora japan-trip-ui)', () => {
     expect(facts.querySelectorAll('li')).toHaveLength(4);
   });
 
-  it('is one text row on a scrim (no per-fact boxes), staggers the fade-in, respects reduced motion, adds no glass', () => {
+  it('is one plain text row beside the title (no per-fact boxes, no scrim), staggers the fade-in, respects reduced motion, adds no glass', () => {
     const css = readFileSync('styles/projectHome.css', 'utf8');
-    const block = css.slice(css.indexOf('.iris-home__facts {'), css.indexOf('.iris-home__connector {'));
-    // 2026-12-03 craft: no row of equal mini-cards — numbers sit on the card's bottom gradient.
-    expect(block).toMatch(/\.iris-home__facts \{[^}]*position: absolute;[^}]*display: flex;[^}]*background: linear-gradient\(to top/);
+    const block = css.slice(css.indexOf('.iris-home__facts {'), css.indexOf('/* 唯一的动作'));
+    // 2026-12-03 content-first: facts left the image — they read as type next to the title, the cover stays clean.
+    expect(block).toMatch(/\.iris-home__facts \{[^}]*display: flex;[^}]*list-style: none;/);
+    expect(block).not.toMatch(/\.iris-home__facts \{[^}]*(?:position: absolute|background)/);
     expect(block).not.toMatch(/\.iris-home__fact \{[^}]*(?:border:|border-radius|box-shadow)/);
-    expect(block).toMatch(/animation-delay: calc\(var\(--i, 0\) \* 60ms/);
+    expect(block).toMatch(/animation-delay: calc\(var\(--i, 0\) \* 50ms/);
     expect(block).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.iris-home__fact \{ animation: none; \}/);
     expect(block).not.toMatch(/backdrop-filter/);
     expect(block).not.toMatch(/999px|r-round/);

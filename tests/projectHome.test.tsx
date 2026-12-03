@@ -32,8 +32,8 @@ const newer = project('p-new', '新项目', '2026-11-30T12:00:00.000Z', [
 ]);
 
 describe('project home model', () => {
-  it('orders the strip as recent projects (oldest → newest), then +, then the sample', () => {
-    expect(buildHomeStrip([newer, older]).map(item => item.key)).toEqual([homeProjectKey('p-old'), homeProjectKey('p-new'), HOME_BLANK_KEY, HOME_SAMPLE_KEY]);
+  it('orders the strip as recent projects (newest first), then +, then the sample', () => {
+    expect(buildHomeStrip([newer, older]).map(item => item.key)).toEqual([homeProjectKey('p-new'), homeProjectKey('p-old'), HOME_BLANK_KEY, HOME_SAMPLE_KEY]);
   });
 
   it('restores the last selection, else falls back to the active / newest project, else +', () => {
@@ -42,6 +42,9 @@ describe('project home model', () => {
     expect(resolveHomeSelection(items, homeProjectKey('deleted'), 'p-old')).toBe(homeProjectKey('p-old'));
     expect(resolveHomeSelection(items, null, null)).toBe(homeProjectKey('p-new'));
     expect(resolveHomeSelection(buildHomeStrip([]), null, null)).toBe(HOME_BLANK_KEY);
+    // content first: a saved + never wins over the user's own work
+    expect(resolveHomeSelection(items, HOME_BLANK_KEY, null)).toBe(homeProjectKey('p-new'));
+    expect(resolveHomeSelection(buildHomeStrip([]), HOME_BLANK_KEY, null)).toBe(HOME_BLANK_KEY);
     expect(stepHomeSelection(items, HOME_SAMPLE_KEY, 1)).toBe(HOME_SAMPLE_KEY);
     expect(stepHomeSelection(items, HOME_SAMPLE_KEY, -1)).toBe(HOME_BLANK_KEY);
   });
@@ -68,8 +71,8 @@ describe('project home (logo → home)', () => {
   it('shows one strip with recent projects, a + tile and a labelled sample, and opens the selection', () => {
     const onOpenProject = renderHome();
     const options = screen.getAllByRole('option');
-    expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['旧项目（1 张画布）', '新项目（1 张画布）', '现在：空白画布', '示例：示例 · 三镜头产品短片']);
-    expect(screen.getByRole('heading', { name: '开始 新项目' })).toBeTruthy();
+    expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['新项目（1 张画布）', '旧项目（1 张画布）', '现在：空白画布', '示例：示例 · 三镜头产品短片']);
+    expect(screen.getByRole('heading', { name: '新项目' })).toBeTruthy();
     expect(screen.getByTestId('home-primary').textContent).toBe('接着做 →');
     // 预填的提示词只是建议：没改过就只打开，不发给 Agent。
     expect((screen.getByTestId('home-prompt') as HTMLInputElement).value).toBe('一只猫');
@@ -79,12 +82,12 @@ describe('project home (logo → home)', () => {
 
   it('moves the selection with ←/→ and sends a typed prompt to the opened project', () => {
     const onOpenProject = renderHome();
-    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
+    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
     expect(screen.getByTestId('home-primary').textContent).toBe('上传图片或视频');
     act(() => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
     expect(screen.getByTestId('home-primary').textContent).toBe('打开示例 →');
-    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); });
-    expect(screen.getByRole('heading', { name: '开始 旧项目' })).toBeTruthy();
+    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); });
+    expect(screen.getByRole('heading', { name: '旧项目' })).toBeTruthy();
     fireEvent.change(screen.getByTestId('home-prompt'), { target: { value: '做成 5 秒短片' } });
     fireEvent.keyDown(screen.getByTestId('home-prompt'), { key: 'Enter' });
     expect(onOpenProject).toHaveBeenLastCalledWith('p-old', '做成 5 秒短片');

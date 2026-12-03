@@ -58,10 +58,10 @@ export function sortProjectsByRecent(projects: WorkflowProject[]): WorkflowProje
 }
 
 /**
- * 选择带的顺序（同 TapNow）：最近项目从旧到新排在左边（最新的紧挨「+」），然后「+」，最后示例。
+ * 「最近」一行的顺序（2026-12-03 content-first）：用户的作品在前、最新的最靠左（阅读起点），然后「+」空白画布，最后示例。
  */
 export function buildHomeStrip(projects: WorkflowProject[]): HomeStripItem[] {
-  const recent = sortProjectsByRecent(projects).slice(0, HOME_RECENT_LIMIT).reverse();
+  const recent = sortProjectsByRecent(projects).slice(0, HOME_RECENT_LIMIT);
   return [
     ...recent.map(project => ({ key: homeProjectKey(project.id), kind: 'project' as const, project })),
     { key: HOME_BLANK_KEY, kind: 'blank' },
@@ -71,16 +71,16 @@ export function buildHomeStrip(projects: WorkflowProject[]): HomeStripItem[] {
 
 /**
  * 选中哪一项：上次的选择仍存在就恢复；否则选当前活动项目；再否则选最近的项目；没有项目时选「+」。
- * 上次选中的项目已不在选择带里（被删除或挤出最近 12 个）时，同样回落。
+ * 上次选中的项目已不在选择带里（被删除或挤出最近 12 个）时，同样回落。有作品时不恢复「+」——落点永远是用户的作品（content first）。
  */
 export function resolveHomeSelection(items: HomeStripItem[], saved: string | null | undefined, activeProjectId: string | null | undefined): string {
-  if (saved && items.some(item => item.key === saved)) return saved;
+  const projects = items.filter(item => item.kind === 'project');
+  if (saved && items.some(item => item.key === saved) && !(saved === HOME_BLANK_KEY && projects.length)) return saved;
   if (activeProjectId) {
     const key = homeProjectKey(activeProjectId);
     if (items.some(item => item.key === key)) return key;
   }
-  const projects = items.filter(item => item.kind === 'project');
-  return projects.at(-1)?.key || HOME_BLANK_KEY;
+  return projects[0]?.key || HOME_BLANK_KEY;
 }
 
 /** ←/→：在选择带里移动，到两端停住（不循环）。 */

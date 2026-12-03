@@ -27,8 +27,8 @@ describe('home hero backdrop (Inspora wafer-page)', () => {
     act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
     const layer = screen.getByTestId('home-backdrop-layer');
     expect(layer.querySelector('img.iris-home__backdrop-media')?.getAttribute('src')).toBe('blob:k-cover');
-    // ← 到空项目：新层没有输出 → 没有活动的背景层（只剩 --app-bg），旧层淡出。
-    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); });
+    // → 到空项目：新层没有输出 → 没有活动的背景层（只剩 --app-bg），旧层淡出。
+    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
     expect(screen.queryByTestId('home-backdrop-layer')).toBeNull();
     expect(screen.getByTestId('home-backdrop').querySelector('.is-leaving')).not.toBeNull();
   });
