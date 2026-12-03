@@ -1,5 +1,5 @@
 /* 项目内左侧栏（画布 / 聊天视图）。停靠面板外壳 = §9.2 玻璃，从浮动顶栏下沿开始；收起成 48px 图标栏。
-   奶蛙头像外环颜色来自 --isl-* token（按会话 id 稳定分配，stores/useAgentSessionDirectoryStore.ts）。 */
+   会话头像是奶家人像素精灵（按会话 id 稳定取家人与身份色，--naiwa-tint-*），只带列表记号 listMark（DESIGN §16.5），没有身份色外环。 */
 
 .project-sidebar {
   position: relative;
@@ -216,7 +216,7 @@
   .project-sidebar__marker { animation: none; }
 }
 .project-sidebar__avatar {
-  /* 头像 = NaiwaAgent avatar 档（20px）：身份色环、运行中的绕环 dash、未读的整圈都由它画（styles/naiwa.css）。 */
+  /* 头像 = NaiwaAgent avatar 档（20px）+ listMark：在做 = 身份色 270° 弧，等你 = 虚线环 + ?，做完 / 空闲 = 灰下去（styles/naiwa.css）。 */
   display: inline-grid;
   flex: 0 0 auto;
   place-items: center;
@@ -301,3 +301,6 @@
 
 /* 画布上从 logo 菜单打开的项目侧栏浮层：与窄屏抽屉同一形态（覆盖内容 + 遮罩），不再占一列。 */
 .project-sidebar[data-overlay='true'] { margin-left: 8px; }
+
+/* 「总台」下的团队行（NaiwaTeam compact）：领队奶蛙 + 画布上活动中的家人 + 一句摘要，与会话行同一左缘。 */
+.project-sidebar__team { display: flex; align-items: center; min-width: 0; padding: 2px 10px 4px; overflow: hidden; }

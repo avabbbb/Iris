@@ -6,6 +6,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronRight, Square, X } from 'lucide-react';
 import type { WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
 import { AgentOrbIcon } from './AgentWorkingOrb';
+import type { NaiwaState } from '../brand/naiwaAgentModel';
 import { agentWorkingPhase } from './agentWorkingPhase';
 import { formatToolDuration, skillReadContent, summarizeToolCall, toolRawText, toolStepsHeadline } from './agentToolSummary';
 import '../../styles/agentWorking.css';
@@ -47,10 +48,12 @@ export function currentToolStepIndex(statuses: ReadonlyArray<WorkflowAgentDispla
  * 不再堆一摞步骤行；结束 = 一行收据「N 个步骤 · 已完成 · 用时 ›」（单步写工具名），点开看每一步与原始数据。
  * 数据只来自已有的工具事件；停止接现有的 stop / abort。
  */
-export function AgentToolSteps({ tools, running, language = 'zho', onStop }: {
+export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiting }: {
   tools: WorkflowAgentDisplayMessage[];
   running?: boolean;
   language?: Lang;
+  /** 这一轮正卡在等用户（审批 / 提问，来自 agentWorkingPhase 的 naiwa）：活卡头像的奶蛙换成等你的姿态（抱臂 + ! / 挠头 + ?）。 */
+  waiting?: Extract<NaiwaState, 'approval' | 'asking'>;
   /** 停止这一轮：接现有的 stop / abort（IrisAgentPanel.stop）；只在多步清单运行中显示。 */
   onStop?: () => void;
 }) {
@@ -90,7 +93,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop }: {
         </button>
       ) : (
         <header className="agent-steps__head agent-steps__live" aria-live="polite">
-          <span className="agent-steps__avatar" aria-hidden="true"><AgentOrbIcon state={live ? orb : 'working'} size={32} /></span>
+          <span className="agent-steps__avatar" aria-hidden="true" data-waiting={waiting}><AgentOrbIcon state={live ? orb : 'working'} naiwa={waiting} size={32} /></span>
           <span className="agent-steps__status">
             <strong className="agent-steps__now">{live ? focusTitle : headline.state}</strong>
             {focusSummary && <span className="agent-steps__detail" title={focusSummary}>{focusSummary}</span>}

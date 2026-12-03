@@ -103,6 +103,9 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
   const copy = translations[language].agentPanel;
   const segments = segmentAgentMessages(messages);
   const turns = segmentTurnIndexes(segments);
+  // 本轮卡在等用户（审批 / 提问）时，只有最后一张工具卡的奶蛙换成等你的姿态。
+  const waiting = running && (working?.naiwa === 'approval' || working?.naiwa === 'asking') ? working.naiwa : undefined;
+  const lastToolsIndex = segments.map(segment => segment.kind).lastIndexOf('tools');
   return (
     <div className="workflow-agent__messages">
       {segments.flatMap((segment, index) => {
@@ -111,7 +114,7 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
         // 压缩记录不在历史里画任何东西：压缩过程只用末尾的奶蛙胶囊表示。
         if (segment.kind === 'message' && segment.message.compaction) return footer ? [<Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [];
         const body = segment.kind === 'tools'
-        ? <AgentToolSteps key={segment.key} tools={segment.tools} language={language} running={running} onStop={onStop} />
+        ? <AgentToolSteps key={segment.key} tools={segment.tools} language={language} running={running} onStop={onStop} waiting={index === lastToolsIndex ? waiting : undefined} />
         : ((message: WorkflowAgentDisplayMessage) => (
           <div
             key={message.id}

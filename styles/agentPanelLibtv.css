@@ -12,6 +12,8 @@
 .agent-empty{display:flex;flex:1;flex-direction:column;justify-content:space-between;min-height:260px;padding:16px 14px 8px}
 .agent-empty__hero{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
 .agent-empty__naiwa{margin-bottom:4px}
+/* 多 Agent 空状态：团队图（NaiwaTeam full，440 宽）。像素只做整数倍缩放，所以窄栏里不缩小，居中裁掉两侧留白。 */
+.agent-empty__team{display:grid;justify-items:center;width:100%;margin-bottom:8px;overflow:hidden}
 .agent-empty__sub{margin:0;max-width:34ch;color:var(--isl-ink-soft);font-size:var(--craft-t-small,12px);line-height:1.6}
 .agent-empty__hero h2{margin:0;font-size:15px;font-weight:700;color:var(--isl-ink)}
 .agent-empty__actions{display:flex;flex-direction:column;gap:6px}

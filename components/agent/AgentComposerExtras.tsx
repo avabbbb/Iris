@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { getProductModels, type ProductModelDefinition } from '../../services/productModelCatalog';
 import { AGENT_CREATION_MODES, type AgentCreationMode } from '../../services/canvasSkillRecipe';
 import { NaiwaAgent } from '../brand/NaiwaAgent';
+import { NaiwaTeam, type NaiwaTeamMember } from '../brand/NaiwaTeam';
 import '../../styles/agentPanelLibtv.css';
 
 type Lang = 'en' | 'zho';
@@ -31,11 +32,16 @@ export function creationModeLabel(mode: AgentCreationMode, language: Lang): stri
 
 const MODE_ICON: Record<AgentCreationMode, typeof Sparkles> = { all: Sparkles, image: ImageIcon, video: Video, storyboard: Clapperboard };
 
-/** 空会话：居中标志 + 标题，底部四个快捷入口（LibTV 式）。 */
-export function AgentEmptyState({ language, onAction, onStoryText }: {
+/**
+ * 空会话：居中标志 + 标题，底部四个快捷入口（LibTV 式）。
+ * 多 Agent 时（画布上有活动中的 Agent 会话卡，team 非空）标志换成团队图（NaiwaTeam，照 TapNow Super Agent 空状态）：
+ * 戴王冠的领队奶蛙 → 任务条 → 正在干活 / 等你的家人，状态全部来自真实会话；否则是一只安静的奶蛙。
+ */
+export function AgentEmptyState({ language, onAction, onStoryText, team }: {
   language: Lang;
   onAction: (action: Exclude<AgentQuickAction, 'adapt'>) => void;
   onStoryText: (text: string) => void;
+  team?: { leader: NaiwaTeamMember; members: NaiwaTeamMember[] };
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const rows: Array<{ id: AgentQuickAction; icon: typeof Sparkles; label: string }> = [
@@ -47,8 +53,10 @@ export function AgentEmptyState({ language, onAction, onStoryText }: {
   return (
     <section className="agent-empty" data-testid="agent-empty-state" aria-label={ui(language, '开始创作', 'Get started')}>
       <div className="agent-empty__hero">
-        {/* 奶蛙是唯一的 Agent 形象（DESIGN §16.5 / §17）：空会话里它安静地呼吸，不用渐变光球。 */}
-        <NaiwaAgent state="idle" size="guide" ringless className="agent-empty__naiwa" language={language} />
+        {/* 奶蛙是唯一的 Agent 形象（DESIGN §16.5 / §17）：空会话里它安静地站着，不用渐变光球；多 Agent 时是团队图。 */}
+        {team && team.members.length > 0
+          ? <div className="agent-empty__team" data-testid="agent-empty-team"><NaiwaTeam leader={team.leader} members={team.members} language={language} task={ui(language, `画布上 ${team.members.length} 位家人在帮忙`, `${team.members.length} helper${team.members.length === 1 ? '' : 's'} on the canvas`)} /></div>
+          : <NaiwaAgent state="idle" size="guide" className="agent-empty__naiwa" language={language} />}
         <h2>{ui(language, '今天想做点什么？', 'What shall we make today?')}</h2>
         <p className="agent-empty__sub">{ui(language, '描述画面、贴一张图，或让 Iris 先读一读画布。', 'Describe a shot, drop an image, or let Iris read the canvas first.')}</p>
       </div>

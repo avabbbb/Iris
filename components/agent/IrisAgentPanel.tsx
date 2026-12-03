@@ -44,6 +44,7 @@ import { agentSetupMessage, classifyAgentSetupError, type AgentSetupBlocker } fr
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { translations } from '../../utils/translations';
 import type { AssetLibrary, UserApiKey } from '../../types';
+import { naiwaTeamLeader, naiwaTeamMembersFromCanvasLive } from '../brand/naiwaTeamModel';
 import { AgentEmptyState, CreationModeMenuSection, CreationModeTag, type AgentModelSelection, type AgentQuickAction } from './AgentComposerExtras';
 import { AgentModelPicker } from './AgentModelPicker';
 import { isComposingEvent, useMenuKeyboard } from '../../hooks/useListboxKeyboard';
@@ -1783,6 +1784,13 @@ const userApiKeysRef = useRef(userApiKeys);
   // 卡片把「发送 / 打开」放进 useCanvasAgentStore.requests；这里用同一个内核与会话执行（不另起运行时），
   // 并把绑定会话的实时进度写回 live，一轮结束只把 entryId + 摘录记到节点上。
   const canvasRequests = useCanvasAgentStore(state => state.requests);
+  // 多 Agent 空状态（DESIGN §16.5 团队图）：画布上活动中的 Agent 会话卡 = 领队奶蛙带着的家人，只读 live 投影。
+  const canvasLive = useCanvasAgentStore(state => state.live);
+  const emptyTeamLanguage: 'en' | 'zho' = language === 'zho' ? 'zho' : 'en';
+  const emptyTeam = useMemo(() => {
+    const members = naiwaTeamMembersFromCanvasLive(canvasLive, emptyTeamLanguage);
+    return members.length ? { leader: naiwaTeamLeader('idle', emptyTeamLanguage), members } : undefined;
+  }, [canvasLive, emptyTeamLanguage]);
   const canvasBusyRef = useRef(false);
   // 刚由画布发起的一轮：会话 id 写进节点前（或托管 Agent 没有会话 id）也能找到对应卡片。
   const canvasTurnRef = useRef<{ cardId: string; sessionId: string } | null>(null);
@@ -2293,6 +2301,7 @@ const userApiKeysRef = useRef(userApiKeys);
         )}
         {!setupGate && conversationEmpty && <AgentEmptyState
           language={language}
+          team={emptyTeam}
           onAction={runQuickAction}
           onStoryText={text => { setPrompt(`${language === 'zho' ? '请把以下故事改编为分镜脚本：' : 'Adapt the following story into a shot-by-shot script:'}\n${text}`); setCreationMode('storyboard'); focusComposer(); }}
         />}

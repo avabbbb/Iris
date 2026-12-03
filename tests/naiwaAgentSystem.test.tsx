@@ -37,6 +37,8 @@ import {
 } from '../components/brand/naiwaPixelArt';
 import { NAIWA_HANDOFF_MS, NAIWA_MOVE_MS, useNaiwaPresenceStore } from '../stores/useNaiwaPresenceStore';
 import { NaiwaTeam } from '../components/brand/NaiwaTeam';
+import { naiwaStateFromCanvasLive, naiwaTeamMembersFromCanvasLive } from '../components/brand/naiwaTeamModel';
+import { AgentToolSteps } from '../components/agent/AgentToolSteps';
 
 const root = join(__dirname, '..');
 const css = (file: string) => readFileSync(join(root, 'styles', file), 'utf8');
@@ -521,5 +523,50 @@ describe('奶家人团队（多 Agent，照 TapNow Super Agent 组织图）', ()
     expect(second.top).toBeLessThan(first.top);
     act(() => { vi.advanceTimersByTime(NAIWA_HANDOFF_MS); });
     expect(container.querySelector('[data-testid="naiwa-presence-handoff"]')).toBeNull();
+  });
+});
+
+describe('奶蛙接进产品（2026-12-03 第二次提交）', () => {
+  const src = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
+
+  it('sidebar avatars carry listMark; the coordinator row mounts the compact team from real canvas sessions only', () => {
+    const sidebar = src('components/project/ProjectSidebar.tsx');
+    const avatars = sidebar.match(/<NaiwaAgent [^>]*\/>/g) ?? [];
+    expect(avatars.length).toBeGreaterThanOrEqual(2);
+    for (const tag of avatars) expect(tag).toMatch(/\blistMark\b/);
+    expect(sidebar).toMatch(/<NaiwaTeam variant=\{'compact'\}/);
+    expect(sidebar).toMatch(/naiwaTeamMembersFromCanvasLive\(canvasLive/);
+    // 侧栏 / 胶囊 / 卡片的注释里不再有「外环」。
+    for (const path of ['components/project/ProjectSidebar.tsx', 'styles/projectSidebar.css', 'components/agent/AgentWorkingOrb.tsx']) expect(src(path), path).not.toMatch(/外环颜色|身份色环、|奶蛙与它的外环|按会话着色的外环/);
+  });
+
+  it('team members come from live canvas sessions: running → working, approval → approval, queued, error; done / stopped leave; no second 奶蛙', () => {
+    expect(naiwaStateFromCanvasLive({ phase: 'running' })).toBe('working');
+    expect(naiwaStateFromCanvasLive({ phase: 'running', approval: { id: 'a' } })).toBe('approval');
+    expect(naiwaStateFromCanvasLive({ phase: 'queued' })).toBe('queued');
+    expect(naiwaStateFromCanvasLive({ phase: 'error' })).toBe('error');
+    expect(naiwaStateFromCanvasLive({ phase: 'done' })).toBeNull();
+    expect(naiwaStateFromCanvasLive({ phase: 'running', stopped: true })).toBeNull();
+    const ids = Array.from({ length: 24 }, (_, i) => `card-${i}`);
+    const members = naiwaTeamMembersFromCanvasLive(Object.fromEntries(ids.map(id => [id, { phase: 'running' as const }])));
+    expect(members).toHaveLength(24);
+    expect(members.every(m => m.character !== 'naiwa' && m.tint !== 'mint')).toBe(true);
+    expect(naiwaTeamMembersFromCanvasLive({ b: { phase: 'running' }, a: { phase: 'done' } }).map(m => m.id)).toEqual(['b']);
+  });
+
+  it('empty chat shows the team when helpers are live, a lone 奶蛙 otherwise (no deprecated ringless)', () => {
+    const extras = src('components/agent/AgentComposerExtras.tsx');
+    expect(extras).toMatch(/<NaiwaTeam leader=\{team\.leader\}/);
+    expect(extras).not.toMatch(/\bringless\b/);
+    expect(src('components/agent/IrisAgentPanel.tsx')).toMatch(/team=\{emptyTeam\}/);
+  });
+
+  it('the chat live card shows the approval pose while the turn waits for approval', () => {
+    const tools = [{ id: 't1', role: 'tool', toolName: 'iris_workflow_node_run', title: '提交生成', status: 'pending', startedAt: Date.now(), text: '' }] as never;
+    const { container, rerender } = render(<AgentToolSteps tools={tools} running language="zho" />);
+    expect(container.querySelector('.agent-steps__avatar .naiwa')?.getAttribute('data-state')).not.toBe('approval');
+    rerender(<AgentToolSteps tools={tools} running language="zho" waiting="approval" />);
+    expect(container.querySelector('.agent-steps__avatar .naiwa')?.getAttribute('data-state')).toBe('approval');
+    expect(src('components/workflow/WorkflowAgentMessages.tsx')).toMatch(/waiting=\{index === lastToolsIndex \? waiting : undefined\}/);
   });
 });

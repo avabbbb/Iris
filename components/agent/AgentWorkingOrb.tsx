@@ -1,5 +1,5 @@
 // Agent 工作状态胶囊：奶蛙（奶蛙动画系统的 NaiwaAgent，components/brand/NaiwaAgent.tsx）+ 静态标签的圆角矩形。
-// 动效只在奶蛙与它的外环上，字是静的、无扫光 / 打字机；换阶段时旧胶囊模糊 + 右滑 + 淡出，新胶囊淡入。
+// 动效只在奶蛙像素精灵自己身上（逐帧动作 + 旁边的像素字形，没有外环），字是静的、无扫光 / 打字机；换阶段时旧胶囊模糊 + 右滑 + 淡出，新胶囊淡入。
 // 状态全部来自真实事件（agentWorkingPhase）：data-state 是工作阶段，奶蛙的姿态是 naiwa（问 / 批 / 停 / 处理 / 思考）。
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NaiwaAgent } from '../brand/NaiwaAgent';

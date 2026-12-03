@@ -11,6 +11,8 @@ import { useStudioHubStore } from '../../stores/useStudioHubStore';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { AuthModal } from '../auth/AuthModal';
 import { NaiwaAgent } from '../brand/NaiwaAgent';
+import { NaiwaTeam } from '../brand/NaiwaTeam';
+import { naiwaTeamLeader, naiwaTeamMembersFromCanvasLive } from '../brand/naiwaTeamModel';
 import { naiwaStateForSessionRow, naiwaTintFor } from '../brand/naiwaAgentModel';
 import { requestWorkflowAgentDrawer } from '../workflow/agentDrawerRequest';
 import { requestCanvasCoordinatorDesk } from '../workflow/CanvasAgentCoordinatorBar';
@@ -31,8 +33,9 @@ function readCollapsed(): boolean {
  * 项目内左侧栏（TapNow 式，Iris 皮肤；画布与聊天视图显示）：logo 返回首页 + 项目名 + 收起；
  * 新对话 / 搜索 / 素材库；「画布」分区列出本项目的全部画布（一个项目多张画布，components/workflow/projectCanvases.ts），
  * 每张画布下嵌套它自己的 Agent 会话（会话按画布 id 存）。当前画布的会话
- * （会话目录由 IrisAgentPanel 投影，见 stores/useAgentSessionDirectoryStore.ts），每条一个奶蛙头像（按会话着色的外环）
- * 与未读点；底部是用户。只调用现有动作，不碰画布内部。
+ * （会话目录由 IrisAgentPanel 投影，见 stores/useAgentSessionDirectoryStore.ts），每条一个奶家人头像（按会话 id 稳定取家人与身份色，
+ * 带 TapNow 侧栏的列表记号 listMark：在做 = 身份色弧、做完 / 空闲 = 灰下去）与未读点；画布上有 Agent 会话卡在活动时，
+ * 「总台」下面多一行团队（NaiwaTeam compact：领队奶蛙 + 活动中的家人 +「2 在做 · 1 等你」）；底部是用户。只调用现有动作，不碰画布内部。
  *
  * overlay：画布视图不常驻这个侧栏（不再有 48px 图标栏）；左上角 logo 菜单（components/studio/CanvasLogoMenu.tsx）
  * 的「项目侧栏 / 搜索」把它以展开的浮层打开，收起 = 关掉浮层（Esc、遮罩、收起按钮、打开画布或会话后都会关）。
@@ -71,6 +74,12 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
   const [authOpen, setAuthOpen] = useState(false);
 
   const directory = useAgentSessionDirectoryStore();
+
+  // 画布上活动中的 Agent 会话卡 = 领队奶蛙带着的家人（只读 useCanvasAgentStore.live，不另存状态）。
+
+  const canvasLive = useCanvasAgentStore(state => state.live);
+
+  const teamMembers = useMemo(() => naiwaTeamMembersFromCanvasLive(canvasLive, language), [canvasLive, language]);
   const drawerVisible = useCanvasAgentStore(state => state.drawerOpen);
   const sessions = useMemo(() => (directory.projectId === activeProjectId ? [...directory.sessions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : []), [activeProjectId, directory.projectId, directory.sessions]);
   // 正在看的会话（对话可见且是当前会话）随时算已读。
@@ -250,6 +259,11 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
                         <span className={'project-sidebar__session-title'}>{zh ? '总台' : 'Coordinator'}</span>
                       </button>
                     </li>
+                    {teamMembers.length > 0 && (
+                      <li className={'project-sidebar__team'} data-testid={'project-sidebar-team'}>
+                        <NaiwaTeam variant={'compact'} leader={naiwaTeamLeader(directory.busy ? 'working' : 'idle', language)} members={teamMembers} language={language} />
+                      </li>
+                    )}
                     {visible.map(session => {
                       const isActive = isCurrent && session.id === directory.activeId;
                       const running = isActive && directory.busy;
@@ -266,7 +280,7 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
                             data-testid={'project-session'}
                           >
                             <span className={'project-sidebar__avatar'} aria-hidden={'true'}>
-                              <NaiwaAgent state={naiwaStateForSessionRow({ running, unread })} tint={naiwaTintFor(session.id)} size={'avatar'} />
+                              <NaiwaAgent state={naiwaStateForSessionRow({ running, unread })} tint={naiwaTintFor(session.id)} size={'avatar'} listMark />
                             </span>
                             <span className={'project-sidebar__session-title'}>{session.title || (zh ? '新对话' : 'New chat')}</span>
                             {running && <span className={'project-sidebar__marker'} aria-hidden={'true'} />}
@@ -293,7 +307,7 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
                             data-testid={'project-session'}
                           >
                             <span className={'project-sidebar__avatar'} aria-hidden={'true'}>
-                              <NaiwaAgent state={'idle'} tint={naiwaTintFor(session.id)} size={'avatar'} />
+                              <NaiwaAgent state={'idle'} tint={naiwaTintFor(session.id)} size={'avatar'} listMark />
                             </span>
                             <span className={'project-sidebar__session-title'}>{session.title || (zh ? '新对话' : 'New chat')}</span>
                             <span className={'project-sidebar__time'}>{timelineRelativeTime(session.updatedAt, zh ? 'zho' : 'en')}</span>

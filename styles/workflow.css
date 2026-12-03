@@ -1557,10 +1557,10 @@
 .workflow-node__plugin-card .agent-session-card__more:hover { color: var(--isl-ink); background: var(--isl-surface-2); }
 
 /* 会话卡运行轨迹（P1b）：状态用奶蛙动画系统表达（NaiwaAgent avatar 档，DESIGN §16.5），颜色只用 --isl-*：
-   等待授权 = 盾牌徽标 + 阳光环、出错 = 断环 + 珊瑚徽标、冲突 = 问号徽标、完成未读 = 整圈环（都在 styles/naiwa.css）。身份行 / 轨迹都是 10–11px 弱色，内容优先。 */
+   没有外环（2026-12-03）：等待授权 = 抱臂 + 阳光「!」、出错 = × 眼 + 汗滴、冲突 = 挠头 +「?」、完成未读 = 举终点旗（头像档是 ✓），都在精灵里（naiwaPixelArt.ts）。身份行 / 轨迹都是 10–11px 弱色，内容优先。 */
 .workflow-node__plugin-card.agent-session-card { position: relative; gap: 6px; }
 .agent-session-card__orb { position: relative; display: inline-grid; flex: none; width: 24px; height: 24px; place-content: center; line-height: 0; }
-/* 头像的状态（环 / 徽标 / 脸）全部由 NaiwaAgent（styles/naiwa.css）按真实会话状态画；这里只让已读 / 空闲的卡安静一点。 */
+/* 头像的状态（姿势 / 字形 / 脸）全部由 NaiwaAgent 按真实会话状态画；这里只让已读 / 空闲的卡安静一点。 */
 .agent-session-card__orb[data-status='idle'],
 .agent-session-card__orb[data-status='seen'] { opacity: .72; }
 .agent-session-card__status[data-status='approval'] { color: var(--isl-ink); }
