@@ -471,16 +471,35 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
             Settings because that is the one thing to do about it. */}
         {(() => {
           const ready = status.tone === 'ready';
-          const label = ready && agentReady ? `${status.label} · Agent` : status.label;
-          const color = ready ? 'var(--isl-mint-deep)' : 'var(--isl-ink-soft)';
-          const title = `${status.detail}${isChinese ? `\nAgent：${agentLabel}（在 Agent 页面管理）` : `\nAgent: ${agentLabel} (manage in the Agent page)`}`;
+          const byoaOnly = !ready && agentReady;
+          const effectiveReady = ready || byoaOnly;
+          const label = ready && agentReady
+            ? `${status.label} · BYOA`
+            : byoaOnly
+              ? (isChinese ? 'BYOA 就绪' : 'BYOA Ready')
+              : status.label;
+          const color = effectiveReady ? 'var(--isl-mint-deep)' : 'var(--isl-ink-soft)';
+          const title = byoaOnly
+            ? (isChinese
+              ? `本机 BYOA（${agentLabel}）已就绪，无需先配置内置 API Key；如需画布节点直出可随时在设置按需补充 Key。`
+              : `Local BYOA (${agentLabel}) is ready without a built-in API key. Add a key in Settings anytime for direct canvas node runs.`)
+            : `${status.detail}${isChinese ? `\nAgent：${agentLabel}（在连接页管理）` : `\nAgent: ${agentLabel} (manage in Connections)`}`;
           const content = <>
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: ready ? 'var(--isl-mint)' : 'var(--isl-ink-ghost)' }} />
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: effectiveReady ? 'var(--isl-mint)' : 'var(--isl-ink-ghost)' }} />
             <span className="whitespace-nowrap text-[11px] font-semibold">{label}</span>
           </>;
-          // 就绪后仍可点：用户需要随时回到设置换 Key / 改模型映射，不能因为已配置就变成不可交互的文字。
+          // 就绪后仍可点：BYOA 模式点开「连接」查看外部宿主；BYOK / 未配置点开设置换 Key / 改模型映射。
           return (
-            <button type="button" data-testid="runtime-status-chip" aria-label={label + ': ' + status.detail} title={title} onClick={actions.openSettings} className="isl-icon-btn flex h-8 w-auto shrink-0 items-center gap-1.5 px-2" style={{ color }}>{content}</button>
+            <button
+              type="button"
+              data-testid="runtime-status-chip"
+              data-byoa-ready={byoaOnly ? 'true' : undefined}
+              aria-label={label + ': ' + (byoaOnly ? agentLabel : status.detail)}
+              title={title}
+              onClick={byoaOnly ? () => setCanvasView('connections') : actions.openSettings}
+              className="isl-icon-btn flex h-8 w-auto shrink-0 items-center gap-1.5 px-2"
+              style={{ color }}
+            >{content}</button>
           );
         })()}
         <button type="button" className="isl-icon-btn h-8 w-8 shrink-0" onClick={actions.toggleLanguage} title={isChinese ? 'Switch to English' : '切换到中文'}>

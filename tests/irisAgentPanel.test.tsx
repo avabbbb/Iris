@@ -345,4 +345,32 @@ describe('Iris Agent panel', () => {
     expect(screen.getByRole('button', { name: '移除 VOX Skill' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('从当前画布制作 VOX 短片')).toBeInTheDocument();
   });
+
+  it('activates BYOA mode without showing API key error wall when local Bridge detects installed Codex/Claude', async () => {
+    const project = { ...createWorkflowProject('BYOA 协同项目'), id: 'project-byoa-ready' };
+    vi.stubGlobal('fetch', vi.fn(async input => {
+      const url = String(input);
+      if (url.includes('/exec/capabilities')) {
+        return new Response(JSON.stringify({ runtimes: { ffmpeg: { installed: true } } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('/external-agents/status')) {
+        return new Response(JSON.stringify({ agents: { codex: { installed: true, version: '0.1.0' }, claude: { installed: false } } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({
+        sessionId: 'session-byoa',
+        projectId: project.id,
+        running: false,
+        messages: [{ id: 'old-err', role: 'assistant', text: '', error: 'No agent-text route is configured' }],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+
+    render(<IrisAgentPanel project={project} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} userApiKeys={[]} />);
+
+    const strip = await screen.findByTestId('agent-byoa-ready-strip');
+    expect(strip).toHaveTextContent('BYOA · LIVE');
+    expect(strip).toHaveTextContent('Codex');
+    expect(strip).toHaveTextContent('免填内置 API Key');
+    expect(screen.queryByTestId('agent-setup-card')).not.toBeInTheDocument();
+    expect(screen.queryByText(/还没有可用的文本模型/)).not.toBeInTheDocument();
+  });
 });

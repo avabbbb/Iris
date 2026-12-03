@@ -259,7 +259,23 @@ export function startHttpServer() {
     storePath: path.join(PROJECT_ROOT, '.iris', 'agent-asset-vault.json'),
     inboxDir: inboxDirPath,
     onIngest: asset => {
-      try { session.emit('agent_inbox_ingested', { asset }); } catch { /* ignore */ }
+      try {
+        session.emit('agent_inbox_ingested', {
+          asset: {
+            assetId: asset.id,
+            partition: asset.partition,
+            origin: asset.origin,
+            projectId: asset.projectId,
+            kind: asset.kind,
+            filename: asset.name,
+            mimeType: asset.mimeType,
+            bytes: asset.bytes,
+            sha256: asset.sha256,
+            lineage: asset.lineage,
+            createdAt: asset.createdAt,
+          },
+        });
+      } catch { /* ignore */ }
     },
   });
   const ingestIntoAgentInbox = body => {

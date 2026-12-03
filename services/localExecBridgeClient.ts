@@ -16,6 +16,7 @@ import {
   type PartitionedAssetRecord,
 } from './agentAssetLineage';
 import { getManagedAgentConnection, type ManagedAgentConnection } from './managedAgentConnection';
+import { useAgentConnectionStore } from '../stores/useAgentConnectionStore';
 
 export interface LocalRuntimeProbeInfo {
   installed: boolean;
@@ -103,6 +104,9 @@ export async function probeLocalExecutionCapabilities(
     }
     const execBody = execRes.ok ? ((await execRes.json().catch(() => ({}))) as { runtimes?: Record<string, LocalRuntimeProbeInfo> }) : {};
     const extBody = extRes.ok ? ((await extRes.json().catch(() => ({}))) as { agents?: Record<string, ExternalAgentProbeInfo> }) : {};
+    if (useAgentConnectionStore.getState().status !== 'ready') {
+      useAgentConnectionStore.getState().setStatus('ready', { url: connection.url });
+    }
     return {
       bridgeOnline: true,
       runtimes: execBody.runtimes || {},
@@ -360,7 +364,7 @@ export async function fetchByoaAssetBlob(
   assetId: string,
   explicitConnection?: ManagedAgentConnection | null,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ ok: true; blob: Blob; mimeType: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; blob: Blob; bytes: Uint8Array; mimeType: string } | { ok: false; error: string }> {
   const connection = explicitConnection !== undefined
     ? explicitConnection
     : await getManagedAgentConnection().catch(() => null);
@@ -371,10 +375,152 @@ export async function fetchByoaAssetBlob(
       headers: authHeaders(connection, false),
     });
     if (!res.ok) return { ok: false, error: `拉取外部素材失败（HTTP ${res.status}）` };
-    const blob = await res.blob();
-    const mimeType = res.headers.get('content-type') || blob.type || 'application/octet-stream';
-    return { ok: true, blob, mimeType };
+    const mimeType = res.headers.get('content-type') || 'application/octet-stream';
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const blob = new Blob([bytes], { type: mimeType });
+    return { ok: true, blob, bytes, mimeType };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : '拉取外部素材内容失败。' };
   }
+}
+
+export interface ByoaLiveSubscriptionOptions {
+  projectId?: string;
+  onConnected?: () => void;
+  onAsset?: (asset: PartitionedAssetRecord) => void;
+  onTurn?: (turn: ByoaSharedTurn) => void;
+  onDisconnected?: () => void;
+  reconnectMs?: number;
+}
+
+/**
+ * Subscribe to Local Bridge SSE (`/events`) using authenticated header-based `fetch()` streaming
+ * (never leaks tokens in URL query strings). Automatically ingests `agent_inbox_ingested` into
+ * `sharedAssetPartitionStore` and forwards `external_agent_turn` live to Chat/Canvas UI.
+ * Returns a clean unsubscribe function; silently no-ops when running in pure-web mode.
+ */
+export function subscribeByoaLiveEvents(
+  options: ByoaLiveSubscriptionOptions,
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): () => void {
+  let closed = false;
+  let activeController: AbortController | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastConnectedUrl = '';
+  const baseRetryMs = Math.max(400, options.reconnectMs ?? 2500);
+  let retryDelay = baseRetryMs;
+  const projectFilter = options.projectId || '';
+
+  const matchesProject = (pid: string | undefined) => !projectFilter || !pid || pid === projectFilter || pid === 'default';
+
+  const dispatchFrame = (eventName: string, rawData: string) => {
+    if (!rawData) return;
+    let payload: Record<string, unknown>;
+    try {
+      payload = JSON.parse(rawData) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (eventName === 'hello') {
+      retryDelay = baseRetryMs;
+      if (useAgentConnectionStore.getState().status !== 'ready' && lastConnectedUrl) {
+        useAgentConnectionStore.getState().setStatus('ready', { url: lastConnectedUrl });
+      }
+      options.onConnected?.();
+      return;
+    }
+    if (eventName === 'agent_inbox_ingested') {
+      const rawAsset = (payload.asset ?? payload) as Partial<PartitionedAssetRecord> & { id?: string; name?: string };
+      const filename = rawAsset.filename || rawAsset.name;
+      if (!filename || !matchesProject(rawAsset.projectId)) return;
+      const ingested = ingestHarvestedArtifacts(
+        [{
+          ...rawAsset,
+          assetId: rawAsset.assetId || rawAsset.id,
+          filename,
+        }],
+        projectFilter || 'default',
+      );
+      if (ingested[0]) options.onAsset?.(ingested[0]);
+      return;
+    }
+    if (eventName === 'external_agent_turn') {
+      const turn = (payload.turn ?? payload) as ByoaSharedTurn;
+      if (!turn || typeof turn.turnId !== 'string' || !matchesProject(turn.projectId)) return;
+      options.onTurn?.(turn);
+    }
+  };
+
+  const connect = async () => {
+    if (closed) return;
+    const connection = explicitConnection !== undefined
+      ? explicitConnection
+      : await getManagedAgentConnection().catch(() => null);
+    if (closed || !connection) return;
+    lastConnectedUrl = connection.url;
+
+    const controller = new AbortController();
+    activeController = controller;
+    const clientId = `byoa_live_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    try {
+      const res = await fetchImpl(`${connection.url}/events?clientId=${encodeURIComponent(clientId)}`, {
+        method: 'GET',
+        headers: {
+          ...authHeaders(connection, false),
+          Accept: 'text/event-stream',
+        },
+        signal: controller.signal,
+      });
+      if (!res.ok || !res.body) throw new Error(`SSE HTTP ${res.status}`);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (!closed) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let sepIdx = buffer.indexOf('\n\n');
+        while (sepIdx >= 0) {
+          const block = buffer.slice(0, sepIdx).replace(/\r/g, '');
+          buffer = buffer.slice(sepIdx + 2);
+          let eventName = 'message';
+          const dataLines: string[] = [];
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) eventName = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+          }
+          if (dataLines.length > 0) dispatchFrame(eventName, dataLines.join('\n'));
+          sepIdx = buffer.indexOf('\n\n');
+        }
+      }
+    } catch {
+      // Abort or transient disconnect handled below
+    } finally {
+      if (activeController === controller) activeController = null;
+      if (!closed) {
+        options.onDisconnected?.();
+        const wait = retryDelay;
+        retryDelay = Math.min(30_000, Math.round(retryDelay * 1.6));
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          void connect();
+        }, wait);
+      }
+    }
+  };
+
+  void connect();
+
+  return () => {
+    closed = true;
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    try { activeController?.abort(); } catch { /* ignore */ }
+    activeController = null;
+  };
 }

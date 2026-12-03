@@ -26,8 +26,11 @@ import { fetchLiveCreativeHosts } from '../../services/studio/liveHostBridgeClie
 import { sharedAssetPartitionStore, type PartitionedAssetRecord } from '../../services/agentAssetLineage';
 import {
   fetchByoaConversations,
+  probeLocalExecutionCapabilities,
+  subscribeByoaLiveEvents,
   syncByoaInboxAssets,
   type ByoaSharedTurn,
+  type LocalExecCapabilitiesResult,
 } from '../../services/localExecBridgeClient';
 import { pushAgentGroup } from '../../stores/useAgentGroupInboxStore';
 import type { UserApiKey } from '../../types';
@@ -49,6 +52,8 @@ export interface AgentChatPageSidebarProps {
   onOpenConnections: () => void;
   /** 测试注入：本机 Bridge 探测（默认 fetchLiveCreativeHosts，没有已保存的连接时不发请求）。 */
   probeBridge?: () => Promise<{ bridgeOnline: boolean; hosts: unknown[] }>;
+  /** 测试注入：探测已安装的外部 BYOA Agent（Codex / Claude）。 */
+  probeCapabilities?: () => Promise<LocalExecCapabilitiesResult>;
   /** 测试注入：共享 BYOA 对话拉取。 */
   loadByoaTurns?: (projectId?: string) => Promise<{ bridgeOnline: boolean; turns: ByoaSharedTurn[] }>;
 }
@@ -135,6 +140,7 @@ export function AgentChatPageSidebar({
   onOpenCanvas,
   onOpenConnections,
   probeBridge = fetchLiveCreativeHosts,
+  probeCapabilities = probeLocalExecutionCapabilities,
   loadByoaTurns = fetchByoaConversations,
 }: AgentChatPageSidebarProps) {
   const zh = language === 'zho';
@@ -144,6 +150,8 @@ export function AgentChatPageSidebar({
   const extensionState = useSyncExternalStore(extension.subscribe, extension.getState);
   const allPartitionAssets = useSyncExternalStore(sharedAssetPartitionStore.subscribe, sharedAssetPartitionStore.getAllSnapshot);
   const [bridge, setBridge] = useState<{ online: boolean; hosts: number } | null>(null);
+  const [byoaAgents, setByoaAgents] = useState<string[]>([]);
+  const [liveSseConnected, setLiveSseConnected] = useState(false);
   const [byoaTurns, setByoaTurns] = useState<ByoaSharedTurn[]>([]);
   const [connectedNodeIds, setConnectedNodeIds] = useState<string[]>([]);
   const [syncingInbox, setSyncingInbox] = useState(false);
@@ -182,13 +190,43 @@ export function AgentChatPageSidebar({
           void loadByoaTurns(project?.id).then(res => {
             if (active && Array.isArray(res.turns)) setByoaTurns(res.turns);
           }).catch(() => undefined);
+          void probeCapabilities().then(caps => {
+            if (!active || !caps?.bridgeOnline) return;
+            const installed = Object.entries(caps.externalAgents || {})
+              .filter(([, info]) => Boolean(info?.installed))
+              .map(([name]) => name === 'claude' ? 'Claude Code' : name === 'codex' ? 'Codex' : name);
+            setByoaAgents(installed);
+          }).catch(() => undefined);
+        } else {
+          setByoaAgents([]);
         }
       })
       .catch(() => {
-        if (active) setBridge({ online: false, hosts: 0 });
+        if (active) {
+          setBridge({ online: false, hosts: 0 });
+          setByoaAgents([]);
+        }
       });
     return () => { active = false; };
-  }, [probeBridge, loadByoaTurns, project?.id]);
+  }, [probeBridge, probeCapabilities, loadByoaTurns, project?.id]);
+
+  useEffect(() => {
+    if (!bridge?.online) {
+      setLiveSseConnected(false);
+      return;
+    }
+    return subscribeByoaLiveEvents({
+      projectId: project?.id,
+      onConnected: () => setLiveSseConnected(true),
+      onDisconnected: () => setLiveSseConnected(false),
+      onAsset: asset => {
+        setStatusNote(zh ? `实时收到外部产物：${asset.filename}` : `Live external asset: ${asset.filename}`);
+      },
+      onTurn: turn => {
+        setByoaTurns(prev => [turn, ...prev.filter(item => item.turnId !== turn.turnId)].slice(0, 20));
+      },
+    });
+  }, [zh, bridge?.online, project?.id]);
 
   const handleConnectCanvasNode = useCallback((node: WorkflowNode) => {
     pushAgentGroup({
@@ -283,17 +321,57 @@ export function AgentChatPageSidebar({
   );
   const [extZh, extEn] = EXTENSION_LABEL[extensionState.status] ?? ['未知', 'Unknown'];
 
+  const byoaModeReady = !route && Boolean(bridge?.online);
+  const byoaAgentsLabel = byoaAgents.length > 0
+    ? byoaAgents.join(' / ')
+    : (bridge && bridge.hosts > 0 ? L(`${bridge.hosts} 个外部宿主`, `${bridge.hosts} host(s)`) : L('本机 Bridge', 'Local Bridge'));
+
   return (
     <div className="chat-side" data-testid="chat-page-sidebar">
-      <section className="chat-side__card" data-testid="chat-side-ai" aria-label={L('AI 服务', 'AI service')}>
-        <header><Sparkles size={13} aria-hidden="true" /><strong>{L('AI 服务', 'AI service')}</strong>
-          <span className={`chat-side__dot${route ? ' is-on' : ''}`} aria-hidden="true" /></header>
+      <section className="chat-side__card" data-testid="chat-side-ai" data-byoa-mode={byoaModeReady ? 'true' : undefined} aria-label={L('AI 服务', 'AI service')}>
+        <header>
+          <Sparkles size={13} aria-hidden="true" />
+          <strong>{byoaModeReady ? L('BYOA 引擎', 'BYOA Engine') : L('AI 服务', 'AI service')}</strong>
+          <span className={`chat-side__dot${(route || byoaModeReady) ? ' is-on' : ''}`} aria-hidden="true" />
+        </header>
         {route ? (
-          <p className="chat-side__value" title={`${route.provider} · ${route.model}`}>{route.model}<small>{route.provider}</small></p>
+          <>
+            <p className="chat-side__value" title={`${route.provider} · ${route.model}`}>{route.model}<small>{route.provider}</small></p>
+            {bridge?.online && (
+              <p className="chat-side__meta">
+                <span className="chat-side__asset-tag">BYOA · LIVE</span>{' '}
+                {byoaAgentsLabel}
+              </p>
+            )}
+          </>
+        ) : byoaModeReady ? (
+          <>
+            <p className="chat-side__value" data-testid="chat-side-byoa-ready" title={byoaAgentsLabel}>
+              {L('外部 Agent 已接管', 'External Agent Ready')}
+              <small>{byoaAgentsLabel}</small>
+            </p>
+            <p className="chat-side__hint">
+              {L(
+                '当前走 BYOA 协同，无需重复填写内置 API Key；仅需画布节点直出图/视频时再按需补 Key。',
+                'Running in BYOA mode with your external agent — no built-in API key needed unless running direct canvas generation.',
+              )}
+            </p>
+            <div className="chat-side__action-row">
+              <button type="button" className="chat-side__action" onClick={onOpenConnections}>
+                <Link2 size={12} aria-hidden="true" />{L('BYOA 连接', 'Connections')}
+              </button>
+              <button type="button" className="chat-side__action" onClick={onOpenSettings}>
+                <KeyRound size={12} aria-hidden="true" />{L('按需配节点 Key', 'Optional Key')}
+              </button>
+            </div>
+          </>
         ) : (
           <>
-            <p className="chat-side__hint">{L('还没有可用的文本模型，添加一个 API Key 后就能对话。', 'No text model yet. Add an API key to start chatting.')}</p>
-            <button type="button" className="chat-side__action is-primary" onClick={onOpenSettings}><KeyRound size={13} aria-hidden="true" />{L('添加 API Key', 'Add API key')}</button>
+            <p className="chat-side__hint">{L('还没有可用的文本模型：可添加 API Key 使用内置助手，或连接本机 BYOA（Codex / Claude）免填 Key。', 'No text model yet: add an API key for built-in chat, or connect local BYOA (Codex / Claude) with zero key setup.')}</p>
+            <div className="chat-side__action-row">
+              <button type="button" className="chat-side__action is-primary" onClick={onOpenSettings}><KeyRound size={13} aria-hidden="true" />{L('添加 API Key', 'Add API key')}</button>
+              <button type="button" className="chat-side__action" onClick={onOpenConnections}><Link2 size={12} aria-hidden="true" />{L('连接 BYOA', 'Connect BYOA')}</button>
+            </div>
           </>
         )}
       </section>
@@ -413,7 +491,17 @@ export function AgentChatPageSidebar({
       </section>
 
       <section className="chat-side__card" data-testid="chat-side-connections" aria-label={L('连接', 'Connections')}>
-        <header><Link2 size={13} aria-hidden="true" /><strong>{L('连接与 BYOA', 'Connections & BYOA')}</strong></header>
+        <header>
+          <Link2 size={13} aria-hidden="true" />
+          <strong>{L('连接与 BYOA', 'Connections & BYOA')}</strong>
+          {liveSseConnected && (
+            <span
+              className="chat-side__dot is-on"
+              data-testid="chat-byoa-sse-live"
+              title={L('BYOA 实时热推已连接', 'BYOA live SSE stream connected')}
+            />
+          )}
+        </header>
         <dl className="chat-side__facts">
           <dt>{L('浏览器扩展', 'Extension')}</dt>
           <dd><span className={`chat-side__dot${extensionState.status === 'approved' ? ' is-on' : ''}`} aria-hidden="true" />{L(extZh, extEn)}</dd>

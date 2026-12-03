@@ -93,6 +93,7 @@ import { AgentScrollToLatest, AgentTurnTimeline, activeMessageScroller, messageS
 import { isAwayFromBottom, nextStickToBottom, splitConversationTurns } from './agentConversationNavModel';
 import { quotePreview, withQuote } from './agentQuote';
 import { agentSlashCommands, insertSlashCommand, type AgentSlashCommand } from './agentSlashCommands';
+import { delegateExternalAgentViaBridge, probeLocalExecutionCapabilities } from '../../services/localExecBridgeClient';
 import { parseCompactCommand } from '../../services/agentCompaction';
 import { activityAfterConfirmation, advanceConfirmation, agentLayerReducer, blockerAfterCredentialSignal, closedLayers, enqueueConfirmation, needsCredential, rejectAllConfirmations, useAgentTurn, type ConfirmationQueue } from './agentPanelState';
 
@@ -309,6 +310,14 @@ const userApiKeysRef = useRef(userApiKeys);
   const [skillAttachment, setSkillAttachment] = useState<ProductionSkillAttachment>();
   const [status, setStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
   const [workspaceStatus, setWorkspaceStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
+  // BYOA 模式：当本机 Bridge 在线（无论连接 Codex/Claude CLI 还是 Antigravity/MCP 外部宿主）时，无需先配置内置文本 API Key。
+  const [byoaBridgeOnline, setByoaBridgeOnline] = useState(false);
+  const [byoaAgents, setByoaAgents] = useState<Array<'codex' | 'claude'>>([]);
+  const byoaAgentsRef = useRef<Array<'codex' | 'claude'>>([]);
+  byoaAgentsRef.current = byoaAgents;
+  const [selectedByoaAgent, setSelectedByoaAgent] = useState<'codex' | 'claude'>('codex');
+  const selectedByoaAgentRef = useRef<'codex' | 'claude'>('codex');
+  selectedByoaAgentRef.current = selectedByoaAgent;
   // 一轮对话的显式状态：idle | sending | awaitingConfirmation | stopping；sending 只是派生值。
   const { turn, turnRef, dispatchTurn } = useAgentTurn();
   const sending = turn.phase !== 'idle';
@@ -683,6 +692,8 @@ const userApiKeysRef = useRef(userApiKeys);
     setSetupBlocker(null);
 
     const startBrowserKernel = async () => {
+      setByoaBridgeOnline(false);
+      setByoaAgents([]);
       const route = resolveBrowserAgentTextRoute(userApiKeysRef.current);
       if (!route) {
         if (!active) return;
@@ -788,7 +799,35 @@ const userApiKeysRef = useRef(userApiKeys);
         // 有可用的浏览器文本线路时，对话走浏览器内核，Key 直连；桌面端仍走托管 Agent。
         if (!connection || (!isTauri() && resolveBrowserAgentTextRoute(userApiKeysRef.current))) return startBrowserKernel();
         const next = new ManagedIrisAgentClient(connection);
-        const snapshot = await next.session(project.id);
+        let snapshot: IrisAgentSnapshot;
+        try {
+          snapshot = await next.session(project.id);
+        } catch (sessionError) {
+          // Workspace-only BYOA Bridge 模式（没有挂载内置托管会话 /agent/iris/session）时，
+          // 只要本机 Bridge 能力探针在线，就平滑进入 BYOA 模式，不再误报缺 API Key。
+          if (!browserRouteSignature) {
+            const caps = await probeLocalExecutionCapabilities(connection).catch(() => null);
+            if (!active) return;
+            if (caps?.bridgeOnline) {
+              const installedByoa = (['codex', 'claude'] as const).filter(id => Boolean(caps.externalAgents?.[id]?.installed));
+              const bridgeReadyForByoa = installedByoa.length > 0 || Object.keys(caps.runtimes || {}).length > 0;
+              if (bridgeReadyForByoa) {
+                setByoaBridgeOnline(true);
+                setByoaAgents(installedByoa);
+                if (installedByoa.length > 0 && !installedByoa.includes(selectedByoaAgentRef.current)) {
+                  setSelectedByoaAgent(installedByoa[0]);
+                }
+                setMessages([]);
+                setStatus('ready');
+                setWorkspaceStatus('ready');
+                setSetupBlocker(null);
+                activity.current('idle');
+                return;
+              }
+            }
+          }
+          throw sessionError;
+        }
         if (!active) return;
         client.current = next;
         if (typeof EventSource === 'function') {
@@ -815,19 +854,40 @@ const userApiKeysRef = useRef(userApiKeys);
           bridge.connect();
           await bridge.pushSnapshot(project);
         }
-        setMessages(displayMessages(snapshot, language));
+        let installedByoa: Array<'codex' | 'claude'> = [];
+        let bridgeReadyForByoa = false;
+        if (!browserRouteSignature) {
+          const caps = await probeLocalExecutionCapabilities(connection).catch(() => null);
+          if (!active) return;
+          if (caps?.bridgeOnline) {
+            installedByoa = (['codex', 'claude'] as const).filter(id => Boolean(caps.externalAgents?.[id]?.installed));
+            bridgeReadyForByoa = installedByoa.length > 0 || Object.keys(caps.runtimes || {}).length > 0;
+          }
+        }
+        setByoaBridgeOnline(bridgeReadyForByoa);
+        setByoaAgents(installedByoa);
+        if (installedByoa.length > 0 && !installedByoa.includes(selectedByoaAgentRef.current)) {
+          setSelectedByoaAgent(installedByoa[0]);
+        }
+        const rawDisplay = displayMessages(snapshot, language);
+        const visibleDisplay = bridgeReadyForByoa
+          ? rawDisplay.filter(msg => !(msg.role === 'error' && (isAgentTextConfigurationError(msg.text) || /还没有可用的文本模型|No text model/i.test(msg.text))))
+          : rawDisplay;
+        setMessages(visibleDisplay);
         if (!skillAttachmentDirty.current) setSkillAttachment(snapshot.boundProductionSkill);
         if (snapshot.productionSkillBindingError) {
           setMessages(items => [...items, { id: 'skill-binding-error', role: 'error', text: snapshot.productionSkillBindingError! }]);
         }
         setStatus('ready');
-        // 旧会话里残留的「No agent-text route」错误不能在已有可用线路后继续拦截；真缺线路时发送会再报错并重新拦截。
-        const configurationNeeded = !browserRouteSignature && snapshotNeedsConfiguration(snapshot);
+        // 旧会话里残留的「No agent-text route」错误不能在已有可用线路或 BYOA Bridge 在线时继续拦截。
+        const configurationNeeded = !browserRouteSignature && !bridgeReadyForByoa && snapshotNeedsConfiguration(snapshot);
         setSetupBlocker(configurationNeeded ? 'credential' : null);
-        activity.current(configurationNeeded ? 'error' : snapshot.messages.length ? 'done' : 'idle');
+        activity.current(configurationNeeded ? 'error' : visibleDisplay.length ? 'done' : 'idle');
       })
       .catch(error => {
         if (!active) return;
+        setByoaBridgeOnline(false);
+        setByoaAgents([]);
         // Cold-open failure: classify via the executor/host taxonomy so the
         // panel can offer a real next step instead of a jargon dead end.
         // 网页端没有可用的文本模型时，托管 Agent 也只能转发给桌面 Runtime：真正缺的是文本模型 Key，
@@ -1642,6 +1702,53 @@ const userApiKeysRef = useRef(userApiKeys);
         const snapshot = await kernelRef.current.snapshot() as IrisAgentSnapshot;
         if (latestTurnFailed(snapshot)) failed = true;
         handleEvent({ type: 'snapshot', snapshot: snapshot as IrisAgentSnapshot }, assistantId);
+      } else if (!browserRouteSignature && byoaAgentsRef.current.length > 0) {
+        turnAttachments.forEach(releaseComposerAttachment);
+        const activeByoa = byoaAgentsRef.current.includes(selectedByoaAgentRef.current)
+          ? selectedByoaAgentRef.current
+          : byoaAgentsRef.current[0];
+        const agentLabel = activeByoa === 'claude' ? 'Claude Code' : 'Codex';
+        const verdict = await askConfirmation(
+          language === 'zho'
+            ? `将本轮指令委派给本机 BYOA（${agentLabel}）在当前项目目录执行`
+            : `Delegate this turn to local BYOA (${agentLabel}) in the project workspace`,
+          {
+            kind: 'other',
+            command: 'external.agent.delegate',
+            tool: 'external.agent.delegate',
+            tier: 'exec',
+            args: { agent: activeByoa, projectId: project.id, prompt: requestText.slice(0, 160) },
+          },
+        );
+        if (!readConfirmVerdict(verdict).approved) {
+          setMessages(items => [...items, {
+            id: crypto.randomUUID(),
+            role: 'system',
+            text: language === 'zho' ? `已取消本机 BYOA（${agentLabel}）委派。` : `Cancelled local BYOA (${agentLabel}) delegation.`,
+          }]);
+        } else {
+          const byoaRes = await delegateExternalAgentViaBridge({
+            agent: activeByoa,
+            prompt: requestText,
+            authorizedDir: '.',
+            projectId: project.id,
+            approved: true,
+          });
+          if (!byoaRes.ok) {
+            failed = true;
+            setMessages(items => [...items, {
+              id: assistantId,
+              role: 'error',
+              text: byoaRes.error?.message || (language === 'zho' ? `BYOA（${agentLabel}）执行失败` : `BYOA (${agentLabel}) execution failed`),
+            }]);
+          } else {
+            const artifactLines = byoaRes.artifacts.length > 0
+              ? `\n\n${language === 'zho' ? '已自动同步外部产物' : 'Synced external artifacts'}: ${byoaRes.artifacts.map(a => a.filename).join(' · ')}`
+              : '';
+            const replyText = (byoaRes.summary || (language === 'zho' ? `${agentLabel} 已完成本轮委派。` : `${agentLabel} completed the delegated turn.`)) + artifactLines;
+            setMessages(items => [...items, { id: assistantId, role: 'assistant', text: replyText }]);
+          }
+        }
       } else {
         turnAttachments.forEach(releaseComposerAttachment);
         // 托管 Agent 的 /turn 只收文本，无法随消息带图片；明确告知而不是假装看过画面。
@@ -2288,6 +2395,7 @@ const userApiKeysRef = useRef(userApiKeys);
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: 'var(--isl-ink-soft)' }}>{localizedAgentSetupMessage(setupBlocker, undefined, language)}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               <button type="button" onClick={onOpenSettings} className="isl-chip flex items-center gap-1 px-3 py-1.5 text-xs font-semibold" style={{ color: 'var(--isl-mint-deep)' }}><KeyRound size={13} />{t('agentPanel.addApiKey')} →</button>
+              <button type="button" onClick={() => useWorkspaceStore.getState().setCanvasView('connections')} className="isl-chip flex items-center gap-1 px-3 py-1.5 text-xs font-semibold" style={{ color: 'var(--isl-ink)' }}>{language === 'zho' ? '连接本机 BYOA（免填 Key）' : 'Use Local BYOA (No Key)'}</button>
             </div>
           </div>
         )}
@@ -2421,6 +2529,37 @@ const userApiKeysRef = useRef(userApiKeys);
           {preferredModel && <div className="agent-reference-chips" aria-label={language === 'zho' ? '创作设置' : 'Creation settings'}>
             {preferredModel && <span className="agent-setting-chip">{preferredModel.capability === 'video' ? <Video size={11} /> : <ImageIcon size={11} />}{preferredModel.name}<button type="button" aria-label={language === 'zho' ? `移除模型 ${preferredModel.name}` : `Remove model ${preferredModel.name}`} onClick={() => setPreferredModel(null)}><X size={11} /></button></span>}
           </div>}
+          {(byoaBridgeOnline || byoaAgents.length > 0) && !browserRouteSignature && (
+            <div className="agent-byoa-strip" data-testid="agent-byoa-ready-strip" role="status">
+              <span className="agent-byoa-strip__dot" aria-hidden="true" />
+              <span className="agent-byoa-strip__tag isl-mono">BYOA · LIVE</span>
+              {byoaAgents.length > 0 ? (
+                <span className="agent-byoa-strip__agents">
+                  {byoaAgents.map(agentId => {
+                    const active = (byoaAgents.includes(selectedByoaAgent) ? selectedByoaAgent : byoaAgents[0]) === agentId;
+                    const label = agentId === 'claude' ? 'Claude Code' : 'Codex';
+                    return (
+                      <button
+                        key={agentId}
+                        type="button"
+                        className={`agent-byoa-strip__btn${active ? ' is-active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => setSelectedByoaAgent(agentId)}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </span>
+              ) : (
+                <span className="agent-byoa-strip__note">{language === 'zho' ? '本机 Bridge / MCP 已连接' : 'Local Bridge / MCP Ready'}</span>
+              )}
+              <span className="agent-byoa-strip__note">{language === 'zho' ? '免填内置 API Key' : 'No API key needed'}</span>
+              <button type="button" className="agent-byoa-strip__opt" onClick={onOpenSettings}>
+                {language === 'zho' ? '按需配 Key' : 'Optional Key'}
+              </button>
+            </div>
+          )}
           {references.length > 0 && <div className="agent-reference-chips" aria-label="已引用内容">{references.map(reference => <AgentReferenceChip
             key={reference.type + ':' + reference.id}
             node={reference.type === 'node' ? project.nodes.find(item => item.id === reference.id) : undefined}
@@ -2431,66 +2570,6 @@ const userApiKeysRef = useRef(userApiKeys);
             onReplace={() => startReplace(reference)}
             onRemove={() => setReferences(current => current.filter(item => item !== reference))}
           />)}</div>}
-          {(() => {
-            if (!references.length) return null;
-            const refNodes = references
-              .filter(ref => ref.type === 'node')
-              .map(ref => project.nodes.find(item => item.id === ref.id))
-              .filter((item): item is WorkflowNode => Boolean(item));
-            const hasImg = refNodes.some(n => n.type === 'image');
-            const hasVid = refNodes.some(n => n.type === 'video');
-            const hasAud = refNodes.some(n => n.type === 'audio');
-            if (!hasImg && !hasVid && !hasAud) return null;
-            const quickOps: Array<{ id: string; label: string; text: string }> = [];
-            if (hasImg) {
-              quickOps.push({
-                id: 'cutout',
-                label: language === 'zho' ? '抠图质检' : 'Cutout QA',
-                text: language === 'zho' ? '对引用的图片执行本地 $0 抠图与黑白红三底边缘质检（iris_local_cutout_composite）。' : 'Run $0 local cutout and 3-backdrop edge inspection on the referenced image.',
-              });
-              quickOps.push({
-                id: 'reverse',
-                label: language === 'zho' ? '反推提示词' : 'Reverse prompt',
-                text: language === 'zho' ? '请反推引用图片的构图、光影与镜头提示词。' : 'Reverse-engineer the prompt, lighting, and camera specs of the referenced image.',
-              });
-            }
-            if (hasVid) {
-              quickOps.push({
-                id: 'cut',
-                label: language === 'zho' ? '剪辑拆镜' : 'Cut & split',
-                text: language === 'zho' ? '请对引用视频执行拆镜抽帧并规划时间线精剪方案（iris_video_shot_breakdown / iris_cut_edit）。' : 'Break down shots and plan a rough cut for the referenced video.',
-              });
-              quickOps.push({
-                id: 'voiceover',
-                label: language === 'zho' ? '配旁白' : 'Voiceover',
-                text: language === 'zho' ? '请先查询可用配音音色（iris_voiceover list_voices），再为引用视频生成对应节奏的旁白配音节点（不自动扣费）。' : 'Check available TTS voices with iris_voiceover and create a synced voiceover node for the referenced video.',
-              });
-            }
-            if (hasAud) {
-              quickOps.push({
-                id: 'stems',
-                label: language === 'zho' ? '人声分离' : 'Split stems',
-                text: language === 'zho' ? '请对引用音频执行人声与伴奏分离（iris_audio_tool）。' : 'Split vocals and instrumental stems on the referenced audio.',
-              });
-            }
-            return (
-              <div className="agent-connector-actions" data-testid="hark-connector-quick-ops" aria-label={language === 'zho' ? '素材处理快捷指令' : 'Quick media actions'}>
-                {quickOps.slice(0, 4).map(op => (
-                  <button
-                    key={op.id}
-                    type="button"
-                    className="agent-connector-action-btn"
-                    onClick={() => {
-                      setPrompt(current => (current.trim() ? `${current.trim()}\n${op.text}` : op.text));
-                      focusComposer();
-                    }}
-                  >
-                    {op.label}
-                  </button>
-                ))}
-              </div>
-            );
-          })()}
           <textarea
             ref={textarea}
             value={prompt}
@@ -2534,7 +2613,22 @@ const userApiKeysRef = useRef(userApiKeys);
                 void send('enter');
               }
             }}
-            placeholder={variant === 'page' && !sending ? (language === 'zho' ? '给 Iris 发消息' : 'Message Iris') : needsConfiguration ? t('agentPanel.composerNeedConfig') : status === 'ready' ? (sending ? t('agentPanel.inputQueueRunningHint') : composerPlaceholder || t('agentPanel.composerPlaceholder')) : t('agentPanel.composerOffline')}
+            placeholder={
+              variant === 'page' && !sending ? (language === 'zho' ? '给 Iris 发消息' : 'Message Iris')
+                : (byoaBridgeOnline || byoaAgents.length > 0) && !browserRouteSignature && !sending
+                  ? (language === 'zho'
+                    ? (byoaAgents.length > 0
+                      ? `向本机 BYOA（${(byoaAgents.includes(selectedByoaAgent) ? selectedByoaAgent : byoaAgents[0]) === 'claude' ? 'Claude Code' : 'Codex'}）下达创作指令，或 @ 引用画布素材`
+                      : '已接入本机 BYOA Bridge（免填内置 Key）— 可与外部 Agent 同步资产与对话')
+                    : (byoaAgents.length > 0
+                      ? `Ask local BYOA (${(byoaAgents.includes(selectedByoaAgent) ? selectedByoaAgent : byoaAgents[0]) === 'claude' ? 'Claude Code' : 'Codex'}), or @ reference canvas media`
+                      : 'Local BYOA Bridge active (no API key needed) — assets & turns sync live'))
+                  : needsConfiguration
+                    ? t('agentPanel.composerNeedConfig')
+                    : status === 'ready'
+                      ? (sending ? t('agentPanel.inputQueueRunningHint') : composerPlaceholder || t('agentPanel.composerPlaceholder'))
+                      : t('agentPanel.composerOffline')
+            }
             aria-label={t('agentPanel.composerAria')}
             onPaste={event => {
               const files = Array.from(event.clipboardData?.files || []);

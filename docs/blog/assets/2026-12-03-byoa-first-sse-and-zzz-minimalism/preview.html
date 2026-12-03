@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iris Engineering // BYOA 优先、Header 鉴权 SSE 热推与画布输入减脂</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --panel: #0e1118;
+      --panel-2: #141824;
+      --ink: #eef2f7;
+      --ink-soft: #9aa4b6;
+      --ink-dim: #657085;
+      --mint: #3ad9c9;
+      --cyan: #4cc9ff;
+      --lime: #d4f568;
+      --amber: #f6c453;
+      --border: rgba(255,255,255,0.1);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(58,217,201,0.09), transparent 34%),
+        radial-gradient(circle at 88% 12%, rgba(76,201,255,0.07), transparent 32%),
+        radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px) 0 0 / 18px 18px,
+        var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+    a { color: var(--mint); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.09);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #c5f7f1;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 84px; }
+
+    .hero {
+      position: relative;
+      background:
+        repeating-linear-gradient(-45deg, rgba(255,255,255,0.024) 0 4px, transparent 4px 10px),
+        linear-gradient(160deg, #101520, #0a0c12);
+      border: 2px solid #262c3a;
+      border-radius: 14px;
+      padding: 28px 30px;
+      box-shadow: 0 22px 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--mint), var(--cyan), var(--lime));
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      color: #061412;
+      background: var(--mint);
+      padding: 3px 10px;
+      border-radius: 5px;
+      font-weight: 800;
+    }
+    h1 {
+      margin: 14px 0 10px;
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      font-weight: 800;
+    }
+    .subtitle { margin: 0; color: var(--ink-soft); max-width: 820px; font-size: 15px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 22px;
+    }
+    .kpi {
+      background: rgba(10,12,18,0.88);
+      border: 1.5px solid #252b38;
+      border-radius: 10px;
+      padding: 13px 15px;
+    }
+    .kpi__k { font-family: var(--mono); font-size: 11px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+    .kpi__v { font-family: var(--mono); font-size: 22px; font-weight: 800; color: var(--mint); margin: 4px 0 2px; }
+    .kpi__v.is-lime { color: var(--lime); }
+    .kpi__v.is-cyan { color: var(--cyan); }
+    .kpi__d { font-size: 12px; color: var(--ink-soft); }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 38px 0 14px;
+    }
+    .sec-stripe {
+      width: 10px;
+      height: 26px;
+      background: var(--mint);
+      transform: skewX(-16deg);
+      border-radius: 2px;
+      flex: none;
+    }
+    .sec-stripe.is-cyan { background: var(--cyan); }
+    .sec-stripe.is-lime { background: var(--lime); }
+    .sec-stripe.is-amber { background: var(--amber); }
+    .sec-head h2 { margin: 0; font-size: 20px; font-weight: 800; }
+    .sec-head h2 span { font-family: var(--mono); color: var(--ink-dim); margin-right: 8px; font-size: 15px; }
+    .sec-line { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0.16), transparent); }
+
+    .hud {
+      position: relative;
+      background: var(--panel);
+      border: 1.5px dashed rgba(255,255,255,0.18);
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+    .hud-tag {
+      position: absolute;
+      top: -11px;
+      right: 16px;
+      background: #0d131d;
+      border: 1px solid rgba(58,217,201,0.55);
+      color: var(--mint);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 4px;
+    }
+    .dot-em { border-bottom: 2px dotted var(--mint); padding-bottom: 1px; color: #fff; font-weight: 600; }
+
+    .wipe-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid #262c3a;
+      background: #050608;
+      user-select: none;
+    }
+    .wipe-stage img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    .wipe-before {
+      position: absolute;
+      inset: 0;
+      clip-path: inset(0 50% 0 0);
+    }
+    .wipe-div {
+      position: absolute;
+      top: 0; bottom: 0; left: 50%;
+      width: 2px;
+      background: var(--mint);
+      box-shadow: 0 0 12px var(--mint);
+      pointer-events: none;
+    }
+    .wipe-knob {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      background: var(--mint);
+      color: #061412;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 16px rgba(58,217,201,0.7);
+      pointer-events: none;
+    }
+    .wipe-badge {
+      position: absolute;
+      top: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(8,10,15,0.86);
+      border: 1px solid rgba(255,255,255,0.18);
+      pointer-events: none;
+    }
+    .wipe-badge.l { left: 12px; color: var(--amber); border-color: rgba(246,196,83,0.45); }
+    .wipe-badge.r { right: 12px; color: var(--mint); border-color: rgba(58,217,201,0.5); }
+    .wipe-range {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .shot-card {
+      background: var(--panel-2);
+      border: 1.5px solid #262c3a;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .shot-card img {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      cursor: zoom-in;
+      display: block;
+      background: #06070a;
+    }
+    .shot-card__b { padding: 12px 14px; }
+    .shot-card__t { font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+    .shot-card__d { margin: 0; font-size: 12.5px; color: var(--ink-soft); }
+
+    video {
+      width: 100%;
+      border-radius: 10px;
+      border: 2px solid #262c3a;
+      background: #050608;
+      display: block;
+    }
+
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .flow-node {
+      background: #0b0d13;
+      border: 1.5px solid #293040;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .flow-node.is-mint { border-color: rgba(58,217,201,0.65); color: var(--mint); }
+    .flow-arrow { color: var(--ink-dim); font-family: var(--mono); font-weight: 800; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); vertical-align: top; }
+    th { font-family: var(--mono); font-size: 11.5px; color: var(--ink-dim); text-transform: uppercase; background: rgba(255,255,255,0.02); }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-family: var(--mono); font-size: 11px; font-weight: 700; }
+    .tag-mint { background: rgba(58,217,201,0.16); color: var(--mint); border: 1px solid rgba(58,217,201,0.4); }
+    .tag-amber { background: rgba(246,196,83,0.14); color: var(--amber); border: 1px solid rgba(246,196,83,0.4); }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(4,6,10,0.92);
+      display: none;
+      place-items: center;
+      z-index: 100;
+      padding: 20px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: grid; }
+    .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 10px; border: 2px solid var(--mint); }
+
+    @media (max-width: 860px) {
+      .kpi-grid, .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <span class="eyebrow">IRIS ENGINEERING // 2026-12-03 · ROUND 12 + 13</span>
+      <h1>BYOA 优先、Header 鉴权 SSE 热推与画布输入减脂</h1>
+      <p class="subtitle">
+        当用户已在本机接入外部 Agent / Iris Bridge 时，全站四处入口自动卸下「API Key 配置墙」，用零 URL 泄漏的 <code>fetch + ReadableStream</code> Header SSE 实现资产零点击热推，并砍掉 PromptBar 冗余二级标签与缩放顶栏碰撞。
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi__k">VITEST REGRESSION</div>
+          <div class="kpi__v is-lime">90 / 90</div>
+          <div class="kpi__d">12 套件全绿 · tsc 0 errors</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi__k">ARCHITECTURE GUARD</div>
+          <div class="kpi__v">667 MODS</div>
+          <div class="kpi__d">0 cycles · 0 违规 · 0 浅色回归</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi__k">PROMPTBAR CLEARANCE</div>
+          <div class="kpi__v is-cyan">+565 px</div>
+          <div class="kpi__d">6 组废 tag 清零 · 0 顶栏碰撞</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi__k">SSE HOT PUSH</div>
+          <div class="kpi__v">0 → 1</div>
+          <div class="kpi__d">0 点击热推 · 0 URL 凭证暴露</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="sec-head">
+      <div class="sec-stripe"></div>
+      <h2><span>01</span>纯网页双通道降级（左）↔ BYOA 本机接管态（右）拉帘对比</h2>
+      <div class="sec-line"></div>
+    </div>
+    <section class="hud">
+      <span class="hud-tag">INTERACTIVE WIPE · REAL CHROMIUM</span>
+      <div class="wipe-stage">
+        <img src="03-chat-byoa-carbon-headers.png" alt="BYOA 接管态" />
+        <div class="wipe-before" id="w-before">
+          <img src="00-pure-web-fallback.png" alt="纯网页无 Key 双通道回退" />
+        </div>
+        <div class="wipe-div" id="w-div"></div>
+        <div class="wipe-knob" id="w-knob">↔</div>
+        <span class="wipe-badge l">OFFLINE · 纯网页双通道回退（配 Key / 接 BYOA）</span>
+        <span class="wipe-badge r">BYOA LIVE · 免填 Key + 40° 碳纤斜纹头 + SSE 在线</span>
+        <input class="wipe-range" id="w-range" type="range" min="0" max="100" value="50" aria-label="拖动对比纯网页与 BYOA 状态" />
+      </div>
+      <p style="margin:12px 0 0; font-size:13.5px; color:var(--ink-soft);">
+        左右拖动滑块：离线时诚实呈现双路径入口；一旦经生产级 <code>POST /bootstrap/issue</code> 接通本机 Bridge，顶栏立即切为 <span class="dot-em">BYOA 就绪</span>，左栏切为 <span class="dot-em">BYOA 引擎 · 外部 Agent 已接管</span>，不再弹出追讨内置 API Key 的配置墙。
+      </p>
+    </section>
+
+    <div class="sec-head">
+      <div class="sec-stripe is-cyan"></div>
+      <h2><span>02</span>实机 16.48s 全流程走查录屏（1440×900 · 1.0 MB WebM）</h2>
+      <div class="sec-line"></div>
+    </div>
+    <section class="hud">
+      <span class="hud-tag">REAL PRODUCTION BOOTSTRAP BRIDGE</span>
+      <video src="walkthrough.webm" controls muted playsinline preload="metadata"></video>
+      <p style="margin:10px 0 0; font-size:13px; color:var(--ink-soft);">
+        真实 Chromium + 本机认证 Bridge 走查：画布顶栏与 <code>PromptBar</code> → 打开右侧 Agent Drawer 验证零 API Key 墙 → 切聊天页验证 40° 碳纤斜纹头与 SSE 资产零点击热推 → 缩放防撞钳位验证（<code>pageErrors: []</code>）。
+      </p>
+    </section>
+
+    <div class="sec-head">
+      <div class="sec-stripe is-lime"></div>
+      <h2><span>03</span>关键真机截屏实证（点击全屏放大）</h2>
+      <div class="sec-line"></div>
+    </div>
+    <section class="hud">
+      <span class="hud-tag">VERIFIED SCREENSHOTS</span>
+      <div class="grid-2">
+        <div class="shot-card">
+          <img class="zoomable" src="01-canvas-byoa-topbar-promptbar.png" alt="画布顶栏与 PromptBar BYOA" />
+          <div class="shot-card__b">
+            <div class="shot-card__t">① 画布顶栏 BYOA 就绪 + PromptBar 去 6 组废 tag</div>
+            <p class="shot-card__d">删掉顶部 6 组二级风格小 tag；左下角从「未配置」切换为等宽 <code>BYOA</code> 状态标识。</p>
+          </div>
+        </div>
+        <div class="shot-card">
+          <img class="zoomable" src="02-canvas-drawer-byoa-live.png" alt="右侧 Drawer BYOA LIVE" />
+          <div class="shot-card__b">
+            <div class="shot-card__t">② 右侧 Drawer 卸载配置墙（含 Workspace-Only 404 回落）</div>
+            <p class="shot-card__d">即使轻量 Bridge 在 <code>/agent/iris/session</code> 返回 404，也会自动回落探测能力并切入 <code>BYOA · LIVE</code> 模式，同时委派仍严格受 §5 审批闸门约束。</p>
+          </div>
+        </div>
+        <div class="shot-card">
+          <img class="zoomable" src="04-chat-sse-hotpush-compare.png" alt="SSE 零点击热推资产" />
+          <div class="shot-card__b">
+            <div class="shot-card__t">③ Header 鉴权 SSE 零点击热推（0 → 1）</div>
+            <p class="shot-card__d">基于 <code>fetch + ReadableStream</code> 携带认证头订阅事件流，外部 Agent 入库瞬间自动刷新聊天侧栏资产列表，且绝不把 Token 写入 URL。</p>
+          </div>
+        </div>
+        <div class="shot-card">
+          <img class="zoomable" src="05-canvas-promptbar-zoom-clamp.png" alt="PromptBar 缩放安全钳位" />
+          <div class="shot-card__b">
+            <div class="shot-card__t">④ 缩放安全钳位（+565px 净空）+ 引导气泡自动让位</div>
+            <p class="shot-card__d"><code>PROMPT_TOP_SAFE_Y = 62</code> 杜绝撞顶栏；节点输入框展开期间底部新手引导气泡自动隐藏，消除遮挡。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sec-head">
+      <div class="sec-stripe is-amber"></div>
+      <h2><span>04</span>数据链路、已知局限与下一轮（Round 14）预告</h2>
+      <div class="sec-line"></div>
+    </div>
+    <section class="hud">
+      <span class="hud-tag">ARCHITECTURE &amp; HONEST BOUNDARIES</span>
+      <div class="flow">
+        <span class="flow-node">外部 Agent / MCP / Bridge</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-node">脱敏 SSE（无 OS 路径）</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-node is-mint">Header ReadableStream 消费器</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-node is-mint">四处 BYOA UI 同步 + §5 审批委派</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>已知局限 / 下一轮规划</th><th>状态</th><th>Round 14 计划方案</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Windows 下 <code>codex.cmd</code> / <code>claude.cmd</code> 探测返回 <code>installed: false</code></td>
+            <td><span class="tag tag-amber">待增强</span></td>
+            <td>在 <code>agent/external-agent-bridge.js</code> 补强 <code>where.exe</code> 与 Windows 可执行扩展名识别</td>
+          </tr>
+          <tr>
+            <td>输入框底栏扩展徽标仅显示「未」，易与 BYOA 就绪混淆</td>
+            <td><span class="tag tag-amber">待澄清</span></td>
+            <td>明确文案为「扩展未连」并在连接状态提示中区分本机 Bridge 与浏览器扩展</td>
+          </tr>
+          <tr>
+            <td>当前 1px 淡白边与 3.5% 斜纹视觉仍偏柔和，工业硬件感不足</td>
+            <td><span class="tag tag-mint">Round 14</span></td>
+            <td>在守住 Iris 薄荷青 <code>#3ad9c9</code> 与 0 胶囊底线下，引入 <code>--zt-bevel</code> 双倒角、<code>--zt-chess</code> 碳纤棋盘头、<code>-45deg</code> 斜纹圆角矩形按钮与 <code>#0a0b0f</code> 深凹槽</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <div class="lightbox" id="lb"><img id="lb-img" src="01-canvas-byoa-topbar-promptbar.png" alt="放大预览" /></div>
+  <script>
+    const range = document.getElementById('w-range');
+    const wrap = document.getElementById('w-before');
+    const div = document.getElementById('w-div');
+    const knob = document.getElementById('w-knob');
+    const apply = v => {
+      wrap.style.clipPath = `inset(0 ${100 - v}% 0 0)`;
+      div.style.left = v + '%';
+      knob.style.left = v + '%';
+    };
+    range.addEventListener('input', () => apply(Number(range.value)));
+    apply(50);
+
+    const lb = document.getElementById('lb');
+    const lbImg = document.getElementById('lb-img');
+    document.querySelectorAll('img.zoomable').forEach(i => i.addEventListener('click', () => {
+      lbImg.src = i.src;
+      lb.classList.add('open');
+    }));
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
+  </script>
+</body>
+</html>

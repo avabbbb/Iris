@@ -3498,10 +3498,20 @@ export function InfiniteWorkflow({
   const configLeft = Math.max(8, Math.min(overlayCenter - 210, workflowWidth - 428));
   const promptRootHeight = rootSize?.height || 700;
   const promptBelowTop = overlayBounds ? project.viewport.y + overlayBounds.bottom * project.viewport.k + 12 : 0;
-  // 下方放不下时翻到节点工具条上方，并用 bottom 锚定。
-  const promptAbove = !promptExpanded && overlayBounds !== null && promptBelowTop + 220 > promptRootHeight - 64;
-  const promptTop = promptExpanded ? Math.max(8, (promptRootHeight - 60 - 520) / 2) : overlayBounds ? promptBelowTop : 0;
-  const promptBottom = promptRootHeight - toolbarTop + 8;
+  // 顶栏安全留白（StudioTopMenu 48px + 14px 呼吸间距）：任何缩放/拖动位置下 PromptBar 绝不撞进顶栏。
+  const PROMPT_TOP_SAFE_Y = 62;
+  const promptCanFitAbove = toolbarTop - 8 >= PROMPT_TOP_SAFE_Y + 190;
+  // 下方放不下且上方有安全空间时才翻到节点工具条上方，否则夹紧在视口安全区内。
+  const promptAbove = !promptExpanded && overlayBounds !== null && promptBelowTop + 220 > promptRootHeight - 64 && promptCanFitAbove;
+  const promptTop = promptExpanded
+    ? Math.max(PROMPT_TOP_SAFE_Y, (promptRootHeight - 60 - 520) / 2)
+    : overlayBounds
+      ? Math.max(PROMPT_TOP_SAFE_Y, Math.min(promptBelowTop, Math.max(PROMPT_TOP_SAFE_Y, promptRootHeight - 230)))
+      : PROMPT_TOP_SAFE_Y;
+  const promptBottom = Math.min(
+    Math.max(64, promptRootHeight - PROMPT_TOP_SAFE_Y - 190),
+    Math.max(64, promptRootHeight - toolbarTop + 8),
+  );
   const gridSize = 24 * project.viewport.k;
   // 画布视图下顶栏是透明浮层，但两侧停靠面板让出的顶栏下方那条（面板 margin-top）不在画布里，
   // 会露出外层实底。把画布当前的底色 + 网格（含平移偏移）同步给 .studio-layout 当背景，让那两条与画布无缝。
@@ -4293,6 +4303,7 @@ export function InfiniteWorkflow({
         projectId={project.id}
         nodes={project.nodes}
         language={language}
+        promptBarOpen={selectedNodeData.length === 1 && Boolean(workflowPromptBarTarget(selectedNodeData[0]))}
         onAction={handleNaiFamilyAction}
         onFocusNode={focusNode}
       />

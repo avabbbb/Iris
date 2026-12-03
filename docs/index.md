@@ -51,6 +51,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-03 BYOA 优先、Header 鉴权 SSE 热推与画布输入减脂：让已接入外部 Agent 的创作者告别「API Key 墙」](blog/2026-12-03-byoa-first-sse-and-zzz-minimalism.md)：全站四处入口 BYOA-first 免填 Key 适配、Workspace-only Bridge 404 回落探测、Header 鉴权 `ReadableStream` SSE 零点击资产热推、PromptBar 去废 tag 与缩放防撞钳位、双图对比与音频试听卡，附 [HTML 可视化验收页](blog/assets/2026-12-03-byoa-first-sse-and-zzz-minimalism/preview.html) 与真实录屏
   - [2026-12-01 只有暗色：像 TapNow 一样，Iris 不再有浅色主题](blog/2026-12-01-dark-only.md)：删掉主题开关与浅色 token、把暗色块并进 `:root`、旧存档迁移、系统浅色下逐像素对比验收
   - [2026-12-01 审美纠偏与浏览器扩展重构：把「开发测试壳」做成真正的 ZZZ 漫画工业风创作台](blog/2026-12-01-zzz-frontend-and-extension-upgrade.md)：5 站实拍对标、画布起始页去双空侧栏与 `zenless.tools`/`zzz-studio.app` 硬件双框卡片重构、首页炭黑金属文件夹与设置页精修、浏览器扩展 ZZZ 暗色升级 + Companion/宿主遥测 + 右键菜单收敛 + 反推路由修复，附 [HTML 可视化验收页](blog/assets/2026-12-01-zzz-frontend-and-extension-upgrade/preview.html) 与真实录屏
   - [2026-12-01 画布去掉左侧图标栏：功能从 logo 渐进展开](blog/2026-12-01-canvas-logo-menu.md)：为什么删栏而不是再收窄、八个动作如何一个不丢地进 logo 菜单、侧栏为什么改成浮层而不是删掉

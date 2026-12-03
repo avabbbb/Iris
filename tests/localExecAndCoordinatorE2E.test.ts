@@ -12,8 +12,13 @@ import { IrisAgentCoordinator, planDynamicConcurrency } from '../services/agentC
 import { toolApprovalFor } from '../services/agentToolPolicy';
 import { createCreativeWorkbenchTools } from '../services/creativeAgentTools';
 import {
+  fetchByoaAssetBlob,
+  fetchByoaConversations,
   probeLocalExecutionCapabilities,
   runControlledLocalExecViaBridge,
+  shareByoaConversationTurn,
+  subscribeByoaLiveEvents,
+  type ByoaSharedTurn,
 } from '../services/localExecBridgeClient';
 import type { ManagedAgentConnection } from '../services/managedAgentConnection';
 import {
@@ -53,6 +58,7 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
         ...process.env,
         HOME: tmpDir,
         IRIS_AGENT_HOME: tmpDir,
+        IRIS_PROJECT_DIR: tmpDir,
         IRIS_AGENT_CONFIG: configPath,
         IRIS_AGENT_PORT: '0',
         IRIS_WORKSPACE_DIR: path.join(tmpDir, 'workspace'),
@@ -383,4 +389,87 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
     await resolvePanel.stop();
     await aePanel.stop();
   });
+
+  it('5. BYOA Live SSE Hot-Push (`subscribeByoaLiveEvents`), Authenticated Binary Asset Download (`/agent-inbox/:id/content`) & Shared BYOA Dialogue E2E', async () => {
+    const inboxDir = path.join(tmpDir, '.iris', 'agent-inbox');
+    fs.mkdirSync(inboxDir, { recursive: true });
+    const pngBytes = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00,
+      0x08, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x77,
+      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
+    ]);
+    const filePath = path.join(inboxDir, 'codex_live_sse_shot.png');
+    fs.writeFileSync(filePath, pngBytes);
+    fs.writeFileSync(`${filePath}.meta.json`, JSON.stringify({ origin: 'codex', prompt: 'Live SSE keyframe' }), 'utf8');
+
+    let sseConnected = false;
+    const receivedAssets: Array<{ assetId: string; filename: string }> = [];
+    const receivedTurns: ByoaSharedTurn[] = [];
+    const unsub = subscribeByoaLiveEvents({
+      projectId: 'proj_sse_e2e',
+      onConnected: () => { sseConnected = true; },
+      onAsset: asset => { receivedAssets.push({ assetId: asset.assetId, filename: asset.filename }); },
+      onTurn: turn => { receivedTurns.push(turn); },
+    }, connection, fetch);
+
+    try {
+      await waitFor(() => (sseConnected ? true : null), 5000);
+
+      // 1. Trigger inbox scan -> verifies real-time SSE `agent_inbox_ingested` hot-push with zero manual refresh
+      const scanRes = await fetch(`${connection.url}/agent-inbox/scan`, {
+        method: 'POST',
+        headers: { 'x-iris-agent-token': connection.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: 'default' }),
+      });
+      expect(scanRes.status).toBe(200);
+
+      const hotAsset = await waitFor(
+        () => receivedAssets.find(item => item.filename === 'codex_live_sse_shot.png') || null,
+        5000,
+      );
+      expect(hotAsset.filename).toBe('codex_live_sse_shot.png');
+
+      // 2. Unauthenticated content download must fail closed (401)
+      const unauthRes = await fetch(`${connection.url}/agent-inbox/${encodeURIComponent(hotAsset.assetId)}/content`);
+      expect(unauthRes.status).toBe(401);
+
+      // 3. Authenticated binary download returns exact PNG bytes
+      const pulled = await fetchByoaAssetBlob(hotAsset.assetId, connection, fetch);
+      expect(pulled.ok).toBe(true);
+      if (pulled.ok) {
+        expect(pulled.mimeType).toContain('image/png');
+        const downloaded = pulled.bytes;
+        expect(downloaded.byteLength).toBe(pngBytes.byteLength);
+        expect(downloaded[0]).toBe(0x89);
+        expect(downloaded[1]).toBe(0x50);
+        expect(downloaded[2]).toBe(0x4e);
+        expect(downloaded[3]).toBe(0x47);
+      }
+
+      // 4. Push shared BYOA Codex dialogue turn -> arrives live over SSE & persists in GET /external-agents/conversations
+      const shared = await shareByoaConversationTurn({
+        agent: 'codex',
+        projectId: 'proj_sse_e2e',
+        prompt: '用外部多模态模型出图并同步 Iris',
+        summary: '已生成 codex_live_sse_shot.png 并推送至 Iris',
+        steps: ['generate_image', 'push_inbox'],
+        artifacts: [{ assetId: hotAsset.assetId, kind: 'image', filename: hotAsset.filename, origin: 'codex' }],
+      }, connection, fetch);
+      expect(shared.ok).toBe(true);
+
+      const hotTurn = await waitFor(
+        () => receivedTurns.find(t => t.agent === 'codex' && t.summary.includes('codex_live_sse_shot.png')) || null,
+        5000,
+      );
+      expect(hotTurn.artifacts[0]?.filename).toBe('codex_live_sse_shot.png');
+
+      const listed = await fetchByoaConversations('proj_sse_e2e', connection, fetch);
+      expect(listed.bridgeOnline).toBe(true);
+      expect(listed.turns.some(t => t.turnId === hotTurn.turnId)).toBe(true);
+    } finally {
+      unsub();
+    }
+  }, 15_000);
 });

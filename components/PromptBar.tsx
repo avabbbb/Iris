@@ -28,6 +28,7 @@ import { displayError } from '../services/displayError';
 import { AssetReferencePicker, type ReferencePickerWorkflowItem } from './studio/AssetReferencePicker';
 import { ResponsivePopover } from './ResponsivePopover';
 import { useListboxKeyboard } from '../hooks/useListboxKeyboard';
+import { useAgentConnectionStore } from '../stores/useAgentConnectionStore';
 
 export interface PromptBarProps {
     t: (key: string, ...args: any[]) => string;
@@ -149,20 +150,6 @@ export interface PromptBarProps {
 }
 
 type ExpandPanel = 'model' | 'submode' | 'parameters' | 'more' | 'batch' | null;
-
-/** LibTV 式顶部工具条：点开后把常用描述词追加到提示词末尾（不调用任何服务）。 */
-const PROMPT_SNIPPET_GROUPS: Record<'image' | 'video', Array<{ id: string; zho: string; en: string; items: string[] }>> = {
-    image: [
-        { id: 'style', zho: '风格', en: 'Style', items: ['电影感画面', '写实摄影', '日系动漫', '3D 渲染', '水彩插画', '赛博朋克', '极简扁平', '胶片颗粒质感'] },
-        { id: 'light', zho: '光影', en: 'Lighting', items: ['柔和自然光', '黄金时刻逆光', '霓虹夜景灯光', '棚拍柔光', '高对比硬光', '丁达尔光束'] },
-        { id: 'framing', zho: '构图', en: 'Framing', items: ['特写', '中景', '全景', '俯拍视角', '仰拍视角', '对称构图'] },
-    ],
-    video: [
-        { id: 'camera', zho: '运镜', en: 'Camera', items: ['固定镜头', '缓慢推镜头', '缓慢拉镜头', '横向平移', '环绕运镜', '跟拍主体', '航拍俯冲', '手持轻微晃动'] },
-        { id: 'effect', zho: '特效', en: 'Effects', items: ['慢动作', '延时摄影', '粒子飘散', '光晕闪烁', '烟雾弥漫', '雨滴飘落'] },
-        { id: 'subject', zho: '主体', en: 'Subject', items: ['主体保持一致', '人物自然眨眼', '人物缓慢转头', '衣物随风摆动'] },
-    ],
-};
 
 const PRODUCT_MODE_LABELS: Record<ProductModelMode, { zho: string; en: string }> = {
     'text-to-image': { zho: '文生图', en: 'Text to image' },
@@ -385,6 +372,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
         return () => window.removeEventListener('keydown', onKey);
     }, [expanded, onToggleExpanded]);
     const isDark = theme === 'dark';
+    const byoaBridgeOnline = useAgentConnectionStore(s => s.status === 'ready');
     const getParamDisabledReason = (kind: 'resolution' | 'aspectRatio' | 'durationSec', value: string | number) => promptReasonCopy(paramDisabledReason(kind, value), language);
     const rootRef = useRef<HTMLDivElement>(null);
     const richEditorRef = useRef<RichPromptEditorHandle>(null);
@@ -433,7 +421,6 @@ export const PromptBar: React.FC<PromptBarProps> = ({
     useEffect(() => {
         setPreEditPromptState(promptSnapshotKey ? PRE_EDIT_PROMPT_SNAPSHOTS.get(promptSnapshotKey) ?? null : null);
     }, [promptSnapshotKey]);
-    const [snippetMenu, setSnippetMenu] = useState<string | null>(null);
 
     const triggerClass = 'inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2 font-medium text-[var(--isl-ink-soft)] transition-colors hover:bg-[var(--isl-surface-2)] hover:text-[var(--isl-ink)] ' + (compactMode ? 'h-7 text-[11px]' : 'h-8 text-[12px]');
     const activeTriggerClass = '!border-[var(--isl-mint)] !bg-[var(--isl-mint-bg)] !text-[var(--isl-mint-deep)]';
@@ -907,7 +894,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                             {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                         </button>
                     )}
-                    {generationMode !== 'text' && (canOpenReferencePicker || Boolean(onAddAttachments) || !hideGenerationOptions) && (
+                    {generationMode !== 'text' && (canOpenReferencePicker || Boolean(onAddAttachments)) && (
                         <div className="prompt-toolrow" data-testid="prompt-tool-row" style={onToggleExpanded ? { paddingRight: 28 } : undefined}>
                             {(onAddAttachments || canOpenReferencePicker) && (
                                 <button type="button" className="prompt-toolchip" onClick={() => (onAddAttachments ? fileInputRef.current?.click() : setReferencePickerOpen(true))} title={ui('上传本地图片、视频或音频', 'Upload a local image, video, or audio file')}>
@@ -919,22 +906,8 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                                     <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="m3 16 5-5 4 4 3-3 6 6" /></svg>{ui('画布参考', 'Canvas reference')}
                                 </button>
                             )}
-                            {!hideGenerationOptions && PROMPT_SNIPPET_GROUPS[videoLikeMode ? 'video' : 'image'].map(group => (
-                                <button key={group.id} type="button" className={'prompt-toolchip' + (snippetMenu === group.id ? ' is-active' : '')} aria-expanded={snippetMenu === group.id} onClick={() => setSnippetMenu(current => (current === group.id ? null : group.id))}>{ui(group.zho, group.en)}</button>
-                            ))}
                         </div>
                     )}
-                    {snippetMenu && !hideGenerationOptions && (() => {
-                        const group = PROMPT_SNIPPET_GROUPS[videoLikeMode ? 'video' : 'image'].find(item => item.id === snippetMenu);
-                        if (!group) return null;
-                        return (
-                            <div className="prompt-snippets" role="menu" aria-label={ui(group.zho, group.en)}>
-                                {group.items.map(item => (
-                                    <button key={item} type="button" role="menuitem" onClick={() => { const base = prompt.trim(); replacePrompt(base ? `${base}，${item}` : item); setSnippetMenu(null); }}>{item}</button>
-                                ))}
-                            </div>
-                        );
-                    })()}
                     {(imageReferenceChips?.length || 0) > 0 && (
                         <div
                             className={`${compactMode ? 'mb-1.5' : 'mb-2'} flex items-center overflow-x-auto overflow-y-visible px-0.5 pt-1 pb-1 isl-scrollbar`}
@@ -1672,6 +1645,22 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                             {!hideGenerationOptions && (() => {
                                 const keyCount = userApiKeys.length;
                                 if (keyCount === 0) {
+                                    if (byoaBridgeOnline) {
+                                        return (
+                                            <button
+                                                type="button"
+                                                data-testid="prompt-byoa-chip"
+                                                onClick={onOpenSettings}
+                                                className={`${triggerClass} shrink-0 ${compactMode ? 'h-7 px-2 text-[11px]' : 'h-8 px-2.5 text-xs'}`}
+                                                style={{ color: 'var(--isl-mint-deep)' }}
+                                                aria-label={ui('已连接 BYOA 外部 Agent；点此可按需补充画布节点直出 API Key', 'BYOA external agent connected; click to optionally add a direct generation API key')}
+                                                title={ui('已连接本机 BYOA，可交给外部 Agent 生成；如需当前节点直出再点此按需配 Key', 'Local BYOA connected; click here only if you also want direct node API generation')}
+                                            >
+                                                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--isl-mint)' }} />
+                                                <span className="isl-mono font-bold">BYOA</span>
+                                            </button>
+                                        );
+                                    }
                                     return (
                                         <button
                                             type="button"

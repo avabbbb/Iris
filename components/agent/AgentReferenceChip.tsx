@@ -22,9 +22,9 @@ function connectorSpecLine(node: WorkflowNode | undefined): string {
         : node.type === 'script'
           ? '分镜脚本'
           : '画布节点';
-  const dims = meta.naturalWidth && meta.naturalHeight ? `${meta.naturalWidth}×${meta.naturalHeight}` : '';
-  const dur = node.type === 'video' || node.type === 'audio' ? formatMediaDuration(meta.durationMs) : '';
-  const origin = meta.origin === 'agent' ? 'Agent' : '';
+  const dims = meta?.naturalWidth && meta?.naturalHeight ? `${meta.naturalWidth}×${meta.naturalHeight}` : '';
+  const dur = node.type === 'video' || node.type === 'audio' ? formatMediaDuration(meta?.durationMs) : '';
+  const origin = meta?.origin === 'agent' ? 'Agent' : '';
   return [kindLabel, dims || dur, origin].filter(Boolean).join(' · ');
 }
 

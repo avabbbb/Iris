@@ -144,6 +144,7 @@
   transition: background-color var(--motion-fast, 120ms) ease;
 }
 .chat-side__action:hover { background: color-mix(in srgb, var(--isl-ink) 12%, var(--isl-card)); }
+.chat-side__action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chat-side__action.is-primary { background: var(--isl-mint-bg); border-color: color-mix(in srgb, var(--isl-mint) 35%, transparent); }
 .chat-side__action.is-primary:hover { background: color-mix(in srgb, var(--isl-mint) 22%, var(--isl-card)); }
 .chat-side__action:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 2px; }

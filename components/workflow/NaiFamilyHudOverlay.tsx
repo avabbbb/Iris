@@ -17,6 +17,8 @@ export interface NaiFamilyHudOverlayProps {
   projectId: string;
   nodes: readonly WorkflowNode[];
   language?: 'en' | 'zho';
+  /** 选中节点打开 PromptBar 时自动隐去底部新手引导卡，避免遮挡输入框。 */
+  promptBarOpen?: boolean;
   onAction: (actionId: string, entry?: DecisionQueueEntry) => void;
   onFocusNode?: (nodeId: string) => void;
 }
@@ -25,6 +27,7 @@ export function NaiFamilyHudOverlay({
   projectId,
   nodes,
   language = 'zho',
+  promptBarOpen = false,
   onAction,
   onFocusNode,
 }: NaiFamilyHudOverlayProps) {
@@ -117,8 +120,8 @@ export function NaiFamilyHudOverlay({
         </div>
       )}
 
-      {/* Layer 5: 克制哑光情境向导（队列展开时自动上移避让） */}
-      {guide?.visible && (
+      {/* Layer 5: 克制哑光情境向导（队列展开时自动上移避让；节点 PromptBar 打开时让位不遮挡） */}
+      {guide?.visible && !promptBarOpen && (
         <aside
           className={`nf-guide-bubble ${guideDodged ? 'is-dodged' : ''}`}
           data-testid="naifamily-guide-bubble"
