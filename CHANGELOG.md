@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **修复 main CI**（2026-12-03）：87ace5f0 上 CI / Pages 的两处单测失败——`styles/agentComposer.css` 画布抽屉 composer 圆角 18px → 16px（`tests/themeAppleGlass.test.ts`「composer 不超过 16px」守卫）；`tests/workflowEditor.test.tsx` 多文件拖入的导入提示要等第二个媒体顺序落盘后才出现，CI 机器慢，`findByRole('status')` 超时放宽到 5s。
 - **修复单测**：`tests/uiLocaleFoundation.test.tsx` 的英文连接页断言跟上 1317bb1a 的新结构（页标题 Connections、行名 DeepSeek Harness (DSH)、「Setup」展开），main 上 CI / Pages 的唯一失败。
 - **TapNow 画布交互复刻 · 一**（2026-12-03 用户 17:17，Iris 皮肤）：单击节点 = 贴着节点圆角的 1.5px 浅色细框（不发光、不用薄荷）、标题变成可直接编辑的「请输入标题」输入框、左右中点深底浅环 ⊕ 把手；节点工具条按 TapNow 顺序 标签（颜色标签 + 钉选，与右键菜单同一份 `nodeColorTags.ts`）/ 收藏 │ 快速切分 / 圈画 / 下载 / 全屏查看 │ ⋯（替换收进 ⋯）；悬停 = 1px 浅描边 + 右上角小类型标（有提示词的媒体写「提示词」）；双击空白画布 = 紧凑的「添加」面板（文本 T / 图片 I / 视频 V / 音频 A / 上传 U，字母键直达，其后 脚本 S / 代码动画 C，问 Agent 在顶行 ↑ 进入）；小地图改为右下角面板（灰节点块 + 浅描边视窗框 + 「重置 F」），F 无选中时看全部；视窗里没有节点时画布中央「当前视窗没有节点 / 回到节点」；画布抽屉 composer：选中的节点以 38px 缩略方块进入 composer 并随消息发送（× 只排除这一条），占位「随心输入」，聚焦只是边变亮、不发光。守卫 `tests/tapnowCanvasReplica.test.tsx`。
 - **奶蛙 logo 换成像素奶蛙**（2026-12-03）：`public/favicon.png`（256）、新 `public/favicon.ico`（16 / 32 / 48 帧，每帧整数倍、1 格 = 1 / 2 / 3px）、新 `public/apple-touch-icon.png`（180，深底）、浏览器扩展图标（16 / 32 / 48 / 128）与桌面 / 移动端图标（`src-tauri/icons` 的 png / ico / icns / iOS / Android，保留各自原来的底色与安全区）全部由奶蛙待命帧的像素网格最近邻整数倍放大生成，替换旧的「头顶眼泡 + 托腮」青蛙脸；`index.html` 加 ico 与 apple-touch-icon。守卫：`tests/naiwaAgentSystem.test.tsx` 解码 favicon.png 逐格比对网格。

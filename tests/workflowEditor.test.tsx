@@ -844,7 +844,8 @@ describe('InfiniteWorkflow surface interactions', () => {
     fireEvent.dragOver(editor());
     fireEvent.drop(editor(), { clientX: 500, clientY: 350, dataTransfer: { files } });
     await waitFor(() => expect(editor().querySelectorAll('[data-workflow-node-id]')).toHaveLength(before.length + 2));
-    expect(await screen.findByRole('status')).toHaveTextContent('已导入 2 个媒体文件，跳过 1 个不支持的文件');
+    // The notice lands only after the second sequential addMediaAt persists; CI runners are slow, so allow more than the 1s default.
+    expect(await screen.findByRole('status', {}, { timeout: 5000 })).toHaveTextContent('已导入 2 个媒体文件，跳过 1 个不支持的文件');
 
     const added = projectState().nodes.filter(node => !before.includes(node.id));
     expect(added).toHaveLength(2);

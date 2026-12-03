@@ -486,7 +486,7 @@
 /* ── 画布抽屉 composer（TapNow 聚焦态）：深色卡 18px 圆角、1px 发丝边；聚焦时边只是变亮一点，不发光。
    顶部是画布选中节点的缩略方块（38px，8px 圆角 = 18 − 10 内边距），占位「随心输入」。 ── */
 :root .agent-conversation:not(.agent-conversation--page) .workflow-agent__composer.agent-composer {
-  border-radius: 18px !important;
+  border-radius: 16px !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 :root .agent-conversation:not(.agent-conversation--page) .workflow-agent__composer.agent-composer:focus-within,
