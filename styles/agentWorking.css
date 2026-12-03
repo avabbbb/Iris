@@ -82,12 +82,36 @@
   display: grid;
   min-width: 0;
   margin: 0 0 var(--space-3);
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r);
-  padding: var(--space-1);
-  background: var(--isl-card);
   color: var(--isl-ink);
 }
+/* 工具步骤（带 data-tone，与设置引导卡同名类区分）：不套卡，正文左侧一条发丝线（Craft §17：更少容器）。 */
+.agent-steps[data-tone] {
+  margin-top: 0;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, var(--isl-ink) 12%, transparent);
+  border-radius: 0;
+  padding: 0 0 0 var(--space-2);
+  background: transparent;
+}
+/* 跑完后的收据：一行安静的小字，点开看每一步（Craft §17：执行过程折叠成收据，不占画面）。 */
+.agent-steps__receipt {
+  width: 100%;
+  border: 0;
+  border-radius: var(--craft-r-sm, 10px);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--craft-d-1, 120ms) var(--craft-ease-out, ease), color var(--craft-d-1, 120ms) var(--craft-ease-out, ease);
+}
+.agent-steps__receipt:hover { background: var(--craft-hover); color: var(--isl-ink); }
+.agent-steps__receipt:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.agent-steps__receipt .agent-steps__count { color: inherit; font-weight: 500; }
+.agent-steps__receipt .agent-steps__elapsed { margin-left: var(--space-1); }
+.agent-steps__chev { flex: none; color: var(--isl-ink-ghost); transition: transform var(--craft-d-2, 200ms) var(--craft-ease-out, ease); }
+.agent-steps__receipt[aria-expanded='true'] .agent-steps__chev { transform: rotate(90deg); }
+.agent-steps[data-tone][data-folded] { border-left-color: transparent; padding-left: 0; }
 .agent-steps__head {
   display: flex;
   min-width: 0;
@@ -281,6 +305,7 @@ textarea.agent-ask__control { min-height: 64px; padding: 8px 10px; resize: verti
   .agent-orb-pill, .agent-orb-phase, .agent-reasoning__body, .agent-step__disc { animation: none; }
   .agent-orb-phase[data-leaving] { display: none; }
   .agent-steps[data-tone='active'] .agent-steps__state > i::after, .agent-step__dots > i { animation: none; }
+  .agent-steps__receipt, .agent-steps__chev { transition: none; }
 }
 /* 失败原因最多两行，不只剩一个省略号 */
 .agent-step[data-status='error'] .agent-step__summary,

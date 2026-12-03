@@ -27,6 +27,7 @@ import { requestWorkflowAgentDrawer } from './components/workflow/agentDrawerReq
 import { StudioMediaBrowser } from './components/studio/StudioMediaBrowser';
 import { IrisAgentPanel } from './components/agent/IrisAgentPanel';
 import { AgentConnectionsPage, AgentDrawerEmptyState } from './components/agent/AgentWorkspace';
+import { resolveBrowserAgentTextRoute } from './services/browserAgentKernel';
 import { AgentChatPageSidebar } from './components/agent/AgentChatPageSidebar';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { useWorkspaceStore } from './stores/useWorkspaceStore';
@@ -300,6 +301,8 @@ const App: React.FC = () => {
     const resolveWorkflowGenerationCapability = useCallback((mode: GenerationMode, modelId?: string) => {
         return getGenerationCapability(userApiKeys, mode, modelId);
     }, [userApiKeys]);
+    // 聊天页 composer 旁的小状态：只读当前 Agent 文本引擎（与左栏 AI 服务卡同一来源），不暴露路由 / 运行时术语。
+    const chatEngine = useMemo(() => resolveBrowserAgentTextRoute(userApiKeys), [userApiKeys]);
 
     const workflowSharedMedia = useMemo(() => generationHistory.map(item => ({
         id: `history:${item.id}`,
@@ -789,6 +792,9 @@ const App: React.FC = () => {
             <StudioRightDrawer
                 open={!onHome && ((canvasView === 'spatial' && rightOpen) || canvasView === 'chat')}
                 page={canvasView === 'chat'}
+                pageAsideLabel={language === 'zho' ? '素材与连接' : 'Assets & connections'}
+                pageAsideStatus={chatEngine ? chatEngine.model : (language === 'zho' ? '未接 AI 服务' : 'No AI service')}
+                pageAsideTone={chatEngine ? 'on' : 'warn'}
                 pageAside={canvasView === 'chat' ? (
                     <AgentChatPageSidebar
                         language={language}

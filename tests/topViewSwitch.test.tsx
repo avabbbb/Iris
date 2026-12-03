@@ -102,7 +102,12 @@ describe('top view switch: 聊天 · 画布 · 连接', () => {
     expect(aside.classList.contains('compact-right-panel')).toBe(false);
     expect(aside.classList.contains('isl-panel')).toBe(false);
     expect(aside.getAttribute('data-page')).toBe('true');
-    expect(aside.querySelector(':scope > .iris-chat-page__aside [data-testid="side"]')).not.toBeNull();
+    // Craft（2026-12-03）：素材与连接收进 composer 旁的小状态，点开才浮出。
+    expect(screen.queryByTestId('side')).toBeNull();
+    fireEvent.click(screen.getByTestId('chat-page-aside-toggle'));
+    expect(aside.querySelector(':scope > .iris-chat-page__dock > .iris-chat-page__aside [data-testid="side"]')).not.toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('side')).toBeNull();
     expect(aside.querySelector(':scope > .iris-chat-page__main [data-testid="probe"]')).not.toBeNull();
     expect(container.querySelector('[role="separator"]')).toBeNull();
     expect(screen.queryByRole('button', { name: '收起右侧面板' })).toBeNull();
@@ -142,14 +147,13 @@ describe('top view switch: 聊天 · 画布 · 连接', () => {
     expect(screen.queryByTestId('chat-side-project')).toBeNull();
   });
 
-  it('IrisAgentPanel has a page variant and the in-chat setup card hides while the left column shows', () => {
+  it('IrisAgentPanel has a page variant and the in-chat setup card shows (assets & connections are on demand)', () => {
     const panel = read('components/agent/IrisAgentPanel.tsx');
     expect(panel).toMatch(/variant\?: 'drawer' \| 'page'/);
     expect(panel).toMatch(/agent-conversation--page/);
     expect(panel).toMatch(/data-testid="agent-setup-card" className="agent-setup-card /);
     const css = read('styles/agentChatPage.css').replace(/\/\*[\s\S]*?\*\//g, '');
-    // 宽屏（左栏可见）隐藏设置卡；窄于 900px 左栏隐藏，设置卡照常出现。
-    expect(css).toMatch(/@media \(min-width: 900px\) \{\s*\.iris-chat-page \.agent-setup-card \{ display: none; \}/);
-    expect(css).toMatch(/@media \(max-width: 899px\) \{[^@]*\.iris-chat-page__aside \{ display: none; \}/);
+    // 左栏不再常驻，设置卡在任何宽度都照常出现（不再被隐藏）。
+    expect(css).not.toMatch(/\.iris-chat-page \.agent-setup-card \{ display: none; \}/);
   });
 });

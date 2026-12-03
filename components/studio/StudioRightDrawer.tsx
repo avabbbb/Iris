@@ -32,6 +32,12 @@ export interface StudioRightDrawerProps {
   page?: boolean;
   /** 整页模式左栏（一列小卡片）；只在 page 时渲染，占固定位置，不影响 children 的挂载。 */
   pageAside?: React.ReactNode;
+  /** 整页「聊天」里素材与连接面板的开关名（渐进披露：默认收起，点 composer 旁的小指示才浮出）。 */
+  pageAsideLabel?: string;
+  /** 指示器上的一句状态（例如引擎名），只读。 */
+  pageAsideStatus?: string;
+  /** 指示点的语气：on = 引擎就绪（薄荷），warn = 还没接上 AI 服务，idle = 未知。 */
+  pageAsideTone?: 'on' | 'warn' | 'idle';
   children: React.ReactNode;
 }
 
@@ -74,8 +80,25 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
   inlineChromeTabs,
   page = false,
   pageAside,
+  pageAsideLabel = '素材与连接',
+  pageAsideStatus,
+  pageAsideTone = 'idle',
   children,
 }) => {
+  const [asideOpen, setAsideOpen] = useState(false);
+  const asidePanelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!asideOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setAsideOpen(false); };
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && asidePanelRef.current?.parentElement?.contains(target)) return;
+      setAsideOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onDown);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown); };
+  }, [asideOpen]);
   const [resizing, setResizing] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
   const startRef = useRef({ x: 0, width });
@@ -187,7 +210,22 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
           </button>
         </div>
         )}
-        {page ? <div className="iris-chat-page__aside">{pageAside}</div> : null}
+        {page && pageAside ? (
+          <div className="iris-chat-page__dock" data-open={asideOpen ? 'true' : 'false'} data-tone={pageAsideTone}>
+            {asideOpen && <div ref={asidePanelRef} className="iris-chat-page__aside craft-float" role="dialog" aria-label={pageAsideLabel} data-testid="chat-page-aside">{pageAside}</div>}
+            <button
+              type="button"
+              className="iris-chat-page__dock-toggle"
+              aria-expanded={asideOpen}
+              title={pageAsideLabel}
+              data-testid="chat-page-aside-toggle"
+              onClick={() => setAsideOpen(value => !value)}
+            >
+              <i className="iris-chat-page__dock-dot" aria-hidden="true" />
+              <span>{pageAsideStatus ? `${pageAsideStatus} · ${pageAsideLabel}` : pageAsideLabel}</span>
+            </button>
+          </div>
+        ) : null}
         <div className={page ? 'iris-chat-page__main' : 'min-h-0 flex-1 overflow-hidden'}><DrawerChromeContext.Provider value={chrome}>{children}</DrawerChromeContext.Provider></div>
       </aside>
     </>

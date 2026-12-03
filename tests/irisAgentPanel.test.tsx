@@ -102,7 +102,7 @@ describe('Iris Agent panel', () => {
 
     render(<IrisAgentPanel project={project} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} />);
 
-    expect(await screen.findByText('让 Iris Agent 辅助你的无限创意')).toBeInTheDocument();
+    expect(await screen.findByText('今天想做点什么？')).toBeInTheDocument();
     for (const label of ['感知画布开始创作', '从爆款预设开始剧本原创', '上传故事来改编', '批量优化提示词']) {
       expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
     }

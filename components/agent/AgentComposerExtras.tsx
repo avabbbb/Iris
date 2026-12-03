@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen, Box, Check, Clapperboard, Image as ImageIcon, Lay
 import { useRef, useState } from 'react';
 import { getProductModels, type ProductModelDefinition } from '../../services/productModelCatalog';
 import { AGENT_CREATION_MODES, type AgentCreationMode } from '../../services/canvasSkillRecipe';
+import { NaiwaAgent } from '../brand/NaiwaAgent';
 import '../../styles/agentPanelLibtv.css';
 
 type Lang = 'en' | 'zho';
@@ -46,8 +47,10 @@ export function AgentEmptyState({ language, onAction, onStoryText }: {
   return (
     <section className="agent-empty" data-testid="agent-empty-state" aria-label={ui(language, '开始创作', 'Get started')}>
       <div className="agent-empty__hero">
-        <span className="agent-empty__logo" aria-hidden="true" />
-        <h2>{ui(language, '让 Iris Agent 辅助你的无限创意', 'Let Iris Agent amplify your ideas')}</h2>
+        {/* 奶蛙是唯一的 Agent 形象（DESIGN §16.5 / §17）：空会话里它安静地呼吸，不用渐变光球。 */}
+        <NaiwaAgent state="idle" size="guide" ringless className="agent-empty__naiwa" language={language} />
+        <h2>{ui(language, '今天想做点什么？', 'What shall we make today?')}</h2>
+        <p className="agent-empty__sub">{ui(language, '描述画面、贴一张图，或让 Iris 先读一读画布。', 'Describe a shot, drop an image, or let Iris read the canvas first.')}</p>
       </div>
       <div className="agent-empty__actions">
         {rows.map(row => {

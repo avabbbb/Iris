@@ -2159,7 +2159,7 @@ const userApiKeysRef = useRef(userApiKeys);
     </>;
   };
   return (
-    <div ref={rootRef} className={`workflow-agent is-embedded agent-conversation${variant === 'page' ? ' agent-conversation--page' : ''}`} data-variant={variant}>
+    <div ref={rootRef} className={`workflow-agent is-embedded agent-conversation${variant === 'page' ? ' agent-conversation--page' : ''}`} data-variant={variant} data-empty={conversationEmpty && !setupGate ? '' : undefined}>
       <header className="workflow-agent__utility agent-conversation__header">
         {headerLeading}
         <button

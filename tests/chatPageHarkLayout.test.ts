@@ -2,6 +2,8 @@
 // 纯 --app-bg 底、不上大卡片 / 渐变光晕 / 玻璃；左栏 300px 小卡片 12px 间距、窄于 900px 隐藏；
 // 中栏 ≤680px，Agent 消息 16px 圆角卡，用户消息右对齐气泡；底部一条圆角矩形输入框（Apple glass 圆角 token，2026-12-01 起不再是胶囊）；只用 token；减弱动效可用。
 // 另外：内核加在用户消息前的 <iris_turn_context> 只给模型看，气泡里不能出现。
+// 2026-12-03 Craft（DESIGN §17，Hark-quiet）：左栏卡片收进 composer 旁一枚「引擎 · 素材与连接」小状态，点开才浮出；
+// Agent 回复是正文（不套卡）；空会话 = 奶蛙 + 一句话 + 居中 composer；composer 一行，底栏 chip 收起。
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -23,30 +25,58 @@ describe('chat page · Hark layout', () => {
     expect(readFileSync(resolve(root, 'components/studio/StudioRightDrawer.tsx'), 'utf8')).toMatch(/\? 'iris-chat-page theme-aware /);
   });
 
-  it('left column: 300px of small rounded cards, 12px apart, hidden under 900px', () => {
-    expect(rule('.iris-chat-page__aside')).toMatch(/flex: 0 0 300px/);
+  it('assets & connections live behind one quiet status by the composer, not a permanent left column', () => {
+    const drawer = readFileSync(resolve(root, 'components/studio/StudioRightDrawer.tsx'), 'utf8');
+    expect(drawer).toMatch(/data-testid="chat-page-aside-toggle"/);
+    expect(drawer).toMatch(/aria-expanded=\{asideOpen\}/);
+    expect(drawer).toMatch(/\{asideOpen && <div ref=\{asidePanelRef\} className="iris-chat-page__aside craft-float" role="dialog"/);
+    expect(drawer).toMatch(/event\.key === 'Escape'/);
+    const app = readFileSync(resolve(root, 'App.tsx'), 'utf8');
+    expect(app).toMatch(/pageAsideStatus=\{chatEngine \? chatEngine\.model/);
+    expect(rule('\n.iris-chat-page__aside')).toMatch(/position: absolute[\s\S]*width: 300px[\s\S]*border-radius: var\(--craft-r-lg/);
+    // nested radius: cards inside the 20px panel with 8px inset are 12px
+    expect(rule('.chat-side__card')).toMatch(/border-radius: calc\(var\(--craft-r-lg, 20px\) - var\(--craft-s-2, 8px\)\)/);
     expect(rule('.chat-side')).toMatch(/gap: 12px/);
-    expect(rule('.chat-side__card')).toMatch(/border-radius: var\(--isl-r-lg\)[\s\S]*background: var\(--isl-card\)/);
-    expect(css).toMatch(/@media \(max-width: 899px\) \{[^@]*\.iris-chat-page__aside \{ display: none; \}/);
   });
 
-  it('centre column ≤680px: Agent messages are soft cards, user messages right-aligned bubbles', () => {
+  it('centre column ≤680px: Agent replies are plain reading text, user messages right-aligned bubbles', () => {
     expect(rule('.iris-chat-page .agent-conversation.agent-conversation--page')).toMatch(/max-width: 680px/);
     const assistant = rule('.iris-chat-page .agent-conversation--page .workflow-agent__message--assistant');
-    expect(assistant).toMatch(/border-radius: 16px/);
-    expect(assistant).toMatch(/background: var\(--isl-card\)/);
-    expect(assistant).toMatch(/box-shadow: var\(--isl-shadow-sm\)/);
+    expect(assistant).toMatch(/border: 0/);
+    expect(assistant).toMatch(/background: transparent/);
+    expect(assistant).toMatch(/box-shadow: none/);
+    expect(assistant).toMatch(/font-size: var\(--craft-t-read, 15px\)/);
     expect(rule('.iris-chat-page .agent-conversation--page .workflow-agent__message--user')).toMatch(/align-items: flex-end/);
   });
 
-  it('one rounded-rectangle composer (not a stadium): + / text / chips / mic / send in a single row', () => {
-    const pill = rule(':root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer');
-    expect(pill).toMatch(/flex-direction: row/);
-    expect(pill).toMatch(/border-radius: var\(--isl-r-input\)/);
-    expect(pill).not.toMatch(/999px|24px/);
+  it('empty chat: Naiwa + one line + centred composer; quick starts are quiet text, no gradient orb', () => {
+    const extras = readFileSync(resolve(root, 'components/agent/AgentComposerExtras.tsx'), 'utf8');
+    expect(extras).toMatch(/<NaiwaAgent state="idle" size="guide"/);
+    expect(extras).not.toMatch(/agent-empty__logo/);
+    expect(readFileSync(resolve(root, 'styles/agentPanelLibtv.css'), 'utf8')).not.toMatch(/agent-empty__logo|radial-gradient/);
+    expect(rule('.iris-chat-page .agent-conversation--page[data-empty] .workflow-agent__body')).toMatch(/justify-content: center/);
+    expect(rule('.iris-chat-page .agent-conversation--page .agent-empty__row')).toMatch(/border: 0[\s\S]*background: transparent/);
+  });
+
+  it('one-row rounded-rectangle composer on the tools material; footer chips folded away', () => {
+    const box = rule(':root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer');
+    expect(box).toMatch(/flex-direction: row/);
+    expect(box).toMatch(/border-radius: var\(--craft-r-lg\)/);
+    expect(box).toMatch(/background: var\(--craft-tools-bg\)/);
+    expect(box).not.toMatch(/999px/);
     expect(css).toMatch(/\.agent-composer > \.agent-composer__controls,[\s\S]*?\{ display: contents; \}/);
+    expect(css).toMatch(/\.agent-composer > \.agent-composer-context \{ display: none; \}/);
+    // inner controls are concentric rounded rectangles, never circles
+    expect(rule('.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send')).toMatch(/border-radius: calc\(var\(--craft-r-lg\) - 8px\)/);
+    expect(rule('.iris-chat-page .agent-conversation--page .agent-composer .agent-approval-trigger')).not.toMatch(/r-round/);
     const panel = readFileSync(resolve(root, 'components/agent/IrisAgentPanel.tsx'), 'utf8');
     expect(panel).toMatch(/variant === 'page' && !sending \? \(language === 'zho' \? '给 Iris 发消息' : 'Message Iris'\)/);
+  });
+
+  it('finished multi-step turns fold into a one-line receipt (expand on demand)', () => {
+    const steps = readFileSync(resolve(root, 'components/agent/AgentToolSteps.tsx'), 'utf8');
+    expect(steps).toMatch(/data-testid="agent-steps-receipt" aria-expanded=\{open\}/);
+    expect(steps).toMatch(/hidden=\{folded\}/);
   });
 
   it('tokens only, and reduced motion turns transitions off', () => {

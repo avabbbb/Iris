@@ -56,9 +56,22 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop }: {
   const starts = tools.map(tool => tool.startedAt).filter((value): value is number => value !== undefined);
   const ends = tools.map(tool => tool.endedAt).filter((value): value is number => value !== undefined);
   const total = starts.length ? (live ? now : Math.max(...ends, ...starts)) - Math.min(...starts) : undefined;
+  // 收据式折叠（Hark 式渐进披露）：多步回合跑完后收成一行「N 个步骤 · 完成 · 用时 ›」，点开才看每一步；运行中始终展开。
+  const foldable = checklist && !running;
+  const [open, setOpen] = useState(false);
+  const folded = foldable && !open;
+  const listId = `agent-steps-${tools[0]?.id ?? 'x'}`;
   return (
-    <section className="agent-steps" data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-testid="agent-tool-steps" aria-label={language === 'en' ? 'Tool calls' : '工具调用'}>
-      {checklist && (
+    <section className="agent-steps" data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-testid="agent-tool-steps" aria-label={language === 'en' ? 'Tool calls' : '工具调用'}>
+      {foldable && (
+        <button type="button" className="agent-steps__head agent-steps__receipt" data-testid="agent-steps-receipt" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}>
+          <span className="agent-steps__count">{headline.count}</span>
+          <span className="agent-steps__state"><i aria-hidden="true" />{headline.state}</span>
+          {total !== undefined && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
+          <ChevronRight size={12} className="agent-steps__chev" aria-hidden="true" />
+        </button>
+      )}
+      {checklist && !foldable && (
         <header className="agent-steps__head">
           <span className="agent-steps__count">{headline.count}</span>
           <span className="agent-steps__state"><i aria-hidden="true" />{current >= 0
@@ -73,7 +86,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop }: {
           )}
         </header>
       )}
-      <ol className="agent-steps__list">
+      <ol className="agent-steps__list" id={listId} hidden={folded}>
         {tools.map((tool, index) => <ToolStep key={tool.id} tool={tool} running={running} current={checklist && index === current} now={(tool.status || 'pending') === 'pending' ? now : 0} language={language} single={tools.length === 1} />)}
       </ol>
     </section>
