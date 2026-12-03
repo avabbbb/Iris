@@ -2,13 +2,14 @@ import { AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, Aud
 import { AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Bot, Box, Camera, Focus, LayoutGrid, Mic, Mountain, Music, Sparkles, StretchHorizontal, StretchVertical, Space, UserRound } from 'lucide-react';
 import { sequencedFileNames, type WorkflowAlignment, type WorkflowArrangeLayout, type WorkflowDistributeAxis } from './arrange';
 import { useRef, useState } from 'react';
-import { MessageSquarePlus, MoreHorizontal, Star, Brush, Aperture } from 'lucide-react';
+import { MessageSquarePlus, MoreHorizontal, Star, Brush, Aperture, Tag, X } from 'lucide-react';
 import { getVideoPlayhead } from './videoPlayhead';
 import { saveMediaUrl } from '../../services/desktopNetwork';
 import { WorkflowToolbarActions, WorkflowToolbarMenu, WorkflowToolbarShell, type WorkflowToolbarAction } from './WorkflowToolbarPrimitives';
 import { useWorkflowMediaUrl } from './media';
 import { WORKFLOW_NODE_TOOL_LABELS } from './nodeToolCatalog';
-import type { WorkflowNode } from './types';
+import type { WorkflowNode, WorkflowNodeColorTag } from './types';
+import { WORKFLOW_TAG_SWATCHES } from './nodeColorTags';
 import { WORKFLOW_TEXT_ASSET_KINDS, canGenerateTextAssets, type WorkflowTextAssetKind } from './textAssets';
 
 
@@ -64,8 +65,10 @@ const TOOL_LABELS_EN: Record<string, string> = {
   'split-grid': 'Split grid', 'video-trim': 'Trim video', 'video-merge': 'Merge videos', 'audio-trim': 'Trim audio', 'audio-speed': 'Audio speed', 'audio-stem-split': 'Split stems',
 };
 
-export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, onStop, onPromptFocus, onSaveMedia, onReversePrompt, onReplaceMedia, onToggleFreeResize, onToggleLock, onTogglePin, onAlign, onDistribute, onLayer, onGroup, onUngroup, onExecuteGroup, onArrange, onSequencedExport, onDiscussWithAgent, onAddToAgent, onFocusRegionForAgent, onAnnotate, onGenerateAsset, onMergeNotePrompt, toolHints, onPreviewMedia, onFrameSelection, imageTools, imageToolBusy = false, videoTools, videoToolBusy = false, audioTools, audioToolBusy = false, language = 'zho' }: {
+export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, onExport, onRun, onStop, onPromptFocus, onSaveMedia, onReversePrompt, onReplaceMedia, onToggleFreeResize, onToggleLock, onTogglePin, onAlign, onDistribute, onLayer, onGroup, onUngroup, onExecuteGroup, onArrange, onSequencedExport, onDiscussWithAgent, onAddToAgent, onFocusRegionForAgent, onAnnotate, onGenerateAsset, onMergeNotePrompt, toolHints, onPreviewMedia, onFrameSelection, imageTools, imageToolBusy = false, videoTools, videoToolBusy = false, audioTools, audioToolBusy = false, language = 'zho' }: {
   nodes: WorkflowNode[];
+  /** TapNow 「标签」：颜色标签（与右键菜单同一份数据 metadata.colorTag）；钉选也收在这里。 */
+  onSetColorTag?: (ids: string[], tag: WorkflowNodeColorTag | undefined) => void;
   onCopy: (ids: string[]) => void;
   onDelete: (ids: string[]) => void;
   onExport?: (nodes: WorkflowNode[]) => void;
@@ -220,26 +223,44 @@ export function WorkflowNodeToolbar({ nodes, onCopy, onDelete, onExport, onRun, 
       { key: 'distribute-vertical', label: L('垂直等距分布', 'Distribute vertically'), icon: <AlignVerticalSpaceAround size={16} />, onClick: () => onDistribute('vertical') },
     ] : []),
   ] : [];
-  // 节点悬浮工具条只露图标（tooltip + aria-label），TapNow 式固定快捷顺序：
-  // 图片 = Pin / 收藏 / 快速切分 / 圈画 / 替换 / 下载 / 全屏查看；视频 = Pin / 收藏 / 截取当前帧 / 替换 / 下载 / 全屏查看。
-  // 其余已有动作一律收进 ⋯ 溢出菜单（不删除）；没接线的动作直接不渲染。
+  // 节点悬浮工具条只露图标（tooltip + aria-label），TapNow 式固定顺序：
+  // 图片 = 标签 / 收藏 │ 快速切分 / 圈画 / 下载 / 全屏查看 │ ⋯；视频 = 标签 / 收藏 │ 截取当前帧 / 下载 / 全屏查看 │ ⋯。
+  // 「标签」是一个小菜单（颜色标签 + 钉选）；替换等其余已有动作一律收进 ⋯ 溢出菜单（不删除）；没接线的动作直接不渲染。
   const present = actions.filter((action): action is WorkflowToolbarAction => Boolean(action));
   const quickOrder = workflowNodeQuickActionKeys(node);
   const stateKeys = new Set(['stop', 'run']);
+  const tagActions: WorkflowToolbarAction[] = quickOrder ? [
+    ...(onSetColorTag ? WORKFLOW_TAG_SWATCHES.map(swatch => ({
+      key: 'tag-' + swatch.id,
+      label: en ? swatch.en : swatch.zho,
+      icon: <span className="workflow-tag-swatch" style={{ background: swatch.color }} aria-hidden="true" />,
+      active: nodes.every(item => item.metadata.colorTag === swatch.id),
+      onClick: () => onSetColorTag(ids, swatch.id),
+    })) : []),
+    ...(onSetColorTag && nodes.some(item => item.metadata.colorTag) ? [{ key: 'tag-clear', label: L('清除标签', 'Clear tag'), icon: <X size={16} />, onClick: () => onSetColorTag(ids, undefined) }] : []),
+    ...present.filter(action => action.key === 'pin-node'),
+  ] : [];
+  const tagKeys = new Set(tagActions.map(action => action.key));
+  const ordered = quickOrder ? quickOrder.map(key => present.find(action => action.key === key)).filter((action): action is WorkflowToolbarAction => Boolean(action)) : [];
+  const quickLead = ordered.filter(action => WORKFLOW_QUICK_LEAD_KEYS.has(action.key));
   const quick = quickOrder
-    ? [...quickOrder.map(key => present.find(action => action.key === key)).filter((action): action is WorkflowToolbarAction => Boolean(action)), ...present.filter(action => stateKeys.has(action.key))]
+    ? [...ordered.filter(action => !WORKFLOW_QUICK_LEAD_KEYS.has(action.key)), ...present.filter(action => stateKeys.has(action.key))]
     : present.filter(action => PRIMARY_KEYS.has(action.key) && action.key !== 'delete');
-  const quickKeys = new Set(quick.map(action => action.key));
+  const quickKeys = new Set([...quick, ...quickLead].map(action => action.key));
   const trailing = quickOrder ? [] : [...present.filter(action => ICON_KEYS.has(action.key)), ...present.filter(action => action.key === 'delete')];
   const trailingKeys = new Set(trailing.map(action => action.key));
   const menuGroups = quickOrder ? [...assetActions, ...avSplitActions, ...frameActions] : [];
-  const overflow = [...present.filter(action => !quickKeys.has(action.key) && !trailingKeys.has(action.key)), ...menuGroups, ...alignActions];
+  const overflow = [...present.filter(action => !quickKeys.has(action.key) && !trailingKeys.has(action.key) && !tagKeys.has(action.key)), ...menuGroups, ...alignActions];
+  const showLead = quickOrder && (tagActions.length > 0 || quickLead.length > 0);
   return (
     <WorkflowToolbarShell testId="workflow-node-toolbar" className="workflow-node-toolbar--icons">
       {media && onReplaceMedia && <>
         <input ref={inputRef} hidden type="file" accept={`${media.type}/*`} onChange={event => { const file = event.target.files?.[0]; if (file) onReplaceMedia(media.id, file); event.target.value = ''; }} />
       </>}
       {!quickOrder && assetActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('生成资产', 'Generate asset')} icon={<Sparkles size={16} />} actions={assetActions} disabled={!textAssetReady} />}
+      {quickOrder && tagActions.length > 0 && <WorkflowToolbarMenu label={L('标签', 'Tag')} icon={<Tag size={18} />} actions={tagActions} />}
+      {quickOrder && <WorkflowToolbarActions actions={quickLead} />}
+      {showLead && quick.length > 0 && <span className="workflow-toolbar-divider" role="separator" aria-orientation="vertical" />}
       <WorkflowToolbarActions actions={quick} />
       {!quickOrder && avSplitActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('分离音视频', 'Split audio & video')} icon={<AudioLines size={16} />} actions={avSplitActions} disabled={videoBusy} />}
       {!quickOrder && frameActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('视频截帧', 'Extract frame')} icon={<Camera size={16} />} actions={frameActions} />}
@@ -267,5 +288,7 @@ export function workflowNodeQuickActionKeys(node: WorkflowNode | null): readonly
   if (node?.type === 'video') return WORKFLOW_VIDEO_QUICK_ACTIONS;
   return null;
 }
-export const WORKFLOW_IMAGE_QUICK_ACTIONS = ['pin-node', 'save', 'splitGrid', 'annotate', 'replace', 'download', 'preview'] as const;
-export const WORKFLOW_VIDEO_QUICK_ACTIONS = ['pin-node', 'save', 'video-frame-current', 'replace', 'download', 'preview'] as const;
+export const WORKFLOW_IMAGE_QUICK_ACTIONS = ['save', 'splitGrid', 'annotate', 'download', 'preview'] as const;
+export const WORKFLOW_VIDEO_QUICK_ACTIONS = ['save', 'video-frame-current', 'download', 'preview'] as const;
+/** 分隔线之前的「整理」组（标签菜单之后）；其余是「处理 / 输出」组。 */
+const WORKFLOW_QUICK_LEAD_KEYS = new Set(['save']);

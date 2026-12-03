@@ -503,7 +503,7 @@ describe('InfiniteWorkflow surface interactions', () => {
     fireEvent.pointerDown(sourceHandle(), { button: 0, pointerId: 11, clientX: 440, clientY: 210 });
     fireEvent.pointerUp(window, { pointerId: 11, clientX: 480, clientY: 230 });
     expect(worldTransform()).toContain('translate(40px, 20px)');
-    expect(screen.queryByRole('menu', { name: '新建节点' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu', { name: '添加' })).not.toBeInTheDocument();
     expect(editor().querySelector('.workflow-connection.is-selected')).not.toBeInTheDocument();
     expect(editor().querySelector('.workflow-connection.is-active')).not.toBeInTheDocument();
 
@@ -572,28 +572,30 @@ describe('InfiniteWorkflow surface interactions', () => {
     fireEvent.pointerMove(window, { clientX: 450, clientY: 520 });
     fireEvent.pointerCancel(window);
     expect(editor().querySelector('.workflow-connection.is-active')).not.toBeInTheDocument();
-    expect(screen.queryByRole('menu', { name: '新建节点' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu', { name: '添加' })).not.toBeInTheDocument();
   });
 
   it('opens the node create menu only from a true background double-click', () => {
     render(<Harness />);
 
     fireEvent.doubleClick(node('source'), { clientX: 130, clientY: 130 });
-    expect(screen.queryByRole('menu', { name: '新建节点' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu', { name: '添加' })).not.toBeInTheDocument();
     fireEvent.doubleClick(editor(), { clientX: 360, clientY: 260 });
 
-    expect(screen.getByRole('menu', { name: '新建节点' })).toBeInTheDocument();
+    expect(screen.getByRole('menu', { name: '添加' })).toBeInTheDocument();
   });
 
   it('supports keyboard navigation in the create menu and renders audio nodes', async () => {
     render(<Harness />);
 
     fireEvent.doubleClick(editor(), { clientX: 360, clientY: 260 });
-    const menu = screen.getByRole('menu', { name: '新建节点' });
+    const menu = screen.getByRole('menu', { name: '添加' });
     const items = screen.getAllByRole('menuitem');
-    // 第一项是「问 Agent」输入框（打开即聚焦）；↓ 进入节点类型列表。
+    // TapNow「添加」面板：打开即聚焦第一行（字母键直达）；顶上「问 Agent」输入行用 ↑ 进入、↓ 回来。
     const ask = screen.getByRole('textbox', { name: '问 Agent' });
-    await waitFor(() => expect(ask).toHaveFocus());
+    await waitFor(() => expect(items[0]).toHaveFocus());
+    fireEvent.keyDown(items[0], { key: 'ArrowUp' });
+    expect(ask).toHaveFocus();
     fireEvent.keyDown(ask, { key: 'ArrowDown' });
     expect(items[0]).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'End' });
@@ -601,20 +603,19 @@ describe('InfiniteWorkflow surface interactions', () => {
     fireEvent.keyDown(menu, { key: 'Home' });
     expect(items[0]).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'ArrowUp' });
-    expect(items[items.length - 1]).toHaveFocus();
+    expect(ask).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'Home' });
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(items[4]).toHaveFocus();
+    expect(items[3]).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'Enter' });
     expect(editor().querySelector('.workflow-node--audio')).toBeInTheDocument();
     expect(screen.getByText('音频节点')).toBeInTheDocument();
 
     fireEvent.doubleClick(editor(), { clientX: 900, clientY: 600 });
-    fireEvent.keyDown(screen.getByRole('menu', { name: '新建节点' }), { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('menu', { name: '新建节点' })).not.toBeInTheDocument(), { timeout: 5000 });
+    fireEvent.keyDown(screen.getByRole('menu', { name: '添加' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu', { name: '添加' })).not.toBeInTheDocument(), { timeout: 5000 });
   });
 
   it('restores focus to the surface or source handle after closing the create menu', () => {
@@ -622,7 +623,7 @@ describe('InfiniteWorkflow surface interactions', () => {
     expect(editor()).toHaveAttribute('tabindex', '-1');
 
     fireEvent.doubleClick(editor(), { clientX: 900, clientY: 600 });
-    fireEvent.keyDown(screen.getByRole('menu', { name: '新建节点' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('menu', { name: '添加' }), { key: 'Escape' });
     expect(editor()).toHaveFocus();
 
     fireEvent.pointerDown(sourceHandle(), { button: 0, pointerId: 21, clientX: 440, clientY: 210 });
@@ -632,7 +633,7 @@ describe('InfiniteWorkflow surface interactions', () => {
 
     fireEvent.pointerDown(sourceHandle(), { button: 0, pointerId: 22, clientX: 440, clientY: 210 });
     fireEvent.pointerUp(window, { pointerId: 22, clientX: 900, clientY: 650 });
-    fireEvent.click(screen.getByRole('button', { name: '关闭新建节点' }));
+    fireEvent.click(screen.getByRole('button', { name: '关闭添加面板' }));
     expect(sourceHandle()).toHaveFocus();
   });
 
@@ -656,9 +657,9 @@ describe('InfiniteWorkflow surface interactions', () => {
     fireEvent.pointerMove(window, { clientX: 450, clientY: 520 });
     fireEvent.pointerUp(window, { clientX: 450, clientY: 520 });
 
-    expect(screen.getByRole('menu', { name: '新建节点' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '关闭新建节点' }));
-    await waitFor(() => expect(screen.queryByRole('menu', { name: '新建节点' })).not.toBeInTheDocument());
+    expect(screen.getByRole('menu', { name: '添加' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '关闭添加面板' }));
+    await waitFor(() => expect(screen.queryByRole('menu', { name: '添加' })).not.toBeInTheDocument());
   });
 
   it('connects to a legal existing node instead of opening the create menu', () => {
@@ -669,7 +670,7 @@ describe('InfiniteWorkflow surface interactions', () => {
     fireEvent.pointerUp(window, { clientX: 540, clientY: 180 });
 
     expect(editor().querySelectorAll('[data-workflow-connection-id]')).toHaveLength(1);
-    expect(screen.queryByRole('menu', { name: '新建节点' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu', { name: '添加' })).not.toBeInTheDocument();
   });
 
   it('makes the wide connection hit path keyboard selectable', () => {
@@ -708,7 +709,7 @@ describe('InfiniteWorkflow surface interactions', () => {
     fireEvent.pointerUp(window, { clientX: 120, clientY: 140 });
 
     expect(screen.getByRole('status')).toHaveTextContent('不能连接节点自身');
-    expect(screen.queryByRole('menu', { name: '新建节点' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu', { name: '添加' })).not.toBeInTheDocument();
     expect(editor().querySelectorAll('[data-workflow-connection-id]')).toHaveLength(0);
   });
 

@@ -3,20 +3,14 @@ import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { handleMenuKeyDown } from '../../hooks/useListboxKeyboard';
 import type { WorkflowAnchorKind, WorkflowNodeColorTag } from './types';
+import { WORKFLOW_TAG_SWATCHES } from './nodeColorTags';
 
 export type WorkflowContextMenuState =
   | { type: 'node'; id: string; x: number; y: number }
   | { type: 'connection'; id: string; x: number; y: number }
   | { type: 'pane'; x: number; y: number };
 
-const COLOR_TAG_SWATCHES: ReadonlyArray<{ id: WorkflowNodeColorTag; color: string; zho: string; en: string }> = [
-  { id: 'rose', color: '#e8615a', zho: '珊瑚红', en: 'Rose' },
-  { id: 'amber', color: '#f5b91c', zho: '琥珀黄', en: 'Amber' },
-  { id: 'mint', color: '#19c8b9', zho: '薄荷绿', en: 'Mint' },
-  { id: 'sky', color: '#3b82f6', zho: '天青蓝', en: 'Sky' },
-  { id: 'violet', color: '#8b5cf6', zho: '暮光紫', en: 'Violet' },
-  { id: 'slate', color: '#64748b', zho: '石板灰', en: 'Slate' },
-];
+const COLOR_TAG_SWATCHES = WORKFLOW_TAG_SWATCHES;
 
 const ANCHOR_OPTIONS: ReadonlyArray<{ kind: WorkflowAnchorKind; zho: string; en: string }> = [
   { kind: 'character', zho: '角色 A', en: 'Char A' },

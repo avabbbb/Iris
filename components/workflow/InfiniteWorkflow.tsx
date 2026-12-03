@@ -532,6 +532,10 @@ export function InfiniteWorkflow({
   const [tool, setTool] = useState<WorkflowTool>('select');
   const [wheelMode, setWheelMode] = useState<'pan' | 'zoom'>('pan');
   const [minimapOpen, setMinimapOpen] = useState(false);
+  // 「添加」面板的「上传 U」：文件落在双击的位置。
+  const createUploadInputRef = useRef<HTMLInputElement>(null);
+  const fitViewRef = useRef<() => void>(() => undefined);
+  const createUploadPointRef = useRef<WorkflowPoint | null>(null);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [edgesMode, setEdgesMode] = useState<WorkflowEdgesDisplayMode>('all');
   const edgesVisible = edgesMode !== 'none';
@@ -2694,7 +2698,8 @@ export function InfiniteWorkflow({
       // F — Frame Selection（Premiere/AE 约定）：无修饰键时把选中节点居中缩放。
       // Alt+Shift+F — 自动整理（快捷键卡片已公布）；用 event.code 兼容 macOS Option 组合字符。
       if (!modifier && event.altKey && event.shiftKey && event.code === 'KeyF') { event.preventDefault(); autoLayout(); return; }
-      if (!modifier && !event.altKey && key === 'f') { event.preventDefault(); frameSelection(); return; }
+      // TapNow：F = 有选中时聚焦选中，没有选中时看全部（小地图「重置」同一个动作）。
+      if (!modifier && !event.altKey && key === 'f') { event.preventDefault(); if (selectedIdsRef.current.length) frameSelection(); else fitViewRef.current(); return; }
       if (!modifier && !event.altKey && !event.shiftKey && key === 'a' && !event.repeat) { event.preventDefault(); agentShortcutRef.current(); return; }
       if (event.key === '/' && !modifier && !slashMenuRef.current) {
         event.preventDefault();
@@ -3146,6 +3151,8 @@ export function InfiniteWorkflow({
     const k = Math.min(1.5, Math.max(0.12, Math.min((availableWidth - 160) / Math.max(1, maxX - minX), (rect.height - 160) / Math.max(1, maxY - minY))));
     animateViewport({ x: availableWidth / 2 - ((minX + maxX) / 2) * k, y: rect.height / 2 - ((minY + maxY) / 2) * k, k });
   }, [animateViewport]);
+
+  fitViewRef.current = fitView;
 
   const zoomBy = useCallback((factor: number) => {
     setFocusBadge(false);
@@ -3939,6 +3946,7 @@ export function InfiniteWorkflow({
             node={node}
             language={language}
             selected={selectedNodes.has(node.id)}
+            soleSelected={selectedNodeIds.length === 1 && selectedNodeIds[0] === node.id}
             lifted={Boolean(liftedNodeIds?.has(node.id))}
             mediaActive={activeMedia?.projectId === project.id && activeMedia.nodeId === node.id}
             uploadStage={ingestStages[node.id]}
@@ -4124,6 +4132,7 @@ export function InfiniteWorkflow({
           <WorkflowNodeToolbar
             nodes={selectedNodeData}
             language={language}
+            onSetColorTag={(ids, tag) => applyOps(ids.map(id => ({ type: 'update_node' as const, id, metadata: { colorTag: tag } })))}
             onCopy={ids => copyNodesToClipboard(ids)}
             onDelete={ids => applyOps([{ type: 'delete_nodes', ids }])}
             onExport={nodes => { void exportSelectedMedia(nodes); }}
@@ -4300,6 +4309,22 @@ export function InfiniteWorkflow({
         onFocusNode={focusNode}
       />
       <input
+        ref={createUploadInputRef}
+        type="file"
+        accept="image/*,video/*,audio/*"
+        multiple
+        hidden
+        data-testid="workflow-create-upload-input"
+        onChange={event => {
+          const picked = Array.from(event.target.files || []);
+          event.currentTarget.value = '';
+          const point = createUploadPointRef.current || viewportCenter();
+          createUploadPointRef.current = null;
+          if (picked.length === 1) void addMediaAt(picked[0], point, projectRef.current.id);
+          else if (picked.length > 1) void importFilesWithTriage(picked, point);
+        }}
+      />
+      <input
         ref={naiFamilyOwnImageRef}
         type="file"
         accept="image/*,video/*,.json"
@@ -4337,7 +4362,22 @@ export function InfiniteWorkflow({
         gridOn={(project.backgroundMode || 'dots') !== 'none'}
         onToggleGrid={() => patchProject({ backgroundMode: projectRef.current.backgroundMode === 'none' ? 'dots' : projectRef.current.backgroundMode === 'dots' ? 'lines' : 'none' })}
       />
-      {minimapOpen && <WorkflowMiniMap nodes={displayNodes.filter(node => node.isVisible !== false)} viewport={project.viewport} onCenter={(x, y) => {
+      {workflowView === 'workflow' && rootSize && rootSize.width > 0 && rootSize.height > 0 && (() => {
+        // TapNow「当前视窗没有节点」：画布上有节点、但当前视窗里一个也看不到时，给一个回去的按钮。
+        const visible = displayNodes.filter(node => node.isVisible !== false);
+        if (!visible.length) return null;
+        const vp = project.viewport;
+        const view = { left: -vp.x / vp.k, top: -vp.y / vp.k, right: (rootSize.width - vp.x) / vp.k, bottom: (rootSize.height - vp.y) / vp.k };
+        const anyInView = visible.some(node => node.position.x < view.right && node.position.x + node.width > view.left && node.position.y < view.bottom && node.position.y + node.height > view.top);
+        if (anyInView) return null;
+        return (
+          <div className="workflow-empty-view" data-workflow-overlay data-testid="workflow-empty-view" role="status" onPointerDown={event => event.stopPropagation()}>
+            <span>{language === 'en' ? 'No nodes in view' : '当前视窗没有节点'}</span>
+            <button type="button" onClick={() => fitView()}>{language === 'en' ? 'Back to nodes' : '回到节点'}<kbd>F</kbd></button>
+          </div>
+        );
+      })()}
+      {minimapOpen && <WorkflowMiniMap nodes={displayNodes.filter(node => node.isVisible !== false)} viewport={project.viewport} viewportSize={rootSize ? { width: rootSize.width, height: rootSize.height } : undefined} language={language} onReset={() => fitView()} onCenter={(x, y) => {
         setFocusBadge(false);
         const rect = rootRef.current?.getBoundingClientRect();
         patchProject({ viewport: { ...viewportRef.current, x: (rect?.width || 1000) / 2 - x * viewportRef.current.k, y: (rect?.height || 700) / 2 - y * viewportRef.current.k } });
@@ -4409,7 +4449,7 @@ export function InfiniteWorkflow({
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {createMenu && <WorkflowCreateMenu state={createMenu} onCreate={createFromMenu} onClose={closeCreateMenu} onAskAgent={createMenu.sourceId || createMenu.targetId ? undefined : text => { void askAgentAt(createMenu.world, text); }} language={language} />}
+        {createMenu && <WorkflowCreateMenu state={createMenu} onCreate={createFromMenu} onUpload={() => { createUploadPointRef.current = createMenu.world; closeCreateMenu(); createUploadInputRef.current?.click(); }} onClose={closeCreateMenu} onAskAgent={createMenu.sourceId || createMenu.targetId ? undefined : text => { void askAgentAt(createMenu.world, text); }} language={language} />}
       </AnimatePresence>
       {regionPickNodeId && (() => {
         const target = projectRef.current.nodes.find(n => n.id === regionPickNodeId && n.type === 'image');

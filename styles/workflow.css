@@ -481,56 +481,29 @@
 .workflow-relight-smart { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--wf-text); cursor: pointer; }
 .workflow-relight-smart input { cursor: pointer; }
 
-/* ── 新建节点菜单：双栏（左 rail 节点类型 + 右侧预览），容器 < 420px 退化为单列 ── */
-.workflow-create-menu { position: absolute; z-index: 100; box-sizing: border-box; container-type: inline-size; container-name: wcm; padding: 8px; border-radius: var(--isl-r-lg); background: var(--glass-bg-thick, var(--wf-strong)); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); border: 1px solid var(--glass-stroke, var(--wf-border)); box-shadow: var(--glass-highlight), var(--glass-shadow, 0 12px 32px rgba(20,24,31,.18)); color: var(--wf-text); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .workflow-create-menu { background: var(--wf-strong); } }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .workflow-create-menu { background: var(--wf-strong); backdrop-filter: none; -webkit-backdrop-filter: none; } }
-.workflow-create-menu__layout { display: grid; grid-template-columns: 208px minmax(0,1fr); gap: 8px; }
-.workflow-create-menu__rail { display: flex; flex-direction: column; min-width: 0; }
-.workflow-create-menu__header { display: flex; align-items: center; min-height: 28px; padding: 0 2px 4px 10px; color: var(--wf-muted); font-size: 12px; font-weight: 600; line-height: 1.2; letter-spacing: .02em; }
-.workflow-create-menu__header span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workflow-create-menu__header button { display: grid; place-content: center; width: 24px; height: 24px; border: 0; border-radius: 50%; color: var(--wf-muted); background: transparent; cursor: pointer; transition: color .15s, background .15s; }
-.workflow-create-menu__header button:hover { color: var(--wf-text); background: color-mix(in srgb,var(--wf-muted) 12%,transparent); }
-.workflow-create-menu__list { display: flex; flex-direction: column; gap: 2px; }
-.workflow-create-menu__item { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--wf-muted); cursor: pointer; text-align: left; transition: color .15s; isolation: isolate; }
-.workflow-create-menu__item[data-active] { color: var(--wf-text); }
-.workflow-create-menu__item:focus-visible { outline: 1.5px solid color-mix(in srgb,var(--wf-accent) 70%,transparent); outline-offset: -1.5px; }
-.workflow-create-menu__pill { position: absolute; inset: 0; z-index: -1; border-radius: 10px; background: color-mix(in srgb,var(--wf-text) 7%,transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb,var(--wf-text) 8%,transparent); }
-.workflow-create-menu__item-icon { display: grid; place-content: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; color: var(--wf-accent); background: color-mix(in srgb,var(--wf-accent) 13%,transparent); }
-.workflow-create-menu__item-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
-.workflow-create-menu__item-title { font-size: 13.5px; font-weight: 600; line-height: 1.2; color: inherit; }
-.workflow-create-menu__item-desc { display: none; font-size: 11px; line-height: 1.35; color: var(--wf-muted); }
-.workflow-create-menu__item-arrow { display: grid; place-content: center; flex-shrink: 0; color: var(--wf-accent); }
-.workflow-create-menu__preview { position: relative; display: flex; min-width: 0; min-height: 252px; border-radius: 14px; background: color-mix(in srgb,var(--wf-text) 3.5%,transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb,var(--wf-text) 7%,transparent); overflow: hidden; }
-.workflow-create-menu__preview-inner { display: flex; flex: 1; flex-direction: column; padding: 14px 16px 14px; min-width: 0; }
-.workflow-create-menu__visual { display: grid; place-items: center; height: 132px; margin: 0 -4px 12px; border-radius: 10px; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb,var(--wf-accent) 10%,transparent), transparent 70%); }
-.workflow-create-menu__visual svg { width: 100%; max-width: 272px; height: auto; overflow: visible; }
-.workflow-create-menu__preview-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 650; line-height: 1.25; color: var(--wf-text); }
-.workflow-create-menu__preview-icon { display: grid; place-content: center; width: 22px; height: 22px; border-radius: 6px; color: var(--wf-accent); background: color-mix(in srgb,var(--wf-accent) 13%,transparent); }
-.workflow-create-menu__preview-desc { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--wf-muted); }
-.workflow-create-menu__preview-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: auto; padding-top: 12px; font-size: 11px; color: var(--wf-muted); }
-.workflow-create-menu__preview-hint kbd { min-width: 18px; padding: 1px 5px; border-radius: 5px; font-size: 10px; font-weight: 600; line-height: 16px; font-family: inherit; text-align: center; color: var(--wf-text); background: color-mix(in srgb,var(--wf-text) 7%,transparent); box-shadow: inset 0 -1px 0 color-mix(in srgb,var(--wf-text) 10%,transparent); }
-.workflow-create-menu__preview-hint kbd:not(:first-child) { margin-left: 6px; }
-/* schematic */
-.wcm-card { fill: var(--wf-strong); stroke: color-mix(in srgb,var(--wf-text) 18%,transparent); stroke-width: 1.2; }
-.wcm-card--note { fill: color-mix(in srgb,#f5c84c 18%,var(--wf-strong)); stroke: color-mix(in srgb,#d9a520 45%,transparent); stroke-dasharray: 4 3; }
-.wcm-card--mini { fill: color-mix(in srgb,var(--wf-accent) 10%,var(--wf-strong)); stroke: color-mix(in srgb,var(--wf-accent) 40%,transparent); }
-.wcm-fold { fill: none; stroke: color-mix(in srgb,#d9a520 45%,transparent); stroke-width: 1.2; }
-.wcm-fill-soft { fill: color-mix(in srgb,var(--wf-text) 7%,transparent); }
-.wcm-line { fill: color-mix(in srgb,var(--wf-text) 16%,transparent); }
-.wcm-accent { fill: var(--wf-accent); }
-.wcm-accent-soft { fill: color-mix(in srgb,var(--wf-accent) 45%,transparent); }
-.wcm-wire { fill: none; stroke: color-mix(in srgb,var(--wf-accent) 55%,transparent); stroke-width: 1.6; stroke-dasharray: 3 4; stroke-linecap: round; }
-.wcm-port { fill: var(--wf-strong); stroke: var(--wf-accent); stroke-width: 2; }
-.wcm-port--ghost { stroke: color-mix(in srgb,var(--wf-text) 30%,transparent); stroke-dasharray: 2 2; }
-@media (prefers-reduced-motion: no-preference) { .wcm-wire { animation: wcm-flow 1.2s linear infinite; } }
-@keyframes wcm-flow { to { stroke-dashoffset: -14; } }
-@container wcm (max-width: 419px) {
-  .workflow-create-menu__layout { grid-template-columns: minmax(0,1fr); }
-  .workflow-create-menu__preview { display: none; }
-  .workflow-create-menu__item-desc { display: block; }
-  .workflow-create-menu__item { padding: 8px 8px; }
-}
+/* ── 「添加」面板（TapNow 式，双击画布）：floating 材质 14px 圆角，五行主选项 + 两行 Iris 节点，右侧字母键帽 ── */
+.workflow-create-menu { position: absolute; z-index: 100; box-sizing: border-box; padding: 6px; border: 1px solid var(--craft-float-stroke, var(--wf-border)); border-radius: var(--craft-r-md, 14px); background: var(--craft-float-bg, var(--wf-strong)); -webkit-backdrop-filter: var(--craft-blur); backdrop-filter: var(--craft-blur); box-shadow: var(--craft-float-shadow); color: var(--wf-text); transform-origin: 0 0; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .workflow-create-menu { background: #1b1c21; backdrop-filter: none; -webkit-backdrop-filter: none; } }
+.workflow-create-menu__heading { display: flex; align-items: center; justify-content: space-between; height: 24px; padding: 0 2px 0 8px; color: var(--wf-muted); font-size: var(--craft-t-meta, 11px); line-height: 1; }
+.workflow-create-menu__close { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--craft-r-xs, 6px); background: transparent; color: var(--wf-muted); cursor: pointer; opacity: .7; }
+.workflow-create-menu__close:hover { background: var(--craft-hover); opacity: 1; }
+.workflow-create-menu__close:focus-visible { outline: none; box-shadow: var(--craft-focus); opacity: 1; }
+.workflow-create-menu__list { display: flex; flex-direction: column; gap: 1px; }
+.workflow-create-menu__divider { height: 1px; margin: 4px 8px; background: rgba(255,255,255,.07); }
+.workflow-create-menu__item { display: flex; width: 100%; align-items: center; gap: 10px; height: 32px; padding: 0 6px 0 4px; border: 0; border-radius: calc(var(--craft-r-md, 14px) - 6px); background: transparent; color: var(--wf-text); font: inherit; font-size: var(--craft-t-body, 13px); text-align: left; cursor: pointer; transition: background var(--craft-d-1, 120ms) var(--craft-ease-out); }
+.workflow-create-menu__item:hover, .workflow-create-menu__item:focus-visible { background: var(--craft-selected, rgba(255,255,255,.08)); outline: none; }
+.workflow-create-menu__item:focus-visible { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--isl-mint, #3ad9c9) 60%, transparent); }
+.workflow-create-menu__item.is-secondary { color: var(--wf-text-soft, rgba(242,243,245,.72)); }
+.workflow-create-menu__glyph { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: var(--craft-r-xs, 6px); background: rgba(255,255,255,.05); color: rgba(242,243,245,.82); }
+.workflow-create-menu__item:hover .workflow-create-menu__glyph, .workflow-create-menu__item:focus-visible .workflow-create-menu__glyph { color: var(--isl-mint, #3ad9c9); }
+.workflow-create-menu__item-title { flex: 1; min-width: 0; line-height: 16px; white-space: nowrap; }
+.workflow-create-menu__key { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--craft-r-xs, 6px); background: rgba(255,255,255,.06); color: var(--wf-muted); font: 600 10.5px/1 var(--font-machine, ui-monospace, monospace); }
+.workflow-create-menu__ask { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; height: 34px; padding: 0 4px 0 10px; border-radius: calc(var(--craft-r-md, 14px) - 6px); background: rgba(255,255,255,.04); color: var(--wf-muted); }
+.workflow-create-menu__ask:focus-within { background: rgba(255,255,255,.07); color: var(--isl-mint, #3ad9c9); }
+.workflow-create-menu__ask-input { flex: 1; min-width: 0; height: 18px; max-height: 60px; border: 0; padding: 0; color: var(--wf-text); background: transparent; font: inherit; font-size: var(--craft-t-body, 13px); line-height: 18px; resize: none; outline: none; }
+.workflow-create-menu__ask-input::placeholder { color: var(--wf-muted); }
+.workflow-create-menu__ask-send { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--craft-r-xs, 6px); background: var(--isl-mint, #3ad9c9); color: #0a0a0b; cursor: pointer; }
+.workflow-create-menu__ask-send:disabled { background: rgba(255,255,255,.06); color: var(--wf-muted); cursor: default; }
 .workflow-toolbar__add-wrap { position: relative; }
 .workflow-toolbar__add-btn { width: var(--workflow-control-size) !important; height: var(--workflow-control-size) !important; border-radius: 10px; color: var(--wf-accent) !important; background: color-mix(in srgb,var(--wf-accent) 12%,transparent) !important; }
 .workflow-toolbar__add-btn:hover { background: color-mix(in srgb,var(--wf-accent) 20%,transparent) !important; }
@@ -1644,12 +1617,7 @@
 .workflow-node__plugin-card .agent-session-card__chip.is-memory:hover { color: var(--isl-ink); background: var(--isl-surface-2); }
 .agent-step[data-jump-target] { outline: 2px solid color-mix(in srgb, var(--isl-mint) 60%, transparent); outline-offset: 1px; border-radius: var(--isl-r-sm); }
 
-/* 新建菜单第一项「问 Agent」：打开即聚焦的输入行，回车发送；薄荷只给发送按钮。 */
-.workflow-create-menu__ask { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; border: 1px solid var(--wf-border); border-radius: 10px; padding: 6px 6px 6px 8px; background: color-mix(in srgb,var(--wf-text) 3%,transparent); transition: border-color .15s; }
-.workflow-create-menu__ask[data-active] { border-color: color-mix(in srgb,var(--wf-text) 22%,transparent); }
-.workflow-create-menu__ask-input { flex: 1; min-width: 0; height: 20px; max-height: 60px; border: 0; padding: 0; color: var(--wf-text); background: transparent; font: inherit; font-size: 13px; line-height: 20px; resize: none; outline: none; }
-.workflow-create-menu__ask-input::placeholder { color: var(--wf-muted); }
-.workflow-create-menu__ask-send { flex: none; width: 26px; height: 26px; padding: 0; }
+
 
 /* P1b：当前步骤、停止、Context / Artifact / Budget（悬停展开） */
 .agent-session-card__current { display: flex; flex: none; min-width: 0; align-items: center; gap: 6px; margin: 0; overflow: hidden; color: var(--isl-ink); font-size: 11px; font-weight: 600; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
@@ -1800,3 +1768,73 @@
 @media (prefers-reduced-motion: reduce) {
   .agent-conversation:not(.agent-conversation--page) .agent-empty__row { transition: none; }
 }
+
+/* ── TapNow 交互复刻（2026-12-03，Iris 皮肤：只有暗色、薄荷强调、圆角矩形、圆只给把手 / 点）──────────────
+   选中 = 贴着节点圆角的 1.5px 浅色细框（不发光、不用薄荷）；悬停 = 1px 浅描边 + 右上角小类型标；
+   ⊕ 连接把手 = 深底 + 1px 浅环（悬停才转薄荷）；选中时标题变成「请输入标题」输入框。 */
+.workflow-editor .workflow-node { --tn-frame: rgba(236, 238, 242, 0.78); --tn-hover: rgba(236, 238, 242, 0.26); }
+.workflow-editor .workflow-node:not(.is-selected):not(.is-context-card):hover { box-shadow: 0 0 0 1px var(--tn-hover), var(--wf-node-shadow, none); }
+.workflow-editor .workflow-node.is-selected:not(.is-context-card):not(.is-agent-session) {
+  border-color: transparent;
+  box-shadow: 0 0 0 1.5px var(--tn-frame), var(--wf-node-shadow, none);
+}
+.workflow-editor .workflow-node.is-selected.is-drop-target { box-shadow: 0 0 0 1.5px var(--isl-mint, #3ad9c9); }
+.workflow-node__type-badge {
+  position: absolute; z-index: 9; top: 8px; right: 8px;
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px;
+  border-radius: var(--craft-r-xs, 6px);
+  background: color-mix(in srgb, #1b1c21 86%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: rgba(242, 243, 245, 0.92); font-size: var(--craft-t-meta, 11px); line-height: 1; letter-spacing: 0.01em;
+  pointer-events: none; opacity: 0; transform: translateY(-2px);
+  transition: opacity var(--craft-d-1, 120ms) var(--craft-ease-out), transform var(--craft-d-1, 120ms) var(--craft-ease-out);
+}
+.workflow-node:hover > .workflow-node__type-badge { opacity: 1; transform: none; }
+.workflow-node.is-selected > .workflow-node__type-badge, .workflow-node.is-lifted > .workflow-node__type-badge { opacity: 0; }
+.workflow-node.is-naiwa-working > .workflow-node__type-badge, .workflow-node.is-naiwa-refining > .workflow-node__type-badge { display: none; }
+@media (hover: none) { .workflow-node__type-badge { display: none; } }
+
+.workflow-editor .workflow-handle {
+  width: 22px; height: 22px; margin-top: -11px;
+  border: 1px solid rgba(236, 238, 242, 0.55);
+  background: #1b1c21; color: rgba(242, 243, 245, 0.9);
+  display: inline-grid; place-items: center;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.6);
+}
+.workflow-editor .workflow-handle:hover, .workflow-editor .workflow-handle:focus-visible { border-color: var(--isl-mint, #3ad9c9); color: var(--isl-mint, #3ad9c9); }
+
+.workflow-node__title.is-field { cursor: text; }
+.workflow-node__title.is-editing input {
+  flex: 1; min-width: 0; height: 22px; padding: 0 6px; margin-left: -2px;
+  border: 0; border-radius: var(--craft-r-xs, 6px);
+  background: transparent; color: var(--wf-text); font: inherit; font-size: 12px; outline: none;
+  transition: background var(--craft-d-1, 120ms) var(--craft-ease-out);
+}
+.workflow-node__title.is-editing input::placeholder { color: var(--wf-muted); }
+.workflow-node__title.is-field input:hover { background: var(--craft-hover); }
+.workflow-node__title.is-editing input:focus { background: var(--craft-selected); box-shadow: inset 0 0 0 1px rgba(236, 238, 242, 0.18); }
+
+/* 节点工具条：「标签 / 收藏」与「处理 / 输出」之间一根细分隔；标签菜单里的颜色是 10px 圆点。 */
+.workflow-toolbar-divider { flex: none; width: 1px; height: 18px; margin: 0 2px; background: rgba(255, 255, 255, 0.12); }
+.workflow-tag-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.workflow-node-toolbar-glass.workflow-node-toolbar-glass { gap: 2px; }
+.workflow-node-toolbar-glass .workflow-toolbar-menu__list { border-radius: var(--craft-r-md, 14px); border-color: var(--craft-float-stroke); background: var(--craft-float-bg); box-shadow: var(--craft-float-shadow); }
+
+/* 小地图面板（右下角，TapNow 式）：floating 材质，灰色节点块 + 浅描边视窗框，底行「重置 F」。 */
+.workflow-minimap-panel { position: absolute; z-index: 35; right: 14px; bottom: 76px; display: grid; gap: 2px; padding: 4px; border: 1px solid var(--craft-float-stroke); border-radius: var(--craft-r-md, 14px); background: var(--craft-float-bg); -webkit-backdrop-filter: var(--craft-blur); backdrop-filter: var(--craft-blur); box-shadow: var(--craft-float-shadow); }
+.workflow-minimap-panel .workflow-minimap { position: relative; right: auto; bottom: auto; display: block; width: 168px; height: 104px; padding: 0; border: 0; border-radius: calc(var(--craft-r-md, 14px) - 4px); background: rgba(0, 0, 0, 0.28); }
+.workflow-minimap-panel .workflow-minimap:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.workflow-minimap-panel .workflow-minimap__node { border-radius: 2px; background: rgba(236, 238, 242, 0.34); opacity: 1; }
+.workflow-minimap__view { position: absolute; border: 1px solid rgba(236, 238, 242, 0.7); border-radius: 3px; background: rgba(236, 238, 242, 0.05); pointer-events: none; }
+.workflow-minimap__footer { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 2px 0 0; }
+.workflow-minimap__reset { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 8px; border: 0; border-radius: var(--craft-r-xs, 6px); background: transparent; color: var(--wf-text); font-size: var(--craft-t-small, 12px); cursor: pointer; }
+.workflow-minimap__reset:hover { background: var(--craft-hover); }
+.workflow-minimap__reset:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.workflow-minimap__reset kbd, .workflow-empty-view kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); color: var(--wf-muted); font: 600 10px/1 var(--font-machine, ui-monospace, monospace); }
+.workflow-minimap-panel .workflow-minimap__zoom { position: static; color: var(--wf-muted); font-size: var(--craft-t-meta, 11px); font-variant-numeric: tabular-nums; }
+/* 视窗里没有节点：画布中央一行安静的字 + 「回到节点 F」。 */
+.workflow-empty-view { position: absolute; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 10px; color: var(--wf-muted); font-size: var(--craft-t-body, 13px); }
+.workflow-empty-view button { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 12px; border: 1px solid var(--craft-tools-stroke); border-radius: var(--craft-r-sm, 10px); background: var(--craft-tools-bg); color: var(--wf-text); font-size: var(--craft-t-body, 13px); cursor: pointer; }
+.workflow-empty-view button:hover { background: color-mix(in srgb, #24252b 90%, transparent); }
+.workflow-empty-view button:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+@media (max-width: 760px) { .workflow-minimap-panel { display: none; } }

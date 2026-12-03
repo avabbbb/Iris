@@ -14,12 +14,12 @@ vi.mock('../components/workflow/media', async importOriginal => ({
 
 const image = createWorkflowNode('img', 'image', { x: 0, y: 0 }, { href: 'data:image/png;base64,AA==', name: 'a.png', status: 'success' });
 const video = createWorkflowNode('vid', 'video', { x: 0, y: 0 }, { href: 'data:video/mp4;base64,AA==', name: 'a.mp4', status: 'success' });
-const quickNames = () => Array.from(screen.getByTestId('workflow-node-toolbar').querySelectorAll(':scope > button, :scope > a')).map(el => el.getAttribute('aria-label'));
+const quickNames = () => Array.from(screen.getByTestId('workflow-node-toolbar').querySelectorAll(':scope > button, :scope > a, :scope > .workflow-toolbar-menu > button')).map(el => el.getAttribute('aria-label')).filter(name => name !== '更多');
 
 describe('canvas C1 · icon-only node toolbar', () => {
-  it('image node shows Pin / 收藏 / 快速切分 / 圈画 / 替换 / 下载 / 全屏查看 as icons, rest in ⋯', () => {
+  it('image node shows 标签 / 收藏 / 快速切分 / 圈画 / 下载 / 全屏查看 as icons (TapNow order), rest in ⋯', () => {
     render(<WorkflowNodeToolbar nodes={[image]} onCopy={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} onSaveMedia={vi.fn()} onAnnotate={vi.fn()} onReplaceMedia={vi.fn()} onPreviewMedia={vi.fn()} onDiscussWithAgent={vi.fn()} imageTools={{ splitGrid: vi.fn(), crop: vi.fn() }} />);
-    expect(quickNames()).toEqual(['Pin', '收藏', '快速切分', '圈画', '替换', '下载', '全屏查看']);
+    expect(quickNames()).toEqual(['标签', '收藏', '快速切分', '圈画', '下载', '全屏查看']);
     const toolbar = screen.getByTestId('workflow-node-toolbar');
     // icon-only: no visible text labels inside the quick buttons, but every one has a tooltip.
     toolbar.querySelectorAll(':scope > button').forEach(button => {
@@ -35,14 +35,14 @@ describe('canvas C1 · icon-only node toolbar', () => {
 
   it('hides actions without a backend instead of rendering dead icons', () => {
     render(<WorkflowNodeToolbar nodes={[image]} onCopy={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} />);
-    expect(quickNames()).toEqual(['Pin', '下载']);
+    expect(quickNames()).toEqual(['标签', '下载']);
   });
 
   it('video node grabs the current playhead frame from the icon row', () => {
     const extractFrame = vi.fn();
     setVideoPlayhead('vid', 7.25);
     render(<WorkflowNodeToolbar nodes={[video]} onCopy={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} onSaveMedia={vi.fn()} onReplaceMedia={vi.fn()} onPreviewMedia={vi.fn()} videoTools={{ extractFrame, avSplit: vi.fn() }} />);
-    expect(quickNames()).toEqual(['Pin', '收藏', '截取当前帧', '替换', '下载', '全屏查看']);
+    expect(quickNames()).toEqual(['标签', '收藏', '截取当前帧', '下载', '全屏查看']);
     fireEvent.click(screen.getByRole('button', { name: '截取当前帧' }));
     expect(extractFrame).toHaveBeenCalledWith('vid', 'current', 7.25);
   });

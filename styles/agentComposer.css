@@ -482,3 +482,23 @@
 .agent-conversation .agent-md { max-width: 100%; }
 .agent-conversation .agent-md__table { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
 .agent-conversation .agent-md pre { max-width: 100%; overflow-x: auto; }
+
+/* ── 画布抽屉 composer（TapNow 聚焦态）：深色卡 18px 圆角、1px 发丝边；聚焦时边只是变亮一点，不发光。
+   顶部是画布选中节点的缩略方块（38px，8px 圆角 = 18 − 10 内边距），占位「随心输入」。 ── */
+:root .agent-conversation:not(.agent-conversation--page) .workflow-agent__composer.agent-composer {
+  border-radius: 18px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+:root .agent-conversation:not(.agent-conversation--page) .workflow-agent__composer.agent-composer:focus-within,
+:root[data-theme='dark'] .agent-conversation:not(.agent-conversation--page) .workflow-agent__composer.agent-composer:focus-within {
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  box-shadow: var(--card-on-shell-shadow, none) !important;
+}
+.canvas-selection-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 0; }
+.canvas-selection-chip { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); color: rgba(242, 243, 245, 0.72); }
+.canvas-selection-chip img { width: 100%; height: 100%; object-fit: cover; }
+.canvas-selection-chip__play { position: absolute; left: 3px; bottom: 3px; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 4px; background: rgba(0, 0, 0, 0.55); color: #fff; }
+.canvas-selection-chip__remove { position: absolute; top: 2px; right: 2px; display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 5px; background: rgba(10, 10, 11, 0.72); color: #fff; opacity: 0; cursor: pointer; transition: opacity var(--craft-d-1, 120ms) var(--craft-ease-out, ease-out); }
+.canvas-selection-chip:hover .canvas-selection-chip__remove, .canvas-selection-chip__remove:focus-visible { opacity: 1; }
+.canvas-selection-chip__remove:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+@media (hover: none) { .canvas-selection-chip__remove { opacity: 1; } }

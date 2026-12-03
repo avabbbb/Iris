@@ -127,6 +127,7 @@ export const WORKFLOW_NODE_EXIT = { scale: 0.85, opacity: 0, transition: { durat
 export function WorkflowNode({
   node,
   selected,
+  soleSelected = false,
   lifted = false,
   mediaActive,
   onPointerDown,
@@ -180,6 +181,8 @@ export function WorkflowNode({
 }: {
   node: WorkflowNodeData;
   selected: boolean;
+  /** 唯一选中的节点：TapNow 式标题变成可直接编辑的输入框（「请输入标题」）。 */
+  soleSelected?: boolean;
   /** 正被拖拽：抬起（放大、微倾、加深投影），松手后弹簧落地。 */
   lifted?: boolean;
   mediaActive?: boolean;
@@ -355,9 +358,11 @@ export function WorkflowNode({
     setContextCardHighlight(key, cardSourceKey.split('\u0000'));
     return () => setContextCardHighlight(key, null);
   }, [cardSourceKey, node.id]);
+  // 选中即可编辑：输入框不在编辑时跟随外部改名（Agent / 撤销），正在输入时不覆盖草稿。
+  const titleField = soleSelected && Boolean(onChangeTitle) && node.type !== 'subgraph' && !node.isLocked;
   useEffect(() => {
-    if (isEditingTitle) setTitleDraft(node.title);
-  }, [isEditingTitle, node.title]);
+    if (isEditingTitle || titleField) setTitleDraft(node.title);
+  }, [isEditingTitle, titleField, node.title]);
   const lastRenameSignalRef = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (renameSignal === undefined || renameSignal === lastRenameSignalRef.current) return;
@@ -366,7 +371,9 @@ export function WorkflowNode({
   }, [renameSignal, isEditingTitle]);
   const titleIcon = node.type === 'image' ? ImageIcon : node.type === 'video' ? Video : node.type === 'audio' ? Music2 : node.type === 'script' ? Clapperboard : node.type === 'operation' ? Sparkles : FileText;
   const TitleIcon = titleIcon;
+  const skipTitleCommitRef = useRef(false);
   const commitTitle = () => {
+    if (skipTitleCommitRef.current) { skipTitleCommitRef.current = false; setEditingTitle(false); return; }
     const next = titleDraft.trim();
     if (next && next !== node.title && onChangeTitle) onChangeTitle(next);
     setEditingTitle(false);
@@ -539,18 +546,23 @@ export function WorkflowNode({
           {isBatchPrimary ? <span><Check size={12} />{(language === 'en' ? 'Primary' : '主图')}</span> : onSetBatchPrimary && <button type="button" title={(language === 'en' ? 'Set as primary' : '设为主图')} onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onSetBatchPrimary(); }}><Star size={12} />{(language === 'en' ? 'Set as primary' : '设为主图')}</button>}
         </div>
       )}
-      {isContextCard ? null : isEditingTitle && onChangeTitle ? (
-        <div className="workflow-node__title is-editing" data-workflow-overlay>
-          <TitleIcon size={12} />
+      {!isContextCard && !plugin && <span className="workflow-node__type-badge" aria-hidden="true" data-testid="workflow-node-type-badge">{workflowNodeTypeBadge(node, language)}</span>}
+      {isContextCard ? null : (isEditingTitle || titleField) && onChangeTitle ? (
+        <div className={'workflow-node__title is-editing' + (isEditingTitle ? '' : ' is-field')} data-workflow-overlay data-testid="workflow-node-title-field">
+          <TitleIcon size={12} aria-hidden="true" />
           <input
             value={titleDraft}
-            autoFocus
+            autoFocus={isEditingTitle}
+            aria-label={language === 'en' ? 'Node title' : '请输入标题'}
+            placeholder={language === 'en' ? 'Enter a title' : '请输入标题'}
+            onFocus={() => setEditingTitle(true)}
             data-workflow-overlay
             onChange={event => setTitleDraft(event.target.value)}
             onPointerDown={event => event.stopPropagation()}
             onKeyDown={(event: ReactKeyboardEvent<HTMLInputElement>) => {
-              if (event.key === 'Enter') { event.preventDefault(); commitTitle(); }
-              else if (event.key === 'Escape') { event.preventDefault(); setEditingTitle(false); }
+              if (event.key === 'Enter') { event.preventDefault(); commitTitle(); skipTitleCommitRef.current = true; event.currentTarget.blur(); }
+              else if (event.key === 'Escape') { event.preventDefault(); skipTitleCommitRef.current = true; setTitleDraft(node.title); event.currentTarget.blur(); }
+              event.stopPropagation();
             }}
             onBlur={commitTitle}
             onClick={event => event.stopPropagation()}
@@ -971,4 +983,13 @@ function ScriptNodeCard({ node }: { node: WorkflowNodeData }) {
       )}
     </div>
   );
+}
+
+/** 悬停时节点右上角的小类型标（TapNow 「提示词」标）：有提示词的媒体节点写「提示词」，其余写节点类型。 */
+export function workflowNodeTypeBadge(node: Pick<WorkflowNodeData, 'type' | 'metadata'>, language: 'en' | 'zho' = 'zho'): string {
+  const en = language === 'en';
+  if ((node.type === 'image' || node.type === 'video') && node.metadata.prompt?.trim()) return en ? 'Prompt' : '提示词';
+  const labels: Partial<Record<string, [string, string]>> = { image: ['图片', 'Image'], video: ['视频', 'Video'], audio: ['音频', 'Audio'], text: ['文本', 'Text'], script: ['脚本', 'Script'], subgraph: ['分组', 'Group'], operation: ['处理', 'Operation'] };
+  const pair = labels[node.type];
+  return pair ? (en ? pair[1] : pair[0]) : (en ? 'Node' : '节点');
 }

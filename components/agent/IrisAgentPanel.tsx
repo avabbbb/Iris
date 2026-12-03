@@ -53,6 +53,7 @@ import { formatVisualRegionDirective, useAgentGroupInboxStore, type AgentGroupPa
 import { useUserSkillsStore } from '../../stores/useUserSkillsStore';
 import { isUserSkillAttachment, skillSystemContext } from '../../services/userSkillContext';
 import { AgentReferenceChip } from './AgentReferenceChip';
+import { CanvasSelectionChips, canvasSelectionReferenceNodes } from './CanvasSelectionChips';
 import { ContextCardReview, defaultContextCardTitle, type ContextCardReviewDraft } from './ContextCardReview';
 import { commitContextCard, planContinueDiscussion, type ContextCardSourceMessage } from '../workflow/contextCard';
 import { agentSessionTurnReferences, bindAgentSessionCard, isAgentSessionNode, recordAgentSessionTurn } from '../workflow/agentSessionCard';
@@ -384,6 +385,15 @@ const userApiKeysRef = useRef(userApiKeys);
   const attachmentMenuKeys = useMenuKeyboard({ open: attachmentOpen, onClose: () => dispatchLayer({ type: 'close', layer: 'attachment' }) });
   const skillOpen = openLayer === 'skill';
   const [references, setReferences] = useState<AgentReference[]>([]);
+  // TapNow 式「选中即上下文」（只在画布抽屉里）：画布选中的节点作为缩略方块出现在 composer 顶部并随消息发送；
+  // × 只排除这一组选中里的某个节点，选中变化时排除清零。
+  const [selectionExcluded, setSelectionExcluded] = useState<ReadonlySet<string>>(() => new Set());
+  const selectionKey = (project.selectedNodeIds || []).join('\u0000');
+  useEffect(() => { setSelectionExcluded(new Set()); }, [selectionKey]);
+  const selectionNodes = variant === 'drawer'
+    ? canvasSelectionReferenceNodes(project.nodes, project.selectedNodeIds, selectionExcluded, new Set(references.filter(reference => reference.type === 'node').map(reference => reference.id)))
+    : [];
+  const selectionReferences: AgentReference[] = selectionNodes.map(node => ({ id: node.id, type: 'node' as const, label: node.title || '未命名节点', mediaType: node.type }));
   // 对话框本地附件（粘贴截图 / 拖入视频）：只在当轮对话里作为图片内容发送，不写画布。
   const [attachments, setAttachments] = useState<AgentComposerAttachment[]>([]);
   // 复制反馈：按钮短暂显示「已复制」。
@@ -1342,7 +1352,7 @@ const userApiKeysRef = useRef(userApiKeys);
     setInputQueues(next);
   };
 
-  const composerDraft = (): QueueDraft => ({ text: prompt.trim(), quote: quote?.text ?? null, references: [...references], attachments: attachmentsRef.current });
+  const composerDraft = (): QueueDraft => ({ text: prompt.trim(), quote: quote?.text ?? null, references: [...references, ...selectionReferences], attachments: attachmentsRef.current });
   const clearComposer = () => {
     setPrompt('');
     setQuote(null);
@@ -2430,6 +2440,7 @@ const userApiKeysRef = useRef(userApiKeys);
           {preferredModel && <div className="agent-reference-chips" aria-label={language === 'zho' ? '创作设置' : 'Creation settings'}>
             {preferredModel && <span className="agent-setting-chip">{preferredModel.capability === 'video' ? <Video size={11} /> : <ImageIcon size={11} />}{preferredModel.name}<button type="button" aria-label={language === 'zho' ? `移除模型 ${preferredModel.name}` : `Remove model ${preferredModel.name}`} onClick={() => setPreferredModel(null)}><X size={11} /></button></span>}
           </div>}
+          <CanvasSelectionChips nodes={selectionNodes} language={language === 'en' ? 'en' : 'zho'} onExclude={id => setSelectionExcluded(current => new Set([...current, id]))} />
           {references.length > 0 && <div className="agent-reference-chips" aria-label="已引用内容">{references.map(reference => <AgentReferenceChip
             key={reference.type + ':' + reference.id}
             node={reference.type === 'node' ? project.nodes.find(item => item.id === reference.id) : undefined}
@@ -2646,7 +2657,7 @@ const userApiKeysRef = useRef(userApiKeys);
                     <button type="button" className="agent-composer__send agent-composer__send--stop" aria-label="停止" onClick={stop}><Square size={13} /></button>
                   </span>
                 </span>
-              : <button type="button" className="agent-composer__send" aria-label="发送" onClick={() => void send()} disabled={status !== 'ready' || (!prompt.trim() && references.length === 0 && attachments.length === 0)}><Send size={16} /></button>}
+              : <button type="button" className="agent-composer__send" aria-label="发送" onClick={() => void send()} disabled={status !== 'ready' || (!prompt.trim() && references.length === 0 && selectionReferences.length === 0 && attachments.length === 0)}><Send size={16} /></button>}
           </div>
           <AgentComposerContext
             language={language}

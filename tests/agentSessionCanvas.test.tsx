@@ -141,14 +141,17 @@ describe('Agent embedded in the canvas: plugin:agent-session', () => {
     expect(Object.keys(bound.metadata.agentSession || {}).sort()).toEqual(['createdAt', 'host', 'origin', 'references', 'schemaVersion', 'sessionId']);
   });
 
-  it('double-click menu: 问 Agent is the first item, focused on open, Enter sends the text', () => {
+  it('double-click 添加 panel: 问 Agent is the top row (↑ from the first item), Enter sends the text', () => {
     const onAskAgent = vi.fn();
     const onCreate = vi.fn();
     render(<WorkflowCreateMenu state={{ world: { x: 900, y: 600 }, anchor: { x: 10, y: 10 } }} onCreate={onCreate} onClose={vi.fn()} onAskAgent={onAskAgent} />);
     const input = screen.getByRole('textbox', { name: '问 Agent' });
-    expect(document.activeElement).toBe(input);
     const menu = screen.getByRole('menu');
     expect(menu.firstElementChild?.querySelector('textarea')).toBe(input);
+    // TapNow：打开时焦点在第一行（字母键直达）；↑ 回到问 Agent 输入行。
+    expect(document.activeElement).toBe(screen.getAllByRole('menuitem')[0]);
+    fireEvent.keyDown(screen.getAllByRole('menuitem')[0], { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(input);
     // 打字不触发菜单的首字母跳转 / 创建节点。
     fireEvent.change(input, { target: { value: '开场用什么镜头？' } });
     fireEvent.keyDown(input, { key: 'v' });
