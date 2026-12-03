@@ -1,20 +1,53 @@
-// TapNow 风格画布直接圈画 ① + 笔触旁就地浮层输入（对标 tapnow-29 / tapnow-30）
-// 交互闭环：
-// 1. 进入圈画模式后，在画布任意位置（图片/视频/文本节点上或空白画布上）画一圈或点一下；
-// 2. 松手瞬间在笔触左上角打上白色编号圆点「1」，并在笔触旁就地弹出输入框；
-// 3. 纯函数计算命中的节点与归一化区域 { x, y, w, h }（若圈在空白处则诚实标为「空白画布坐标」，类似 tapnow-16）；
-// 4. 按 Enter 或点发送，把标注上下文与指令直接交给现有 Agent 会话卡 / pushAgentGroup 管线。
+// TapNow 风格画布圈画（对标 tapnow p03 圈画 + 「这里要改成什么？」）：
+// 1. 进入圈画模式后，在画布任意位置画一圈或点一下；松手在笔触左上角打上白底编号 ①②③…（每一笔一个编号，可以画很多处）；
+// 2. 圈在节点上 → 笔触旁「这里要改成什么？」输入框，删除 / 确认；
+//    圈在空白画布上 → 不直接执行，弹出多选澄清卡「这里要做什么？」（新建图片 / 写段文字 / 放段视频 / 其他），选了才算一处标注；
+// 3. 纯函数计算命中的节点与归一化区域 { x, y, w, h }（空白处只带世界坐标）；
+// 4. 底部「说几句，或者直接发送」+「发送给 Agent」把全部已确认的标注（编号 + 节点 + 区域 + 指令）一次交给 Agent（canvasAnnotationPrompt）。
 
-import { ArrowUp, Brush, RotateCcw, X } from 'lucide-react';
+import { ArrowUp, Brush, X } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { WorkflowNode, WorkflowPoint, WorkflowReferenceRegion, WorkflowViewport } from './types';
 
-export interface CanvasAnnotationSubmitPayload {
+/** 一处已确认的圈画标注（编号从 1 开始，按画的先后）。 */
+export interface CanvasAnnotationMark {
+  index: number;
   instruction: string;
   worldPoint: WorkflowPoint;
   hitNode: WorkflowNode | null;
   region?: WorkflowReferenceRegion;
+}
+
+/** 发送给 Agent 的一批标注 + 底部那句补充（可空）。 */
+export interface CanvasAnnotationSubmitPayload {
+  marks: CanvasAnnotationMark[];
+  note: string;
+}
+
+const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳'];
+/** 编号字形：①…⑳，之后写 (21)。 */
+export const circledNumber = (n: number) => CIRCLED[n - 1] || `(${n})`;
+
+/** 空白画布澄清卡的选项（TapNow：圈在空白处不直接执行，先问要做什么）。 */
+export const BLANK_CANVAS_CHOICES: ReadonlyArray<{ id: 'image' | 'text' | 'video'; zho: string; en: string }> = [
+  { id: 'image', zho: '在这里新建一张图片', en: 'Make a new image here' },
+  { id: 'text', zho: '在这里写一段文字', en: 'Write some text here' },
+  { id: 'video', zho: '在这里放一段视频', en: 'Put a video here' },
+];
+
+/** 全部标注 → 发给 Agent 的一段话：每处一行「① 「节点」区域 (x%,y% w%×h%)：指令」，空白处写画布坐标；最后是补充。 */
+export function canvasAnnotationPrompt(marks: readonly CanvasAnnotationMark[], note = '', language: 'en' | 'zho' = 'zho'): string {
+  const en = language === 'en';
+  const pct = (value: number) => `${Math.round(value * 100)}%`;
+  const lines = marks.map(mark => {
+    const where = mark.hitNode
+      ? `「${mark.hitNode.title || (en ? 'Untitled' : '未命名节点')}」${mark.region ? (en ? ' region ' : ' 区域 ') + `(${pct(mark.region.x)},${pct(mark.region.y)} ${pct(mark.region.w)}×${pct(mark.region.h)})` : ''}`
+      : (en ? 'blank canvas ' : '空白画布 ') + `(${Math.round(mark.worldPoint.x)}, ${Math.round(mark.worldPoint.y)})`;
+    return `${circledNumber(mark.index)} ${where}${en ? ': ' : '：'}${mark.instruction}`;
+  });
+  const extra = note.trim();
+  return [en ? '[Canvas marks]' : '[圈画标注]', ...lines, ...(extra ? [(en ? 'Also: ' : '补充：') + extra] : [])].join('\n');
 }
 
 interface ScreenPoint {
@@ -94,6 +127,16 @@ export interface CanvasAnnotateOverlayProps {
   onSubmit: (payload: CanvasAnnotationSubmitPayload) => void;
 }
 
+type HitResult = ReturnType<typeof resolveCanvasAnnotationHit>;
+interface DraftMark { index: number; points: ScreenPoint[]; hit: HitResult | null; instruction: string; choice?: string }
+interface PlacedMark extends DraftMark { hit: HitResult }
+
+const strokePath = (points: readonly ScreenPoint[]) => points.length > 1
+  ? `M ${points.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L ')}`
+  : points.length === 1
+    ? `M ${points[0].x - 18} ${points[0].y} a 18 18 0 1 0 36 0 a 18 18 0 1 0 -36 0`
+    : '';
+
 export function CanvasAnnotateOverlay({
   active,
   viewport,
@@ -105,68 +148,89 @@ export function CanvasAnnotateOverlay({
   const en = language === 'en';
   const layerRef = useRef<HTMLDivElement>(null);
   const [drawing, setDrawing] = useState(false);
-  const [points, setPoints] = useState<ScreenPoint[]>([]);
-  const [instruction, setInstruction] = useState('');
+  const [marks, setMarks] = useState<PlacedMark[]>([]);
+  const [draft, setDraft] = useState<DraftMark | null>(null);
+  const [note, setNote] = useState('');
+  const draftOpen = useRef(false);
+  draftOpen.current = Boolean(draft);
 
   useEffect(() => {
     if (!active) {
       setDrawing(false);
-      setPoints([]);
-      setInstruction('');
+      setMarks([]);
+      setDraft(null);
+      setNote('');
       return;
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-      }
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      // 先收掉正在写的那一处，再退出圈画。
+      if (draftOpen.current) setDraft(null);
+      else onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [active, onClose]);
 
-  const hit = useMemo(() => {
-    if (!points.length || drawing) return null;
-    return resolveCanvasAnnotationHit({ points, viewport, nodes });
-  }, [drawing, nodes, points, viewport]);
+  const draftHit = useMemo(() => {
+    if (!draft || !draft.points.length || drawing) return null;
+    return resolveCanvasAnnotationHit({ points: draft.points, viewport, nodes });
+  }, [draft, drawing, nodes, viewport]);
 
   if (!active) return null;
 
   const toLocal = (event: React.PointerEvent<HTMLDivElement>): ScreenPoint => {
     const rect = layerRef.current?.getBoundingClientRect();
-    return {
-      x: event.clientX - (rect?.left || 0),
-      y: event.clientY - (rect?.top || 0),
-    };
+    return { x: event.clientX - (rect?.left || 0), y: event.clientY - (rect?.top || 0) };
   };
-
-  const pathD = points.length > 1
-    ? `M ${points.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L ')}`
-    : points.length === 1
-      ? `M ${points[0].x - 18} ${points[0].y} a 18 18 0 1 0 36 0 a 18 18 0 1 0 -36 0`
-      : '';
 
   const rootW = layerRef.current?.clientWidth || 1000;
   const rootH = layerRef.current?.clientHeight || 700;
-  const bubbleLeft = hit ? Math.max(12, Math.min(hit.screenBox.left + 30, rootW - 316)) : 12;
-  const bubbleTop = hit ? Math.max(12, Math.min(hit.screenBox.top - 10, rootH - 130)) : 12;
+  const bubbleAt = (hit: HitResult) => ({
+    left: Math.max(12, Math.min(hit.screenBox.left + 30, rootW - 316)),
+    top: Math.max(12, Math.min(hit.screenBox.top - 10, rootH - 220)),
+  });
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!hit) return;
-    const trimmed = instruction.trim();
-    if (!trimmed) return;
+  const confirmDraft = () => {
+    if (!draft || !draftHit) return;
+    const blank = !draftHit.hitNode;
+    const choice = blank ? BLANK_CANVAS_CHOICES.find(item => item.id === draft.choice) : undefined;
+    const instruction = blank
+      ? (draft.choice === 'other' ? draft.instruction.trim() : choice ? (en ? choice.en : choice.zho) : '')
+      : draft.instruction.trim();
+    if (!instruction) return;
+    setMarks(current => [...current, { ...draft, hit: draftHit, instruction }]);
+    setDraft(null);
+  };
+
+  const editMark = (index: number) => {
+    const mark = marks.find(item => item.index === index);
+    if (!mark) return;
+    setMarks(current => current.filter(item => item.index !== index));
+    setDraft({ index: mark.index, points: mark.points, hit: null, instruction: mark.instruction, choice: mark.hit.hitNode ? undefined : (BLANK_CANVAS_CHOICES.find(item => (en ? item.en : item.zho) === mark.instruction)?.id || 'other') });
+  };
+
+  const send = () => {
+    if (!marks.length) return;
+    const ordered = [...marks].sort((a, b) => a.index - b.index);
     onSubmit({
-      instruction: trimmed,
-      worldPoint: hit.worldPoint,
-      hitNode: hit.hitNode,
-      region: hit.region,
+      marks: ordered.map(mark => ({ index: mark.index, instruction: mark.instruction, worldPoint: mark.hit.worldPoint, hitNode: mark.hit.hitNode, region: mark.hit.region })),
+      note: note.trim(),
     });
-    setPoints([]);
-    setInstruction('');
+    setMarks([]);
+    setDraft(null);
+    setNote('');
     onClose();
   };
+
+  const nextIndex = () => Math.max(0, ...marks.map(mark => mark.index), ...(draft ? [draft.index] : [])) + 1;
+  const blankDraft = Boolean(draftHit && !draftHit.hitNode);
+  const draftReady = draftHit
+    ? (blankDraft ? (draft?.choice === 'other' ? Boolean(draft.instruction.trim()) : Boolean(draft?.choice)) : Boolean(draft?.instruction.trim()))
+    : false;
+  const pinAt = (hit: HitResult) => ({ left: Math.max(4, hit.screenBox.left - 12), top: Math.max(4, hit.screenBox.top - 12) });
 
   return (
     <div
@@ -183,17 +247,18 @@ export function CanvasAnnotateOverlay({
         (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
         const pt = toLocal(event);
         setDrawing(true);
-        setPoints([pt]);
-        setInstruction('');
+        // 没写完的那一处直接换成新的一笔（编号沿用）。
+        setDraft(current => ({ index: current ? current.index : nextIndex(), points: [pt], hit: null, instruction: '' }));
       }}
       onPointerMove={event => {
         if (!drawing) return;
         event.stopPropagation();
         const pt = toLocal(event);
-        setPoints(prev => {
-          const last = prev[prev.length - 1];
-          if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 3) return prev;
-          return [...prev, pt];
+        setDraft(current => {
+          if (!current) return current;
+          const last = current.points[current.points.length - 1];
+          if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 3) return current;
+          return { ...current, points: [...current.points, pt] };
         });
       }}
       onPointerUp={event => {
@@ -203,55 +268,79 @@ export function CanvasAnnotateOverlay({
       }}
     >
       <svg className="tn-annotate-overlay__svg" aria-hidden="true">
-        {pathD && <path className="tn-annotate-overlay__stroke" d={pathD} />}
+        {marks.map(mark => <path key={mark.index} className="tn-annotate-overlay__stroke" data-placed="" d={strokePath(mark.points)} />)}
+        {draft && draft.points.length > 0 && <path className="tn-annotate-overlay__stroke" d={strokePath(draft.points)} />}
       </svg>
 
-      {hit && (
+      {marks.map(mark => (
+        <button
+          key={mark.index}
+          type="button"
+          className="tn-annotate-pin"
+          data-annotate-ui
+          data-testid={`canvas-annotate-pin-${mark.index}`}
+          aria-label={(en ? `Mark ${mark.index}: ` : `标注 ${mark.index}：`) + mark.instruction}
+          title={mark.instruction}
+          style={pinAt(mark.hit)}
+          onPointerDown={event => event.stopPropagation()}
+          onClick={() => editMark(mark.index)}
+        >
+          {mark.index}
+        </button>
+      ))}
+
+      {draft && draftHit && (
         <>
-          <div
-            className="tn-annotate-pin"
-            data-testid="canvas-annotate-pin-1"
-            style={{ left: Math.max(4, hit.screenBox.left - 10), top: Math.max(4, hit.screenBox.top - 10) }}
-          >
-            1
-          </div>
+          <div className="tn-annotate-pin" data-draft="" data-testid={`canvas-annotate-pin-${draft.index}`} style={pinAt(draftHit)} aria-hidden="true">{draft.index}</div>
           <div
             className="tn-annotate-bubble"
             data-annotate-ui
-            data-testid="canvas-annotate-bubble"
-            style={{ left: bubbleLeft, top: bubbleTop }}
+            data-testid={blankDraft ? 'canvas-annotate-clarify' : 'canvas-annotate-bubble'}
+            role="group"
+            aria-label={blankDraft ? (en ? 'What should go here?' : '这里要做什么？') : (en ? 'What should change here?' : '这里要改成什么？')}
+            style={bubbleAt(draftHit)}
             onPointerDown={event => event.stopPropagation()}
           >
             <div className="tn-annotate-bubble__target">
-              <span>
-                {hit.hitNode
-                  ? (en ? `Target: ${hit.hitNode.title}` : `已圈中：${hit.hitNode.title}`)
-                  : (en ? 'Blank canvas spot (new idea / node)' : '空白画布区域（可指示放什么）')}
-              </span>
-              <button
-                type="button"
-                aria-label={en ? 'Redraw stroke' : '重画'}
-                title={en ? 'Redraw' : '重画'}
-                style={{ border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                onClick={() => { setPoints([]); setInstruction(''); }}
-              >
-                <RotateCcw size={12} />
-                {en ? 'Redraw' : '重画'}
-              </button>
+              <b>{circledNumber(draft.index)}</b>
+              <span>{blankDraft
+                ? (en ? 'Blank canvas — what should go here?' : '圈在了空白处 · 这里要做什么？')
+                : (en ? `What should change in “${draftHit.hitNode!.title}”?` : `「${draftHit.hitNode!.title}」这里要改成什么？`)}</span>
             </div>
-            <form className="tn-annotate-bubble__form" onSubmit={handleSubmit}>
+            {blankDraft ? (
+              <div className="tn-annotate-choices" role="radiogroup" aria-label={en ? 'What should go here?' : '这里要做什么？'}>
+                {BLANK_CANVAS_CHOICES.map((choice, i) => (
+                  <button key={choice.id} type="button" role="radio" aria-checked={draft.choice === choice.id} className="tn-annotate-choice" onClick={() => setDraft(current => current && { ...current, choice: choice.id })}>
+                    <span className="tn-annotate-choice__n">{i + 1}</span>{en ? choice.en : choice.zho}
+                  </button>
+                ))}
+                <label className="tn-annotate-choice tn-annotate-choice--other" data-checked={draft.choice === 'other' ? '' : undefined}>
+                  <span className="tn-annotate-choice__n">{BLANK_CANVAS_CHOICES.length + 1}</span>
+                  <input
+                    value={draft.choice === 'other' ? draft.instruction : ''}
+                    placeholder={en ? 'Other: write your idea' : '其他：直接写你的想法'}
+                    aria-label={en ? 'Other idea' : '其他想法'}
+                    onFocus={() => setDraft(current => current && { ...current, choice: 'other' })}
+                    onChange={event => { const value = event.target.value; setDraft(current => current && { ...current, choice: 'other', instruction: value }); }}
+                    onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') { event.preventDefault(); confirmDraft(); } }}
+                  />
+                </label>
+              </div>
+            ) : (
               <input
+                className="tn-annotate-bubble__input"
                 autoFocus
-                value={instruction}
-                placeholder={en ? 'Describe the change, press Enter…' : '输入想改什么，按 Enter 发给 Agent…'}
+                value={draft.instruction}
+                placeholder={en ? 'Type what to change…' : '输入想改什么…'}
                 aria-label={en ? 'Annotation instruction' : '圈画修改指令'}
-                onChange={event => setInstruction(event.target.value)}
-                onKeyDown={event => event.stopPropagation()}
+                onChange={event => { const value = event.target.value; setDraft(current => current && { ...current, instruction: value }); }}
+                onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') { event.preventDefault(); confirmDraft(); } }}
               />
-              <button type="submit" disabled={!instruction.trim()} aria-label={en ? 'Send to Agent' : '发给 Agent'}>
-                <ArrowUp size={14} />
-              </button>
-            </form>
+            )}
+            <div className="tn-annotate-bubble__actions">
+              <button type="button" onClick={() => setDraft(null)} data-action="delete">{blankDraft ? (en ? 'Skip' : '跳过') : (en ? 'Delete' : '删除')}</button>
+              <button type="button" className="is-primary" disabled={!draftReady} onClick={confirmDraft} data-action="confirm">{en ? 'Confirm' : '确认'}</button>
+            </div>
           </div>
         </>
       )}
@@ -264,6 +353,29 @@ export function CanvasAnnotateOverlay({
         <Brush size={13} aria-hidden="true" />
         <span>{en ? 'Click, circle an area, or draw an arrow (Esc to exit)' : '点一下、圈一圈，或拖个箭头（Esc 退出）'}</span>
       </div>
+
+      {marks.length > 0 && (
+        <form
+          className="tn-annotate-send"
+          data-annotate-ui
+          data-testid="canvas-annotate-send"
+          onPointerDown={event => event.stopPropagation()}
+          onSubmit={event => { event.preventDefault(); send(); }}
+        >
+          <span className="tn-annotate-send__count" aria-live="polite">{marks.length === 1 ? circledNumber(marks[0].index) : `${circledNumber(Math.min(...marks.map(m => m.index)))}–${circledNumber(Math.max(...marks.map(m => m.index)))}`}</span>
+          <input
+            value={note}
+            placeholder={en ? 'Add a few words, or just send' : '说几句，或者直接发送'}
+            aria-label={en ? 'Note for the Agent' : '给 Agent 的补充'}
+            onChange={event => setNote(event.target.value)}
+            onKeyDown={event => event.stopPropagation()}
+          />
+          <button type="submit" aria-label={en ? 'Send to Agent' : '发送给 Agent'}>
+            <ArrowUp size={14} aria-hidden="true" />
+            <span>{en ? 'Send to Agent' : '发送给 Agent'}</span>
+          </button>
+        </form>
+      )}
     </div>
   );
 }

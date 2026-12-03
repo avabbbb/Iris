@@ -64,7 +64,7 @@ import { buildProductionBible, buildStoryboardView } from './productionBible';
 import { WorkflowMiniMap } from './WorkflowMiniMap';
 import { WorkflowQuickToggles, type WorkflowEdgesDisplayMode } from './WorkflowQuickToggles';
 import { CanvasPreferencesPopover, OPEN_CANVAS_ANNOTATE_EVENT } from './CanvasPreferencesPopover';
-import { CanvasAnnotateOverlay, type CanvasAnnotationSubmitPayload } from './CanvasAnnotateOverlay';
+import { CanvasAnnotateOverlay, canvasAnnotationPrompt, circledNumber, type CanvasAnnotationSubmitPayload } from './CanvasAnnotateOverlay';
 import { NaiFamilyWorldOverlay } from './NaiFamilyWorldOverlay';
 import { NaiFamilyHudOverlay } from './NaiFamilyHudOverlay';
 import {
@@ -2925,32 +2925,23 @@ export function InfiniteWorkflow({
     onOpenAgent?.();
   }, [onOpenAgent]);
 
-  /** TapNow 画布直接圈画 ① 提交：命中节点时注入归一化区域上下文并建会话卡，命中空白画布则带坐标发给 Agent。 */
+  /** TapNow 圈画提交（C3）：全部编号标注 ①②… 一次交给 Agent——命中的节点按编号顺序作为参考，第一处图片区域带局部框选上下文，空白处带画布坐标。 */
   const handleCanvasAnnotationSubmit = useCallback((payload: CanvasAnnotationSubmitPayload) => {
-    const hitNode = payload.hitNode;
-    if (hitNode) {
-      if (hitNode.type === 'image' && payload.region) {
-        pushAgentGroup({
-          nodeIds: [hitNode.id],
-          label: `${hitNode.title || '图片'} · 圈画标注 ①`,
-          visualRegion: {
-            nodeId: hitNode.id,
-            nodeTitle: hitNode.title || '图片',
-            region: payload.region,
-            featherPx: 4,
-          },
-        });
-      }
-      const prefix = payload.region
-        ? `[圈画标注 ① · 区域 (${Math.round(payload.region.x * 100)}%,${Math.round(payload.region.y * 100)}% ${Math.round(payload.region.w * 100)}%×${Math.round(payload.region.h * 100)}%)] `
-        : '[圈画标注 ①] ';
-      void discussWithAgent([hitNode.id], `${prefix}${payload.instruction}`);
-      setNotice(language === 'en' ? `Annotation ① sent for "${hitNode.title}"` : `已将「${hitNode.title}」的圈画标注 ① 发给 Agent`);
-      return;
-    }
-    void askAgentAt(payload.worldPoint, `[圈画了空白画布 (${Math.round(payload.worldPoint.x)}, ${Math.round(payload.worldPoint.y)})] ${payload.instruction}`);
-    setNotice(language === 'en' ? 'Blank canvas annotation ① sent to Agent' : '已将空白画布圈画标注 ① 发给 Agent');
-  }, [askAgentAt, discussWithAgent, language]);
+    const marks = payload.marks;
+    if (!marks.length) return;
+    const nodeIds = marks.flatMap(mark => (mark.hitNode && !isAgentSessionNode(mark.hitNode) ? [mark.hitNode.id] : []));
+    const imageMark = marks.find(mark => mark.hitNode?.type === 'image' && mark.region);
+    const numbers = marks.map(mark => circledNumber(mark.index)).join('');
+    closeCreateMenu();
+    pushAgentGroup({
+      nodeIds,
+      label: (language === 'en' ? 'Canvas marks ' : '圈画标注 ') + numbers,
+      ...(imageMark?.hitNode && imageMark.region ? { visualRegion: { nodeId: imageMark.hitNode.id, nodeTitle: imageMark.hitNode.title || '图片', region: imageMark.region, featherPx: 4 } } : {}),
+      prompt: canvasAnnotationPrompt(marks, payload.note, language),
+    });
+    onOpenAgent?.();
+    setNotice(language === 'en' ? `Marks ${numbers} sent to the Agent` : `已把圈画标注 ${numbers} 发给 Agent`);
+  }, [closeCreateMenu, language, onOpenAgent]);
 
   const naiFamilyOwnImageRef = useRef<HTMLInputElement>(null);
   const naiFamilyHostRef = useRef<ChoreographyHostCallbacks | null>(null);

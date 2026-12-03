@@ -669,3 +669,52 @@
     transition: none !important;
   }
 }
+
+/* 4b. 圈画 C3（2026-12-03）：多处编号 ①②、空白处澄清卡、底部「发送给 Agent」。白底黑字编号（TapNow），已确认的笔触变淡。 */
+.tn-annotate-overlay__stroke[data-placed] { opacity: .55; filter: none; }
+button.tn-annotate-pin { border: 0; padding: 0; cursor: pointer; pointer-events: auto; font: inherit; font-size: 12px; font-weight: 700; }
+.tn-annotate-pin { background: #f2f3f5; color: #0a0a0b; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tn-annotate-pin[data-draft] { box-shadow: 0 0 0 2px rgba(10, 10, 11, .9), 0 0 0 3.5px rgba(242, 243, 245, .9); }
+button.tn-annotate-pin:focus-visible { outline: 2px solid var(--isl-mint, #3ad9c9); outline-offset: 2px; }
+.tn-annotate-bubble { border: 0; border-radius: var(--craft-r-md, 14px); padding: 10px; gap: 8px; background: color-mix(in srgb, #1b1c21 94%, transparent); box-shadow: 0 18px 48px rgba(0, 0, 0, .5); }
+.tn-annotate-bubble__target { justify-content: flex-start; gap: 6px; font-size: 12px; color: var(--isl-ink); }
+.tn-annotate-bubble__target b { font-weight: 600; color: var(--isl-ink-soft); }
+.tn-annotate-bubble__input, .tn-annotate-choice--other input {
+  width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 0; border-radius: var(--craft-r-xs, 6px);
+  background: rgba(255, 255, 255, .06); color: var(--isl-ink); font: inherit; font-size: 13px; outline: 0;
+}
+.tn-annotate-bubble__input:focus, .tn-annotate-choice--other input:focus { background: rgba(255, 255, 255, .09); }
+.tn-annotate-choices { display: flex; flex-direction: column; gap: 2px; }
+.tn-annotate-choice {
+  display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--craft-r-xs, 6px);
+  background: transparent; color: var(--isl-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+  transition: background var(--craft-d-1, 120ms);
+}
+.tn-annotate-choice:hover { background: rgba(255, 255, 255, .05); }
+.tn-annotate-choice[aria-checked='true'], .tn-annotate-choice[data-checked] { background: rgba(255, 255, 255, .08); box-shadow: inset 2px 0 0 var(--isl-mint, #3ad9c9); }
+.tn-annotate-choice--other { cursor: text; padding-right: 0; }
+.tn-annotate-choice--other input { height: 28px; background: transparent; padding: 0; }
+.tn-annotate-choice__n { flex: none; width: 18px; color: var(--isl-ink-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tn-annotate-bubble__actions { display: flex; justify-content: flex-end; gap: 6px; }
+.tn-annotate-bubble__actions button {
+  height: 28px; padding: 0 10px; border: 0; border-radius: var(--craft-r-xs, 6px); background: transparent;
+  color: var(--isl-ink-soft); font: inherit; font-size: 12px; cursor: pointer;
+}
+.tn-annotate-bubble__actions button:hover { background: rgba(255, 255, 255, .05); color: var(--isl-ink); }
+.tn-annotate-bubble__actions button.is-primary { background: var(--isl-mint, #3ad9c9); color: var(--isl-on-accent, #0a0a0b); }
+.tn-annotate-bubble__actions button:disabled { opacity: .35; cursor: default; }
+.tn-annotate-bubble__actions button:focus-visible, .tn-annotate-choice:focus-visible { outline: 2px solid var(--isl-mint, #3ad9c9); outline-offset: 1px; }
+.tn-annotate-send {
+  position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; width: min(520px, calc(100% - 32px)); padding: 6px 6px 6px 12px;
+  border-radius: var(--craft-r-lg, 20px); background: color-mix(in srgb, #1b1c21 92%, transparent);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 18px 48px rgba(0, 0, 0, .45); cursor: default;
+}
+.tn-annotate-send__count { flex: none; color: var(--isl-ink); font-size: 13px; letter-spacing: .02em; }
+.tn-annotate-send input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; color: var(--isl-ink); font: inherit; font-size: 13px; outline: 0; }
+.tn-annotate-send button {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px; border: 0;
+  border-radius: var(--craft-r-sm, 12px); background: var(--isl-mint, #3ad9c9); color: var(--isl-on-accent, #0a0a0b);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.tn-annotate-send button:focus-visible { outline: 2px solid var(--isl-mint, #3ad9c9); outline-offset: 2px; }

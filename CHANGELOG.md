@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **圈画给 Agent：多处编号 + 空白处先澄清**（2026-12-03，TapNow 复刻 C3）：圈画模式下每一笔一个白底黑字编号 ①②③…，圈在节点上 → 笔触旁「「节点」这里要改成什么？」+ 删除 / 确认（Enter 确认，点编号可改）；圈在空白画布上不直接执行，先弹多选澄清卡「圈在了空白处 · 这里要做什么？」（1 在这里新建一张图片 / 2 写一段文字 / 3 放一段视频 / 4 其他：直接写你的想法；跳过 / 确认，选了才算一处）；底部「说几句，或者直接发送」+「发送给 Agent」把全部已确认的标注一次交给 Agent——`canvasAnnotationPrompt` 每处一行「① 「节点」 区域 (x%,y% w%×h%)：指令」、空白处写画布坐标、最后一行补充；画布只发一个 `pushAgentGroup`（命中节点按编号顺序作参考，第一处图片区域带局部框选上下文；修掉原来连推两次、局部框选被第二次覆盖的问题）。守卫 `tests/canvasAnnotateMarks.test.tsx`，`tests/tapnowCanvasParity.test.tsx` 跟上。
 - **生成节点原地翻面看提示词**（2026-12-03，TapNow 复刻 C2）：有媒体且有提示词的图片 / 视频节点，悬停 / 选中时左下角出现「提示词」，点开节点卡片原地翻面（320ms rotateY，两段各 160ms，转到 90° 换面；减弱动效直接换面）——背面是这张作品的提示词，可直接改（失焦 / ⌘↵ 写回 `metadata.prompt`）、「复制提示词」，「回到图片 / 回到视频」或 Esc 翻回；不在节点旁边浮一个大输入框压住邻居。新 `components/workflow/WorkflowNodePromptFace.tsx` + `styles/workflowNodePromptFace.css`。守卫 `tests/nodePromptFlip.test.tsx`。
 - **「我的偏好」卡上的奶蛙换成 `NaiwaAgent`**（2026-12-03，TapNow 复刻 C4）：浮卡左缘的旧 `NaiwaSprite` 琥珀探头换成唯一的 Agent 渲染件 `NaiwaAgent`（idle、32px 整数倍像素、光着无环、看向卡片）；「像素奶家人」皮肤预览也直接用 `NaiwaAgent`（奶蛙 done + 奶蛋 working），3D 黏土预览仍是黏土原图。守卫 `tests/tapnowCanvasParity.test.tsx`。
 - **TapNow 首页入场**（2026-12-03）：`index.html` 首帧是暗底上三格像素 loader（200ms 后才出现，JS 快时不闪；方块不是圆环），React 挂载后替换；首页水合前只有居中的 `BrailleLoader`（`data-entrance="boot"`），水合后整页一次淡入上移、侧栏项目列表最后到（`data-entrance="in"`）；选中作品标题末尾一个薄荷 `--isl-mint` 闪烁光标；舞台底部新 `HomePixelHorizon`——4×4 Bayer 抖动的像素地平线，越往下越密、格子一直轻轻闪（140ms 一帧，约 6% 格子带薄荷，不接指针、读屏隐藏、页面不可见时停）。减弱动效全部静止、直接出现。侧栏团队行只看当前画布（`canvasLiveFor`）。守卫 `tests/homeEntrance.test.tsx`。

@@ -217,11 +217,11 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
 
     expect(screen.getByTestId('canvas-annotate-pin-1')).toHaveTextContent('1');
     fireEvent.change(screen.getByLabelText('圈画修改指令'), { target: { value: '换成赛博玻璃杯' } });
-    fireEvent.click(screen.getByRole('button', { name: '发给 Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认' }));
+    fireEvent.click(screen.getByRole('button', { name: '发送给 Agent' }));
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
-      instruction: '换成赛博玻璃杯',
-      hitNode: expect.objectContaining({ id: 'n-hero' }),
+      marks: [expect.objectContaining({ index: 1, instruction: '换成赛博玻璃杯', hitNode: expect.objectContaining({ id: 'n-hero' }) })],
     }));
     expect(onClose).toHaveBeenCalled();
   });
