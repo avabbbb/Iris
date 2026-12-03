@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { listBrowserAgentSessions } from '../../services/browserAgentKernel';
 import { requestUiConfirm } from '../../services/uiConfirm';
-import { useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
+import { canvasLiveFor, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
 import { cleanAgentSessionTitle, isAgentSessionUnread, useAgentSessionDirectoryStore, type AgentSessionDirectoryItem } from '../../stores/useAgentSessionDirectoryStore';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
@@ -79,7 +79,8 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
 
   const canvasLive = useCanvasAgentStore(state => state.live);
 
-  const teamMembers = useMemo(() => naiwaTeamMembersFromCanvasLive(canvasLive, language), [canvasLive, language]);
+  // 只看当前画布上的卡片：live 按卡片 id 存，别的画布的 Agent 不进这张画布的团队行。
+  const teamMembers = useMemo(() => naiwaTeamMembersFromCanvasLive(canvasLiveFor(canvasLive, activeProjectId, new Set((project?.nodes || []).map(node => node.id))), language), [canvasLive, language, activeProjectId, project?.nodes]);
   const drawerVisible = useCanvasAgentStore(state => state.drawerOpen);
   const sessions = useMemo(() => (directory.projectId === activeProjectId ? [...directory.sessions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : []), [activeProjectId, directory.projectId, directory.sessions]);
   // 正在看的会话（对话可见且是当前会话）随时算已读。

@@ -33,6 +33,8 @@ import {
   type HomeStripItem,
 } from './homeModel';
 import { PixelScatter, useFlyingMenu } from './FlyingMenu';
+import { HomePixelHorizon } from './HomePixelHorizon';
+import { BrailleLoader } from '../ui/BrailleLoader';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
 import '../../styles/projectHome.css';
 
@@ -507,7 +509,14 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
   const hasProjects = items.some(item => item.kind === 'project');
 
   return (
-    <div className={'iris-home'} data-testid={'project-home'} data-sidebar={sidebarOpen ? 'open' : 'closed'} data-narrow={narrow ? 'true' : 'false'} data-dragover={dragOver ? 'true' : undefined} ref={rootRef} {...dragHandlers}>
+    // 入场（照 TapNow 首页）：水合前只有一个居中的小点阵 loader（120ms 后才出现，快的时候不闪）；水合后整页一次淡入上移，
+    // 侧栏项目列表最后到；标题末尾一个闪烁的光标，底部像素地平线一直轻轻闪。减弱动效：全部静止、直接出现。首页没有奶蛙。
+    <div className={'iris-home'} data-testid={'project-home'} data-entrance={hydrated ? 'in' : 'boot'} data-sidebar={sidebarOpen ? 'open' : 'closed'} data-narrow={narrow ? 'true' : 'false'} data-dragover={dragOver ? 'true' : undefined} ref={rootRef} {...dragHandlers}>
+      {!hydrated && (
+        <div className={'iris-home__boot'} role={'status'} data-testid={'home-boot'}>
+          <BrailleLoader size={16} label={zh ? '正在打开' : 'Opening'} />
+        </div>
+      )}
       {/* 背景（参考 Inspora wafer-page）：选中项目最新输出的全幅模糊副本，随选择交叉淡化；没有输出时就是 --app-bg。 */}
       <div className={'iris-home__backdrop'} aria-hidden={'true'} data-testid={'home-backdrop'}>
         {layers.map(layer => {
@@ -568,6 +577,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
       </aside>
 
       <main className={'iris-home__stage'}>
+        <HomePixelHorizon />
         {!sidebarOpen && (
           <button type={'button'} className={'iris-home__reopen'} aria-label={zh ? '展开侧栏' : 'Expand sidebar'} title={zh ? '展开侧栏' : 'Expand sidebar'} onClick={() => setSidebarOpen(true)}>
             <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} />
@@ -588,7 +598,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
               })}
             </div>
             <div className={'iris-home__caption'}>
-              <h1 className={'iris-home__title'} title={selectedTitle}>{selectedTitle}</h1>
+              <h1 className={'iris-home__title'} title={selectedTitle}><span className={'iris-home__title-text'}>{selectedTitle}</span><span className={'iris-home__caret'} aria-hidden={'true'} data-testid={'home-caret'} /></h1>
               {selected?.kind === 'project' && selected.project
                 ? <HomeFacts key={selected.key} project={selected.project as HomeProject} zh={zh} />
                 : <p className={'iris-home__meta'} data-testid={'home-meta'}>{subLine}</p>}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **TapNow 首页入场**（2026-12-03）：`index.html` 首帧是暗底上三格像素 loader（200ms 后才出现，JS 快时不闪；方块不是圆环），React 挂载后替换；首页水合前只有居中的 `BrailleLoader`（`data-entrance="boot"`），水合后整页一次淡入上移、侧栏项目列表最后到（`data-entrance="in"`）；选中作品标题末尾一个薄荷 `--isl-mint` 闪烁光标；舞台底部新 `HomePixelHorizon`——4×4 Bayer 抖动的像素地平线，越往下越密、格子一直轻轻闪（140ms 一帧，约 6% 格子带薄荷，不接指针、读屏隐藏、页面不可见时停）。减弱动效全部静止、直接出现。侧栏团队行只看当前画布（`canvasLiveFor`）。守卫 `tests/homeEntrance.test.tsx`。
 - **TapNow 画布复刻 · 奶家人等你确认**（2026-12-03）：画布会话卡在等确认时，对应的奶家人站到确认落到的节点上（命令参数里的 nodeId，`approvalTargetNodeId`），节点外一圈静止的阳光细框，身边挂「<名字> 等你确认」小卡：一句要确认什么 + 费用行 + 先不 / 改一下 / 确认（与 Drawer 确认卡、会话卡同一个 `decideCanvasAgentApproval`，不绕过预算门；改一下 = 在 Drawer 打开会话；× / Esc 收起成 caption「打开」）。新 `CanvasAgentPresenceBridge`（挂在 `WorkflowWorkspace`）把当前画布的 `useCanvasAgentStore.live` 投影成在场 Agent；确认按钮走 `useNaiwaPresenceStore` 的登记处（`registerApproval` / `runNaiwaApproval`）。`live` 写入带 `projectId`，团队图 / 协调条 / HUD / 会话卡只看当前画布（`canvasLiveFor`）。同节点排队一步 1.25 个身位（`NAIWA_SLOT_STEP`）。DESIGN §16.5；守卫 `tests/naiwaCanvasApproval.test.tsx`。
 - **修复 main CI**（2026-12-03）：87ace5f0 上 CI / Pages 的两处单测失败——`styles/agentComposer.css` 画布抽屉 composer 圆角 18px → 16px（`tests/themeAppleGlass.test.ts`「composer 不超过 16px」守卫）；`tests/workflowEditor.test.tsx` 多文件拖入的导入提示要等第二个媒体顺序落盘后才出现，CI 机器慢，`findByRole('status')` 超时放宽到 5s。
 - **修复单测**：`tests/uiLocaleFoundation.test.tsx` 的英文连接页断言跟上 1317bb1a 的新结构（页标题 Connections、行名 DeepSeek Harness (DSH)、「Setup」展开），main 上 CI / Pages 的唯一失败。

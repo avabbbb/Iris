@@ -821,3 +821,63 @@
   .iris-home__backdrop-layer.is-leaving { animation: none; }
   .iris-home__backdrop-layer.is-leaving { opacity: 0; }
 }
+
+/* ── 入场（照 TapNow 首页，2026-12-03）：loader → 整页一次淡入上移 → 侧栏项目列表最后到；之后只有标题光标在闪、地平线在轻轻闪。
+   不是逐张卡片错开的入场；减弱动效时全部静止、直接出现。首页没有奶蛙（像素元素只有背景里的地平线）。 */
+.iris-home__boot {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  color: var(--isl-ink-soft);
+  background: var(--app-bg);
+  opacity: 0;
+  animation: iris-home-boot-in 160ms linear 120ms both;
+}
+@keyframes iris-home-boot-in { to { opacity: 1; } }
+.iris-home[data-entrance='boot'] > :not(.iris-home__boot) { opacity: 0; }
+.iris-home[data-entrance='in'] > .iris-home__stage,
+.iris-home[data-entrance='in'] > .iris-home__sidebar { animation: iris-home-enter 420ms var(--craft-ease-out) both; }
+.iris-home[data-entrance='in'] > .iris-home__backdrop { animation: iris-home-fade 420ms var(--craft-ease-out) both; }
+.iris-home[data-entrance='in'] .iris-home__projects { animation: iris-home-enter 320ms var(--craft-ease-out) 300ms both; }
+@keyframes iris-home-enter { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes iris-home-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 标题末尾的光标：2px 薄荷竖条，1.06s 一闪（steps，不是渐隐）。标题本身仍是单行省略，光标不被省略号吃掉。 */
+.iris-home__title { display: flex; align-items: center; }
+.iris-home__title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iris-home__caret {
+  flex: none;
+  width: 2px;
+  height: 0.9em;
+  margin-left: 6px;
+  border-radius: 1px;
+  background: var(--isl-mint);
+  animation: iris-home-caret 1.06s steps(1, end) infinite;
+}
+@keyframes iris-home-caret { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
+
+/* 抖动像素地平线：舞台底部，越往下越密；背景层，低透明度，不接指针。 */
+.iris-home__horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  width: 100%;
+  height: clamp(96px, 18cqh, 180px);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%);
+  mask-image: linear-gradient(to bottom, transparent, #000 45%);
+}
+.iris-home__stage > .iris-home__center { position: relative; z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-home__boot,
+  .iris-home[data-entrance='in'] > .iris-home__stage,
+  .iris-home[data-entrance='in'] > .iris-home__sidebar,
+  .iris-home[data-entrance='in'] > .iris-home__backdrop,
+  .iris-home[data-entrance='in'] .iris-home__projects { animation: none; opacity: 1; }
+  .iris-home__caret { animation: none; }
+}

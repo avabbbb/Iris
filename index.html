@@ -12,9 +12,21 @@
   <link rel="icon" type="image/png" sizes="256x256" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <title>Iris</title>
+  <!-- Boot loader (TapNow-style entrance, first frame): a tiny 3-square pixel loader on the dark shell while the app's JS loads.
+       React replaces #root's content on mount; the home page then fades up once (styles/projectHome.css). Squares, not a ring. -->
+  <style>
+    #root > .iris-boot { position: fixed; inset: 0; display: grid; place-items: center; background: #0a0a0b; }
+    .iris-boot__mark { display: flex; gap: 4px; opacity: 0; animation: iris-boot-in 160ms linear 200ms forwards; }
+    .iris-boot__mark i { width: 6px; height: 6px; border-radius: 1px; background: #f2f2f2; opacity: .25; animation: iris-boot-step 900ms steps(1, end) infinite; }
+    .iris-boot__mark i:nth-child(2) { animation-delay: 300ms; }
+    .iris-boot__mark i:nth-child(3) { animation-delay: 600ms; }
+    @keyframes iris-boot-in { to { opacity: 1; } }
+    @keyframes iris-boot-step { 0%, 33.3% { opacity: .9; } 33.4%, 100% { opacity: .25; } }
+    @media (prefers-reduced-motion: reduce) { .iris-boot__mark, .iris-boot__mark i { animation: none; opacity: .6; } }
+  </style>
 </head>
 <body class="overflow-hidden" data-flovart-webui="1">
-  <div id="root"></div>
+  <div id="root"><div class="iris-boot" role="status" aria-label="正在打开 Iris"><span class="iris-boot__mark" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
   <script type="module" src="/index.tsx"></script>
 </body>
 </html>
