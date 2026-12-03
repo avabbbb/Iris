@@ -1,0 +1,51 @@
+/* 生成节点的提示词背面（TapNow 原地翻面）。DESIGN §17：320ms（两段各 160ms）、floating 字色、无描边、圆角同心（节点 14 − 内边距 8 → 6）。 */
+.workflow-node__body[data-flip] { transform-style: preserve-3d; backface-visibility: hidden; }
+.workflow-node__body[data-flip='out'] { animation: wf-prompt-flip-out 160ms cubic-bezier(.55, 0, .9, .45) forwards; }
+.workflow-node__body[data-flip='in'] { animation: wf-prompt-flip-in 160ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes wf-prompt-flip-out { from { transform: perspective(900px) rotateY(0); } to { transform: perspective(900px) rotateY(90deg); } }
+@keyframes wf-prompt-flip-in { from { transform: perspective(900px) rotateY(-90deg); } to { transform: perspective(900px) rotateY(0); } }
+
+.workflow-node__flip {
+  position: absolute; z-index: 9; left: 8px; bottom: 8px;
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px;
+  border: 0; border-radius: var(--craft-r-xs, 6px);
+  background: color-mix(in srgb, #1b1c21 86%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: rgba(242, 243, 245, 0.92); font: inherit; font-size: var(--craft-t-meta, 11px); line-height: 1; cursor: pointer;
+  opacity: 0; transform: translateY(2px);
+  transition: opacity var(--craft-d-1, 120ms) var(--craft-ease-out, ease-out), transform var(--craft-d-1, 120ms) var(--craft-ease-out, ease-out), background var(--craft-d-1, 120ms);
+}
+.workflow-node:hover .workflow-node__flip, .workflow-node.is-selected .workflow-node__flip, .workflow-node__flip:focus-visible { opacity: 1; transform: none; }
+.workflow-node__flip:hover { background: color-mix(in srgb, #2a2c33 92%, transparent); }
+.workflow-node__flip:focus-visible { outline: 2px solid var(--isl-mint, #3ad9c9); outline-offset: 2px; }
+@media (hover: none) { .workflow-node__flip { opacity: 1; transform: none; } }
+
+.workflow-node__prompt-face {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px;
+  background: var(--craft-content, #111215); color: var(--isl-text, #f2f3f5);
+  border-radius: inherit; cursor: auto;
+}
+.workflow-node__prompt-face-head, .workflow-node__prompt-face-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }
+.workflow-node__prompt-face-head > span { font-size: var(--craft-t-meta, 11px); color: var(--isl-text-2, #a8adb8); letter-spacing: .01em; }
+.workflow-node__prompt-face button {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px;
+  border: 0; border-radius: var(--craft-r-xs, 6px); background: transparent;
+  color: var(--isl-text-2, #a8adb8); font: inherit; font-size: var(--craft-t-small, 12px); cursor: pointer;
+  transition: background var(--craft-d-1, 120ms), color var(--craft-d-1, 120ms);
+}
+.workflow-node__prompt-face button:hover { background: var(--craft-hover, rgba(255, 255, 255, .05)); color: var(--isl-text, #f2f3f5); }
+.workflow-node__prompt-face button:focus-visible { outline: 2px solid var(--isl-mint, #3ad9c9); outline-offset: 1px; }
+.workflow-node__prompt-face-text {
+  flex: 1; min-height: 0; width: 100%; resize: none;
+  padding: 8px; border: 0; border-radius: var(--craft-r-xs, 6px);
+  background: rgba(255, 255, 255, .04); color: var(--isl-text, #f2f3f5);
+  font: inherit; font-size: var(--craft-t-body, 13px); line-height: 1.55;
+  outline: none; transition: background var(--craft-d-1, 120ms);
+}
+.workflow-node__prompt-face-text:focus { background: rgba(255, 255, 255, .07); }
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-node__body[data-flip] { animation: none !important; }
+  .workflow-node__flip { transition: none; }
+}
