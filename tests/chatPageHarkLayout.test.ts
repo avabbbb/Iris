@@ -79,6 +79,22 @@ describe('chat page · Hark layout', () => {
     expect(steps).toMatch(/hidden=\{folded\}/);
   });
 
+  it('optical alignment: even-sided controls, the send glyph nudged to its visual centre, trimmed label boxes', () => {
+    expect(css).toMatch(/\.agent-composer__send:not\(\.agent-composer__send--stop\) > svg \{ transform: translate\(-0\.75px, 1px\); \}/);
+    expect(css).toMatch(/\.hark-voice-btn \{ width: 28px; min-width: 28px; height: 28px;/);
+    expect(css).toMatch(/text-box: trim-both cap alphabetic/);
+    const docs = readFileSync(resolve(root, 'docs/design/DESIGN.md'), 'utf8');
+    expect(docs).toMatch(/### 17\.8 Optical alignment/);
+    expect(docs).toMatch(/### 17\.9 Responsive/);
+  });
+
+  it('responsive: composer reflows by its own container width; the status follows the column', () => {
+    expect(css).toMatch(/container: chatcol \/ inline-size/);
+    expect(css).toMatch(/@container chatcol \(max-width: 520px\)/);
+    expect(css).toMatch(/font-size: clamp\(22px, 1\.2vw \+ 14px, var\(--craft-t-display, 28px\)\)/);
+    expect(css).toMatch(/left: max\(var\(--space-6, 24px\), calc\(\(100% - 680px\) \/ 2\)\)/);
+  });
+
   it('tokens only, and reduced motion turns transitions off', () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*transition: none/);

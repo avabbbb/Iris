@@ -51,7 +51,9 @@ describe('project sidebar active state (Inspora sidebar-active-state)', () => {
   it('styles: active row darkens with an ink mix, badge uses tokens, the marker stops under reduced motion', () => {
     const css = readFileSync('styles/projectSidebar.css', 'utf8');
     expect(css).toMatch(/\.project-sidebar__session\.is-active,[^{]*\{[^}]*color-mix\(in srgb, var\(--isl-ink\) 9%, transparent\)/);
-    expect(css).toMatch(/\.project-sidebar__badge \{[^}]*border-radius: var\(--isl-r-xs\)[^}]*font-style: italic/);
+    expect(css).toMatch(/\.project-sidebar__badge \{[^}]*border-radius: var\(--isl-r-xs\)/);
+    // Craft §17 (2026-12-03): no italic / skew on badges.
+    expect(css).not.toMatch(/\.project-sidebar__badge \{[^}]*(font-style: italic|skewX)/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\)[^{]*\{\s*\.project-sidebar__marker \{ animation: none; \}/);
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });

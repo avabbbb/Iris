@@ -55,15 +55,6 @@
 .iris-chat-page__dock[data-tone='on'] .iris-chat-page__dock-dot { background: var(--isl-mint); }
 .iris-chat-page__dock[data-tone='warn'] .iris-chat-page__dock-dot { background: var(--isl-sun, var(--isl-ink-soft)); }
 
-/* 中栏左侧放不下时（< 1360px），状态移到对话标题行右侧，面板向下展开。 */
-@media (max-width: 1359px) {
-  .iris-chat-page__dock { left: auto; right: var(--space-6, 24px); bottom: auto; top: calc(var(--topbar-h, 48px) + 16px); }
-  .iris-chat-page__aside { bottom: auto; top: calc(100% + var(--craft-s-2, 8px)); left: auto; right: 0; transform-origin: 100% 0; }
-}
-@media (max-width: 899px) {
-  .iris-chat-page__dock { right: var(--space-3, 12px); }
-}
-
 /* ── 浮出的素材与连接面板（原左栏的小卡片，内容不变） ── */
 .iris-chat-page__aside {
   position: absolute;
@@ -637,4 +628,48 @@
 @media (prefers-reduced-motion: reduce) {
   .iris-chat-page__aside, .iris-chat-page .agent-conversation--page[data-empty] .agent-empty { animation: none; }
   .iris-chat-page__dock-toggle, .iris-chat-page .agent-conversation--page .agent-empty__row { transition: none; }
+}
+
+/* 思考过程是旁白，不是正文：小一号、次级墨色。 */
+.iris-chat-page .agent-conversation--page .workflow-agent__message--assistant .agent-reasoning__body .agent-md { font-size: var(--craft-t-body, 13px); line-height: 1.65; color: var(--isl-ink-soft); }
+
+/* ── Optical alignment（DESIGN §17.8，optical.py 实测墨迹重心后修正）──
+   1. 方形控件用偶数边长，16px 图标落在整像素上（之前 29 / 33 / 37 高，图标落半像素）。
+   2. 发送（纸飞机）墨迹重心偏右上 (+0.7, −1.2)px → 字形反向平移，视觉居中而非盒子居中。
+   3. 图标 + 文字行：文字裁到大写高 / 字母基线（text-box），与 16px 图标同一光学中线。 */
+.iris-chat-page .agent-conversation--page .agent-composer .agent-attachment-control > button { width: 36px; height: 36px; min-height: 36px; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send { min-width: 36px; min-height: 36px; padding: 0; display: inline-grid; place-items: center; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send:not(.agent-composer__send--stop) > svg { transform: translate(-0.75px, 1px); }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-approval-trigger,
+.iris-chat-page .agent-conversation--page .agent-composer .hark-voice-btn { width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; display: inline-grid; place-items: center; }
+.iris-chat-page .agent-conversation--page .agent-composer .agent-model-trigger,
+.iris-chat-page .agent-conversation--page .agent-composer .agent-skill-control .agent-composer-tool { height: 28px; min-height: 28px; line-height: 1; }
+.iris-chat-page .agent-conversation--page .agent-empty__row > span { line-height: 1; text-box: trim-both cap alphabetic; }
+/* 会省略的标签（overflow: hidden）不裁字框，否则下伸部会被剪；改用 1 的行高 + 盒子居中。 */
+.iris-chat-page .agent-conversation--page .agent-composer .agent-model-trigger__name,
+.iris-chat-page__dock-toggle > span { line-height: 16px; }
+.iris-chat-page__dock-toggle { padding-inline: 10px 12px; line-height: 1; }
+
+/* ── Responsive（DESIGN §17.9）：列宽由 clamp 决定；composer 按自身容器宽度换行，不按视口猜 ── */
+.iris-chat-page .agent-conversation.agent-conversation--page { container: chatcol / inline-size; }
+.iris-chat-page .agent-conversation--page .agent-empty__hero h2 { font-size: clamp(22px, 1.2vw + 14px, var(--craft-t-display, 28px)); }
+@container chatcol (max-width: 520px) {
+  :root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer > textarea { order: 0; flex: 1 0 100% !important; padding-inline: 8px !important; }
+  .iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send,
+  .iris-chat-page .agent-conversation--page .agent-composer .agent-composer__stop { margin-left: auto; }
+  .iris-chat-page .agent-conversation--page .agent-empty__actions { gap: 0; }
+}
+/* 中栏左侧放不下状态时（< 1360px）：状态贴在 composer 上沿、与中栏左缘对齐，消息列底部让出一行。 */
+@media (max-width: 1359px) {
+  .iris-chat-page__dock { top: auto; right: auto; left: max(var(--space-6, 24px), calc((100% - 680px) / 2)); bottom: calc(var(--space-4, 16px) + 14px + 64px); }
+  .iris-chat-page__aside { top: auto; bottom: calc(100% + var(--craft-s-2, 8px)); left: 0; right: auto; transform-origin: 0 100%; }
+  .iris-chat-page .agent-conversation--page .workflow-agent__messages { padding-bottom: 44px; }
+}
+@media (max-width: 899px) {
+  .iris-chat-page__dock { left: max(var(--space-3, 12px), calc((100% - 680px) / 2)); right: auto; }
+  .iris-chat-page__aside { width: min(300px, calc(100vw - 24px)); }
+}
+@media (max-width: 599px) {
+  /* 窄屏 composer 换成两行（输入在上、工具在下），状态跟着上移。 */
+  .iris-chat-page__dock { bottom: calc(var(--space-3, 12px) + 14px + 100px); }
 }
