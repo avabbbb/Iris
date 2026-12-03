@@ -331,7 +331,7 @@
 }
 
 /* 计数（节点数、资产数）：两套主题都是斜体粗数字，暗色在 zzz.css 里再微斜。 */
-.chat-side__num { color: var(--isl-ink); font-style: italic; font-weight: 800; font-variant-numeric: tabular-nums; }
+.chat-side__num { color: var(--isl-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ── Hark 式画布素材连接器 + 素材处理能力 + BYOA 共享对话（纯 token、0 玻璃） ── */
 .chat-side__head-link {

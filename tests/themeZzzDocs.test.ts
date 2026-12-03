@@ -16,11 +16,12 @@ describe('docs · dark-only ZZZ theme', () => {
     expect(design).toMatch(/\| 强调 · 主操作 · 进度 · 成功 \| 薄荷青 `#3ad9c9`/);
     expect(design).not.toMatch(/`#19c8b9`|`#f5f5f7`/);
     expect(design).toMatch(/`--isl-on-accent`/);
-    expect(design).toMatch(/## 17\. ZZZ 细节词汇/);
-    for (const cls of ['.isl-num', '.isl-eyebrow', '.isl-mono', '.isl-cut', '.isl-slant', '.isl-sticker', '.isl-ring', '.isl-crumbs', '.isl-switch', '.isl-kv', '.isl-mech']) {
-      expect(design, cls).toContain('`' + cls);
-    }
+    // 2026-12-03: the ZZZ detail vocabulary was withdrawn; §17 is the Craft language.
+    expect(design).toMatch(/## 17\. Craft 语言/);
+    for (const tok of ['--craft-r-xs/sm/md/lg/xl', '--craft-content', '--craft-d-1…4', 'tests/visualCraft.test.ts']) expect(design, tok).toContain(tok);
+    expect(design).toMatch(/内层圆角 = 外层圆角 − 内边距/);
     expect(design).toMatch(/圆角矩形，不是胶囊/);
+    expect(design).not.toMatch(/styles\/zzz\.css/);
     expect(design).not.toMatch(/\| App 底 \| `#f5f5f7` \| `#131210`/);
   });
 

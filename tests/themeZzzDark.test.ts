@@ -67,7 +67,7 @@ describe('theme · dark is the default', () => {
 });
 
 describe('theme · ZZZ dark palette and mint-green accent', () => {
-  it('layers: page #0a0a0b, surface #141518, raised #1c1e22, charcoal card gradient, white hairlines', () => {
+  it('layers: page #0a0a0b, surface #141518, raised #1c1e22, flat charcoal cards, white hairlines', () => {
     const app = appDark(); const isl = islDark();
     expect(token(app, '--app-bg')).toBe('#0a0a0b');
     expect(token(app, '--canvas-bg')).toBe('#0a0a0b');
@@ -75,7 +75,7 @@ describe('theme · ZZZ dark palette and mint-green accent', () => {
     expect(token(isl, '--isl-raised')).toBe('#1c1e22');
     expect(token(isl, '--isl-surface-2')).toBe('#1c1e22');
     expect(token(isl, '--isl-card')).toBe('#1a1c20');
-    expect(token(isl, '--isl-card-grad')).toBe('linear-gradient(180deg, #1a1c20 0%, #141518 100%)');
+    expect(token(isl, '--isl-card-grad')).toBe('var(--isl-card)'); // flat cards since the 2026-12-03 craft pass
     expect(token(isl, '--isl-border')).toMatch(/^rgba\(255, 255, 255, 0\.(08|09|1|10)\)$/);
     expect(token(isl, '--isl-ink')).toBe('#f2f3f5');
     expect(token(isl, '--isl-ink-soft')).toBe('#a8adb8');
@@ -91,7 +91,7 @@ describe('theme · ZZZ dark palette and mint-green accent', () => {
   });
 
   it('no lime (#c6f432 / rgba(198, 244, 50)) is left in shipped styles or the extension', () => {
-    const files = ['styles/index.css', 'styles/zzz.css', 'styles/projectHome.css', 'styles/workflow.css',
+    const files = ['styles/index.css', 'styles/craft.css', 'styles/projectHome.css', 'styles/workflow.css',
       'extension/popup/popup.css', 'extension/background/service-worker.js'];
     for (const f of files) expect(read(f), f).not.toMatch(/c6f432|a6d11e|198,\s*244,\s*50/i);
   });

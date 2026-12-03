@@ -1308,7 +1308,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-surface-sunk: #0f1012;
   --isl-card: #1a1c20;
   --isl-raised: #1c1e22;
-  --isl-card-grad: linear-gradient(180deg, #1a1c20 0%, #141518 100%);
+  --isl-card-grad: var(--isl-card); /* flat since 2026-12-03 craft pass (no gradient cards) */
 
   --isl-ink: #f2f3f5;
   --isl-ink-soft: #a8adb8;
@@ -1415,11 +1415,11 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   background: var(--isl-mint);
   color: var(--isl-on-accent);
   font-family: var(--isl-font);
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  letter-spacing: 0;
   cursor: pointer;
   box-shadow: none;
-  transition: background 140ms ease, color 140ms ease;
+  transition: background var(--craft-d-1, 120ms) var(--craft-ease-out, ease), color var(--craft-d-1, 120ms) ease, transform var(--craft-d-1, 120ms) var(--craft-ease-out, ease);
 }
 
 .isl-go:hover:not(:disabled) {

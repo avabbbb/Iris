@@ -44,10 +44,12 @@ describe('home preview info cards (Inspora japan-trip-ui)', () => {
     expect(facts.querySelectorAll('li')).toHaveLength(4);
   });
 
-  it('reserves the row height, staggers the fade-in, respects reduced motion, adds no glass', () => {
+  it('is one text row on a scrim (no per-fact boxes), staggers the fade-in, respects reduced motion, adds no glass', () => {
     const css = readFileSync('styles/projectHome.css', 'utf8');
     const block = css.slice(css.indexOf('.iris-home__facts {'), css.indexOf('.iris-home__connector {'));
-    expect(block).toMatch(/\.iris-home__facts \{[^}]*position: absolute;[^}]*height: 46px;/);
+    // 2026-12-03 craft: no row of equal mini-cards — numbers sit on the card's bottom gradient.
+    expect(block).toMatch(/\.iris-home__facts \{[^}]*position: absolute;[^}]*display: flex;[^}]*background: linear-gradient\(to top/);
+    expect(block).not.toMatch(/\.iris-home__fact \{[^}]*(?:border:|border-radius|box-shadow)/);
     expect(block).toMatch(/animation-delay: calc\(var\(--i, 0\) \* 60ms/);
     expect(block).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.iris-home__fact \{ animation: none; \}/);
     expect(block).not.toMatch(/backdrop-filter/);

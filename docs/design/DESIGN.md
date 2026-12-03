@@ -2,7 +2,7 @@
 
 > 状态：**Current truth**（2026-11-24 按代码重写）。本文是 Iris **唯一**的视觉与动效设计文档：颜色、字体、间距、圆角、层级与玻璃、组件、奶蛙、Canvas / Cut / Agent 布局、动效与弹性布局。交互与行为（状态、流程、出口、谁能做什么）见 [01 交互设计](01-interaction.md)，本文给数值，01 引用数值。
 > 来源：数值全部取自当前代码——`styles/index.css`（主题 token）、`styles/motion.css` + `components/studio/motionTokens.ts`（动效）、`styles/glass.css` / `skillHub.css` / `studioHub.css` / `ambientGlass.css`（玻璃与磨砂）、`styles/workflow.css` / `adaptive.css` / `fluid.css`（画布与布局）、`styles/cut.css` / `irisStoryboard.css`（Cut）、`styles/naiwaThinking.css` / `naiwa.css` / `naiwaPresence.css` + `components/brand/`（奶蛙）。标 **待收敛** 的是代码里仍存在、但不再新增的写法；改 token 时同步改本文。
-> 主题（2026-12-01 用户决定）：**Iris 只有暗色**——像 TapNow 一样纯黑 / 暗色，**没有浅色主题、不跟随系统、没有主题开关**。设计语言是在 Iris 原有的黑 + 绿上做 ZZZ 风（组件细节以 zenless.tools 为主、ZZZ Studio 为辅，§17）；**布局不变**（用户自己的布局），只改组件样式。此前的浅色 Apple glass 主题已删除（玻璃规则保留，按暗色执行，§9.2）。
+> 主题（2026-12-01 用户决定）：**Iris 只有暗色**——像 TapNow 一样纯黑 / 暗色，**没有浅色主题、不跟随系统、没有主题开关**。设计语言是 **Craft**（2026-12-03，§17：同心圆角、三层材质、4pt 节奏、有目的的动效；取代 ZZZ 细节词汇）。此前的浅色 Apple glass 主题已删除（玻璃规则保留，按暗色执行，§9.2）。
 > 方向：2026-11-24 起产品转为 **Canvas-first**（人与 Agent 共同创作的无限画布）。§0–§16 描述**当前代码**；Agent 进入画布的对象、交互与 Workbench 见文末「Canvas-first Agent（规划中）」，均为设计目标。
 > 历史：2026-11-13 版本里的“多 Agent 光标 / 子 Agent 色”“Iris 对话首页 display 字号”属于已归档的 Personal Agent 方案（[archive/2026-11-24-agentos-alignment](../archive/2026-11-24-agentos-alignment/)），代码里没有实现，已从本文移除；需要时见 Git 历史。
 
@@ -14,14 +14,14 @@ Iris 的界面首先服务于**看懂素材、审查 Agent 的改动、比较版
 - **卡片即内容**（规划中，见文末 D）：画布卡片默认不显示徽标、模型名、时间戳、版本、来源列表、按钮行，选中 / 悬停才出现。
 - **审片与提案**（目标）：用户看得见原版/候选、变更范围、Diff、费用和批准/拒绝；失败有定位、查询或恢复动作。工具日志按需展开，不抢素材画面的空间。
 - **按任务出现的 UI**（目标）：镜头并排、帧段定位、字幕波形、审核卡只在需要时出现，结束后收拢为产物与回执；不加第四个导航入口。
-- **视觉约束**：沿用本文 `--isl-*`；只有暗色 ZZZ（近黑底、炭黑层、薄荷青强调、§17 细节）；现有 `motion` 与弹性布局。素材优先、高信息密度、避免装饰性图、重复标题和泛化营销文案。
+- **视觉约束**：沿用本文 `--isl-*`；只有暗色（近黑底、炭黑层、薄荷青强调、§17 Craft）；现有 `motion` 与弹性布局。素材优先、高信息密度、避免装饰性图、重复标题和泛化营销文案。
 - **状态透明**：明确区分 Done / Failed / Pending / Unknown，以及已实现/设计目标，不用动画制造假的进行中或成功。
 
 §1–§16 定义视觉 token、数字、响应式规则与布局；标 **目标** 的条目尚未实现。产品状态和入口职责见 [00](00-overview.md)、[11](11-iris.md)。
 
 ## 1. Mood
 
-**只有暗色（2026-12-01 起）**：近黑页面 `#0a0a0b`（4% 半调点纹理）→ 面 `#141518` → 抬起 `#1c1e22`，卡片是炭黑渐变 `#1a1c20 → #141518`，1px 白色发丝线（9–16%），字 `#f2f3f5` / `#a8adb8`。唯一的强调色是 Iris **薄荷青** `#3ad9c9`（hover / 按下 `#1fb8a9`；2026-12-01 曾试用 zenless.tools 青柠 `#c6f432`，用户决定撤回）：主操作 = 薄荷青底 + **黑字**，绝不在黑底上用小号强调色正文。ZZZ 细节（斜体微斜数字、大写字距眉标、等宽时间码、一个切角、斜平行四边形缩略框、sticker 主按钮、细白环图标、› 面包屑、圆角矩形开关、左标签右值的行、机械感动效）只在组件层出现，见 §17。**形状仍是圆角矩形、不是胶囊**（zenless.tools 到处是胶囊，这一点不学）。
+**只有暗色（2026-12-01 起）**：近黑页面 `#0a0a0b`（无纹理）→ 面 `#141518` → 抬起 `#1c1e22`，卡片是平的炭黑 `#1a1c20`（2026-12-03 起不用渐变卡），1px 白色发丝线（9–16%），字 `#f2f3f5` / `#a8adb8`。唯一的强调色是 Iris **薄荷青** `#3ad9c9`（hover / 按下 `#1fb8a9`；2026-12-01 曾试用 zenless.tools 青柠 `#c6f432`，用户决定撤回）：主操作 = 薄荷青底 + **黑字**，绝不在黑底上用小号强调色正文。组件细节按 §17 Craft 语言（同心圆角、三层材质、安静的填充状态、有目的的动效）；2026-12-01 的 ZZZ 细节词汇（切角、斜切、sticker 硬阴影、半调）已于 2026-12-03 撤回。**形状仍是圆角矩形、不是胶囊**（zenless.tools 到处是胶囊，这一点不学）。
 
 Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台——安静、紧凑、可信：近黑底上只有一抹薄荷青标记“可以按 / 正在进行 / 已选中”；浮在内容之上的面板与卡片是半透明炭黑玻璃（模糊、白色发丝描边、内高光、深色分层阴影），内容层保持实底；控件是**圆角矩形，不是胶囊**（§10）；动作短促、有弹性但不炫技。作品和画布永远比界面更显眼。Agent 的存在感来自一只托腮思考的**奶蛙**，而不是霓虹、流光或拟人化的大头像。
 
@@ -41,7 +41,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 | Motion | 三档弹簧 snappy / smooth / expressive（§14），CSS 与 JS 同值 | `--spring-*` + `*-duration`、`SPRING`（`motionTokens.ts`） |
 | Glass | 暗色玻璃：半透明炭黑 + `blur(20px) saturate(140%)`，`.flv-glass` | `--isl-glass-*` → `--glass-*`（§9.2） |
 | Frost / Scrim | 浮层磨砂与模态遮罩 | `--flv-frost-*`、`--flv-scrim`（§9.3） |
-| ZZZ details | 斜度 `-7deg`、缩略框 `9deg`、切角 14px、半调 4%、机械缓动 `cubic-bezier(0.2,0,0,1)`（§17） | `--isl-skew`、`--isl-slant`、`--isl-cut`、`--isl-halftone-opacity`、`--isl-mech-ease`（`styles/zzz.css`） |
+| Craft | 圆角 6/10/14/20/28 同心、4pt 节奏、三层材质、120/200/320/520ms 动效（§17） | `--craft-*`（`styles/craft.css`） |
 | Mascot | 奶蛙（Naiwa）动画系统：11 种状态、20 / 32 / 44 / 72px 四档、身份色环、画布在场 | `NaiwaAgent`、`NaiwaPresenceLayer`（§16.5） |
 
 主题：**只有暗色**。token 直接写在普通 `:root` 块里（`styles/index.css` 等），没有 `[data-theme='light']` 块、没有 `prefers-color-scheme` 规则；`index.html` 首帧即 `data-theme="dark"` + `<meta name="color-scheme" content="dark">`，组件层少量规则仍以 `:root[data-theme='dark']` 为前缀（恒成立，只为保留原有优先级）。`ThemeMode = 'dark'`（`types/index.ts`），store 里没有 setter；持久化 v6 把任何版本存过的 `light` / `system` 收成 `dark`（幂等，`normalizeThemeMode`，`stores/useWorkspaceStore.ts`）。顶栏、首页侧栏、设置里都**没有主题开关**。不用 Tailwind `dark:` 变体（它跟随系统）。DSH 内嵌时宿主发来的 `scheme` 只记在 `data-color-scheme`，不会把 Iris 切成浅色；`:root[data-dsh-embed]` 把变量映射到宿主的 `--dsw-*`（`styles/dshEmbed.css`）。守卫 `tests/themeDarkOnly.test.tsx`。
@@ -432,31 +432,27 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 - **画布在场**（TapNow 式，`NaiwaPresenceLayer` 挂在 `.workflow-world` 里随平移缩放）：44px 身体站在目标节点右上沿（下沿压进节点 28%，从节点后升起 320ms，不是淡入；身体按 1/缩放反缩放并夹在 0.6–2.5 倍；同节点多个 Agent 向左错开）；头顶一句思考气泡（thinking / working 时，`thought` 给数组则每 3s 换一句，180ms 淡入）；旁边一行 caption（`--isl-card` 实底、发丝线、`--isl-r-sm`，working / thinking 时字上 2.4s 慢扫光）；进度只在 working / placing：**有内容**的节点（媒体 / 正文 / 分组框）画目标外 5px 的蛇形描边（两条身份色短线从奶蛙所在的右上角出发，一条走右边 → 底边、一条走上边 → 左边，1.8s 在左下角会合；有进度时为确定描边），**空白**节点改画内部低对比微光骨架（MagicOS：边框只给有内容的帧）；`bracket` 时框四角身份色 L 角标（16px 臂、2px）。读屏：每个 Agent 一条 `role=status` 的「名字：caption」。数据只来自 `useNaiwaPresenceStore`（`upsert / moveTo / patch / remove / clear`），不模拟光标、不编造进度。
 - **减弱动效**：所有循环停止；done 直接整圈 + 勾；身体不升起、不平移（120ms 透明度）；caption 不扫光、不浮动、无轨迹；蛇形描边改为静态整圈，微光改为静态浅底。减弱透明度不涉及（没有玻璃）。
 
-## 17. ZZZ 细节词汇（只有暗色，2026-12-01）
+## 17. Craft 语言（只有暗色，2026-12-03；取代 ZZZ 细节词汇）
 
-来源：zenless.tools 为主、ZZZ Studio 为辅（研究笔记登记在项目 notes）。原则：**只改组件样式，不动布局**；token 与共享类在 `styles/zzz.css`（`appMain.tsx` 最后引入），文件末尾的规则把可选类映射到已有共享类名上，所以不用改组件结构就带上这套样子。守卫 `tests/themeZzzDetails.test.ts`、`tests/themeZzzDark.test.ts`。
+2026-12-03 用户判定 ZZZ 尝试失败：它学到的是表面特征（切角、斜切、机械纹理、霓虹描边、3px 硬偏移阴影、等大卡片、同一条机械缓动），不是设计能力。新语言：**Less, but more crafted**——Spatial（空间错落）、Organic（连续曲线）、Quiet（功能强、界面静）、Alive（真实的交互生命力）。参考分工：TapNow = 结构与克制、空间画布、浮动工具；Hark = 聊天版式、composer、渐进披露、折叠回执；zenless.tools = 构图、尺度对比、节奏（不学游戏按钮）；Apple HIG = 同心圆角、材质分层、字体、动效。研究笔记在项目 notes `visual-craft/research.md`。Token 在 `styles/craft.css`（`appMain.tsx` 最后引入），守卫 `tests/visualCraft.test.ts`。
 
-| 细节 | 类 / token | 规格 | 暗色已映射到 |
-| --- | --- | --- | --- |
-| 斜体 + 微斜数字 | `.isl-num`，`--isl-skew: -7deg` | italic 800、tabular-nums、`skewX(-7deg)`；**正文保持直立** | 首页 / 侧栏计数与徽标、主按钮标签（italic） |
-| 眉标 | `.isl-eyebrow` | 10px / 700、大写、字距 `0.14em`、`--isl-ink-soft` | 首页与侧栏分区标题 |
-| 等宽数字 | `.isl-mono`，`--isl-mono` | 时间码、费用、修订号、缩放比 | 侧栏 / 首页时间、画布修订号与缩放 |
-| 一个切角 | `.isl-cut`，`--isl-cut: 14px` | 右上角 `clip-path` 切掉，切边补一条发丝线 | 首页预览卡、连接页分区面板 |
-| 斜平行四边形缩略框 | `.isl-slant`，`--isl-slant: 9deg` | 框 `skewX(-9deg)`、内容反斜回正（媒体放大 1.18 填满） | 首页选择带的项目 / 画布缩略 |
-| 半调纹理 | `--isl-halftone-opacity` | 4%（6px 点阵）；减弱透明度 / 高对比时为 0 | `#root` 背景 |
-| Sticker 主按钮 | `.isl-sticker` | 强调底（暗色薄荷青）、2px 黑描边、硬偏移阴影（暗色为亮印）、黑字斜体；**每屏一个** | 首页主按钮 |
-| 细白环图标 | `.isl-ring` | 24px 圆、1px 70% 白环、透明底（圆只给头像 / 点 / 圆形图标） | 侧栏账号头像 |
-| › 标点 | `.isl-crumbs`、`.isl-chevron` | 面包屑与菜单项之间用 `›`，`--isl-ink-ghost` | （可选类） |
-| ON/OFF 开关 | `.isl-switch`（`role="switch"` + `aria-checked`） | **圆角矩形轨道**（`--isl-r-xs`）+ 4px 圆角方块滑钮；ON 强调底黑字 | Skill Hub 开关改为圆角矩形 |
-| 左标签右值的行 | `.isl-kv` | 两列网格、行间发丝线、值右对齐加粗 | 聊天左栏「连接」卡 |
-| 机械动效 | `.isl-mech`，`--isl-lift: -2px`、`--isl-mech-ease` | hover 抬 2px + 边框变亮 + 强调下划线从左滑入（160ms）；按下 1px + 180ms 强调闪；无弹跳 | 主按钮、首页缩略框、顶栏视图标签下划线 |
+| 维度 | 规则 | Token |
+| --- | --- | --- |
+| 几何 | 圆角阶梯 6 / 10 / 14 / 20 / 28px；**同心**：内层圆角 = 外层圆角 − 内边距（composer 20 − 8 → 主按钮 12；预览卡 20 − 10 → 内框 10）；圆角矩形，不是胶囊；圆只给头像 / 状态点 | `--craft-r-xs/sm/md/lg/xl` |
+| 节奏 | 4pt：4 / 8 / 12 / 16 / 24 / 32 / 48 / 72 | `--craft-s-1…8` |
+| 字体 | meta 11 · small 12 · body 13 · read 15 · title 17 · display 28 · hero 40；**每屏一个 display**；display 字距 −0.02em；不用斜体、不用 800 粗体做标签 | `--craft-t-*` |
+| 材质 | 三层：**content**（实底 `#111215`，作品所在）→ **tools**（贴着内容的工具：composer、工具条，84% 半透明 + blur 18 + 内高光）→ **floating**（菜单、popover、节点工具条、对话框，92% + 长软阴影）；减弱透明度 / 高对比时落回实底 | `--craft-content` / `--craft-tools-*` / `--craft-float-*` |
+| 状态 | hover / 选中 / 按下 = 白色 5% / 8% / 11% 填充，不加边框、不发光；焦点 = 2px 底色间隙 + 2px 薄荷环 | `--craft-hover/selected/pressed/focus` |
+| 动效 | 120ms（hover / press）· 200ms（菜单、工具条出现：淡入 + 上移 4px）· 320ms（composer 伸缩、面板、选中移动）· 520ms（镜头、选择带、Agent 飞行）；UI 用 ease-out `cubic-bezier(.22,1,.36,1)`，往返用 ease-in-out；**弹簧只给空间运动**（`--spring-smooth` / `--spring-expressive`）；`prefers-reduced-motion` 全部归零 | `--craft-d-1…4`、`--craft-ease-*`、`--craft-spring*` |
+| 图标 | 16px（行内 14px），描边 1.75 | `--craft-icon*` |
 
 规则：
-- **圆角矩形，不是胶囊**——zenless.tools 的胶囊不学；`.isl-ring` 之外这一层不出现 999 / 50% 圆角（守卫）。
-- 强调色只做填充、选中、进度与细线；强调底上的字一律 `--isl-on-accent`（黑）；**不在黑底上用小号强调色正文**。文字对比度全部 ≥ AA（守卫逐层计算）。
-- Sticker 只给每屏最主要的一个动作；其余主操作是普通 `.isl-go`。
-- 尊重 `prefers-reduced-motion`（抬起 / 下沉 / 闪 / 下划线全部关闭）与 `prefers-reduced-transparency`（关掉半调）。
-- 奶蛙仍是唯一的吉祥物；ZZZ 风不引入角色立绘或其他吉祥物。
+- **构图先于装饰**：每屏一个焦点（首页 = 选中项目的作品预览卡；聊天 = 对话流；画布 = 作品），用尺度对比（选中缩略 1.14×、display 28 对 meta 11）和留白分主次，不用一排等大卡片。
+- **少一层容器**：信息靠字号、颜色深浅与间距分组，不靠卡片和分隔线（首页预览卡的项目概况 = 卡底渐变上的一行数字，不是四张小卡）。
+- 侧栏是**平的 chrome 平面**（无卡片、无边框），深度留给工作台。
+- 强调色只做填充、选中、进度与细线；强调底上的字一律黑（`--isl-on-accent`）；文字对比度 ≥ AA。
+- 禁止回到：`clip-path` 切角、`skewX` 斜切 UI、硬偏移阴影、半调纹理、斜体粗标签、统一机械缓动（守卫）。
+- 奶蛙仍是唯一的吉祥物；画布上的 Agent 在场由真实执行事件驱动（§16.5）。
 
 ## Canvas-first Agent（规划中）
 

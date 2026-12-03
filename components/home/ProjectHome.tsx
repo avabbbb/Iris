@@ -618,7 +618,6 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
             <h1 className={'iris-home__title'}>{(zh ? '开始 ' : 'Start ') + selectedTitle}</h1>
           </div>
           <div className={'iris-home__composer'}>
-            <button type={'button'} className={'iris-home__blank'} onClick={startBlank} disabled={Boolean(busy)}>{zh ? '从空白画布开始 →' : 'Start from a blank canvas →'}</button>
             <input
               ref={promptRef}
               className={'iris-home__prompt' + (edited ? '' : ' is-suggested')}
@@ -633,11 +632,14 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
               {selected?.kind === 'blank' && typedPrompt ? (zh ? '新建并发送 →' : 'Create & send →') : homePrimaryLabel(selected?.kind || 'blank', zh)}
             </button>
           </div>
-          <p className={'iris-home__hint'} aria-live={'polite'}>
-            {notice || (typedPrompt
-              ? (zh ? '回车：打开画布，并把这句话发给项目的 Agent' : 'Enter: open the canvas and send this to the project Agent')
-              : (zh ? '← / → 切换 · 回车打开' : '← / → to switch · Enter to open'))}
-          </p>
+          <div className={'iris-home__below'}>
+            <button type={'button'} className={'iris-home__blank'} onClick={startBlank} disabled={Boolean(busy)}>{zh ? '从空白画布开始 →' : 'Start from a blank canvas →'}</button>
+            <p className={'iris-home__hint'} aria-live={'polite'}>
+              {notice || (typedPrompt
+                ? (zh ? '回车：打开画布，并把这句话发给项目的 Agent' : 'Enter: open the canvas and send this to the project Agent')
+                : (zh ? '← / → 切换 · 回车打开' : '← / → to switch · Enter to open'))}
+            </p>
+          </div>
         </div>
         <input
           ref={fileRef}

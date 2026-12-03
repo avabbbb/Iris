@@ -797,15 +797,6 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-:root[data-theme='dark'] .workflow-start__eyebrow {
-  border-color: rgba(58, 217, 201, 0.34);
-  background: rgba(58, 217, 201, 0.07);
-  color: var(--isl-mint);
-  transform: skewX(-7deg);
-}
-:root[data-theme='dark'] .workflow-start__eyebrow > * {
-  transform: skewX(7deg);
-}
 .workflow-start__eyebrow-dot {
   width: 6px;
   height: 6px;
@@ -819,10 +810,6 @@
   line-height: 1.15;
   letter-spacing: -0.025em;
   color: var(--isl-ink);
-}
-:root[data-theme='dark'] .workflow-start__title {
-  font-style: italic;
-  letter-spacing: 0.01em;
 }
 .workflow-start__title-accent {
   color: var(--isl-mint);
@@ -879,20 +866,17 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 2px solid var(--isl-on-accent, #0a0a0b);
+  border: 0;
   border-radius: var(--isl-r-sm);
   color: var(--isl-on-accent, #0a0a0b);
   background: var(--isl-mint);
   cursor: pointer;
   transition: transform 120ms ease, background 120ms ease, box-shadow 120ms ease;
 }
-:root[data-theme='dark'] .workflow-start-send:not(:disabled) {
-  box-shadow: 2px 2px 0 0 var(--isl-ink);
-}
 .workflow-start-send:hover:not(:disabled) {
-  transform: translate(-1px, -1px);
   background: var(--isl-mint-deep);
 }
+.workflow-start-send:active:not(:disabled) { transform: scale(0.96); }
 .workflow-start-send:disabled {
   border-color: transparent;
   background: var(--isl-surface-2);
@@ -1003,9 +987,7 @@
   overflow: hidden;
 }
 :root[data-theme='dark'] .workflow-start-zerokey__banner {
-  background:
-    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 8px),
-    #0d0e11;
+  background: #0d0e11;
 }
 .workflow-start-zerokey__index {
   position: absolute;
@@ -1013,8 +995,7 @@
   bottom: -10px;
   font-family: var(--isl-mono);
   font-size: 40px;
-  font-style: italic;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
   color: var(--isl-ink);
   opacity: 0.055;
@@ -1040,9 +1021,8 @@
   color: var(--isl-on-accent, #0a0a0b);
   font-family: var(--isl-mono);
   font-size: 10px;
-  font-style: italic;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 .workflow-start-zerokey__body {
   display: flex;

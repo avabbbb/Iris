@@ -85,7 +85,7 @@
 }
 .workflow-node__naiwa-pill {
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--craft-r-sm); /* rounded rect, not a pill (user rule) */
   border: 1px solid var(--nf-line);
   background: rgba(22, 23, 27, 0.92);
   color: var(--isl-ink-soft);
@@ -275,7 +275,7 @@
   gap: 6px;
   padding: 4px 10px 4px 7px;
   border: 1px solid var(--nf-line);
-  border-radius: 999px;
+  border-radius: var(--craft-r-sm); /* rounded rect, not a pill (user rule) */
   background: rgba(24, 25, 30, 0.94);
   color: var(--isl-ink);
   font-size: 11.5px;
@@ -307,7 +307,7 @@
   gap: 10px;
   padding: 6px 14px;
   border: 1px solid var(--nf-line);
-  border-radius: 999px;
+  border-radius: var(--craft-r-sm); /* rounded rect, not a pill (user rule) */
   background: rgba(22, 23, 27, 0.88);
   backdrop-filter: blur(14px);
   font-size: 11.5px;
@@ -322,7 +322,7 @@
 .nf-progress-pill__stage.is-active {
   color: var(--isl-ink);
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--craft-r-sm); /* rounded rect, not a pill (user rule) */
   background: rgba(255, 255, 255, 0.08);
 }
 .nf-progress-pill__stage.is-done {
@@ -379,7 +379,7 @@
   gap: 7px;
   padding: 5px 12px 5px 8px;
   border: 1px solid var(--nf-line);
-  border-radius: 999px;
+  border-radius: var(--craft-r-sm); /* rounded rect, not a pill (user rule) */
   background: rgba(24, 25, 30, 0.94);
   color: var(--isl-ink);
   font-size: 11.5px;
@@ -438,7 +438,7 @@
   height: 22px;
   padding: 0 8px;
   border: 1px solid var(--nf-line);
-  border-radius: 999px;
+  border-radius: var(--craft-r-sm); /* rounded rect, not a pill (user rule) */
   background: transparent;
   color: var(--isl-ink-soft);
   font-size: 11px;
@@ -662,7 +662,7 @@
 }
 .iris-home-nf-stage__pill {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--craft-r-sm); /* rounded rect, not a pill (user rule) */
   border: 1px solid var(--nf-line);
   background: rgba(255, 255, 255, 0.04);
   color: var(--isl-ink-soft);

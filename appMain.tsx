@@ -12,7 +12,7 @@ import './styles/index.css';
 import './styles/adaptive.css';
 import './styles/dshEmbed.css';
 import './styles/ambientGlass.css';
-import './styles/zzz.css';
+import './styles/craft.css';
 
 installCrashLog();
 installDshEmbedBridge();

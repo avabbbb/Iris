@@ -1,0 +1,117 @@
+/* Craft language (DESIGN.md §17, 2026-12-03). Replaces the ZZZ detail vocabulary (cut corners, skew, hard offset
+   shadows, halftone, one mechanical easing) with: concentric radii, three material layers, a 4-pt rhythm and
+   purposeful motion. Dark only; accent mint #3ad9c9; rounded RECTANGLES (circles only for avatars / dots).
+   Tokens here are read by component styles; this file adds no per-component overrides except the shared primitives. */
+
+:root {
+  /* ── Geometry: radius scale + nesting rule (inner = outer − inset; see --craft-nest) ── */
+  --craft-r-xs: 6px;   /* keycaps, counters, 20px chips */
+  --craft-r-sm: 10px;  /* buttons, rows, menu items, tiles */
+  --craft-r-md: 14px;  /* toolbars, popovers, node cards */
+  --craft-r-lg: 20px;  /* composer, floating panels, hero cards */
+  --craft-r-xl: 28px;  /* the work sheet (canvas / chat stage) */
+
+  /* ── Rhythm: 4-pt spacing ── */
+  --craft-s-1: 4px;
+  --craft-s-2: 8px;
+  --craft-s-3: 12px;
+  --craft-s-4: 16px;
+  --craft-s-5: 24px;
+  --craft-s-6: 32px;
+  --craft-s-7: 48px;
+  --craft-s-8: 72px;
+
+  /* ── Type scale (px / line-height). Body text never below 12px; 11px only for meta. ── */
+  --craft-t-meta: 11px;     /* timestamps, counters, captions */
+  --craft-t-small: 12px;    /* secondary lines, chips */
+  --craft-t-body: 13px;     /* UI body, menu rows, chat assistant meta */
+  --craft-t-read: 15px;     /* chat reading text, composer input */
+  --craft-t-title: 17px;    /* panel titles */
+  --craft-t-display: 28px;  /* one per screen: the focal headline */
+  --craft-t-hero: 40px;     /* empty-state hero only */
+  --craft-track-display: -0.02em;
+
+  /* ── Materials: three layers (HIG: controls float above content on their own material) ── */
+  /* content: opaque sheets the user's work sits on */
+  --craft-content: #111215;
+  --craft-content-raised: #16171b;
+  /* tools: docked controls riding on content (toolbars, composer, segmented) */
+  --craft-tools-bg: color-mix(in srgb, #17181c 84%, transparent);
+  --craft-tools-stroke: rgba(255, 255, 255, 0.08);
+  --craft-tools-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 30px -12px rgba(0, 0, 0, 0.7);
+  /* floating: menus, popovers, node toolbar, dialogs */
+  --craft-float-bg: color-mix(in srgb, #1b1c21 92%, transparent);
+  --craft-float-stroke: rgba(255, 255, 255, 0.1);
+  --craft-float-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px -2px rgba(0, 0, 0, 0.5), 0 24px 60px -18px rgba(0, 0, 0, 0.75);
+  --craft-blur: blur(18px) saturate(150%);
+
+  /* quiet fills for states (no borders, no glow) */
+  --craft-hover: rgba(255, 255, 255, 0.05);
+  --craft-selected: rgba(255, 255, 255, 0.08);
+  --craft-pressed: rgba(255, 255, 255, 0.11);
+  --craft-focus: 0 0 0 2px var(--app-bg, #0a0a0b), 0 0 0 4px color-mix(in srgb, #3ad9c9 70%, transparent);
+
+  /* ── Motion: durations, curves, springs (springs only for spatial moves) ── */
+  --craft-d-1: 120ms;  /* hover / press fills */
+  --craft-d-2: 200ms;  /* menus, toolbars appear */
+  --craft-d-3: 320ms;  /* composer grow, panel slide, selection move */
+  --craft-d-4: 520ms;  /* camera / carousel / agent flight */
+  --craft-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --craft-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --craft-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --craft-spring: var(--spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+  --craft-spring-d: var(--spring-smooth-duration, 520ms);
+  --craft-spring-lively: var(--spring-expressive, cubic-bezier(0.22, 1, 0.36, 1));
+  --craft-spring-lively-d: var(--spring-expressive-duration, 565ms);
+
+  /* ── Icons ── */
+  --craft-icon: 16px;
+  --craft-icon-sm: 14px;
+  --craft-icon-stroke: 1.75;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --craft-tools-bg: #17181c; --craft-float-bg: #1b1c21; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --craft-tools-bg: #17181c;
+    --craft-float-bg: #1b1c21;
+    --craft-blur: none;
+    --craft-tools-stroke: rgba(255, 255, 255, 0.18);
+    --craft-float-stroke: rgba(255, 255, 255, 0.22);
+  }
+}
+
+/* ── Shared primitives ── */
+.craft-tools {
+  border: 1px solid var(--craft-tools-stroke);
+  background: var(--craft-tools-bg);
+  box-shadow: var(--craft-tools-shadow);
+  -webkit-backdrop-filter: var(--craft-blur);
+  backdrop-filter: var(--craft-blur);
+}
+.craft-float {
+  border: 1px solid var(--craft-float-stroke);
+  background: var(--craft-float-bg);
+  box-shadow: var(--craft-float-shadow);
+  -webkit-backdrop-filter: var(--craft-blur);
+  backdrop-filter: var(--craft-blur);
+}
+
+/* Floating surfaces arrive with a short rise + fade; leave faster than they arrive. */
+@keyframes craft-rise {
+  from { opacity: 0; transform: translateY(4px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes craft-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Numerals in counters stay upright and tabular. */
+.isl-num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --craft-d-2: 0ms; --craft-d-3: 0ms; --craft-d-4: 0ms; --craft-spring-d: 0ms; --craft-spring-lively-d: 0ms; }
+}

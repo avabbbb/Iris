@@ -238,10 +238,9 @@
   /* 黑字压薄荷底（--isl-on-accent 压 --isl-mint ≈ 11:1，AA）。 */
   color: var(--isl-on-accent);
   font-size: 10px;
-  font-style: italic;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
-  transform: skewX(var(--isl-skew, -10deg));
+  font-variant-numeric: tabular-nums;
 }
 .project-sidebar__empty { padding: 6px 8px; color: var(--isl-ink-soft); font-size: 11px; }
 

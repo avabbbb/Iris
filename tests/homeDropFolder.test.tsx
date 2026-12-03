@@ -47,7 +47,7 @@ describe('home drop target folder (Inspora file-upload-card)', () => {
 
   it('motion has reduced-motion fallbacks and uses tokens, no pills', () => {
     const css = readFileSync('styles/projectHome.css', 'utf8');
-    const block = css.slice(css.indexOf('.iris-home__dropfolder {'), css.indexOf('/* ── 预览卡信息小卡'));
+    const block = css.slice(css.indexOf('.iris-home__dropfolder {'), css.indexOf('/* ── 预览卡信息行'));
     expect(block).toMatch(/prefers-reduced-motion: reduce\) \{[^}]*\.iris-home__dropfolder-sheet,[^}]*transition: none;/);
     expect(block).not.toMatch(/999px|r-round|#[0-9a-f]{3,6}\b/i);
     expect(css).toMatch(/\.iris-home__card\.is-dragover \{[^}]*inset 0 0 0 1px var\(--isl-mint\)/);

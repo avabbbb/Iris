@@ -631,7 +631,7 @@ describe('6. Reactive Agent Assets Sidebar & Live Scriptable Model Adapter Execu
         probeBridge: probe,
       }),
     );
-    expect(screen.getByTestId('chat-side-assets').textContent).toContain('已汇聚 1 件 Agent 产物');
+    expect(screen.getByTestId('chat-side-assets').textContent).toMatch(/已汇聚 1 件 Agent( \/ BYOA)? 产物/);
     expect(screen.getByTestId('chat-side-assets').textContent).toContain('hero_keyframe_v2.png');
   });
 

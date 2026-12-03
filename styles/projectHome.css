@@ -61,22 +61,22 @@
   gap: var(--space-xs, 4px);
   width: var(--home-sidebar-w);
   min-width: 0;
-  margin: 8px 0 8px 8px;
-  padding: 10px 8px 8px;
-  border: 1px solid var(--glass-stroke);
-  border-radius: 16px;
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+  margin: 0;
+  padding: 14px 10px 10px;
+  /* chrome plane is flat (TapNow / HIG sidebar): no card, no border — the work stage carries the depth */
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .iris-home__sidebar[hidden] { display: none; }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .iris-home__sidebar { background: var(--isl-card); }
+  .iris-home__sidebar { background: transparent; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .iris-home__sidebar { background: var(--isl-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .iris-home__sidebar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 .iris-home[data-narrow='true'] .iris-home__sidebar {
@@ -145,20 +145,20 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 30px;
-  padding: 0 8px;
+  height: 34px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--isl-r-sm);
+  border-radius: var(--craft-r-sm);
   background: transparent;
   color: var(--isl-ink-soft);
-  font-size: 12px;
+  font-size: var(--craft-t-body);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+  transition: background var(--craft-d-1) ease, color var(--craft-d-1) ease;
 }
-.iris-home__nav-item:hover { background: var(--isl-surface-2); color: var(--isl-ink); }
-.iris-home__nav-item.is-active { background: var(--isl-surface-2); color: var(--isl-ink); font-weight: 600; }
+.iris-home__nav-item:hover { background: var(--craft-hover); color: var(--isl-ink); }
+.iris-home__nav-item.is-active { background: var(--craft-selected); color: var(--isl-ink); font-weight: 600; }
 
 .iris-home__search {
   display: flex;
@@ -190,9 +190,9 @@
   justify-content: space-between;
   margin-top: 10px;
   padding: 0 8px 4px;
-  color: var(--isl-ink-soft);
+  color: var(--isl-ink-ghost);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .iris-home__count { font-variant-numeric: tabular-nums; font-weight: 500; }
 
@@ -208,22 +208,24 @@
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: var(--isl-r-sm);
+  border-radius: var(--craft-r-sm);
+  transition: background var(--craft-d-1) ease;
 }
 .iris-home__row:hover { background: var(--isl-surface-2); }
-.iris-home__row.is-selected { background: var(--isl-mint-bg); }
+.iris-home__row:hover { background: var(--craft-hover); }
+.iris-home__row.is-selected { background: var(--craft-selected); }
 .iris-home__row-main {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 30px;
-  padding: 0 4px 0 8px;
+  height: 34px;
+  padding: 0 6px 0 10px;
   border: 0;
   background: transparent;
-  color: var(--isl-ink);
-  font-size: 12px;
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-body);
   text-align: left;
   cursor: pointer;
 }
@@ -236,7 +238,7 @@
 }
 .iris-home__row.is-selected .iris-home__row-dot { background: var(--isl-mint); }
 .iris-home__row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.iris-home__row.is-selected .iris-home__row-title { color: var(--isl-mint-deep); font-weight: 600; }
+.iris-home__row.is-selected .iris-home__row-title { color: var(--isl-ink); font-weight: 600; }
 .iris-home__row-time {
   flex: 0 0 auto;
   color: var(--isl-ink-soft);
@@ -374,27 +376,27 @@
   aspect-ratio: 16 / 10;
   overflow: hidden;
   border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-lg);
-  background: var(--isl-card);
+  border-radius: var(--craft-r-lg);
+  background: var(--craft-content);
   box-shadow: var(--isl-shadow-lg);
+  transition: box-shadow var(--craft-d-3) var(--craft-ease-out), transform var(--craft-d-3) var(--craft-ease-out);
 }
 .iris-home__card.is-drop { border-style: dashed; border-color: var(--isl-border-strong); }
 :root[data-theme='dark'] .iris-home__card {
-  border-color: rgba(255, 255, 255, 0.13);
-  box-shadow: 0 0 0 1px #000, 0 24px 56px -22px rgba(0, 0, 0, 0.92);
+  border-color: rgba(255, 255, 255, 0.07);
+  /* content layer lifted off the floor: one soft long shadow + a contact shadow, no hard outline */
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 2px 4px rgba(0, 0, 0, 0.5), 0 48px 96px -40px rgba(0, 0, 0, 0.95);
 }
 :root[data-theme='dark'] .iris-home__card.is-drop {
   border-style: solid;
   border-color: rgba(255, 255, 255, 0.13);
-  background:
-    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 10px),
-    var(--isl-card-grad);
+  background: radial-gradient(120% 90% at 50% 0%, #17181c 0%, var(--craft-content) 70%);
 }
 :root[data-theme='dark'] .iris-home__card.is-drop::before {
   position: absolute;
   inset: 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.14);
-  border-radius: var(--isl-r-sm);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: calc(var(--craft-r-lg) - 10px); /* concentric: outer 20 − inset 10 */
   pointer-events: none;
   content: '';
 }
@@ -553,63 +555,58 @@
   .iris-home__drop-overlay { animation: none; }
 }
 
-/* ── 预览卡信息小卡（参考 Inspora japan-trip-ui）：卡片底部一排圆角小卡，叠在卡内（不改布局）。
-   行高固定 46px 预留，异步数值用「—」占位不跳动；不透明实底（不加玻璃层），逐张 60ms 错开淡入上移，减弱动效直接出现。 */
+/* ── 预览卡信息行（2026-12-03 craft）：不再是一排等大小卡。卡底一层渐变压暗，数字在前、标签在后，
+   一行左对齐，「最近修改」推到右侧——信息靠字号与留白分层，不靠容器。逐项 60ms 错开淡入。 */
 .iris-home__facts {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
-  left: 10px;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  height: 46px;
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
   margin: 0;
-  padding: 0;
+  padding: 56px 22px 18px;
   list-style: none;
+  background: linear-gradient(to top, rgba(6, 6, 8, 0.82) 0%, rgba(6, 6, 8, 0.45) 55%, transparent 100%);
   pointer-events: none;
 }
 .iris-home__fact {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
-  padding: 0 10px;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r);
-  background: color-mix(in srgb, var(--isl-card) 92%, transparent);
-  box-shadow: var(--isl-shadow-sm);
-  animation: iris-home-fact-in var(--motion-slow, 320ms) var(--ease-soft-out) both;
+  animation: iris-home-fact-in var(--craft-d-3) var(--craft-ease-out) both;
   animation-delay: calc(var(--i, 0) * 60ms + 120ms);
 }
+.iris-home__fact[data-fact='edited'] { margin-left: auto; flex-direction: row; }
 .iris-home__fact-label {
   overflow: hidden;
-  color: var(--isl-ink-soft);
-  font-size: 10px;
-  line-height: 12px;
+  color: rgba(242, 243, 245, 0.62);
+  font-size: var(--craft-t-meta);
+  line-height: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .iris-home__fact-value {
   overflow: hidden;
   color: var(--isl-ink);
-  font-size: 14px;
-  line-height: 18px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.iris-home__fact[data-fact='edited'] .iris-home__fact-value { font-size: 12px; font-weight: 600; }
+.iris-home__fact[data-fact='edited'] .iris-home__fact-value { font-size: var(--craft-t-small); font-weight: 500; color: rgba(242, 243, 245, 0.78); }
 @keyframes iris-home-fact-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .iris-home__fact { animation: none; }
 }
 @container iris-home (max-width: 600px) {
-  .iris-home__facts { right: 6px; bottom: 6px; left: 6px; gap: 4px; height: 40px; }
-  .iris-home__fact { padding: 0 6px; border-radius: var(--isl-r-sm); }
-  .iris-home__fact-value { font-size: 12px; line-height: 16px; }
-  .iris-home__fact[data-fact='edited'] .iris-home__fact-value { font-size: 10px; }
+  .iris-home__facts { gap: 14px; padding: 40px 14px 12px; }
+  .iris-home__fact-value { font-size: 14px; line-height: 18px; }
 }
 
 .iris-home__connector {
@@ -630,13 +627,9 @@
   position: absolute;
   top: 4px;
   z-index: 1;
-  color: var(--isl-ink-soft);
-  font-family: var(--isl-mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  opacity: 0.72;
+  color: var(--isl-ink-ghost);
+  font-size: var(--craft-t-meta);
+  font-weight: 500;
 }
 .iris-home__edge.is-left { left: 18%; }
 .iris-home__track {
@@ -658,16 +651,19 @@
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-sm);
-  background: var(--isl-card);
+  border-radius: var(--craft-r-sm);
+  background: var(--craft-content);
   color: var(--isl-ink-soft);
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  opacity: 0.62;
+  transform-origin: 50% 100%;
+  transition: border-color var(--craft-d-1) ease, box-shadow var(--craft-d-1) ease, opacity var(--craft-d-3) var(--craft-ease-out), transform var(--craft-d-3) var(--craft-ease-out);
 }
+.iris-home__tile:hover { opacity: 0.9; }
 .iris-home__tile:hover { border-color: var(--isl-border-strong); }
 /* 键盘焦点由 listbox 的 aria-activedescendant 管（轨道 :focus-visible 时给选中项描边），格子本身不画浏览器焦点环。 */
 .iris-home__tile:focus { outline: none; }
-.iris-home__tile.is-selected { border-style: solid; border-color: var(--isl-mint); box-shadow: 0 0 0 2px var(--isl-mint-bg); }
+.iris-home__tile.is-selected { border-style: solid; border-color: color-mix(in srgb, var(--isl-mint) 80%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--isl-mint) 16%, transparent); opacity: 1; transform: scale(1.14); }
 .iris-home__tile[data-kind='blank']:not(.is-selected) { border-style: dashed; }
 .iris-home__tile-media { width: 100%; height: 100%; object-fit: cover; }
 .iris-home__tile-glyph { font-size: 11px; font-weight: 600; }
@@ -733,7 +729,7 @@
   transition: transform var(--spring-snappy-duration) var(--spring-snappy, var(--ease-soft-out));
 }
 .iris-home__folder-name { min-width: 0; overflow: hidden; font-size: 10px; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-.iris-home__folder-count { flex: 0 0 auto; color: var(--isl-ink-soft); font-size: 10px; font-style: italic; font-variant-numeric: tabular-nums; }
+.iris-home__folder-count { flex: 0 0 auto; color: var(--isl-ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
 .iris-home__folder.is-selected .iris-home__folder-front { border-color: var(--isl-mint); box-shadow: 0 0 0 2px var(--isl-mint-bg), var(--isl-shadow-sm); }
 .iris-home__folder-wrap[data-open='true'] .iris-home__folder-front { transform: perspective(240px) rotateX(-14deg); }
 .iris-home__folder-wrap[data-open='true'] .iris-home__folder-paper { transform: translateY(-4px); }
@@ -813,9 +809,10 @@
 }
 .iris-home__hint { position: relative; }
 .iris-home__meta {
-  margin: 18px 0 0;
-  color: var(--isl-ink-soft);
+  margin: 22px 0 0;
+  color: var(--isl-ink-ghost);
   font-size: 12px;
+  letter-spacing: 0.01em;
   text-align: center;
 }
 .iris-home__title {
@@ -823,9 +820,10 @@
   margin: 6px 0 0;
   overflow: hidden;
   color: var(--isl-ink);
-  font-size: 22px;
+  font-size: var(--craft-t-display);
   font-weight: 600;
-  line-height: 30px;
+  letter-spacing: var(--craft-track-display);
+  line-height: 36px;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -835,57 +833,68 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(100%, 720px);
-  margin-top: 16px;
-  padding: 6px 6px 6px 12px;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-input, 12px);
-  background: var(--isl-surface);
+  width: min(100%, 640px);
+  margin-top: 20px;
+  padding: 8px 8px 8px 18px;
+  border: 1px solid var(--craft-tools-stroke);
+  border-radius: var(--craft-r-lg);
+  background: var(--craft-tools-bg);
+  box-shadow: var(--craft-tools-shadow);
+  -webkit-backdrop-filter: var(--craft-blur);
+  backdrop-filter: var(--craft-blur);
+  transition: border-color var(--craft-d-2) ease, box-shadow var(--craft-d-2) ease;
 }
-:root[data-theme='dark'] .iris-home__composer {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: linear-gradient(180deg, #181a20 0%, #121317 100%);
-  box-shadow: 0 0 0 1px #000, 0 12px 28px -18px rgba(0, 0, 0, 0.9);
-}
-.iris-home__composer:focus-within { border-color: var(--isl-mint); }
+.iris-home__composer:focus-within { border-color: rgba(255, 255, 255, 0.16); box-shadow: var(--craft-tools-shadow), 0 0 0 4px rgba(58, 217, 201, 0.10); }
 .iris-home__blank {
   flex: 0 0 auto;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--isl-ink-soft);
-  font-size: 12px;
+  font-size: var(--craft-t-small);
   white-space: nowrap;
   cursor: pointer;
+  transition: color var(--craft-d-1) ease;
 }
-.iris-home__blank:hover { color: var(--isl-mint-deep); }
+.iris-home__blank:hover { color: var(--isl-ink); }
 .iris-home__prompt {
   flex: 1;
   min-width: 0;
-  height: 32px;
+  height: 36px;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--isl-ink);
-  font-size: 13px;
+  font-size: var(--craft-t-read);
 }
 .iris-home__prompt.is-suggested { color: var(--isl-ink-soft); }
 .iris-home__prompt::placeholder { color: var(--isl-ink-ghost); }
 .iris-home__primary {
   flex: 0 0 auto;
-  height: 32px;
-  padding: 0 14px;
-  font-size: 12px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: calc(var(--craft-r-lg) - 8px); /* concentric with the composer: 20 − 8 */
+  font-size: 13px;
   white-space: nowrap;
 }
+.iris-home__primary:active:not(:disabled) { transform: scale(0.97); }
 :root[data-theme='dark'] .iris-home__primary:not(:disabled) { color: var(--app-bg); }
 
+.iris-home__below {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(100%, 640px);
+  margin-top: 12px;
+  padding: 0 6px;
+}
 .iris-home__hint {
   min-height: 16px;
-  margin: 10px 0 0;
-  color: var(--isl-ink-soft);
-  font-size: 11px;
-  text-align: center;
+  margin: 0;
+  color: var(--isl-ink-ghost);
+  font-size: var(--craft-t-meta);
+  text-align: right;
 }
 
 /* 窄宽度：输入框单独一行，左链接 + 主按钮在下一行；边角标签隐藏。 */
@@ -894,7 +903,6 @@
   .iris-home__card { width: 100%; }
   .iris-home__composer { flex-wrap: wrap; padding: 8px; }
   .iris-home__prompt { flex: 1 0 100%; order: -1; padding: 0 4px; }
-  .iris-home__blank { margin-right: auto; padding-left: 4px; }
   .iris-home__title { font-size: 18px; line-height: 26px; }
   .iris-home__edge { display: none; }
   .iris-home__tile { width: 60px; height: 40px; }
