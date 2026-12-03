@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **「等你确认」卡补上 floating 材质的模糊**（2026-12-03）：卡片压在提示词条上时后面的字会透出来（只有 92% 底色、没有 backdrop-filter），补 `blur(18px)`。守卫 `tests/naiwaCanvasApproval.test.tsx`。
 - **「等你确认」卡不再被节点工具条 / 提示词条盖住**（2026-12-03，A 跟进，真机截图发现按钮点不到）：卡片改画在屏幕层（portal 到 body、`position: fixed`、z 120，低于对话框），每帧跟着世界层里的 0 尺寸锚点走；屏幕上固定大小（不随缩放）；位置改为奶家人右边、从节点上沿往下（`approvalCardAnchor`），不进节点上方的工具条带。DESIGN §16.5 同步；守卫 `tests/naiwaCanvasApproval.test.tsx`。
 - **圈画卡片不再和发送条叠在一起**（2026-12-03，C3 跟进）：写某一处标注（尤其是空白处更高的澄清卡）时先收起底部「发送给 Agent」条，确认后再出现；卡片按自身大致高度往上夹，不压住底部的圈画提示条。守卫 `tests/canvasAnnotateMarks.test.tsx`。
 - **选中节点的提示词条不再压住上面的节点**（2026-12-03，TapNow 复刻 D）：原来节点下方放不下时提示词条一律翻到节点工具条上方，正好盖住上面那个节点。新 `components/workflow/promptBarPlacement.ts`（`placePromptBar`，纯函数）按 下方 → 上方 → 右侧 → 左侧 依次取第一个在画布可见区里、又不压住其他节点（也不压住选中节点本身）的位置，都压时取压得最少的，连一个放得下的都没有才退回原来的上 / 下翻转；高度用量到的真实高度（首帧估 220px）。守卫 `tests/promptBarPlacement.test.ts`。

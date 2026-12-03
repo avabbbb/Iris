@@ -134,6 +134,9 @@
   padding: 12px;
   color: var(--isl-ink);
   background: var(--craft-float-bg, var(--isl-card));
+  /* floating 材质要带模糊：卡片压在提示词条上时，后面的字不透出来。 */
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
   box-shadow: var(--craft-float-shadow, var(--isl-shadow));
   animation: naiwa-approval-in 200ms var(--craft-ease-out, var(--ease-soft-out)) both;
   cursor: default;

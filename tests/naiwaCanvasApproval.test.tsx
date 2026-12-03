@@ -163,5 +163,7 @@ describe('approval card placement', () => {
     expect(at.top).toBeGreaterThanOrEqual(rect.y);
     const css = readFileSync('styles/naiwaPresence.css', 'utf8');
     expect(css).toMatch(/\.naiwa-approval__card \{[^}]*position: fixed;[^}]*z-index: 120;/);
+    // floating 材质带模糊：压在提示词条上时后面的字不透出来。
+    expect(css).toMatch(/\.naiwa-approval__card \{[^}]*backdrop-filter: blur\(18px\)/);
   });
 });
