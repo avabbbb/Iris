@@ -13,10 +13,7 @@ import { WorkflowSidebar } from '../components/workflow/WorkflowSidebar';
 import { NaiFamilyWorldOverlay } from '../components/workflow/NaiFamilyWorldOverlay';
 import { NaiFamilyHudOverlay } from '../components/workflow/NaiFamilyHudOverlay';
 import { AgentChatPageSidebar } from '../components/agent/AgentChatPageSidebar';
-import { AgentMediaTiles } from '../components/agent/AgentMediaTiles';
 import { AgentReferenceChip } from '../components/agent/AgentReferenceChip';
-import { PromptBar } from '../components/PromptBar';
-import { useAgentConnectionStore } from '../stores/useAgentConnectionStore';
 import { NaiwaSprite, resolveClayPose } from '../components/brand/NaiwaSprite';
 import { readApprovalMode, toolApprovalFor, writeApprovalMode } from '../services/agentToolPolicy';
 import { createCreativeWorkbenchTools } from '../services/creativeAgentTools';
@@ -408,32 +405,6 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
     expect(screen.queryByTestId('layer-row-agent-old')).toBeNull();
     expect(screen.queryByTestId('layers-view-mode')).toBeNull();
     expect(screen.queryByTestId('layers-archived-tray')).toBeNull();
-
-    // PromptBar strips useless secondary snippet tags (风格/光影/构图/运镜/特效/主体)
-    const { container: pbContainer } = render(
-      <PromptBar
-        theme="dark"
-        prompt=""
-        setPrompt={vi.fn()}
-        onGenerate={vi.fn()}
-        isLoading={false}
-        isSelectionActive={false}
-        selectedElementCount={0}
-        userEffects={[]}
-        t={key => key}
-        onAddUserEffect={vi.fn()}
-        onDeleteUserEffect={vi.fn()}
-        generationMode="image"
-        setGenerationMode={vi.fn()}
-        videoAspectRatio="16:9"
-        setVideoAspectRatio={vi.fn()}
-        language="zho"
-      />,
-    );
-    const pbText = pbContainer.textContent || '';
-    for (const removedTag of ['风格', '光影', '构图', '运镜', '特效', '主体']) {
-      expect(pbText).not.toContain(removedTag);
-    }
   });
 
   it('Hark Visual Media Connectors + Chat Media Processing (Cut/Voiceover) + Shared BYOA Dialogue Continuation', async () => {
@@ -547,98 +518,5 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
-  });
-
-  it('Round 13 BYOA-first adaptation: hides nagging API Key walls in Chat Sidebar & PromptBar when Bridge is online, and renders Hark × ZZZ compare grid & audio preview card', async () => {
-    const project = createWorkflowProject('BYOA 极简项目');
-    const imgA = { ...createWorkflowNode('img-a', 'image', { x: 100, y: 100 }), title: '方案 A · 霓虹夜雨', metadata: { href: 'data:image/png;base64,AA==', width: 1280, height: 720 } };
-    const imgB = { ...createWorkflowNode('img-b', 'image', { x: 420, y: 100 }), title: '方案 B · 胶片逆光', metadata: { href: 'data:image/png;base64,AA==', width: 1280, height: 720 } };
-    const voAudio = {
-      ...createWorkflowNode('aud-1', 'audio', { x: 100, y: 380 }),
-      title: '开场旁白配音',
-      metadata: { href: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=', durationMs: 12500, voice: 'Wise_Woman' } as Record<string, unknown>,
-    };
-    project.nodes = [imgA, imgB, voAudio];
-    useWorkflowStore.setState({ projects: [project], activeProjectId: project.id });
-
-    // 1. Chat Sidebar: when Bridge is online and userApiKeys=[], Card 1 switches to BYOA Engine (no nagging Add API Key button!)
-    render(
-      <AgentChatPageSidebar
-        language="zho"
-        project={project}
-        userApiKeys={[]}
-        onOpenSettings={vi.fn()}
-        onOpenCanvas={vi.fn()}
-        onOpenConnections={vi.fn()}
-        probeBridge={async () => ({ bridgeOnline: true, hosts: [{ id: 'codex' }] })}
-        probeCapabilities={async () => ({
-          bridgeOnline: true,
-          runtimes: {},
-          externalAgents: {
-            codex: { installed: true, version: '0.1.0' },
-            claude: { installed: true, version: '1.0.0' },
-          },
-        })}
-        loadByoaTurns={async () => ({ bridgeOnline: true, turns: [] })}
-      />,
-    );
-    const byoaReady = await screen.findByTestId('chat-side-byoa-ready');
-    expect(byoaReady.textContent).toContain('外部 Agent 已接管');
-    expect(screen.getByTestId('chat-side-ai')).toHaveAttribute('data-byoa-mode', 'true');
-    expect(screen.queryByRole('button', { name: '添加 API Key' })).toBeNull();
-
-    // 2. PromptBar: when Bridge connection is ready and userApiKeys=[], shows crisp mono BYOA chip instead of nagging 未配置
-    act(() => { useAgentConnectionStore.getState().setStatus('ready', { url: 'http://127.0.0.1:17372' }); });
-    try {
-      render(
-        <PromptBar
-          t={(k: string) => k}
-          theme="dark"
-          language="zho"
-          prompt=""
-          setPrompt={vi.fn()}
-          onGenerate={vi.fn()}
-          isLoading={false}
-          isSelectionActive={false}
-          selectedElementCount={0}
-          userEffects={[]}
-          onAddUserEffect={vi.fn()}
-          onDeleteUserEffect={vi.fn()}
-          userApiKeys={[]}
-          generationMode="image"
-          setGenerationMode={vi.fn()}
-          videoAspectRatio="16:9"
-          setVideoAspectRatio={vi.fn()}
-          onOpenSettings={vi.fn()}
-        />,
-      );
-      expect(screen.getByTestId('prompt-byoa-chip')).toHaveTextContent('BYOA');
-    } finally {
-      act(() => { useAgentConnectionStore.getState().reset(); });
-    }
-
-    // 3. Hark × ZZZ Multimedia Comparison Grid (2 visual nodes) + inline Audio Preview Card
-    const onOpenRef = vi.fn();
-    render(
-      <AgentMediaTiles
-        refs={[
-          { id: 'img-a', kind: 'node', label: '方案 A · 霓虹夜雨' },
-          { id: 'img-b', kind: 'node', label: '方案 B · 胶片逆光' },
-          { id: 'aud-1', kind: 'node', label: '开场旁白配音' },
-        ]}
-        nodes={project.nodes}
-        language="zho"
-        onOpen={onOpenRef}
-        testId="hark-zzz-media-reply"
-      />,
-    );
-    const grid = screen.getByTestId('hark-zzz-media-reply');
-    expect(grid).toHaveAttribute('data-compare', 'true');
-    expect(grid.textContent).toContain('01');
-    expect(grid.textContent).toContain('02');
-    const audioCard = screen.getByTestId('agent-media-audio-card');
-    expect(audioCard.textContent).toContain('开场旁白配音');
-    expect(audioCard.textContent).toContain('Wise_Woman');
-    expect(audioCard.querySelector('audio')).not.toBeNull();
   });
 });

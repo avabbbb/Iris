@@ -342,20 +342,19 @@ textarea.agent-ask__control { min-height: 64px; padding: 8px 10px; resize: verti
 .agent-reference-thumb-wrap { position: relative; display: inline-grid; flex: none; place-items: center; }
 .agent-reference-thumb-wrap > svg { position: absolute; color: var(--isl-card); filter: drop-shadow(0 0 1px color-mix(in srgb, var(--isl-ink) 80%, transparent)); }
 
-/* Hark × ZZZ 视觉素材连接器卡（圆角矩形、机械发丝描边、等宽规格字，纯 --isl-* token） */
+/* Hark 式视觉素材连接器卡（Chat 整页与 Canvas 抽屉共用，纯 --isl-* token） */
 .agent-reference-chip.is-hark-connector {
   height: 40px;
   max-width: 236px;
   gap: 2px;
   padding: 3px 4px 3px 4px;
   border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-sm);
+  border-radius: 10px;
   background: var(--isl-surface-2);
-  transition: border-color var(--isl-mech-ms, 120ms) var(--isl-mech-ease, ease), box-shadow var(--isl-mech-ms, 120ms) var(--isl-mech-ease, ease);
+  transition: border-color var(--motion-fast, 120ms) ease;
 }
 .agent-reference-chip.is-hark-connector:hover {
-  border-color: var(--isl-border-strong);
-  box-shadow: inset 2px 0 0 var(--isl-mint);
+  border-color: color-mix(in srgb, var(--isl-mint) 55%, var(--isl-border));
 }
 .agent-reference-chip.is-hark-connector .agent-reference-chip__target {
   max-width: 180px;
@@ -367,7 +366,7 @@ textarea.agent-ask__control { min-height: 64px; padding: 8px 10px; resize: verti
 .agent-reference-chip.is-hark-connector .agent-reference-thumb {
   width: 30px;
   height: 30px;
-  border-radius: var(--isl-r-xs);
+  border-radius: 7px;
   border: 1px solid color-mix(in srgb, var(--isl-border) 80%, transparent);
 }
 .agent-reference-thumb--glyph {
@@ -387,7 +386,7 @@ textarea.agent-ask__control { min-height: 64px; padding: 8px 10px; resize: verti
   white-space: nowrap;
   color: var(--isl-ink);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 14px;
 }
 .agent-reference-chip__spec {
@@ -398,14 +397,13 @@ textarea.agent-ask__control { min-height: 64px; padding: 8px 10px; resize: verti
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--isl-ink-soft);
-  font-family: var(--isl-mono, ui-monospace, monospace);
   font-size: 9.5px;
   line-height: 12px;
 }
 .agent-reference-chip__icon-btn {
   width: 22px;
   height: 22px;
-  border-radius: var(--isl-r-xs);
+  border-radius: 6px;
   color: var(--isl-ink-soft);
 }
 .agent-reference-preview__foot {
@@ -419,6 +417,31 @@ textarea.agent-ask__control { min-height: 64px; padding: 8px 10px; resize: verti
 .agent-reference-preview__foot > span {
   font-size: 10px;
   color: var(--isl-ink-soft);
+}
+.agent-connector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0 4px;
+}
+.agent-connector-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-xs);
+  background: var(--isl-surface-2);
+  color: var(--isl-ink-soft);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.agent-connector-action-btn:hover {
+  border-color: var(--isl-border-strong);
+  color: var(--isl-ink);
 }
 
 /* 「钉到画布」审查卡（Spatial Context P1）：头 / 可滚动正文 / 常驻尾栏。抽屉 600–900px 高时尾栏始终可见。
@@ -446,168 +469,3 @@ textarea.agent-ask__control { min-height: 64px; padding: 8px 10px; resize: verti
 /* DESIGN §6：暗色主按钮用深色字（亮薄荷底上白字对比不足）。 */
 :root[data-theme='dark'] .agent-context-card-review__commit.isl-go:not(:disabled),
 :root[data-theme='dark'] .workflow-node__plugin-card .context-card__save:not(:disabled) { color: var(--app-bg); }
-
-/* ── BYOA 免填 API Key 实时就绪条（ZZZ 硬件遥测风格） ── */
-.agent-byoa-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  margin-bottom: 4px;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-sm);
-  background: var(--isl-surface-2);
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--isl-ink-soft);
-}
-.agent-byoa-strip__dot {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: var(--isl-r-round);
-  background: var(--isl-mint);
-}
-.agent-byoa-strip__tag {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--isl-ink);
-}
-.agent-byoa-strip__agents {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.agent-byoa-strip__btn {
-  height: 20px;
-  padding: 0 7px;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-xs);
-  background: var(--isl-card);
-  color: var(--isl-ink-soft);
-  font-size: 10px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.agent-byoa-strip__btn.is-active {
-  border-color: var(--isl-mint);
-  background: var(--isl-mint);
-  color: var(--isl-on-accent, #0a0a0b);
-}
-.agent-byoa-strip__note {
-  color: var(--isl-ink-soft);
-  font-size: 11px;
-}
-.agent-byoa-strip__opt {
-  margin-left: auto;
-  border: 0;
-  border-radius: var(--isl-r-xs);
-  padding: 2px 6px;
-  background: transparent;
-  color: var(--isl-ink-soft);
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.agent-byoa-strip__opt:hover { color: var(--isl-ink); background: color-mix(in srgb, var(--isl-ink) 8%, transparent); }
-
-/* ── Hark × ZZZ 聊天流多媒体对比网格 & 音频试听卡 ── */
-.agent-media-tiles.is-compare-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
-  margin-top: 8px;
-}
-.workflow-agent__message--user .agent-media-tiles.is-compare-grid {
-  max-width: 100%;
-}
-.agent-media-tiles.is-compare-grid .agent-media-tile {
-  width: 100%;
-}
-.agent-media-tiles.is-compare-grid .agent-media-tile__thumb {
-  aspect-ratio: 16 / 10;
-}
-.agent-media-tile__idx {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  padding: 1px 5px;
-  border-radius: var(--isl-r-xs);
-  background: color-mix(in srgb, var(--isl-surface, #141518) 84%, transparent);
-  border: 1px solid var(--isl-border-strong);
-  color: var(--isl-ink);
-  font-size: 9px;
-  font-weight: 800;
-  line-height: 13px;
-}
-.agent-media-audio-card {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  margin-top: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--isl-border-strong);
-  border-radius: var(--isl-r-sm);
-  background: var(--isl-surface-2);
-}
-.agent-media-audio-card__head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.agent-media-audio-card__title {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--isl-ink);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.agent-media-audio-card__title > span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.agent-media-audio-card__title:hover { color: var(--isl-mint); }
-.agent-media-audio-card__spec {
-  margin-left: auto;
-  padding: 1px 6px;
-  border-radius: var(--isl-r-xs);
-  background: var(--isl-card);
-  border: 1px solid var(--isl-border);
-  color: var(--isl-ink-soft);
-  font-size: 10px;
-  font-weight: 600;
-}
-.agent-media-audio-card__remove {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--isl-border);
-  border-radius: var(--isl-r-xs);
-  background: var(--isl-card);
-  color: var(--isl-ink-soft);
-  cursor: pointer;
-}
-.agent-media-audio-card__player {
-  width: 100%;
-  height: 32px;
-}
-.agent-media-audio-card__empty {
-  margin: 0;
-  color: var(--isl-ink-soft);
-  font-size: 11px;
-  line-height: 1.5;
-}

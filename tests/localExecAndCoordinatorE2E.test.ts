@@ -4,7 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createWorkflowProject, useWorkflowStore } from '../components/workflow/store';
-import { delegateToExternalAgent, probeExternalAgents } from '../agent/external-agent-bridge.js';
+import {
+  delegateToExternalAgent,
+  probeExternalAgents,
+  resolveExternalCliCommand,
+  resolveWindowsCmdShim,
+} from '../agent/external-agent-bridge.js';
 import { probeLocalExecRuntimes } from '../agent/local-exec-runner.js';
 import { createStudioBridgeConnector } from '../integrations/studio/shared/bridge-heartbeat.js';
 import { sharedAssetPartitionStore } from '../services/agentAssetLineage';
@@ -30,6 +35,7 @@ import {
   useAgentExecutionStore,
   type StudioExecutionEvent,
 } from '../stores/useAgentExecutionStore';
+import { useAgentConnectionStore } from '../stores/useAgentConnectionStore';
 import { useCanvasAgentStore } from '../stores/useCanvasAgentStore';
 
 async function waitFor<T>(fn: () => Promise<T | null> | T | null, timeoutMs = 10_000): Promise<T> {
@@ -83,6 +89,7 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
   }, 15_000);
 
   afterAll(() => {
+    useAgentConnectionStore.getState().reset();
     try { agentProc?.kill(); } catch { /* ignore */ }
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ }
   });
@@ -472,4 +479,65 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
       unsub();
     }
   }, 15_000);
+
+  it('6. Windows BYOA CLI auto-detection unwraps npm .cmd shims (codex.js & claude.exe) cleanly with shell: false', () => {
+    const codexShim = [
+      '@ECHO off',
+      'SET dp0=%~dp0',
+      'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*',
+    ].join('\r\n');
+    const claudeShim = [
+      '@ECHO off',
+      'SET dp0=%~dp0',
+      '"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*',
+    ].join('\r\n');
+
+    const fakeFs: Record<string, string> = {
+      'C:\\Users\\demo\\AppData\\Roaming\\npm\\codex.cmd': codexShim,
+      'C:\\Users\\demo\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js': '// codex',
+      'C:\\Users\\demo\\AppData\\Roaming\\npm\\claude.cmd': claudeShim,
+      'C:\\Users\\demo\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe': 'MZ',
+    };
+    const existsSync = (p: string) => Object.prototype.hasOwnProperty.call(fakeFs, p);
+    const readFileSync = (p: string) => fakeFs[p] || '';
+
+    const unwrappedCodex = resolveWindowsCmdShim('C:\\Users\\demo\\AppData\\Roaming\\npm\\codex.cmd', {
+      existsSync,
+      readFileSync,
+      execPath: 'C:\\Program Files\\nodejs\\node.exe',
+    });
+    expect(unwrappedCodex).toEqual({
+      command: 'C:\\Program Files\\nodejs\\node.exe',
+      prefixArgs: ['C:\\Users\\demo\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js'],
+      resolvedPath: 'C:\\Users\\demo\\AppData\\Roaming\\npm\\codex.cmd',
+      kind: 'node-via-cmd',
+    });
+
+    const unwrappedClaude = resolveWindowsCmdShim('C:\\Users\\demo\\AppData\\Roaming\\npm\\claude.cmd', {
+      existsSync,
+      readFileSync,
+      execPath: 'C:\\Program Files\\nodejs\\node.exe',
+    });
+    expect(unwrappedClaude).toEqual({
+      command: 'C:\\Users\\demo\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe',
+      prefixArgs: [],
+      resolvedPath: 'C:\\Users\\demo\\AppData\\Roaming\\npm\\claude.cmd',
+      kind: 'exe-via-cmd',
+    });
+
+    const resolvedViaWhere = resolveExternalCliCommand('codex', {
+      platform: 'win32',
+      env: { APPDATA: 'C:\\Users\\demo\\AppData\\Roaming' },
+      existsSync,
+      readFileSync,
+      execPath: 'C:\\Program Files\\nodejs\\node.exe',
+      spawnSync: () => ({
+        status: 0,
+        stdout: 'C:\\Users\\demo\\AppData\\Roaming\\npm\\codex\r\nC:\\Users\\demo\\AppData\\Roaming\\npm\\codex.cmd\r\n',
+      }),
+    });
+    expect(resolvedViaWhere.kind).toBe('node-via-cmd');
+    expect(resolvedViaWhere.command).toBe('C:\\Program Files\\nodejs\\node.exe');
+    expect(resolvedViaWhere.prefixArgs[0]).toContain('codex.js');
+  });
 });

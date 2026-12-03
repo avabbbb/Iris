@@ -6,7 +6,6 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
-| 2026-12-03 | [BYOA 优先、Header 鉴权 SSE 热推与画布输入减脂：让已接入外部 Agent 的创作者告别「API Key 墙」](2026-12-03-byoa-first-sse-and-zzz-minimalism.md) | 顶栏/聊天左栏/Agent 抽屉/PromptBar 全链路 BYOA-first 免填 Key 协同（含 Workspace-only 404 回落探测与 §5 审批闸门）、`fetch + ReadableStream` Header 鉴权 SSE 零点击资产热推、PromptBar 去 6 组废 tag 与缩放防撞钳位、Hark 双图对比网格与内联音频试听卡 |
 | 2026-12-02 | [先搭奶蛙动画系统，再做新手教程](2026-12-02-naiwa-anim-system.md) | 一张状态表（11 种）、一个渲染件、一个画布在场层；身份 = 环色、等待 = 静止、失败 = 断环不变红；三处旧奶蛙迁移 |
 | 2026-12-02 | [一个项目多张画布，这次在顶栏看得见](2026-12-02-multi-canvas-tabs.md) | 真机诊断：数据对、界面仍是「项目 = 画布」（顶栏扁平工作流列表、只写画布名、首页总落第一张）；顶栏「项目 › 画布」标签、只列本项目画布的菜单、记住上次画布 |
 | 2026-12-01 | [只有暗色：像 TapNow 一样，Iris 不再有浅色主题](2026-12-01-dark-only.md) | 删除顶栏 / 首页主题开关与 store 里的 light / system，浅色 token 块与浅色专用规则清零，暗色 token 并进 `:root`，存档 v6 迁移，系统浅色下截图证明仍是暗色 |

@@ -133,7 +133,7 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
               : message.role === 'user'
                 ? <UserText message={message} nodes={nodes} onOpenReference={onOpenReference} quotedLabel={copy.quotedLabel} />
                 : <p>{message.text}</p>}
-            {(message.role === 'user' || message.role === 'assistant') && message.references?.length ? <AgentMediaTiles refs={message.references} nodes={nodes} language={language} onOpen={onOpenReference} testId="agent-message-refs" /> : null}
+            {message.role === 'user' && message.references?.length ? <AgentMediaTiles refs={message.references} nodes={nodes} language={language} onOpen={onOpenReference} testId="agent-message-refs" /> : null}
             {message.attachments?.length === 1 ? <div className="workflow-agent__message-attachments">{message.attachments.map(item => <img key={item.id} src={item.previewUrl} alt={item.name} title={item.name} />)}</div> : null}
             {message.attachments && message.attachments.length > 1 ? <ImageFan className="workflow-agent__message-fan" items={message.attachments.map(item => ({ id: item.id, src: item.previewUrl, alt: item.name }))} /> : null}
             {(onCopyMessage || ((onBranchMessage || onQuoteMessage || onPinMessage) && message.role === 'assistant')) && (message.role !== 'assistant' || message.text) && (

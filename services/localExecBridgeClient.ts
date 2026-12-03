@@ -104,13 +104,18 @@ export async function probeLocalExecutionCapabilities(
     }
     const execBody = execRes.ok ? ((await execRes.json().catch(() => ({}))) as { runtimes?: Record<string, LocalRuntimeProbeInfo> }) : {};
     const extBody = extRes.ok ? ((await extRes.json().catch(() => ({}))) as { agents?: Record<string, ExternalAgentProbeInfo> }) : {};
-    if (useAgentConnectionStore.getState().status !== 'ready') {
+    const hasBridgePayload = Boolean(
+      (execBody && typeof execBody === 'object' && execBody.runtimes)
+      || (extBody && typeof extBody === 'object' && extBody.agents),
+    );
+    if (hasBridgePayload && connection.url && useAgentConnectionStore.getState().status !== 'ready') {
       useAgentConnectionStore.getState().setStatus('ready', { url: connection.url });
     }
     return {
-      bridgeOnline: true,
+      bridgeOnline: hasBridgePayload,
       runtimes: execBody.runtimes || {},
       externalAgents: extBody.agents || {},
+      ...(hasBridgePayload ? {} : { reason: '响应缺少 Iris Bridge 能力清单。' }),
     };
   } catch (error) {
     return {
