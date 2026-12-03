@@ -1,6 +1,7 @@
-import { Clapperboard, FolderSync, HardDrive, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { FolderSync, HardDrive, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useWorkflowStore } from '../workflow/store';
+import { ConnectionRow } from './ConnectionRow';
 import {
   ONE_WORKSPACE_SCHEMA,
   loadWorkspaceFromBridge,
@@ -235,199 +236,144 @@ export function LiveCreativeHostsPanel({ language = 'zho' }: { language?: 'en' |
 
   const hasDirectoryPicker = typeof window !== 'undefined' && typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function';
 
+  const bridgeState = bridgeOnline
+    ? (zh ? `已连接 · ${hosts.length} 个创作宿主在线` : `Connected · ${hosts.length} creative host(s) online`)
+    : (zh ? '未连接 · 纯网页模式' : 'Not connected · web-only');
+  const workspaceState = zh
+    ? `浏览器内 ${projects.length} 个项目${workspaceRevision !== null ? ` · 共享版本 rev ${workspaceRevision}` : ''}`
+    : `${projects.length} projects in this browser${workspaceRevision !== null ? ` · shared rev ${workspaceRevision}` : ''}`;
+  const folderLabel = zh ? '写入本地目录' : 'Save to folder';
+
   return (
-    <section
-      className={'agent-connections-page_' + '_surface'}
-      data-testid="live-creative-hosts-panel"
-      aria-labelledby="live-creative-hosts-title"
-    >
-      <header className={'agent-connections-page_' + '_header'}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--isl-ink-ghost)' }}>
-              Web-first · Local-enhanced · Iris Connect
-            </span>
-            <h2 id="live-creative-hosts-title" className="text-base font-bold" style={{ margin: '2px 0 0' }}>
-              {zh ? '专业创作宿主与 One Workspace 共享状态' : 'Connected Creative Hosts & One Workspace'}
-            </h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              data-testid="live-bridge-badge"
-              data-online={bridgeOnline ? 'true' : 'false'}
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold"
-              style={{
-                borderColor: bridgeOnline ? 'var(--isl-mint)' : 'var(--isl-border)',
-                color: bridgeOnline ? 'var(--isl-mint-deep)' : 'var(--isl-ink-soft)',
-                background: 'var(--isl-surface)',
-              }}
-            >
-              {bridgeOnline ? <Wifi size={12} aria-hidden="true" /> : <WifiOff size={12} aria-hidden="true" />}
-              {bridgeOnline ? (zh ? 'Iris Bridge 已连接' : 'Bridge online') : (zh ? '纯网页模式（未连本机 Bridge）' : 'Web-only (Bridge offline)')}
-            </span>
+    <div className="conn-page__group" data-testid="live-creative-hosts-panel" role="group" aria-labelledby="live-creative-hosts-title">
+      <h2 id="live-creative-hosts-title" className="conn-page__label">{zh ? '本机与创作宿主' : 'This computer & creative hosts'}</h2>
+      <div className="conn-well">
+        <ConnectionRow
+          language={language}
+          status={bridgeOnline ? 'on' : 'off'}
+          name="Iris Bridge"
+          state={bridgeState}
+          stateTestId="live-bridge-badge"
+          stateProps={{ 'data-online': bridgeOnline ? 'true' : 'false' }}
+          action={(
             <button
               type="button"
+              className="conn-row__action"
               data-testid="live-hosts-refresh-btn"
               disabled={loading}
               onClick={() => void refresh()}
-              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold"
-              style={{ borderColor: 'var(--isl-border)', color: 'var(--isl-ink)', background: 'var(--isl-surface)' }}
             >
-              <RefreshCw size={12} aria-hidden="true" />
-              {zh ? '刷新状态' : 'Refresh'}
+              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" className={loading ? 'conn-spin' : undefined} />
+              {loading ? (zh ? '检测中…' : 'Checking…') : (zh ? '重新检测' : 'Check again')}
             </button>
-          </div>
-        </div>
-        <p className="mt-1 text-xs" style={{ color: 'var(--isl-ink-soft)' }}>
-          {zh
-            ? '网页版 Canvas 独立可用；需要与本机 DaVinci Resolve / After Effects 实时互通上下文时，只需连接轻量 Iris Connect Bridge，无需安装完整桌面客户端。'
-            : 'The Iris web Canvas works standalone. Connect lightweight Iris Connect Bridge only when you need live context with local DaVinci Resolve / After Effects.'}
-        </p>
-      </header>
-
-      <div className="m-3 grid gap-3">
-        <div
-          className="rounded-xl border p-3.5"
-          data-testid="live-hosts-list"
-          style={{ borderColor: 'var(--isl-border)', background: 'var(--isl-surface)' }}
-        >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <strong className="inline-flex items-center gap-1.5 text-xs font-bold">
-              <Clapperboard size={13} aria-hidden="true" />
-              {zh ? `实时宿主上下文（${hosts.length}）` : `Live Creative Hosts (${hosts.length})`}
-            </strong>
-          </div>
-          {hosts.length > 0 ? (
-            <div className="grid gap-2">
-              {hosts.map(host => {
-                const label = HOST_LABELS[host.host]?.[zh ? 'zh' : 'en'] || host.host;
-                const meta = formatHostMeta(host);
-                const isOnline = host.status === 'online' && !host.stale;
-                return (
-                  <div
-                    key={host.host}
-                    data-testid={`live-host-row-${host.host}`}
-                    data-status={host.status}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
-                    style={{ borderColor: 'var(--isl-border)', background: 'var(--isl-surface-sunk)' }}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="inline-block h-2 w-2 rounded-full"
-                          style={{ background: isOnline ? 'var(--isl-mint)' : 'var(--isl-ink-ghost)' }}
-                          aria-hidden="true"
-                        />
-                        <strong>{label}</strong>
-                        <span style={{ color: 'var(--isl-ink-soft)' }}>
-                          {isOnline
-                            ? (zh ? '在线' : 'Online')
-                            : host.stale
-                              ? (zh ? '心跳超时' : 'Stale')
-                              : host.status}
-                        </span>
-                      </div>
-                      {meta && (
-                        <div className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--isl-ink-soft)' }}>
-                          {meta}
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      data-testid={`live-host-refresh-${host.host}`}
-                      disabled={!isOnline || busyHost === host.host}
-                      onClick={() => void handleRefreshHostContext(host)}
-                      className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
-                      style={{ borderColor: 'var(--isl-border)', color: 'var(--isl-ink)', background: 'var(--isl-surface)' }}
-                    >
-                      {busyHost === host.host
-                        ? (zh ? '同步中…' : 'Syncing…')
-                        : (zh ? '拉取最新上下文' : 'Refresh context')}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="m-0 text-xs" style={{ color: 'var(--isl-ink-soft)' }}>
-              {bridgeOnline
-                ? (zh
-                    ? '本机 Iris Bridge 已就绪，当前尚无活跃宿主心跳。打开 DaVinci Resolve / After Effects 插件后会自动上报工程与时间线。'
-                    : 'Local Iris Bridge is ready, no active host heartbeat yet. Open the Resolve or After Effects plugin to publish live context.')
-                : (bridgeReason || (zh
-                    ? '当前未连接本机 Iris Bridge；你仍可直接在网页版使用 Canvas。'
-                    : 'Not connected to local Iris Bridge. You can keep working in the web Canvas.'))}
-            </p>
           )}
-        </div>
-
-        <div
-          className="rounded-xl border p-3.5"
-          data-testid="one-workspace-sync-card"
-          style={{ borderColor: 'var(--isl-border)', background: 'var(--isl-surface)' }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <strong className="inline-flex items-center gap-1.5 text-xs font-bold">
-                <HardDrive size={13} aria-hidden="true" />
-                {zh ? 'One Workspace · 统一工作区' : 'One Workspace · Unified Persistence'}
-              </strong>
-              <p className="mt-0.5 text-[11px]" style={{ color: 'var(--isl-ink-soft)' }}>
+          details={(
+            <>
+              <p>
                 {zh
-                  ? `当前浏览器内有 ${projects.length} 个项目${workspaceRevision !== null ? ` · 共享版本 rev ${workspaceRevision}` : ''}。网页版与本机工具共用同一份 iris.workspace/1 元数据与 Hybrid Asset ID，不强迫上传 4K 本地原素材。`
-                  : `${projects.length} projects in browser${workspaceRevision !== null ? ` · shared rev ${workspaceRevision}` : ''}. Web and local tools share one iris.workspace/1 manifest and Hybrid Asset IDs without uploading 4K local originals.`}
+                  ? '网页版 Canvas 独立可用；需要与本机 DaVinci Resolve / After Effects 实时互通上下文时，只需连接轻量 Iris Connect Bridge，无需安装完整桌面客户端。'
+                  : 'The Iris web Canvas works standalone. Connect lightweight Iris Connect Bridge only when you need live context with local DaVinci Resolve / After Effects.'}
               </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {bridgeOnline && (
-                <>
+              {!bridgeOnline && (
+                <p>
+                  {bridgeReason || (zh
+                    ? '当前未连接本机 Iris Bridge；你仍可直接在网页版使用 Canvas。'
+                    : 'Not connected to local Iris Bridge. You can keep working in the web Canvas.')}
+                </p>
+              )}
+            </>
+          )}
+        />
+        <div className="conn-well__rows" data-testid="live-hosts-list" data-count={hosts.length}>
+          {hosts.length > 0 ? hosts.map(host => {
+            const label = HOST_LABELS[host.host]?.[zh ? 'zh' : 'en'] || host.host;
+            const meta = formatHostMeta(host);
+            const isOnline = host.status === 'online' && !host.stale;
+            const word = isOnline ? (zh ? '在线' : 'Online') : host.stale ? (zh ? '心跳超时' : 'Stale') : host.status;
+            return (
+              <ConnectionRow
+                key={host.host}
+                language={language}
+                testId={`live-host-row-${host.host}`}
+                status={isOnline ? 'on' : host.stale ? 'warn' : 'off'}
+                name={label}
+                state={meta ? `${word} · ${meta}` : word}
+                action={(
                   <button
                     type="button"
-                    data-testid="one-workspace-push-btn"
-                    onClick={() => void handleSyncToBridge()}
-                    className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold"
-                    style={{ borderColor: 'var(--isl-mint)', color: 'var(--isl-ink)', background: 'var(--isl-surface-sunk)' }}
+                    className="conn-row__action"
+                    data-testid={`live-host-refresh-${host.host}`}
+                    disabled={!isOnline || busyHost === host.host}
+                    onClick={() => void handleRefreshHostContext(host)}
                   >
-                    <FolderSync size={12} aria-hidden="true" />
-                    {zh ? '同步到本机共享工作区' : 'Sync to Bridge'}
+                    {busyHost === host.host ? (zh ? '同步中…' : 'Syncing…') : (zh ? '拉取上下文' : 'Refresh context')}
                   </button>
-                  <button
-                    type="button"
-                    data-testid="one-workspace-pull-btn"
-                    onClick={() => void handlePullFromBridge()}
-                    className="rounded-lg border px-2.5 py-1 text-xs font-semibold"
-                    style={{ borderColor: 'var(--isl-border)', color: 'var(--isl-ink)', background: 'var(--isl-surface)' }}
-                  >
-                    {zh ? '从共享工作区合入' : 'Merge from Bridge'}
-                  </button>
-                </>
+                )}
+              />
+            );
+          }) : (
+            <ConnectionRow
+              language={language}
+              status="idle"
+              name={zh ? 'DaVinci Resolve · After Effects' : 'DaVinci Resolve · After Effects'}
+              state={bridgeOnline
+                ? (zh ? '等待插件心跳 · 打开插件后自动出现' : 'Waiting for a plugin heartbeat')
+                : (zh ? '连接 Bridge 后，打开插件即可出现在这里' : 'Appears here once Bridge is on and a plugin is open')}
+              details={(
+                <p>
+                  {zh
+                    ? '本机 Iris Bridge 就绪后，打开 DaVinci Resolve / After Effects 插件会自动上报工程与时间线；Agent 可以读取当前时间线、播放头与合成。'
+                    : 'Once Iris Bridge is running, the Resolve / After Effects plugins publish the project and timeline; the agent can read the timeline, playhead and comp.'}
+                </p>
               )}
-              {hasDirectoryPicker && (
-                <button
-                  type="button"
-                  data-testid="one-workspace-folder-btn"
-                  onClick={() => void handleSaveToLocalFolder()}
-                  className="rounded-lg border px-2.5 py-1 text-xs font-semibold"
-                  style={{ borderColor: 'var(--isl-border)', color: 'var(--isl-ink)', background: 'var(--isl-surface)' }}
-                >
-                  {zh ? '写入本地目录 (workspace.v1.json)' : 'Save to local folder'}
-                </button>
-              )}
-            </div>
-          </div>
-          {statusMessage && (
-            <p
-              role="status"
-              data-testid="live-hosts-status-message"
-              className="mt-2 rounded-lg px-2.5 py-1.5 text-xs"
-              style={{ background: 'var(--isl-surface-sunk)', color: 'var(--isl-ink)' }}
-            >
-              {statusMessage}
-            </p>
+            />
           )}
         </div>
+        <ConnectionRow
+          language={language}
+          testId="one-workspace-sync-card"
+          status={workspaceRevision !== null ? 'on' : 'idle'}
+          name={zh ? '统一工作区 · One Workspace' : 'One Workspace'}
+          state={workspaceState}
+          action={bridgeOnline ? (
+            <button type="button" className="conn-row__action" data-testid="one-workspace-push-btn" onClick={() => void handleSyncToBridge()}>
+              <FolderSync size={14} strokeWidth={1.75} aria-hidden="true" />
+              {zh ? '同步' : 'Sync'}
+            </button>
+          ) : hasDirectoryPicker ? (
+            <button type="button" className="conn-row__action" data-testid="one-workspace-folder-btn" onClick={() => void handleSaveToLocalFolder()}>
+              <HardDrive size={14} strokeWidth={1.75} aria-hidden="true" />
+              {folderLabel}
+            </button>
+          ) : undefined}
+          details={(
+            <>
+              <p>
+                {zh
+                  ? '网页版与本机工具共用同一份 iris.workspace/1 元数据与 Hybrid Asset ID，不强迫上传 4K 本地原素材。'
+                  : 'Web and local tools share one iris.workspace/1 manifest and Hybrid Asset IDs without uploading 4K local originals.'}
+              </p>
+              {(bridgeOnline || hasDirectoryPicker) && (
+                <div className="conn-row__links">
+                  {bridgeOnline && (
+                    <button type="button" className="conn-link" data-testid="one-workspace-pull-btn" onClick={() => void handlePullFromBridge()}>
+                      {zh ? '从共享工作区合入' : 'Merge from Bridge'}
+                    </button>
+                  )}
+                  {bridgeOnline && hasDirectoryPicker && (
+                    <button type="button" className="conn-link" data-testid="one-workspace-folder-btn" onClick={() => void handleSaveToLocalFolder()}>
+                      {zh ? '写入本地目录（workspace.v1.json）' : 'Save to local folder (workspace.v1.json)'}
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        />
+        {statusMessage && (
+          <p role="status" data-testid="live-hosts-status-message" className="conn-status-line">{statusMessage}</p>
+        )}
       </div>
-    </section>
+    </div>
   );
 }

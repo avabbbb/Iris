@@ -1,0 +1,78 @@
+// Guard: the secondary surfaces (Connections, Agent Assets, Skill Hub, Settings / Model Mapping) follow the
+// Hark-quiet standard (DESIGN §17.11): one well per group, quiet rows (status dot · name · one-line state · a single
+// action), details disclosed in place; rounded rectangles, no dashed borders, concentric radii, scoped styles.
+import { fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ConnectionRow } from '../components/agent/ConnectionRow';
+import { AgentConnectionsPage } from '../components/agent/AgentWorkspace';
+import { LiveCreativeHostsPanel } from '../components/agent/LiveCreativeHostsPanel';
+
+const root = resolve(__dirname, '..');
+const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+describe('secondary surfaces · connection rows', () => {
+  it('a row is dot + name + one-line state + one action, and details stay hidden until asked for', () => {
+    render(
+      <div className="conn-well">
+        <ConnectionRow
+          status="on"
+          name="Iris Bridge"
+          state="已连接"
+          action={<button type="button" className="conn-row__action">重新检测</button>}
+          details={<p>说明文字</p>}
+        />
+      </div>,
+    );
+    const row = document.querySelector('.conn-row')!;
+    expect(row).toHaveAttribute('data-status', 'on');
+    expect(row.querySelector('.conn-row__dot')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('heading', { name: 'Iris Bridge' })).toBeInTheDocument();
+    expect(row.querySelectorAll('.conn-row__main > .conn-row__action')).toHaveLength(1);
+    const more = screen.getByRole('button', { name: '详情' });
+    const details = document.getElementById(more.getAttribute('aria-controls')!)!;
+    expect(details).toHaveAttribute('hidden');
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(details).not.toHaveAttribute('hidden');
+  });
+
+  it('Connections page: rows replace the old stacked cards; no inline borders or backgrounds are left behind', () => {
+    render(<AgentConnectionsPage project={null} />);
+    expect(screen.getByRole('heading', { level: 1, name: '连接' })).toBeInTheDocument();
+    expect(document.querySelectorAll('.conn-well').length).toBe(2);
+    expect(document.querySelectorAll('.conn-row').length).toBeGreaterThanOrEqual(5);
+    for (const src of ['components/agent/AgentWorkspace.tsx', 'components/agent/LiveCreativeHostsPanel.tsx']) {
+      const page = read(src).split('export function AgentDrawerEmptyState')[0];
+      expect(page, src).not.toMatch(/borderColor:|background: 'var\(--isl-surface/);
+      expect(page, src).not.toMatch(/rounded-full|rounded-xl border/);
+    }
+  });
+
+  it('bridge state is text, not only a colour; the copy test strings survive', () => {
+    render(<LiveCreativeHostsPanel />);
+    expect(screen.getByTestId('live-bridge-badge')).toHaveAttribute('data-online', 'false');
+    expect(screen.getByTestId('live-bridge-badge')).toHaveTextContent('未连接');
+    expect(screen.getByTestId('live-hosts-refresh-btn')).toHaveClass('conn-row__action');
+  });
+});
+
+describe('secondary surfaces · styles', () => {
+  const css = () => strip(read('styles/connections.css'));
+  it('concentric radii: well 20 → row 20 − 4 → action row − 8; rounded rectangles only', () => {
+    expect(css()).toMatch(/--conn-well-r: var\(--craft-r-lg\)/);
+    expect(css()).toMatch(/--conn-row-r: calc\(var\(--conn-well-r\) - var\(--craft-s-1\)\)/);
+    expect(css()).toMatch(/\.conn-row__more \{[^}]*border-radius: calc\(var\(--conn-row-r, 16px\) - var\(--craft-s-2\)\)/);
+    expect(css()).not.toMatch(/999px|--isl-r-pill|--isl-r-round/);
+  });
+  it('quiet: no dashed borders, no per-row borders, states are fills; focus ring and reduced motion exist', () => {
+    expect(css()).not.toMatch(/dashed/);
+    expect(css()).not.toMatch(/\.conn-row \{[^}]*border:/);
+    expect(css()).toMatch(/\.conn-row:hover[^{]*\{[^}]*background: var\(--craft-hover\)/);
+    expect(css()).toMatch(/:focus-visible[^{]*\{[^}]*var\(--craft-focus\)/);
+    expect(css()).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+    expect(css()).toMatch(/@container connwell \(max-width: 440px\)/);
+  });
+});

@@ -1,0 +1,215 @@
+/* Hark-quiet lists for the secondary surfaces (DESIGN §17.11, 2026-12-03): Connections, Agent Assets, Skill Hub,
+   Settings / Model Mapping. One content-raised well per group, quiet rows inside it (no per-row border, no card per
+   feature), a status dot + name + one-line state + a single action, details disclosed in place.
+   Concentric: well 20 − inset 4 → row 16 − inset 8 → action 8. Dark only, mint only for "on" and focus. */
+
+/* ── Page frame (Connections) ── */
+
+.conn-page {
+  /* one left edge for title, labels, dots and footnote: well inset 4 + row inset 14 */
+  --conn-edge: 18px;
+  color: var(--isl-ink);
+}
+.conn-page__col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--craft-s-5);
+  width: min(100%, 720px);
+  margin: 0 auto;
+  padding: clamp(24px, 6vh, 72px) clamp(16px, 4vw, 32px) var(--craft-s-7);
+}
+.conn-page__head { display: grid; gap: var(--craft-s-2); padding: 0 var(--craft-s-3) 0 var(--conn-edge); }
+.conn-page__head h1 {
+  margin: 0;
+  color: var(--isl-ink);
+  font-size: clamp(22px, 1.2vw + 14px, var(--craft-t-display));
+  font-weight: 600;
+  letter-spacing: var(--craft-track-display);
+  line-height: 1.15;
+}
+.conn-page__head p { margin: 0; max-width: 52ch; color: var(--isl-ink-soft); font-size: var(--craft-t-body); line-height: 20px; }
+.conn-page__group { display: grid; gap: var(--craft-s-2); }
+.conn-page__label {
+  margin: 0;
+  padding: 0 var(--craft-s-3) 0 var(--conn-edge);
+  color: var(--isl-ink-ghost);
+  font-size: var(--craft-t-meta);
+  font-weight: 500;
+  line-height: 16px;
+}
+.conn-page__foot { margin: 0; padding: 0 var(--craft-s-3) 0 var(--conn-edge); color: var(--isl-ink-ghost); font-size: var(--craft-t-small); line-height: 18px; }
+
+/* ── Well: one quiet sheet holding a group of rows ── */
+.conn-well {
+  --conn-well-r: var(--craft-r-lg);
+  --conn-row-r: calc(var(--conn-well-r) - var(--craft-s-1));
+  container: connwell / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  border-radius: var(--conn-well-r);
+  padding: var(--craft-s-1);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
+}
+
+/* ── Row ── */
+.conn-row { min-width: 0; border-radius: var(--conn-row-r, 16px); transition: background var(--craft-d-1) var(--craft-ease-out); }
+.conn-row:hover, .conn-row[data-open='true'] { background: var(--craft-hover); }
+.conn-row__main {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--craft-s-3);
+  min-height: 56px;
+  /* light element on the left (8px dot) → 2px less inset than the right edge (§17.8) */
+  padding: var(--craft-s-2) var(--craft-s-2) var(--craft-s-2) 14px;
+}
+.conn-row__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--isl-ink-ghost); }
+.conn-row[data-status='on'] .conn-row__dot { background: var(--isl-mint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--isl-mint) 16%, transparent); }
+.conn-row[data-status='warn'] .conn-row__dot { background: var(--isl-sun); }
+.conn-row[data-status='idle'] .conn-row__dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--isl-ink-ghost); }
+.conn-row__text { display: grid; min-width: 0; gap: 2px; }
+.conn-row__name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--isl-ink);
+  font-size: var(--craft-t-body);
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conn-row__state {
+  overflow: hidden;
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-small);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the single action: a quiet filled rounded rectangle, concentric with the row (16 − 8) */
+.conn-row__action,
+.conn-row__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--craft-s-1);
+  height: 32px;
+  border: 0;
+  border-radius: calc(var(--conn-row-r, 16px) - var(--craft-s-2));
+  padding: 0 var(--craft-s-3);
+  background: var(--craft-selected);
+  color: var(--isl-ink);
+  font: inherit;
+  font-size: var(--craft-t-small);
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--craft-d-1) var(--craft-ease-out), color var(--craft-d-1) var(--craft-ease-out);
+}
+.conn-row__action:hover:not(:disabled) { background: var(--craft-pressed); }
+.conn-row__action:active:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.conn-row__action:disabled { cursor: default; color: var(--isl-ink-ghost); background: var(--craft-hover); }
+.conn-row__action[data-tone='primary'] { background: var(--isl-mint); color: var(--isl-on-accent); }
+.conn-row__action[data-tone='primary']:hover:not(:disabled) { background: color-mix(in srgb, var(--isl-mint) 88%, #fff); }
+.conn-row__main > .conn-row__action { grid-column: 3; }
+.conn-row__main > .conn-row__more,
+.conn-row__main > .conn-row__action--toggle { grid-column: 4; }
+.conn-row__more { display: inline-grid; place-items: center; width: 32px; padding: 0; background: transparent; color: var(--isl-ink-soft); }
+.conn-row__more:hover { background: var(--craft-selected); color: var(--isl-ink); }
+.conn-row__action:focus-visible,
+.conn-row__more:focus-visible,
+.conn-link:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.conn-row__chev { transition: transform var(--craft-d-2) var(--craft-ease-out); }
+.conn-row__action .conn-row__chev { margin-right: -4px; color: var(--isl-ink-soft); }
+[aria-expanded='true'] > .conn-row__chev { transform: rotate(90deg); }
+
+/* ── Details: aligned to the text column (14 + 8 dot + 12 gap = 34) ── */
+.conn-row__details {
+  display: grid;
+  gap: var(--craft-s-3);
+  min-width: 0;
+  padding: 0 var(--craft-s-2) var(--craft-s-4) 34px;
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-small);
+  line-height: 18px;
+  animation: craft-fade var(--craft-d-2) var(--craft-ease-out) both;
+}
+.conn-row__details[hidden] { display: none; }
+.conn-row__details p { margin: 0; max-width: 64ch; }
+.conn-row__details strong { color: var(--isl-ink); font-weight: 600; }
+.conn-row__links { display: flex; flex-wrap: wrap; gap: var(--craft-s-1) var(--craft-s-2); }
+.conn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--craft-s-1);
+  height: 28px;
+  border: 0;
+  border-radius: var(--craft-r-xs);
+  padding: 0 var(--craft-s-2);
+  margin-left: calc(-1 * var(--craft-s-2));
+  background: transparent;
+  color: var(--isl-ink);
+  font: inherit;
+  font-size: var(--craft-t-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+.conn-link + .conn-link { margin-left: 0; }
+.conn-link:hover { background: var(--craft-hover); }
+.conn-code {
+  max-height: 288px;
+  margin: 0;
+  overflow: auto;
+  border-radius: var(--craft-r-sm);
+  padding: var(--craft-s-3);
+  background: var(--craft-content);
+  color: var(--isl-ink-soft);
+  font-family: var(--font-machine, ui-monospace, monospace);
+  font-size: var(--craft-t-meta);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  user-select: text;
+}
+/* setup steps sit inside the details: no frame of their own (one container, not three) */
+.conn-row__details .agent-steps { margin: 0; border: 0; padding: 0; background: transparent; }
+.conn-row__details .agent-steps__title { display: none; }
+.conn-row__details .agent-steps__command { border: 0; border-radius: var(--craft-r-sm); background: var(--craft-content); }
+.conn-status-line {
+  margin: 0;
+  border-radius: var(--conn-row-r, 16px);
+  padding: var(--craft-s-2) 14px;
+  color: var(--isl-ink);
+  font-size: var(--craft-t-small);
+  line-height: 18px;
+}
+
+/* ── Narrow: the action drops under the text; the dot stays on the first line ── */
+@container connwell (max-width: 440px) {
+  .conn-row__main { grid-template-columns: 8px minmax(0, 1fr) auto; row-gap: var(--craft-s-2); }
+  .conn-row__main > .conn-row__action,
+  .conn-row__main > .conn-row__action--toggle { grid-column: 2; grid-row: 2; justify-self: start; }
+  .conn-row__main > .conn-row__more { grid-column: 3; grid-row: 1; }
+}
+
+@media (hover: none) {
+  .conn-row:hover:not([data-open='true']) { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conn-row, .conn-row__chev, .conn-row__action { transition: none; }
+  .conn-row__details { animation: none; }
+}
+@media (prefers-contrast: more) {
+  .conn-well { box-shadow: inset 0 0 0 1px var(--craft-float-stroke); }
+  .conn-row__state { color: var(--isl-ink); }
+}
+
+.conn-well__rows { display: contents; }
+.conn-spin { animation: conn-spin 900ms linear infinite; }
+@keyframes conn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .conn-spin { animation: none; } }
+.conn-row__details-inner { display: grid; gap: var(--craft-s-3); min-width: 0; }
