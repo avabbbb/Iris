@@ -3,7 +3,8 @@
 // 旁边一行 caption（处理中扫光）、进度（有内容的节点 = 两条身份色短线从奶蛙所在角跑向对角的蛇形描边；空白节点 = 内部微光骨架）、
 // 飞行 520ms 弹簧（先蓄力、冲过头、回稳；瞳孔一路看着目标，落地压扁一下）并留一条淡出的虚线轨迹、分组时框四角的身份色角标。
 // 数据只来自 useNaiwaPresenceStore；这里不计时、不编造进度。减弱动效：不升起、不移动、不扫光、描边静止。
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { runNaiwaApproval, useNaiwaPresenceStore, type NaiwaApprovalAction, type NaiwaPresenceAgent } from '../../stores/useNaiwaPresenceStore';
 import { NaiwaAgent, useNaiwaState } from './NaiwaAgent';
 import { NAIWA_SIZE_PX, naiwaTintVar, type NaiwaState } from './naiwaAgentModel';
@@ -95,6 +96,18 @@ export function bodyAt(rect: Rect, slot: number, px: number, scale: number) {
 
 const WAITING_STATES = new Set<NaiwaState>(['approval', 'asking']);
 
+/**
+ * 确认卡放哪：贴着奶家人、在节点右边从节点上沿往下排（卡片左上角 = 锚点）。
+ * 节点工具条总在节点上沿之上、以节点为中心，卡片从上沿往下走就永远不会被工具条盖住（原来卡片右下角挂在节点右上角、往左上长，
+ * 正好压在选中节点的工具条下面，按钮点不到）。点目标：挂在身体右边。
+ */
+export function approvalCardAnchor(rect: { x: number; y: number; width: number; height: number }, px: number, scale: number, bodyTop: number) {
+  const isPoint = rect.width === 0 && rect.height === 0;
+  return isPoint
+    ? { left: rect.x + px / 2 + 6 * scale, top: bodyTop }
+    : { left: rect.x + rect.width + px * 0.3 + 8 * scale, top: rect.y + 4 * scale };
+}
+
 /** 「<名字> 等你确认」卡：挂在等待的节点右上方（creature 头顶左边），先不 / 改一下 / 确认 调登记的处理函数。 */
 function NaiwaApprovalCard({ agent, anchor, scale, language, onCollapse }: { agent: NaiwaPresenceAgent; anchor: { left: number; top: number }; scale: number; language: 'en' | 'zho'; onCollapse: () => void }) {
   const approval = agent.approval!;
@@ -104,10 +117,30 @@ function NaiwaApprovalCard({ agent, anchor, scale, language, onCollapse }: { age
   const heading = approval.ask ? (zh ? '在问你' : 'has a question') : (zh ? '等你确认' : 'needs your OK');
   const confirm = approval.confirmLabel || (approval.ask ? (zh ? '去回答' : 'Answer') : (zh ? '确认' : 'Confirm'));
   const labelId = `naiwa-approval-${agent.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  // 卡片画在屏幕层（portal 到 body、position: fixed），跟着世界层里这个 0 尺寸锚点走：
+  // 画布上的节点工具条 / 提示词条都是屏幕层浮层，卡片留在世界层里就会被它们盖住、按钮点不到。
+  // 屏幕上固定大小（不随缩放），和 TapNow 一样；平移缩放时每帧量一次锚点（只在有卡片时）。
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const [screen, setScreen] = useState({ x: 0, y: 0 });
+  useLayoutEffect(() => {
+    let frame = 0;
+    const tick = () => {
+      const rect = anchorRef.current?.getBoundingClientRect();
+      if (rect) setScreen(previous => (previous.x === rect.left && previous.y === rect.top ? previous : { x: rect.left, y: rect.top }));
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  void scale;
   return (
-    <div className={'naiwa-approval'} style={{ left: anchor.left, top: anchor.top, '--s': String(scale) } as CSSProperties} data-testid={'naiwa-approval-card'} data-agent={agent.id}>
+    <div ref={anchorRef} className={'naiwa-approval'} style={{ left: anchor.left, top: anchor.top } as CSSProperties} data-testid={'naiwa-approval-anchor'} data-agent={agent.id}>
+      {createPortal(
       <div
         className={'naiwa-approval__card'}
+        data-testid={'naiwa-approval-card'}
+        data-agent={agent.id}
+        style={{ left: screen.x, top: screen.y, '--naiwa-tint': naiwaTintVar(agent.tint) } as CSSProperties}
         role={'group'}
         aria-labelledby={labelId}
         data-workflow-overlay
@@ -132,7 +165,9 @@ function NaiwaApprovalCard({ agent, anchor, scale, language, onCollapse }: { age
           <button type={'button'} disabled={!handled} onClick={() => act('revise')} data-action={'revise'}>{zh ? '改一下' : 'Revise'}</button>
           <button type={'button'} className={'naiwa-approval__primary'} data-tone={approval.confirmTone === 'neutral' ? 'neutral' : undefined} disabled={!handled || approval.confirmDisabled} onClick={() => act('confirm')} data-action={'confirm'}>{confirm}</button>
         </div>
-      </div>
+      </div>,
+      document.body,
+      )}
     </div>
   );
 }
@@ -230,7 +265,7 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language }:
           ) : caption ? <span className={'naiwa-presence__caption'} data-shimmer={state === 'working' || state === 'thinking' ? '' : undefined}>{caption}</span> : null}
         </div>
       </div>
-      {showCard && slot === 0 && <NaiwaApprovalCard agent={agent} anchor={{ left: rect.x + rect.width + (isPoint ? px / 2 : 0), top: bodyTop - 6 * scale }} scale={scale} language={language} onCollapse={() => setCollapsed(true)} />}
+      {showCard && slot === 0 && <NaiwaApprovalCard agent={agent} anchor={approvalCardAnchor(rect, px, scale, bodyTop)} scale={scale} language={language} onCollapse={() => setCollapsed(true)} />}
       <span className={'naiwa-presence__sr'} role={'status'} aria-live={'polite'}>{caption ? `${agent.name}：${caption}` : ''}</span>
     </div>
   );

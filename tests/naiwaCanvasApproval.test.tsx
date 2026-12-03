@@ -120,7 +120,7 @@ describe('NaiwaPresenceLayer approval card', () => {
     expect(buttons).toEqual(['先不', '改一下', '确认生成']);
     expect(getByTestId('naiwa-presence-waiting')).toBeTruthy();
     // 卡片里的按键不让画布拿去拖动 / 快捷键。
-    expect(cardEl.querySelector('[data-workflow-overlay]')).toBeTruthy();
+    expect(cardEl.matches('[data-workflow-overlay]')).toBe(true);
     fireEvent.click(cardEl.querySelector('[data-action=revise]')!);
     fireEvent.click(cardEl.querySelector('[data-action=confirm]')!);
     expect(handler.mock.calls.map(call => (call as unknown[])[0])).toEqual(['revise', 'confirm']);
@@ -151,5 +151,17 @@ describe('two 奶蛙 on one node', () => {
     // 画笔道具伸到框外 2 格（naiwaPixelArt OVERLAYS_FULL brush1 x 14 + 4 宽 = 18 格 × 2px = 36px）；前一只的身子从框内 4px 起。
     expect(second.left + 36).toBeLessThanOrEqual(first.left + 4 + 1e-9);
     expect(NAIWA_SLOT_STEP).toBeGreaterThanOrEqual(1.125);
+  });
+});
+
+describe('approval card placement', () => {
+  it('sits right of the node from its top edge down, drawn in the screen layer above the node toolbar / prompt bar', async () => {
+    const { approvalCardAnchor } = await import('../components/brand/NaiwaPresenceLayer');
+    const rect = { x: 200, y: 600, width: 180, height: 240 };
+    const at = approvalCardAnchor(rect, 32, 1, 572);
+    expect(at.left).toBeGreaterThan(rect.x + rect.width);
+    expect(at.top).toBeGreaterThanOrEqual(rect.y);
+    const css = readFileSync('styles/naiwaPresence.css', 'utf8');
+    expect(css).toMatch(/\.naiwa-approval__card \{[^}]*position: fixed;[^}]*z-index: 120;/);
   });
 });

@@ -118,14 +118,15 @@
   animation: naiwa-fade 200ms var(--ease-soft-out) both;
 }
 .naiwa-approval { position: absolute; width: 0; height: 0; pointer-events: none; }
+/* 屏幕层（portal 到 body）：固定大小、在画布的工具条 / 提示词条之上，低于对话框（z 1000+）。 */
 .naiwa-approval__card {
-  position: absolute;
-  right: 0;
-  bottom: 0;
+  position: fixed;
+  z-index: 120;
+  left: 0;
+  top: 0;
   width: 264px;
   box-sizing: border-box;
-  transform: scale(var(--s, 1));
-  transform-origin: 100% 100%;
+  transform-origin: 0 0;
   pointer-events: auto;
   border: 1px solid var(--craft-float-stroke, var(--isl-border));
   /* 同心：外 20 − 内边距 12 = 按钮 8。 */
