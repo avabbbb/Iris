@@ -412,7 +412,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 
 - 连接视图（原 Agent 视图）是连接与状态页（`AgentConnectionsPage`，`components/agent/AgentWorkspace.tsx`、`styles/agentLink.css`）：连接指引 / 连接状态 / 运行日志，事实用两列网格，日志行 `max-content | 4.5ch | 1fr`。没有聊天区（聊天在「聊天」视图，§16.1）。
 - **奶蛙（Naiwa）** 是 Agent 的形象（2026-12-03 二改）：**一整团暖黄的蛋形 / 圆顶小生物**——头和身体是同一团，没有脖子、没有头顶眼泡 / 耳朵 / 角；顶窄底宽，底部两侧微微外撇；两只**呆呆的绿眼睛**（3×3 实心绿 + 1 格瞳孔，睁大时外上角一格白高光）分得很开、长在圆顶两侧；细细一条嘴，和奶油色肚皮之间隔一行暖黄；灰褐小脚。**没有描边**，平涂 + 左上高光 / 右下阴影；表情是一本正经的呆（参考图只取风格）。并发 Agent 是奶家人里的其他成员，共用同一副身体（§16.5）。
-  - 静态 logo：`public/favicon.png` 等由像素网格直接生成（§16.5「logo」）。
+  - 静态 logo：`public/favicon.png`（顶栏、抽屉头部、首页、侧栏）、`favicon.ico`、`apple-touch-icon.png`、扩展与桌面图标，都由像素网格直接生成（§16.5「logo」）。
   - 脸：`components/brand/naiwaPixelArt.ts`（手画网格、调色板、表情、每个状态的逐帧精灵条）+ `NaiwaPixel.tsx`（渲染）。原创：参考图只取风格，没有描摹或复制任何既有形象（奶龙 / 奶蛙表情包等），见项目 notes `naiwa-q/ip-note.md`。旧的 `NaiwaThinking.tsx`（OfferU 托腮底图）不再被 `NaiwaAgent` 使用，文件暂留。**业务代码不直接用这些**，一律经 §16.5 的 `NaiwaAgent`（或团队图 `NaiwaTeam`，同一套像素）。
   - 工作胶囊（`.agent-orb-pill`，`--isl-r-sm` 圆角矩形）：`NaiwaAgent`（composer 档）+ 静态阶段标签，状态全部来自真实事件（`agentWorkingPhase` 的 `naiwa` 字段）；字不扫光、不打字机；换阶段时旧胶囊模糊 + 右滑 + 淡出（`--motion-medium`），新胶囊淡入。
 
@@ -434,7 +434,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 - **映射**：对话胶囊 `agentWorkingPhase().naiwa`（问 → asking、批 → approval、停 → stopped、其余按阶段 thinking / working）；聊天活卡头像同一映射（本轮在等审批时 → approval）；画布会话卡 `naiwaStateFromSessionStatus`；侧栏会话行 `naiwaStateForSessionRow`（运行 working、未读 done、等审批 approval），带 `listMark`。
 - **团队图 `NaiwaTeam`**（照 TapNow Super Agent 的多 Agent 组织图）：戴金色像素小王冠的奶蛙是领队（`leader`），实线弯弧连到一条「任务条」（领队把什么拆给了大家 + 「2 在做 · 1 等你」），再分给下面一排家人（名字用身份色、下面一行职责）；某个家人还要把结果交给下一位时用**点线**连到第二排。两种用法：`full` = 多 Agent 的空状态（空会话时画布上有活动中的 Agent 会话卡，`AgentEmptyState` 的标志换成团队图）；`compact` = 侧栏「总台」下的一行（领队 + 短横线 + 家人小头像，头像带 `listMark`，末尾一句摘要）。成员来自 `naiwaTeamModel.ts`：画布上活动中的 Agent 会话卡（`useCanvasAgentStore.live`：running → working、待批 → approval、queued、error；做完 / 停止的不进团队），按卡片 id 稳定取家人（跳过 mint，不出现第二只奶蛙）；领队 = 对话面板里的主 Agent。只画排布和连线，不计时、不编造状态。
 - **画布在场**（TapNow 式，`NaiwaPresenceLayer` 挂在 `.workflow-world` 里随平移缩放）：32px 像素身体**站在目标节点的右上角上**——小脚踩在节点上沿、身子一半伸出右边；瞳孔看着它正在处理的节点中心（飞行时看飞去的方向）；从节点后升起 320ms，不是淡入；身体按 1/缩放反缩放并夹在 0.6–2.5 倍。**防重叠**：同一节点上的第 k 个 Agent 沿上沿往左排成一小串（每个让出 0.8 个身位、再高 4px），只有第一个显示 caption 与思考气泡。领队戴王冠；`handoff(from, to)` 时从领队身上拉一条白色点线到接手的家人，点沿线流动 1.6s 后淡出。头顶一句思考气泡（thinking / working，`thought` 给数组则每 3s 换一句）；旁边一行 caption（`--isl-card` 实底、发丝线、`--isl-r-sm`，working / thinking 时字上慢扫光）；进度只在 working / placing：**有内容**的节点画目标外 5px 的蛇形描边（两条身份色短线从奶蛙所在的右上角出发、在左下角会合；有进度时为确定描边），**空白**节点改画内部低对比微光骨架；`bracket` 时框四角身份色 L 角标。读屏：每个 Agent 一条 `role=status` 的「名字：caption」。数据只来自 `useNaiwaPresenceStore`（`upsert / moveTo / patch / handoff / remove / clear`），不模拟光标、不编造进度。
-- **logo**：`public/favicon.png`（及 manifest / apple-touch 图标）由奶蛙待命帧的像素网格直接生成（最近邻整数倍放大，透明底，不重绘），与产品里的精灵同一张网格。
+- **logo**：`public/favicon.png`（256）/ `favicon.ico`（16 / 32 / 48）/ `apple-touch-icon.png`（180，深底）、`extension/icons/*`、`src-tauri/icons/*` 都由奶蛙待命帧的像素网格直接生成：裁到 14×14 的身体框，最近邻整数倍放大（每格 ⌊0.94 × 边长 / 14⌋ px，有底色的图标 0.8、Android 前景 0.6 留安全区），透明底，不重绘；身份色叶子取 mint `#3ad9c9`。改网格就重新生成（生成脚本在项目 notes `naiwa-q/naiwa-icons.py`），守卫测试逐格比对 favicon。
 - **减弱动效**：所有循环停止，精灵停在每个状态最好认的一帧（`NaiwaStrip.rest`：done 笑脸、thinking 往上看、working 专注）；思考不歪头；身体不升起、不平移；caption 不扫光、无轨迹；交接点线静止；蛇形描边改为静态整圈，微光改为静态浅底。
 
 ## 17. Craft 语言（只有暗色，2026-12-03；取代 ZZZ 细节词汇）
