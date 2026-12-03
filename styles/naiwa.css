@@ -1,6 +1,6 @@
-/* 奶蛙 Agent 动画系统（components/brand/NaiwaAgent.tsx、NaiwaPresenceLayer.tsx；规格 docs/design/DESIGN.md §16.5）。
-   状态 = 外环（ring）+ 脸的关键帧 + 小徽标；身份 = 外环颜色（--naiwa-tint）。只用 token；圆只给头像 / 环 / 点 / 徽标。
-   脸的底层关键帧（nw-*，3.6s 托腮思考）在 styles/naiwaThinking.css，这里按 data-state 覆盖成别的动作。 */
+/* 奶蛙 Agent 动画系统（components/brand/NaiwaAgent.tsx、NaiwaPixel.tsx、NaiwaPresenceLayer.tsx；规格 docs/design/DESIGN.md §16.5）。
+   状态 = 平滑矢量外环（ring）+ 像素精灵表情（steps() 逐帧）+ 小徽标；身份 = 角色轮廓 + 外环颜色（--naiwa-tint）。只用 token；圆只给头像 / 环 / 点 / 徽标。
+   时长对齐 craft.css：状态切换 120 / 200 / 320ms 缓动；空间飞行 520ms 弹簧（--naiwa-flight：先往后蓄一下，冲过头一点再回稳）。 */
 
 :root {
   /* 身份色：并行 Agent 的外环。阳光 / 珊瑚留给批准 / 失败，不做身份色。均在 #0a0a0b 上 ≥ 3:1（非文字图形）。 */
@@ -10,6 +10,9 @@
   --naiwa-tint-peach: #f0a35b;
   --naiwa-tint-leaf: #7fd65b;
   --naiwa-tint-rose: #e07ab8;
+  /* 飞行弹簧：0–12% 反向蓄力（-5%），冲过头 +6.7%，75% 回稳。与 NAIWA_MOVE_MS / moving 精灵条同为 520ms（craft --craft-d-4）。 */
+  --naiwa-flight-ms: 520ms;
+  --naiwa-flight: linear(0, -0.03 5%, -0.048 10%, -0.01 12.5%, 0.366 17.5%, 0.664 22.5%, 0.869 27.5%, 0.99 32.5%, 1.049 37.5%, 1.067 42.5%, 1.062 47.5%, 1.048 52.5%, 1.032 57.5%, 1.019 62.5%, 1.008 67.5%, 1.002 72.5%, 0.998 80%, 0.997 87.5%, 0.998 95%, 1);
 }
 
 .naiwa {
@@ -25,9 +28,11 @@
   isolation: isolate;
 }
 .naiwa[data-size='avatar'] { --naiwa-ring-w: 1.5px; --naiwa-ring-gap: 1.5px; }
-.naiwa[data-size='body'] { --naiwa-ring-w: 2.5px; --naiwa-ring-gap: 3px; }
-.naiwa[data-size='guide'] { --naiwa-ring-w: 3px; --naiwa-ring-gap: 4px; }
-.naiwa__face { grid-area: 1 / 1; display: grid; place-items: center; transition: transform var(--motion-base) var(--ease-soft-out), opacity var(--motion-base) var(--ease-standard); }
+.naiwa[data-size='composer'] { --naiwa-ring-gap: 3px; }
+.naiwa[data-size='body'] { --naiwa-ring-w: 2.5px; --naiwa-ring-gap: 4px; }
+.naiwa[data-size='guide'] { --naiwa-ring-w: 3px; --naiwa-ring-gap: 6px; }
+/* 像素头是方格画，四角会顶到圆环：环与头之间的间隙比矢量头时大一点（20 / 32 / 48 / 64 → 1.5 / 3 / 4 / 6px）。 */
+.naiwa__face { grid-area: 1 / 1; display: grid; place-items: center; }
 
 /* ── 外环 ── */
 .naiwa__ring {
@@ -69,10 +74,8 @@
 .naiwa[data-ring='close'] .naiwa__arc { opacity: 1; animation: naiwa-close 480ms var(--ease-emphasis) both; }
 /* broken（error）：断成 4 段虚线，仍是身份色（MagicOS：in its own colour, never red）；红色只在徽标与文字上。 */
 .naiwa[data-ring='broken'] .naiwa__track { opacity: 1; stroke-dasharray: 16 9; }
-/* dim（queued）：环暗下去，奶蛙睡着。 */
+/* dim（queued）：环暗下去，奶家人睡着（闭眼下沉 + zZ 在精灵条里）。 */
 .naiwa[data-ring='dim'] .naiwa__track { opacity: .18; }
-.naiwa[data-state='queued'] .naiwa__face { opacity: .78; transform: scale(.88) translateY(4%); }
-.naiwa[data-state='queued'] .naiwa-think .nw-lid { transform: translateY(142px); }
 /* ghost（stopped）：灰色细虚线。 */
 .naiwa[data-ring='ghost'] .naiwa__track { opacity: 1; stroke: var(--isl-ink-ghost); stroke-dasharray: 3 5; }
 /* approval：外加一圈阳光色描边。 */
@@ -107,58 +110,24 @@
 .naiwa__badge[data-badge='question'] { background: var(--isl-mint); }
 @keyframes naiwa-badge-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
 
-/* ── 「…」思考气泡：原作按 44–72px 设计；32px 胶囊里缩到 0.6 挪到头顶右上（原 agentWorking.css 的规则搬到这里）。 ── */
-.naiwa[data-size='composer'] .naiwa-think__bubble { top: auto; right: auto; bottom: calc(100% - 7px); left: 70%; transform: scale(.6); transform-origin: 0 100%; }
-.naiwa[data-size='body'] .naiwa-think__bubble { transform: scale(.75); transform-origin: 0 100%; }
+/* ── 像素精灵（NaiwaPixel）：一条横向精灵条，steps() 一格一格平移；整数倍缩放 + crispEdges，像素不糊。 ── */
+.naiq { position: relative; display: block; flex: none; overflow: visible; line-height: 0; pointer-events: none; }
+.naiq__view { position: absolute; display: block; overflow: hidden; }
+.naiq__strip { display: block; image-rendering: pixelated; shape-rendering: crispEdges; transform: translateX(0); }
+.naiq__strip[data-animated] { animation: naiq-strip var(--naiq-dur) steps(var(--naiq-steps), end) var(--naiq-iter) both; }
+@keyframes naiq-strip { from { transform: translateX(0); } to { transform: translateX(calc(var(--naiq-steps) * var(--naiq-fw) * -1)); } }
 
-/* ── 脸：每个状态一套动作（覆盖 naiwaThinking.css 的 3.6s 托腮循环；thinking 保持原样） ── */
-.naiwa:not([data-state='thinking']) .naiwa-think .nw-head,
-.naiwa:not([data-state='thinking']) .naiwa-think .nw-pupil,
-.naiwa:not([data-state='thinking']) .naiwa-think .nw-lid,
-.naiwa:not([data-state='thinking']) .naiwa-think .nw-mouth { animation: none; transition: transform var(--motion-base) var(--ease-soft-out); }
-/* idle：每 4.8s 眨一次眼。 */
-.naiwa[data-state='idle'] .naiwa-think .nw-lid { animation: nw-blink 4.8s var(--ease-standard) infinite; }
-/* listening：正视、瞳孔略大，头随节奏轻点。 */
-.naiwa[data-state='listening'] .naiwa-think .nw-pupil { transform: scale(1.1); }
-.naiwa[data-state='listening'] .naiwa-think .nw-head { animation: nw-nod 1.4s var(--ease-soft-out) infinite; }
-/* working：眼睛左右扫读，眼皮微压（专注）。 */
-.naiwa[data-state='working'] .naiwa-think .nw-pupil { animation: nw-scan 1.6s ease-in-out infinite; }
-.naiwa[data-state='working'] .naiwa-think .nw-lid { transform: translateY(36px); }
-/* moving：身体朝运动方向倾 8°，眼看前方。 */
-.naiwa[data-state='moving'] .naiwa-think .nw-head { transform: rotate(8deg); }
-.naiwa[data-state='moving'] .naiwa-think .nw-pupil { transform: translate(22px, -4px); }
-/* placing：放下——下沉再弹回一次，顺便眨眼。 */
-.naiwa[data-state='placing'] .naiwa-think .nw-head { animation: nw-place 420ms var(--ease-emphasis) both; }
-.naiwa[data-state='placing'] .naiwa-think .nw-lid { animation: nw-blink-once 420ms var(--ease-standard) both; }
-/* asking / approval：头歪、看向右下的卡片，静止（静止本身就是信号）。 */
-.naiwa:is([data-state='asking'], [data-state='approval']) .naiwa-think .nw-head { transform: rotate(-8deg); }
-.naiwa:is([data-state='asking'], [data-state='approval']) .naiwa-think .nw-pupil { transform: translate(16px, 18px); }
-.naiwa:is([data-state='asking'], [data-state='approval']) .naiwa-think .nw-mouth { transform: rotate(-5deg); }
-/* done：眯眼笑 + 轻跳一次，停在笑脸。 */
-.naiwa[data-state='done'] .naiwa-think .nw-lid { transform: translateY(66px); }
-.naiwa[data-state='done'] .naiwa-think .nw-mouth { transform: rotate(-9deg) translateX(-6px); }
-.naiwa[data-state='done'] .naiwa-think .nw-head { animation: nw-hop 480ms var(--ease-emphasis) both; }
-/* error：眼皮半垂、眼往下看。 */
-.naiwa[data-state='error'] .naiwa-think .nw-lid { transform: translateY(92px); }
-.naiwa[data-state='error'] .naiwa-think .nw-pupil { transform: translate(0, 22px); }
-.naiwa[data-state='error'] .naiwa-think .nw-mouth { transform: rotate(7deg) translateX(6px); }
-/* stopped：闭眼、身体下沉（睡着了）。 */
-.naiwa[data-state='stopped'] .naiwa-think .nw-lid { transform: translateY(142px); }
-.naiwa[data-state='stopped'] .naiwa-think .nw-head { transform: translateY(36px) rotate(-4deg); }
-.naiwa[data-state='stopped'] .naiwa__face { opacity: .82; }
-
-@keyframes nw-blink { 0%, 93%, 100% { transform: translateY(0); } 96% { transform: translateY(142px); } }
-@keyframes nw-blink-once { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(142px); } }
-@keyframes nw-nod { 0%, 100% { transform: rotate(0deg) translateY(0); } 40% { transform: rotate(-2deg) translateY(14px); } }
-@keyframes nw-scan { 0%, 100% { transform: translate(-20px, 4px); } 50% { transform: translate(20px, 4px); } }
-@keyframes nw-place { 0% { transform: translateY(0); } 40% { transform: translateY(70px); } 100% { transform: translateY(0); } }
-@keyframes nw-hop { 0% { transform: translateY(0); } 45% { transform: translateY(-56px); } 100% { transform: translateY(0); } }
+/* 状态切换（缓动，不是弹簧）：脸整体的透明度 / 尺度在 120–320ms 内过渡；排队 = 睡着，停止 = 灰下去。 */
+.naiwa[data-state='queued'] .naiwa__face { opacity: .72; }
+.naiwa[data-state='stopped'] .naiwa__face { opacity: .6; filter: saturate(.35); }
+.naiwa[data-state='error'] .naiwa__face,
+.naiwa[data-state='asking'] .naiwa__face,
+.naiwa[data-state='approval'] .naiwa__face { transition-duration: var(--craft-d-2, 200ms); }
+.naiwa__face { transition: opacity var(--craft-d-3, 320ms) var(--craft-ease-out, ease-out), filter var(--craft-d-3, 320ms) var(--craft-ease-out, ease-out); }
 
 @media (prefers-reduced-motion: reduce) {
-  .naiwa .naiwa-think .nw-head,
-  .naiwa .naiwa-think .nw-pupil,
-  .naiwa .naiwa-think .nw-lid,
-  .naiwa .naiwa-think .nw-mouth,
+  /* 精灵条不播，停在每个状态最好认的那一帧（NaiwaStrip.rest：done 停在笑脸、working 停在专注、thinking 停在往上看）。 */
+  .naiq__strip[data-animated] { animation: none !important; transform: translateX(calc(var(--naiq-rest) * var(--naiq-fw) * -1)); }
   .naiwa__arc,
   .naiwa__ripple,
   .naiwa__badge { animation: none !important; }

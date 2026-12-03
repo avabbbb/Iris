@@ -2,7 +2,7 @@
 // 这里只存显示用的位置与状态（不落盘）；谁来驱动：新手教程的脚本回放、或真实会话把自己的写入目标报上来。
 // 不模拟光标、不编造进度：progress 只在调用方真的知道进度时才给。
 import { create } from 'zustand';
-import type { NaiwaState, NaiwaTint } from '../types/naiwa';
+import type { NaiwaCharacter, NaiwaState, NaiwaTint } from '../types/naiwa';
 
 export type NaiwaPresenceTarget = { nodeId: string } | { x: number; y: number };
 
@@ -12,6 +12,8 @@ export interface NaiwaPresenceAgent {
   canvasId?: string;
   name: string;
   tint: NaiwaTint;
+  /** 奶家人角色（缺省按 tint 取：mint 奶蛙、sky 奶蛋 …）。 */
+  character?: NaiwaCharacter;
   state: NaiwaState;
   target: NaiwaPresenceTarget;
   /** 身体旁的一行字（缺省按状态给「奶蛙正在处理…」之类）。 */
@@ -31,14 +33,15 @@ export interface NaiwaPresenceAgent {
 interface NaiwaPresenceStore {
   agents: Record<string, NaiwaPresenceAgent>;
   upsert: (agent: NaiwaPresenceAgent) => void;
-  /** 飞到新目标：先进 moving，身体沿缓动曲线平移 640ms 并留一条淡出的虚线轨迹，到达后变 arriveAs。 */
+  /** 飞到新目标：先进 moving，身体按 --naiwa-flight 弹簧平移 520ms（蓄力 → 冲过头 → 回稳）并留一条淡出的虚线轨迹，到达后变 arriveAs（精灵先落地压扁一下）。 */
   moveTo: (id: string, target: NaiwaPresenceTarget, arriveAs?: NaiwaState) => void;
   patch: (id: string, patch: Partial<Omit<NaiwaPresenceAgent, 'id'>>) => void;
   remove: (id: string) => void;
   clear: (canvasId?: string) => void;
 }
 
-export const NAIWA_MOVE_MS = 640;
+/** 与 styles/naiwa.css 的 --naiwa-flight-ms、moving 精灵条、craft --craft-d-4 一致。 */
+export const NAIWA_MOVE_MS = 520;
 const moveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const useNaiwaPresenceStore = create<NaiwaPresenceStore>((set, get) => ({

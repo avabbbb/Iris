@@ -10,21 +10,21 @@ describe('AgentWorkingOrb (奶蛙思考)', () => {
     expect(pill.dataset.state).toBe('breathing');
     expect(pill.textContent).toContain('正在思考…');
     expect(pill.textContent).toContain('4s');
-    const naiwa = container.querySelector('.naiwa-think');
+    // 2026-12-03：脸是奶家人像素精灵（NaiwaPixel），32px 胶囊用 16 格完整档 × 2，thinking 是一条 12 帧的精灵条（含像素「…」）。
+    const naiwa = container.querySelector('.naiq');
     expect(naiwa).not.toBeNull();
     expect(naiwa?.getAttribute('aria-hidden')).toBe('true');
-    // 32px 工作胶囊带「…」气泡；SVG 叠层（瞳孔 / 眼皮 / 嘴）都在。
-    expect(container.querySelector('.naiwa-think__bubble')).not.toBeNull();
-    expect(container.querySelectorAll('.nw-pupil')).toHaveLength(2);
-    expect(container.querySelectorAll('.nw-lid')).toHaveLength(2);
-    expect(container.querySelector('.nw-mouth')).not.toBeNull();
+    expect(naiwa?.getAttribute('data-lod')).toBe('full');
+    expect(naiwa?.getAttribute('data-frames')).toBe('12');
+    expect(container.querySelector('.naiq__strip')?.getAttribute('shape-rendering')).toBe('crispEdges');
   });
 
-  it('gives each instance its own eye clip paths', () => {
+  it('gives each instance its own sprite frame ids', () => {
     const { container } = render(<><AgentOrbIcon state="working" /><AgentOrbIcon state="working" /></>);
-    const ids = [...container.querySelectorAll('clipPath')].map(node => node.id);
-    expect(ids).toHaveLength(4);
-    expect(new Set(ids).size).toBe(4);
+    const ids = [...container.querySelectorAll('.naiq__strip defs > g')].map(node => node.id);
+    expect(ids.length).toBeGreaterThan(1);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const use of container.querySelectorAll('.naiq__strip use')) expect(ids).toContain(use.getAttribute('href')?.slice(1));
   });
 
   it('drops the bubble at the 20px inline size and stays hidden from screen readers unless labelled', () => {
@@ -32,7 +32,8 @@ describe('AgentWorkingOrb (奶蛙思考)', () => {
     const icon = container.querySelector('.agent-orb') as HTMLElement;
     expect(icon.dataset.state).toBe('searching');
     expect(icon.getAttribute('aria-hidden')).toBe('true');
-    expect(container.querySelector('.naiwa-think__bubble')).toBeNull();
+    // 20px：10 格头像档，不画叠层（没有「…」）。
+    expect(container.querySelector('.naiq')?.getAttribute('data-lod')).toBe('micro');
     rerender(<AgentOrbIcon state="working" label="运行中" />);
     expect(screen.getByRole('img', { name: '运行中' })).toBeTruthy();
   });

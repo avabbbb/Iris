@@ -1,5 +1,5 @@
 /* 奶蛙画布在场层（components/brand/NaiwaPresenceLayer.tsx）：在 .workflow-world 里，坐标是世界坐标。
-   身体从节点后面升起（MagicOS：rises over the card's top edge — never a fade）；移动用 smooth 弹簧平移；
+   身体从节点后面升起（MagicOS：rises over the card's top edge — never a fade）；移动用 --naiwa-flight 弹簧平移（蓄力 + 冲过头 + 回稳）；
    蛇形描边两条身份色短线从奶蛙所在角跑向对角；分组框四角身份色角标；caption 圆角矩形实底，处理中字上慢扫光。 */
 .naiwa-presence-layer { position: absolute; inset: 0; z-index: 60; overflow: visible; pointer-events: none; }
 .naiwa-presence { position: absolute; inset: 0; pointer-events: none; }
@@ -7,7 +7,7 @@
 .naiwa-presence__body {
   position: absolute;
   transform-origin: 0 0;
-  transition: left 640ms cubic-bezier(0.45, 0, 0.55, 1), top 640ms cubic-bezier(0.45, 0, 0.55, 1);
+  transition: left var(--naiwa-flight-ms, 520ms) var(--naiwa-flight, ease-in-out), top var(--naiwa-flight-ms, 520ms) var(--naiwa-flight, ease-in-out);
 }
 .naiwa-presence__rise {
   display: flex;
@@ -17,11 +17,8 @@
   transform-origin: 0 0;
   animation: naiwa-rise 320ms var(--ease-soft-out) both;
 }
-/* 空闲时轻浮（2.8s），排队时睡着（缩小、半透明）。 */
+/* 轻点头、睡着都画在像素精灵条里（整格跳，不做亚像素浮动，像素才不糊）。 */
 .naiwa-presence__float { position: relative; display: inline-grid; }
-.naiwa-presence[data-state='idle'] .naiwa-presence__float { animation: naiwa-bob 2.8s ease-in-out infinite; }
-.naiwa-presence[data-state='queued'] .naiwa-presence__float { opacity: .9; transform: scale(.82) translateY(4px); transform-origin: 50% 100%; }
-@keyframes naiwa-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 
 /* 头顶一句思考气泡：圆角矩形实底，一次一句，换句 180ms 淡入。 */
 .naiwa-presence__thought {
@@ -45,9 +42,6 @@
 }
 @keyframes naiwa-thought-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 
-/* 有一句思考时，它取代脸上的「…」气泡（两个气泡不叠）。 */
-.naiwa-presence[data-thought] .naiwa-think__bubble { display: none; }
-
 /* 空白节点的进度：节点内部低对比微光骨架（边框只给有内容的节点）。 */
 .naiwa-presence__shimmer {
   position: absolute;
@@ -59,9 +53,9 @@
 }
 @keyframes naiwa-shimmer-fill { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 
-/* 飞行轨迹：一条身份色虚线，640ms 内淡出。 */
+/* 飞行轨迹：一条身份色虚线，与飞行同长（520ms）淡出。 */
 .naiwa-presence__trail { position: absolute; overflow: visible; pointer-events: none; }
-.naiwa-presence__trail line { stroke: var(--naiwa-tint); stroke-width: var(--trail-w, 2px); stroke-dasharray: 2 7; stroke-linecap: round; opacity: 0; animation: naiwa-trail 640ms ease-out both; }
+.naiwa-presence__trail line { stroke: var(--naiwa-tint); stroke-width: var(--trail-w, 2px); stroke-dasharray: 2 7; stroke-linecap: round; opacity: 0; animation: naiwa-trail var(--naiwa-flight-ms, 520ms) ease-out both; }
 @keyframes naiwa-trail { 0% { opacity: .75; } 100% { opacity: 0; } }
 
 @keyframes naiwa-rise { 0% { opacity: 0; translate: 0 14px; } 40% { opacity: 1; } 100% { opacity: 1; translate: 0 0; } }

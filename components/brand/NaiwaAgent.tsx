@@ -1,15 +1,22 @@
-// 奶蛙 Agent：Iris 里唯一的 Agent 形象渲染件（Phase 0 动画系统，规格 docs/design/DESIGN.md §16.5）。
-// 脸 = NaiwaThinking 的 SVG 叠层（底图 + 瞳孔 / 眼皮 / 嘴，造型与关键帧不改）；状态 = 外环 + 脸的关键帧 + 小徽标 + 文字。
-// 身份只在外环颜色上（tint），奶蛙永远是黄头。动效全部在 styles/naiwa.css 里按 data-state 选，减弱动效时静止到终态。
+// 奶蛙 Agent：Iris 里唯一的 Agent 形象渲染件（动画系统规格 docs/design/DESIGN.md §16.5）。
+// 脸 = 奶家人像素精灵（NaiwaPixel：手画的大头 Q 版像素角色，每个状态一条 steps() 逐帧精灵条）；状态 = 平滑矢量外环 + 精灵表情 + 小徽标 + 文字。
+// 身份 = 角色轮廓 + 外环颜色（tint；不给 character 时按 tint 取家人）。环的动效在 styles/naiwa.css，减弱动效时停在最好认的那一帧。
 import { Check, Mic, ShieldQuestion, Square } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { NaiwaThinking } from './NaiwaThinking';
-import { NAIWA_MOTION, NAIWA_SIZE_PX, naiwaLabel, naiwaTintVar, type NaiwaSize, type NaiwaState, type NaiwaTint } from './naiwaAgentModel';
+import { NaiwaPixel } from './NaiwaPixel';
+import { NAIWA_MOTION, NAIWA_SIZE_PIXEL, NAIWA_SIZE_PX, naiwaLabel, naiwaTintVar, type NaiwaSize, type NaiwaState, type NaiwaTint } from './naiwaAgentModel';
+import { NAIWA_TINT_CHARACTER, type NaiwaCharacter, type NaiwaLook } from './naiwaPixelArt';
 import '../../styles/naiwa.css';
 
 export interface NaiwaAgentProps {
   state: NaiwaState;
   tint?: NaiwaTint;
+  /** 奶家人角色；缺省按 tint 取（mint = 奶蛙，sky = 奶蛋 …），身份 = 角色 + 环色。 */
+  character?: NaiwaCharacter;
+  /** 瞳孔看向（-1 / 0 / 1）：飞行目标、正在处理的节点。 */
+  look?: NaiwaLook;
+  /** 头顶「…」点点（旁边已有思考气泡时关掉）。 */
+  bubble?: boolean;
   size?: NaiwaSize;
   /** 读屏名（给了就是 role="img"）；没给时整只奶蛙对读屏隐藏，由旁边的文字承担。 */
   label?: string;
@@ -36,8 +43,10 @@ function Badge({ state, px }: { state: NaiwaState; px: number }) {
   return <span className={'naiwa__badge'} data-badge={badge} aria-hidden={'true'}>{glyph}</span>;
 }
 
-export function NaiwaAgent({ state, tint = 'mint', size = 'composer', label, progress, ringless, className = '', language = 'zho', testId }: NaiwaAgentProps) {
+export function NaiwaAgent({ state, tint = 'mint', character, look, bubble = true, size = 'composer', label, progress, ringless, className = '', language = 'zho', testId }: NaiwaAgentProps) {
   const px = NAIWA_SIZE_PX[size];
+  const who = character ?? NAIWA_TINT_CHARACTER[tint];
+  const fit = NAIWA_SIZE_PIXEL[size];
   const motion = NAIWA_MOTION[state];
   const determinate = state === 'working' && typeof progress === 'number' && Number.isFinite(progress);
   const style = {
@@ -53,6 +62,7 @@ export function NaiwaAgent({ state, tint = 'mint', size = 'composer', label, pro
       data-state={state}
       data-size={size}
       data-tint={tint}
+      data-character={who}
       data-ring={ringless ? 'none' : motion.ring}
       data-progress={determinate ? '' : undefined}
       style={style}
@@ -70,7 +80,7 @@ export function NaiwaAgent({ state, tint = 'mint', size = 'composer', label, pro
         </svg>
       )}
       <span className={'naiwa__face'}>
-        <NaiwaThinking size={px} bubble={Boolean(motion.bubble) && px >= 32} />
+        <NaiwaPixel character={who} state={state} lod={fit.lod} scale={fit.scale} box={px} look={look} bubble={bubble && fit.lod === 'full'} />
       </span>
       <Badge state={state} px={px} />
     </span>

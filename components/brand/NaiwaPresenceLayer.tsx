@@ -1,12 +1,13 @@
 // 奶蛙在画布上的身体（Phase 0 动画系统，DESIGN.md §16.5）：挂在 InfiniteWorkflow 的 .workflow-world 里，随平移缩放。
-// 每个在场 Agent 画：站在目标节点右上沿的 44px 奶蛙（从节点后升起，不是淡入；空闲时 2.8s 轻浮）、头顶一句思考气泡（每 3s 换一句）、
+// 每个在场 Agent 画：站在目标节点右上沿的 48px 奶家人像素精灵（从节点后升起，不是淡入；轻点头在精灵条里）、头顶一句思考气泡（每 3s 换一句）、
 // 旁边一行 caption（处理中扫光）、进度（有内容的节点 = 两条身份色短线从奶蛙所在角跑向对角的蛇形描边；空白节点 = 内部微光骨架）、
-// 飞行时一条淡出的虚线轨迹（640ms 缓入缓出）、分组时框四角的身份色角标。
+// 飞行 520ms 弹簧（先蓄力、冲过头、回稳；瞳孔一路看着目标，落地压扁一下）并留一条淡出的虚线轨迹、分组时框四角的身份色角标。
 // 数据只来自 useNaiwaPresenceStore；这里不计时、不编造进度。减弱动效：不升起、不移动、不扫光、描边静止。
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useNaiwaPresenceStore, type NaiwaPresenceAgent } from '../../stores/useNaiwaPresenceStore';
 import { NaiwaAgent, useNaiwaState } from './NaiwaAgent';
 import { NAIWA_SIZE_PX, naiwaTintVar, type NaiwaState } from './naiwaAgentModel';
+import { naiwaLookFrom, type NaiwaLook } from './naiwaPixelArt';
 import '../../styles/naiwa.css';
 import '../../styles/naiwaPresence.css';
 
@@ -31,7 +32,7 @@ export function naiwaNodeHasContent(node: NaiwaPresenceNode | undefined): boolea
 
 interface Rect { x: number; y: number; width: number; height: number }
 
-/** 身体按 1/缩放 反缩放，屏幕上大致保持 44px；夹住两端，太远时变小、太近时不变巨大。 */
+/** 身体按 1/缩放 反缩放，屏幕上大致保持 48px；夹住两端，太远时变小、太近时不变巨大。 */
 export function naiwaBodyScale(zoom: number): number {
   const k = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
   return Math.min(2.5, Math.max(0.6, 1 / k));
@@ -115,6 +116,10 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language }:
   const isPoint = rect.width === 0 && rect.height === 0;
   const { left: bodyLeft, top: bodyTop } = bodyAt(rect, slot, px, scale);
   const trailFrom = state === 'moving' && from ? bodyAt(from, 0, px, scale) : null;
+  // 瞳孔跟着目标走：飞的时候看飞去的方向，到了之后看它正在处理的节点中心（身体在右上角，所以多半是往左下看）。
+  const look: NaiwaLook = trailFrom
+    ? naiwaLookFrom(bodyLeft - trailFrom.left, bodyTop - trailFrom.top)
+    : isPoint ? [0, 0] : naiwaLookFrom(rect.x + rect.width / 2 - (bodyLeft + px / 2), rect.y + rect.height / 2 - (bodyTop + px / 2));
   const determinate = typeof agent.progress === 'number' && Number.isFinite(agent.progress);
   const [clockwise, counter] = snakePaths(rect.width + PAD * 2, rect.height + PAD * 2, 12 + PAD);
   const tint = { '--naiwa-tint': naiwaTintVar(agent.tint) } as CSSProperties;
@@ -154,7 +159,7 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language }:
       <div className={'naiwa-presence__body'} style={{ left: bodyLeft, top: bodyTop, '--s': String(scale) } as CSSProperties}>
         <div className={'naiwa-presence__rise'}>
           <span className={'naiwa-presence__float'}>
-            <NaiwaAgent state={state} tint={agent.tint} size={'body'} progress={state === 'working' ? agent.progress : undefined} />
+            <NaiwaAgent state={state} tint={agent.tint} character={agent.character} look={look} bubble={!thought.text} size={'body'} progress={state === 'working' ? agent.progress : undefined} />
             {thought.text && <span key={thought.index + thought.text} className={'naiwa-presence__thought'} data-testid={'naiwa-presence-thought'}>{thought.text}</span>}
           </span>
           {caption && <span className={'naiwa-presence__caption'} data-shimmer={state === 'working' || state === 'thinking' ? '' : undefined}>{caption}</span>}

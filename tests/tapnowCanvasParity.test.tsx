@@ -54,15 +54,15 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
     writeApprovalMode('always-ask');
     useCanvasAgentStore.setState({ requests: [], live: {}, seen: {}, focusCardId: null, drawerOpen: false });
     useAgentMemoryStore.setState({ byProject: {}, recentChanges: [] });
-    useNaiwaSpriteStore.setState({ enabled: true, skin: 'clay', soundEnabled: false, soundPreset: 1 });
+    useNaiwaSpriteStore.setState({ enabled: true, skin: 'pixel', soundEnabled: false, soundPreset: 1 });
     useNaiFamilyChoreographyStore.setState({ projectId: null, onboardingDismissed: false });
     useNaiFamilyChoreographyStore.getState().resetVisuals();
   });
 
-  it('NaiFamily dual-skin canon: defaults to 3D clay WebP cutouts, switches to Q-head 16x16 pixel Naiwa & Naidan with zero tacky sparks/clouds', () => {
+  it('NaiFamily dual-skin canon: defaults to the Q-head pixel family (2026-12-03), still switches to 3D clay WebP cutouts, zero tacky sparks/clouds', () => {
     expect(useNaiwaSpriteStore.getState()).toMatchObject({
       enabled: true,
-      skin: 'clay',
+      skin: 'pixel',
       soundEnabled: false,
       soundPreset: 1,
     });
@@ -72,6 +72,7 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
     expect(resolveClayPose('naiwa', 'done')).toBe('naiwa_done');
     expect(resolveClayPose('naiwa', 'wait')).toBe('naiwa_wait');
 
+    act(() => { useNaiwaSpriteStore.getState().setSkin('clay'); });
     const { rerender } = render(<NaiwaSprite character="naiwa" state="gen" tone="amber" />);
     const sprite = screen.getByTestId('naiwa-sprite');
     expect(sprite).toHaveAttribute('data-skin', 'clay');
@@ -83,10 +84,12 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
     rerender(<NaiwaSprite character="naiwa" state="think" tone="amber" />);
     const pixelNaiwa = screen.getByTestId('naiwa-sprite');
     expect(pixelNaiwa).toHaveAttribute('data-skin', 'pixel');
-    expect(pixelNaiwa.querySelector('svg')).toHaveAttribute('viewBox', '0 0 16 16');
+    // 像素皮肤 = 奶蛙动画系统同一套奶家人像素精灵（16 格，crispEdges）。
+    expect(pixelNaiwa.querySelector('.naiq')).toHaveAttribute('data-character', 'naiwa');
+    expect(pixelNaiwa.querySelector('.naiq__strip')).toHaveAttribute('shape-rendering', 'crispEdges');
 
     rerender(<NaiwaSprite character="egg" state="write" tone="mint" />);
-    expect(screen.getByTestId('naiwa-sprite').querySelector('svg')).toHaveAttribute('viewBox', '0 0 16 16');
+    expect(screen.getByTestId('naiwa-sprite').querySelector('.naiq')).toHaveAttribute('data-character', 'dan');
 
     act(() => { useNaiwaSpriteStore.getState().setEnabled(false); });
     rerender(<NaiwaSprite action="peek" tone="amber" />);

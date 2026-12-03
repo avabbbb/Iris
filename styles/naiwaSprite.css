@@ -703,3 +703,6 @@
     transition: none !important;
   }
 }
+
+/* pixel 皮肤：像素精灵自己逐帧动（NaiwaPixel 的 steps() 精灵条），外层不再做亚像素的浮动 / 倾斜，像素才不糊。 */
+.naiwa-sprite__pixel { position: relative; display: block; flex: none; line-height: 0; }

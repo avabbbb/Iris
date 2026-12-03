@@ -1,5 +1,6 @@
 // Iris 奶家人（奶蛙 × 奶蛋）双皮肤与提示音偏好存储（单一轻量本地持久化）
-// 用户拍板 A1 方案 A：出厂默认开启形象、默认「原图精抠 3D 黏土透明 WebP (clay)」、可秒切「精准像素奶家人 (pixel)」、提示音默认静音（3 档待选）。
+// 用户拍板 A1 方案 A：出厂默认开启形象、提示音默认静音（3 档待选）。
+// 2026-12-03 用户改定：奶家人默认是大头 Q 版像素（pixel，components/brand/naiwaPixelArt.ts）；3D 黏土 (clay) 仍可在偏好里切换，已存的选择不变。
 import { create } from 'zustand';
 
 export type NaiwaSpriteSkin = 'clay' | 'pixel';
@@ -31,14 +32,14 @@ interface PersistedSpritePrefs {
 
 const DEFAULT_PREFS: PersistedSpritePrefs = {
   enabled: true,
-  skin: 'clay',
+  skin: 'pixel',
   soundEnabled: false,
   soundPreset: 1,
 };
 
 function normalizeSkin(raw: unknown): NaiwaSpriteSkin {
   if (raw === 'pixel') return 'pixel';
-  // 兼容旧版 'hand' 存值：平滑迁移到正统 3D 黏土原图皮肤 'clay'
+  // 兼容旧版 'hand' 存值：沿用当时的 3D 黏土皮肤 'clay'
   if (raw === 'clay' || raw === 'hand') return 'clay';
   return DEFAULT_PREFS.skin;
 }

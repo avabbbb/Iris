@@ -1,13 +1,15 @@
-// #/naiwa：奶蛙动画系统的预览页（像 storybook，不在产品导航里）。展示每个状态 × 四档尺寸、六个身份色、
-// 自动循环的状态过渡、真实的对话工作胶囊，以及迷你画布上三个并发 Agent 的在场（身体 / caption / 蛇形描边 / 分组角标）。
-// 全部用产品里同一套组件（NaiwaAgent / AgentWorkingOrb / NaiwaPresenceLayer / useNaiwaPresenceStore），不另画一份。
+// #/naiwa：奶蛙动画系统的预览页（像 storybook，不在产品导航里）。展示奶家人角色表（大头 Q 版像素）、每个状态 × 四档尺寸（可切家人）、
+// 20 / 32px 小尺寸可读性、身份（角色 + 环色）、自动循环的状态过渡、真实的对话工作胶囊，以及迷你画布上五个并发家人的在场（飞行 / 落地 / 蛇形描边 / 分组角标）。
+// 全部用产品里同一套组件（NaiwaAgent / NaiwaPixel / AgentWorkingOrb / NaiwaPresenceLayer / useNaiwaPresenceStore），不另画一份。
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNaiwaPresenceStore } from '../../stores/useNaiwaPresenceStore';
 import { AgentWorkingOrb } from '../agent/AgentWorkingOrb';
 import { NaiwaAgent, useNaiwaState } from './NaiwaAgent';
 import { NaiwaPresenceLayer, type NaiwaPresenceNode } from './NaiwaPresenceLayer';
-import { NAIWA_MOTION, NAIWA_SIZE_PX, NAIWA_STATES, NAIWA_TINTS, naiwaLabel, type NaiwaSize, type NaiwaState } from './naiwaAgentModel';
+import { NAIWA_MOTION, NAIWA_SIZE_PIXEL, NAIWA_SIZE_PX, NAIWA_STATES, NAIWA_TINTS, naiwaLabel, type NaiwaSize, type NaiwaState, type NaiwaTint } from './naiwaAgentModel';
+import { NaiwaPixel } from './NaiwaPixel';
+import { NAIWA_CHARACTER_NAME, NAIWA_CHARACTERS, NAIWA_PALETTE, NAIWA_STRIPS, NAIWA_TINT_CHARACTER, type NaiwaCharacter } from './naiwaPixelArt';
 import '../../styles/naiwaGallery.css';
 
 const SIZES: NaiwaSize[] = ['avatar', 'composer', 'body', 'guide'];
@@ -31,6 +33,58 @@ export const NAIWA_DEMO_SCRIPT: Array<{ state: NaiwaState; ms: number; progress?
   { state: 'error', ms: 1600 },
   { state: 'stopped', ms: 1600 },
 ];
+
+const TINT_OF: Record<NaiwaCharacter, NaiwaTint> = Object.fromEntries(Object.entries(NAIWA_TINT_CHARACTER).map(([tint, character]) => [character, tint])) as Record<NaiwaCharacter, NaiwaTint>;
+
+/** 角色表：每个家人一张卡——×6 大图（看清每一格）、教程 64 / 身体 48 / 胶囊 32 / 头像 20 四档、名字与身份环色。 */
+function CharacterSheet() {
+  return (
+    <div className={'naiwa-gallery__sheet'} data-testid={'naiwa-sheet'}>
+      {NAIWA_CHARACTERS.map(character => {
+        const tint = TINT_OF[character];
+        const name = NAIWA_CHARACTER_NAME[character];
+        return (
+          <figure key={character} className={'naiwa-gallery__char'} data-character={character}>
+            <div className={'naiwa-gallery__char-big'}>
+              <NaiwaPixel character={character} state={'idle'} lod={'full'} scale={6} />
+            </div>
+            <div className={'naiwa-gallery__char-sizes'}>
+              {(['guide', 'body', 'composer', 'avatar'] as NaiwaSize[]).map(size => <NaiwaAgent key={size} state={'idle'} tint={tint} size={size} />)}
+            </div>
+            <figcaption>
+              <strong>{name.zho}</strong> <span>{name.en}</span>
+              <em>{name.note} · 环 <code>{tint}</code></em>
+            </figcaption>
+          </figure>
+        );
+      })}
+      <div className={'naiwa-gallery__palette'} aria-label={'调色板'}>
+        {Object.entries(NAIWA_PALETTE).map(([ink, hex]) => <span key={ink} title={hex}><i style={{ background: hex }} /><code>{hex}</code></span>)}
+      </div>
+    </div>
+  );
+}
+
+/** 小尺寸可读性：20px（10 格头像档 ×2）与 32px（16 格 ×2）下几个最需要一眼认出的状态。 */
+const LEGIBLE: NaiwaState[] = ['idle', 'thinking', 'working', 'asking', 'approval', 'done', 'error', 'queued', 'stopped'];
+function Legibility({ character }: { character: NaiwaCharacter }) {
+  const tint = TINT_OF[character];
+  return (
+    <div className={'naiwa-gallery__legible'} data-testid={'naiwa-legible'}>
+      {(['avatar', 'composer'] as NaiwaSize[]).map(size => (
+        <div key={size} className={'naiwa-gallery__legible-row'} data-size={size}>
+          <span className={'naiwa-gallery__legible-label'}>{NAIWA_SIZE_PX[size]}px</span>
+          {LEGIBLE.map(state => (
+            <span key={state} className={'naiwa-gallery__legible-cell'}>
+              <NaiwaAgent state={state} tint={tint} character={character} size={size} />
+              <em>{naiwaLabel(state)}</em>
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function TransitionDemo() {
   const [index, setIndex] = useState(0);
@@ -63,33 +117,36 @@ function TransitionDemo() {
 
 // 迷你画布：三张节点 + 一个分组框（世界坐标），三个并发 Agent。
 const MINI_NODES: NaiwaPresenceNode[] = [
-  { id: 'n-script', type: 'text', metadata: { content: '设定 · 第一场' }, position: { x: 40, y: 90 }, width: 220, height: 150 },
-  { id: 'group', type: 'subgraph', position: { x: 320, y: 50 }, width: 440, height: 230 },
-  { id: 'n-a', type: 'image', metadata: { href: 'sample' }, position: { x: 350, y: 110 }, width: 120, height: 150 },
-  { id: 'n-b', type: 'image', metadata: { href: 'sample' }, position: { x: 490, y: 110 }, width: 120, height: 150 },
-  { id: 'n-c', type: 'image', metadata: { href: 'sample' }, position: { x: 630, y: 110 }, width: 120, height: 150 },
+  { id: 'n-script', type: 'text', metadata: { content: '设定 · 第一场' }, position: { x: 30, y: 90 }, width: 190, height: 150 },
+  { id: 'group', type: 'subgraph', position: { x: 270, y: 50 }, width: 430, height: 230 },
+  { id: 'n-a', type: 'image', metadata: { href: 'sample' }, position: { x: 295, y: 110 }, width: 115, height: 150 },
+  { id: 'n-b', type: 'image', metadata: { href: 'sample' }, position: { x: 430, y: 110 }, width: 115, height: 150 },
+  { id: 'n-c', type: 'image', metadata: { href: 'sample' }, position: { x: 565, y: 110 }, width: 115, height: 150 },
   // 空白视频节点：进度画成内部微光骨架，不画边框。
-  { id: 'n-video', type: 'video', metadata: {}, position: { x: 820, y: 90 }, width: 260, height: 150 },
+  { id: 'n-video', type: 'video', metadata: {}, position: { x: 760, y: 90 }, width: 220, height: 150 },
+  { id: 'n-music', type: 'audio', metadata: { content: '配乐' }, position: { x: 1030, y: 130 }, width: 170, height: 110 },
 ];
-const MINI_LABEL: Record<string, string> = { 'n-script': '② 剧本', 'n-a': '角色 · 阿蓁', 'n-b': '角色 · 老周', 'n-c': '角色 · 团子', 'n-video': '③ 开场镜头' };
+const MINI_LABEL: Record<string, string> = { 'n-script': '② 剧本', 'n-a': '角色 · 阿蓁', 'n-b': '角色 · 老周', 'n-c': '角色 · 团子', 'n-video': '③ 开场镜头', 'n-music': '④ 配乐' };
 
-/** 三个 Agent 的脚本：返回下一步的等待时间。 */
+/** 五个家人的脚本：返回下一步的等待时间。奶蛙（mint）飞两次，奶蛋 / 奶兔 / 奶猫 / 奶鼠各占一张卡。 */
 const CONCURRENT_SCRIPT: Array<(store: ReturnType<typeof useNaiwaPresenceStore.getState>) => number> = [
   store => {
     store.clear();
     store.upsert({ id: 'a', name: '奶蛙', tint: 'mint', state: 'thinking', target: { nodeId: 'n-script' }, thought: ['先读剧本', '角色要三个', '阿蓁穿黄雨衣'] });
-    store.upsert({ id: 'b', name: '奶蛙 B', tint: 'sky', state: 'working', target: { nodeId: 'group' }, bracket: true, caption: '奶蛙 B 正在画角色…' });
-    store.upsert({ id: 'c', name: '奶蛙 C', tint: 'violet', state: 'queued', target: { nodeId: 'n-video' } });
-    return 3400;
+    store.upsert({ id: 'b', name: '奶蛋', tint: 'sky', state: 'working', target: { nodeId: 'group' }, bracket: true, caption: '奶蛋正在画角色…' });
+    store.upsert({ id: 'c', name: '奶兔', tint: 'violet', state: 'queued', target: { nodeId: 'n-video' } });
+    store.upsert({ id: 'd', name: '奶猫', tint: 'peach', state: 'working', target: { nodeId: 'n-c' } });
+    store.upsert({ id: 'e', name: '奶鼠', tint: 'leaf', state: 'idle', target: { nodeId: 'n-music' } });
+    return 3000;
   },
-  store => { store.patch('a', { state: 'working' }); store.patch('c', { state: 'working' }); return 1800; },
-  store => { store.moveTo('a', { nodeId: 'n-a' }, 'working'); return 2000; },
-  store => { store.patch('a', { state: 'placing' }); return 900; },
+  store => { store.patch('a', { state: 'working' }); store.patch('c', { state: 'working' }); store.patch('e', { state: 'listening' }); return 1600; },
+  store => { store.moveTo('a', { nodeId: 'n-a' }, 'working'); return 1800; },
+  store => { store.patch('a', { state: 'placing' }); store.patch('d', { state: 'approval' }); return 1200; },
   store => { store.moveTo('a', { nodeId: 'n-b' }, 'working'); store.patch('c', { state: 'approval', caption: undefined }); return 1600; },
-  store => { store.patch('b', { state: 'asking', caption: undefined }); return 1600; },
-  store => { store.patch('b', { state: 'working', caption: '奶蛙 B 正在画角色…' }); store.patch('c', { state: 'working' }); return 1400; },
-  store => { store.patch('a', { state: 'done' }); store.patch('c', { state: 'error' }); return 1800; },
-  store => { store.patch('b', { state: 'done', bracket: false }); store.patch('c', { state: 'stopped' }); return 1800; },
+  store => { store.patch('b', { state: 'asking', caption: undefined }); store.patch('e', { state: 'thinking' }); return 1600; },
+  store => { store.patch('b', { state: 'working', caption: '奶蛋正在画角色…' }); store.patch('c', { state: 'working' }); store.patch('d', { state: 'working' }); return 1400; },
+  store => { store.patch('a', { state: 'done' }); store.patch('c', { state: 'error' }); store.patch('e', { state: 'working' }); return 1800; },
+  store => { store.patch('b', { state: 'done', bracket: false }); store.patch('c', { state: 'stopped' }); store.patch('d', { state: 'done' }); store.moveTo('e', { nodeId: 'n-video' }, 'working'); return 2000; },
 ];
 
 function ConcurrentCanvas() {
@@ -113,19 +170,41 @@ function ConcurrentCanvas() {
   );
 }
 
+function FamilyPicker({ value, onChange }: { value: NaiwaCharacter; onChange: (character: NaiwaCharacter) => void }) {
+  return (
+    <div className={'naiwa-gallery__picker'} role={'radiogroup'} aria-label={'选家人'}>
+      {NAIWA_CHARACTERS.map(character => (
+        <button key={character} type={'button'} role={'radio'} aria-checked={value === character} className={'naiwa-gallery__btn'} data-active={value === character ? '' : undefined} onClick={() => onChange(character)}>
+          <NaiwaPixel character={character} state={'idle'} lod={'micro'} scale={2} />{NAIWA_CHARACTER_NAME[character].zho}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function NaiwaGallery() {
+  const [character, setCharacter] = useState<NaiwaCharacter>(() => {
+    const hinted = new URLSearchParams(window.location.hash.split('?')[1] || '').get('character');
+    return (NAIWA_CHARACTERS as readonly string[]).includes(hinted || '') ? (hinted as NaiwaCharacter) : 'naiwa';
+  });
   return (
     <div className={'naiwa-gallery'} data-testid={'naiwa-gallery'}>
       <header className={'naiwa-gallery__head'}>
-        <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} width={28} height={28} />
+        <NaiwaAgent state={'idle'} size={'composer'} ringless />
         <div>
-          <h1>奶蛙动画系统</h1>
-          <p>一只奶蛙、十二种状态、四档尺寸、六个身份色环。身份 = 环的颜色；状态 = 环 + 脸 + 徽标 + 文字。</p>
+          <h1>奶蛙动画系统 · 奶家人</h1>
+          <p>大头 Q 版像素奶家人（Iris 原创手画）：六个角色、十二种状态、四档整数倍尺寸。身份 = 角色 + 环色；状态 = 平滑矢量环 + 逐帧像素表情 + 徽标 + 文字。</p>
         </div>
       </header>
 
+      <section className={'naiwa-gallery__section'} aria-labelledby={'naiwa-family'}>
+        <h2 id={'naiwa-family'}>奶家人 · 角色表</h2>
+        <CharacterSheet />
+      </section>
+
       <section className={'naiwa-gallery__section'} aria-labelledby={'naiwa-states'}>
         <h2 id={'naiwa-states'}>状态 × 尺寸</h2>
+        <FamilyPicker value={character} onChange={setCharacter} />
         <div className={'naiwa-gallery__table'} role={'table'}>
           <div className={'naiwa-gallery__row is-head'} role={'row'}>
             <span role={'columnheader'}>状态</span>
@@ -137,21 +216,26 @@ export function NaiwaGallery() {
             return (
               <div key={state} className={'naiwa-gallery__row'} role={'row'} data-testid={`naiwa-row-${state}`}>
                 <span role={'cell'} className={'naiwa-gallery__name'}><strong>{state}</strong><em>{naiwaLabel(state)}</em></span>
-                {SIZES.map(size => <span key={size} role={'cell'} className={'naiwa-gallery__cell'}><NaiwaAgent state={state} size={size} progress={state === 'working' && size === 'guide' ? 0.62 : undefined} /></span>)}
-                <span role={'cell'} className={'naiwa-gallery__meta'}>{KIND_NAME[motion.kind]} · {motion.durationMs}ms · {RING_NAME[motion.ring]}{motion.badge ? ` · 徽标 ${motion.badge}` : ''}</span>
+                {SIZES.map(size => <span key={size} role={'cell'} className={'naiwa-gallery__cell'}><NaiwaAgent state={state} size={size} tint={TINT_OF[character]} character={character} progress={state === 'working' && size === 'guide' ? 0.62 : undefined} /></span>)}
+                <span role={'cell'} className={'naiwa-gallery__meta'}>{KIND_NAME[motion.kind]} · {motion.durationMs}ms · {RING_NAME[motion.ring]}{motion.badge ? ` · 徽标 ${motion.badge}` : ''} · {NAIWA_STRIPS[state].frames.length} 帧 × {NAIWA_STRIPS[state].frameMs}ms</span>
               </div>
             );
           })}
         </div>
       </section>
 
+      <section className={'naiwa-gallery__section'} aria-labelledby={'naiwa-legible-h'}>
+        <h2 id={'naiwa-legible-h'}>小尺寸可读性 · 20 / 32px</h2>
+        <Legibility character={character} />
+      </section>
+
       <section className={'naiwa-gallery__section'} aria-labelledby={'naiwa-tints'}>
-        <h2 id={'naiwa-tints'}>身份色环（并行 Agent）</h2>
+        <h2 id={'naiwa-tints'}>身份 = 角色 + 环色（并行 Agent）</h2>
         <div className={'naiwa-gallery__tints'}>
           {NAIWA_TINTS.map(tint => (
             <span key={tint} className={'naiwa-gallery__tint'}>
               <NaiwaAgent state={'working'} tint={tint} size={'body'} />
-              <code>{tint}</code>
+              <code>{tint} · {NAIWA_CHARACTER_NAME[NAIWA_TINT_CHARACTER[tint]].zho}</code>
             </span>
           ))}
         </div>
@@ -176,8 +260,8 @@ export function NaiwaGallery() {
       </section>
 
       <section className={'naiwa-gallery__section'} aria-labelledby={'naiwa-canvas'}>
-        <h2 id={'naiwa-canvas'}>画布在场 · 三个并发 Agent</h2>
-        <p className={'naiwa-gallery__note'}>身体停在节点右上角、头顶一句思考（每 3s 换）、caption 处理中扫光；有内容的节点画蛇形描边（从奶蛙所在角跑向对角），空白节点画内部微光；分组框四角角标；飞行 640ms 缓入缓出并留虚线轨迹；排队 = 睡着。</p>
+        <h2 id={'naiwa-canvas'}>画布在场 · 五个并发家人</h2>
+        <p className={'naiwa-gallery__note'}>身体停在节点右上角、瞳孔看着它正在处理的节点；头顶一句思考（每 3s 换）、caption 处理中扫光；有内容的节点画蛇形描边，空白节点画内部微光；分组框四角角标；飞行 520ms 弹簧（蓄力 → 冲过头 → 回稳，瞳孔看目标、拉长 + 速度线）并留虚线轨迹，落地压扁一下；排队 = 睡着（zZ）。</p>
         <ConcurrentCanvas />
       </section>
     </div>
