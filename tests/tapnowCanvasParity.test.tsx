@@ -161,7 +161,11 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
 
     act(() => { requestCanvasPreferencesPopover(); });
     const shell = screen.getByTestId('canvas-preferences-shell');
-    expect(shell.querySelector('[data-sprite-anchor="preferences-peek"] [data-testid="naiwa-sprite"]')).not.toBeNull();
+    // C4：浮卡左缘是唯一的 Agent 渲染件 NaiwaAgent（像素、无环），不是旧的 NaiwaSprite 探头。
+    const peek = shell.querySelector('[data-sprite-anchor="preferences-peek"]');
+    expect(peek?.querySelector('[data-testid="pref-naiwa-agent"].naiwa[data-character="naiwa"]')).not.toBeNull();
+    expect(peek?.querySelector('[data-testid="naiwa-sprite"]')).toBeNull();
+    expect(screen.getByTestId('pref-sprite-skin-pixel').querySelectorAll('.naiwa[data-size="composer"]')).toHaveLength(2);
 
     fireEvent.click(screen.getByTestId('pref-sprite-skin-pixel'));
     expect(useNaiwaSpriteStore.getState().skin).toBe('pixel');

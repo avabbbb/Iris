@@ -18,6 +18,7 @@ import { playNaiwaChime } from '../../services/naiwaSpriteAudio';
 import { useAgentMemoryStore } from '../../stores/useAgentMemoryStore';
 import { useNaiwaSpriteStore, type NaiwaSpriteSoundPreset } from '../../stores/useNaiwaSpriteStore';
 import { NaiwaSprite } from '../brand/NaiwaSprite';
+import { NaiwaAgent } from '../brand/NaiwaAgent';
 
 const PROJECT_BRIEF_TAG = 'project-brief';
 const APPROVAL_MODES_UI: ReadonlyArray<{ mode: ApprovalMode; zho: string; en: string }> = [
@@ -248,9 +249,10 @@ export function CanvasPreferencesPopover({
 
       {open && (
         <div className="tn-popover-shell" data-testid="canvas-preferences-shell">
-          {/* TapNow tapnow-14 同款：奶蛙轻精灵趴在「我的偏好」浮卡左缘探头解说（独立于滚动容器外，绝不被裁剪） */}
+          {/* TapNow tapnow-14 同款：奶蛙站在「我的偏好」浮卡左缘（独立于滚动容器外，绝不被裁剪）。
+              用唯一的 Agent 渲染件 NaiwaAgent（DESIGN §16.5），不是旧的 NaiwaSprite 探头；32px 整数倍像素、光着没有环。 */}
           <div className="tn-popover-card__sprite-anchor" data-sprite-anchor="preferences-peek">
-            <NaiwaSprite action="peek" tone="amber" size={36} />
+            <NaiwaAgent state="idle" size="composer" bubble={false} look={[1, 0]} language={en ? 'en' : 'zho'} testId="pref-naiwa-agent" />
           </div>
           <section
             className="tn-popover-card"
@@ -305,8 +307,9 @@ export function CanvasPreferencesPopover({
                 onClick={() => { setSpriteSkin('pixel'); if (!spriteEnabled) setSpriteEnabled(true); }}
               >
                 <span className="tn-sprite-skin-card__duo">
-                  <NaiwaSprite character="naiwa" state="gen" tone="amber" size={32} skinOverride="pixel" forceVisible />
-                  <NaiwaSprite character="egg" state="write" tone="mint" size={28} skinOverride="pixel" forceVisible />
+                  {/* 像素皮肤就是 NaiwaAgent 那套像素：预览直接用它（奶蛙 + 奶蛋，整数倍 32px）。 */}
+                  <NaiwaAgent state="done" character="naiwa" size="composer" bubble={false} />
+                  <NaiwaAgent state="working" tint="sky" character="dan" size="composer" bubble={false} />
                 </span>
                 <span>{en ? 'Pixel Canon' : '像素奶家人'}</span>
               </button>
