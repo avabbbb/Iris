@@ -93,9 +93,9 @@ describe('chat page · Hark layout', () => {
 
   it('responsive: composer reflows by its own container width; the status follows the column', () => {
     expect(css).toMatch(/container: chatcol \/ inline-size/);
-    expect(css).toMatch(/@container chatcol \(max-width: 520px\)/);
+    expect(css).toMatch(/@container chatcol \(max-width: 440px\)/); // 2026-12-05 Hark 复刻 v2：整列 520px，440 以下才换两行
     expect(css).toMatch(/font-size: clamp\(22px, 1\.2vw \+ 14px, var\(--craft-t-display, 28px\)\)/);
-    expect(css).toMatch(/left: max\(var\(--space-6, 24px\), calc\(\(100% - 680px\) \/ 2\)\)/);
+    expect(css).toMatch(/left: max\(var\(--space-6, 24px\), calc\(\(100% - var\(--chat-column, 520px\)\) \/ 2\)\)/);
   });
 
   it('tokens only, and reduced motion turns transitions off', () => {

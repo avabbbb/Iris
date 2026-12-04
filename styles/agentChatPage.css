@@ -637,7 +637,7 @@
 /* ── Responsive（DESIGN §17.9）：列宽由 clamp 决定；composer 按自身容器宽度换行，不按视口猜 ── */
 .iris-chat-page .agent-conversation.agent-conversation--page { container: chatcol / inline-size; }
 .iris-chat-page .agent-conversation--page .agent-empty__hero h2 { font-size: clamp(22px, 1.2vw + 14px, var(--craft-t-display, 28px)); }
-@container chatcol (max-width: 520px) {
+@container chatcol (max-width: 440px) {
   :root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer > textarea { order: 0; flex: 1 0 100% !important; padding-inline: 8px !important; }
   .iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send,
   .iris-chat-page .agent-conversation--page .agent-composer .agent-composer__stop { margin-left: auto; }
@@ -645,12 +645,12 @@
 }
 /* 中栏左侧放不下状态时（< 1360px）：状态贴在 composer 上沿、与中栏左缘对齐，消息列底部让出一行。 */
 @media (max-width: 1359px) {
-  .iris-chat-page__dock { top: auto; right: auto; left: max(var(--space-6, 24px), calc((100% - 680px) / 2)); bottom: calc(var(--space-4, 16px) + 14px + 64px); }
+  .iris-chat-page__dock { top: auto; right: auto; left: max(var(--space-6, 24px), calc((100% - var(--chat-column, 520px)) / 2)); bottom: calc(var(--space-4, 16px) + 14px + 64px); }
   .iris-chat-page__aside { top: auto; bottom: calc(100% + var(--craft-s-2, 8px)); left: 0; right: auto; transform-origin: 0 100%; }
   .iris-chat-page .agent-conversation--page .workflow-agent__messages { padding-bottom: 44px; }
 }
 @media (max-width: 899px) {
-  .iris-chat-page__dock { left: max(var(--space-3, 12px), calc((100% - 680px) / 2)); right: auto; }
+  .iris-chat-page__dock { left: max(var(--space-3, 12px), calc((100% - var(--chat-column, 520px)) / 2)); right: auto; }
   .iris-chat-page__aside { width: min(300px, calc(100vw - 24px)); }
 }
 @media (max-width: 599px) {

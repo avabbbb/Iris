@@ -14,6 +14,7 @@ import { splitQuote } from '../agent/agentQuote';
 import { translations } from '../../utils/translations';
 import { AgentCompactionLiveCard, type AgentCompactionLive } from '../agent/AgentCompaction';
 import { agentWorkingMeta, agentWorkingPhase, type AgentOrbState } from '../agent/agentWorkingPhase';
+import { chatDividerBefore } from './chatDividers';
 import '../../styles/harkToolCards.css';
 import '../../styles/agentChatQuiet.css';
 import '../../styles/chatGlassMotion.css';
@@ -126,6 +127,16 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
   // 只有「这一轮正在跑、且排在最后」的工具段是活卡；更早的工具段（前几轮，或本轮已被正文接上的段）一律是收据。
   // 以前把全局 running 传给每一段，新一轮开始时前面早已完成的工具会重新变回活卡（T5）。
   const activeToolsIndex = activeToolSegmentIndex(segments, turns, Boolean(running));
+  // Hark 复刻 v2：换天插日期、隔 ≥ 1 小时插时间（只看带 createdAt 的消息；见 ./chatDividers.ts）。
+  const dividers = new Map<number, ReturnType<typeof chatDividerBefore>>();
+  let lastAt: string | undefined;
+  segments.forEach((segment, index) => {
+    const at = segment.kind === 'message' ? segment.message.createdAt : segment.tools[0]?.createdAt;
+    if (!at) return;
+    const divider = chatDividerBefore(lastAt, at, language);
+    if (divider) dividers.set(index, divider);
+    lastAt = at;
+  });
   return (
     <div className="workflow-agent__messages">
       {segments.flatMap((segment, index) => {
@@ -172,8 +183,10 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
             )}
           </div>
         ))(segment.message);
+        const divider = dividers.get(index);
+        const lead = divider ? [<div key={'divider-' + index + '-' + divider.dateTime} className="workflow-agent__divider" data-kind={divider.kind} role="separator" aria-label={divider.label}><time dateTime={divider.dateTime}>{divider.label}</time></div>] : [];
         // 附加内容用按轮次的稳定 key 平铺在消息之后：本轮新增片段时它只是挪位，不会让消息或卡片重新挂载。
-        return footer ? [body, <Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [body];
+        return footer ? [...lead, body, <Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [...lead, body];
       })}
       {compaction ? <AgentCompactionLiveCard live={compaction} language={language} /> : null}
       {/* Hark：同一时刻只有一个状态——本轮最后是工具活卡时，活卡就是状态；否则是奶蛙 + 打字点。 */}

@@ -59,7 +59,7 @@ describe('chat glass + motion layer', () => {
 
   it('mint is Iris’s accent again: user bubble, composer focus, send, live-card progress edge', () => {
     expect(css).toMatch(/--chat-mint: var\(--isl-mint, #3ad9c9\);/);
-    expect(css).toMatch(/--chat-glass-user: color-mix\(in srgb, var\(--chat-mint\) 15%/);
+    expect(css).toMatch(/--chat-glass-user: color-mix\(in srgb, var\(--chat-mint\) 13%/);
     expect(block(/\.workflow-agent__message--user > p \{([^}]*)\}/)).toMatch(/background: var\(--chat-glass-user\)/);
     expect(block(/\.workflow-agent__composer\.agent-composer:focus-within \{([^}]*)\}/)).toMatch(/var\(--chat-focus-ring\)/);
     expect(css).toMatch(/--chat-focus-ring: 0 0 0 1px color-mix\(in srgb, var\(--chat-mint\)/);

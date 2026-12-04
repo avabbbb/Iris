@@ -6,6 +6,7 @@
 
 | 事情 | 谁提的 | 状态 | 链接 |
 | --- | --- | --- | --- |
+| 画布照 TapNow 逐帧复刻：P1 画布手感 → P2 Agent↔画布 → P3 多 Agent → P4 画布 Agent 面板（首页由另一个 agent 负责） | 用户 2026-12-05 00:16 | P1 已推；P2 起进行中 | [报告](reports/2026-12-05-tapnow-canvas/README.md) |
 | 画布照 TapNow 逐帧复刻：P1 画布手感 → P2 Agent↔画布 → P3 多 Agent → P4 画布 Agent 面板（首页由另一个 agent 负责） | 用户 2026-12-05 00:16 | 已推：手感、单浮层、零虚线、奶蛙迷你卡、面板 TapNow 层；未完成见报告 | [报告](reports/2026-12-05-tapnow-canvas/README.md) |
 
 ## 待用户决定
@@ -21,6 +22,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-05 | 主聊天 Hark 复刻 v2：壁纸 + 深炭玻璃气泡 + 几何 / 节奏 + 日期分隔 + 顶部轨道 + composer 玻璃条 | 本 commit（`feat(chat): Hark replica v2…`） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | 画布手感 v2：选中帧即见工具条（半出起步 80ms）、悬停只描边、⊕ 把手离边 22px 中性灰、编组框同帧 + 工具条不压框线 | 本 commit（`feat(canvas): TapNow v2 feel…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | Hark 玻璃与动效报告（对照板 + 动效视频 + 材质 / 动效表 + 滚动实测 + 缺口） | 本 commit（`docs(chat): Hark glass + motion report…`） | [报告](reports/2026-12-04-hark-glass-motion/README.md) |
 | 2026-12-04 | 图片节点图上只剩「N张 / 收起」（删「首图」角标 → 薄荷描边、⇆ 替换、类型标、「提示词」小标）；节点提示词框去掉参考图行的原生竖滚动条（▲●▼），镜头 / 草稿从浮条挪进选项行 | 本 commit（`fix(canvas): one overlay on the art…`） | [报告](reports/2026-12-04-node-overlays-promptbar/README.md) |
