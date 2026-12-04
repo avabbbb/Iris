@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **logo 改回用户自己的奶蛙**（2026-12-04 用户 09:29：像素 logo 不如原来的奶蛙）：撤回 87ace5f0 的 logo 部分——`public/favicon.png`、`favicon.ico`、`extension/icons/*`、`src-tauri/icons/*` 恢复为 87ace5f0 之前的原图（逐字节）；`apple-touch-icon.png` 改为由原图平滑缩小（180，深底），新增 `logo-64.png`（平滑缩小）；`index.html` 回到单个 `favicon.png` 图标链接 + apple-touch。顶栏、画布 logo 菜单、项目侧栏头、抽屉头、首页两处 logo 统一走 `utils/brandLogo.ts` 的 `brandLogoImg`（srcset 64w / 256w，按位置给 sizes，不像素化）。守卫：`tests/naiwaAgentSystem.test.tsx` 去掉逐格比对像素网格，改为按 `tests/fixtures/brandLogoHashes.json` 比对原图哈希 + logo 位不用像素精灵。DESIGN §16.4 / §16.5 logo 段改写：logo 是用户的奶蛙原画，像素画不用于 logo。
 - **「等你确认」卡补上 floating 材质的模糊**（2026-12-03）：卡片压在提示词条上时后面的字会透出来（只有 92% 底色、没有 backdrop-filter），补 `blur(18px)`。守卫 `tests/naiwaCanvasApproval.test.tsx`。
 - **「等你确认」卡不再被节点工具条 / 提示词条盖住**（2026-12-03，A 跟进，真机截图发现按钮点不到）：卡片改画在屏幕层（portal 到 body、`position: fixed`、z 120，低于对话框），每帧跟着世界层里的 0 尺寸锚点走；屏幕上固定大小（不随缩放）；位置改为奶家人右边、从节点上沿往下（`approvalCardAnchor`），不进节点上方的工具条带。DESIGN §16.5 同步；守卫 `tests/naiwaCanvasApproval.test.tsx`。
 - **圈画卡片不再和发送条叠在一起**（2026-12-03，C3 跟进）：写某一处标注（尤其是空白处更高的澄清卡）时先收起底部「发送给 Agent」条，确认后再出现；卡片按自身大致高度往上夹，不压住底部的圈画提示条。守卫 `tests/canvasAnnotateMarks.test.tsx`。

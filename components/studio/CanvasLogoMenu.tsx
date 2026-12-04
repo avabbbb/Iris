@@ -20,6 +20,7 @@ import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
 import { useWorkflowStore } from '../workflow/store';
 import '../../styles/projectHome.css';
 import '../../styles/canvasLogoMenu.css';
+import { brandLogoImg } from '../../utils/brandLogo';
 
 /** 原图标栏（自上而下）每一项在 logo 菜单里的 key；守卫测试按它逐项核对没有功能丢失。 */
 export const CANVAS_LOGO_MENU_RAIL_ACTIONS = ['home', 'sidebar', 'new-chat', 'search', 'library', 'new-canvas', 'canvases', 'account'] as const;
@@ -154,7 +155,7 @@ export function CanvasLogoMenu({ language }: { language: 'en' | 'zho' }) {
         onKeyDown={onTriggerKeyDown}
         data-testid={'canvas-logo-trigger'}
       >
-        <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} className={'canvas-logo-menu__img'} />
+        <img {...brandLogoImg(28)} className={'canvas-logo-menu__img'} />
         <span className={'canvas-logo-menu__word'}>Iris</span>
         <PixelScatter burst={menu.burst} />
       </button>

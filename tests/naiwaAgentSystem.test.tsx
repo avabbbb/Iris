@@ -2,7 +2,7 @@
 import { act, render } from '@testing-library/react';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { inflateSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NaiwaAgent, useNaiwaState } from '../components/brand/NaiwaAgent';
 import { NAIWA_THOUGHT_MS, NaiwaPresenceLayer, bodyAt, naiwaBodyScale, naiwaCaption, naiwaNodeHasContent, snakePaths } from '../components/brand/NaiwaPresenceLayer';
@@ -572,51 +572,43 @@ describe('奶蛙接进产品（2026-12-03 第二次提交）', () => {
   });
 });
 
-describe('奶蛙 logo（2026-12-03 第三次提交）', () => {
-  // 极简 PNG 解码（8 位 RGBA、不隔行，Pillow 写出的就是这种）：只为验证 logo 是从像素网格直接生成的。
-  function decodePng(path: string) {
-    const buf = readFileSync(join(process.cwd(), path));
-    let offset = 8; let width = 0; let height = 0; const idat: Buffer[] = [];
-    while (offset < buf.length) {
-      const len = buf.readUInt32BE(offset); const type = buf.toString('ascii', offset + 4, offset + 8); const data = buf.subarray(offset + 8, offset + 8 + len);
-      if (type === 'IHDR') { width = data.readUInt32BE(0); height = data.readUInt32BE(4); expect(data[8]).toBe(8); expect(data[9]).toBe(6); expect(data[12]).toBe(0); }
-      if (type === 'IDAT') idat.push(data);
-      offset += 12 + len;
-    }
-    const raw = inflateSync(Buffer.concat(idat));
-    const stride = width * 4; const out = Buffer.alloc(stride * height);
-    for (let y = 0; y < height; y += 1) {
-      const filter = raw[y * (stride + 1)];
-      for (let x = 0; x < stride; x += 1) {
-        const v = raw[y * (stride + 1) + 1 + x];
-        const a = x >= 4 ? out[y * stride + x - 4] : 0; const b = y > 0 ? out[(y - 1) * stride + x] : 0; const c = x >= 4 && y > 0 ? out[(y - 1) * stride + x - 4] : 0;
-        const p = a + b - c; const pa = Math.abs(p - a); const pb = Math.abs(p - b); const pc = Math.abs(p - c);
-        const pred = filter === 0 ? 0 : filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-        out[y * stride + x] = (v + pred) & 255;
-      }
-    }
-    return { width, height, at: (x: number, y: number) => [...out.subarray(y * stride + x * 4, y * stride + x * 4 + 4)] };
-  }
-  const hex = (ink: string) => { const v = ink === 'i' ? '#3ad9c9' : (NAIWA_PALETTE as Record<string, string>)[ink]; return [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)); };
+describe('奶蛙 logo（2026-12-04 改回用户自己的托腮奶蛙）', () => {
+  // 像素 logo（87ace5f0）被用户否掉：logo 文件必须与恢复的原图逐字节一致，logo 位不许换成像素精灵。
+  const manifest = JSON.parse(readFileSync(join(root, 'tests/fixtures/brandLogoHashes.json'), 'utf8')) as { originals: Record<string, string>; derived: Record<string, string> };
+  const sha = (file: string) => createHash('sha256').update(readFileSync(join(root, file))).digest('hex');
 
-  it('public/favicon.png is the 奶蛙 idle frame scaled by a whole number (nearest neighbour, transparent ground) — no hand-drawn frog with eye bumps', () => {
-    const grid = naiwaComposeFrame('naiwa', 'full', NAIWA_STRIPS.idle.frames[NAIWA_STRIPS.idle.rest]).grid;
-    const rows = grid.map((row, y) => [row, y] as const).filter(([row]) => /[^.]/.test(row));
-    const xs = grid.flatMap(row => [...row].map((ink, x) => (ink === '.' ? -1 : x)).filter(x => x >= 0));
-    const x0 = Math.min(...xs); const x1 = Math.max(...xs); const y0 = rows[0][1]; const y1 = rows[rows.length - 1][1];
-    const w = x1 - x0 + 1; const h = y1 - y0 + 1; const n = Math.max(w, h);
-    const png = decodePng('public/favicon.png');
-    expect([png.width, png.height]).toEqual([256, 256]);
-    const sc = Math.floor(Math.floor(256 * 0.94) / n); const ox = Math.floor((256 - w * sc) / 2); const oy = Math.floor((256 - h * sc) / 2);
-    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
-      const ink = grid[y0 + y][x0 + x];
-      const [r, g, b, a] = png.at(ox + x * sc + (sc >> 1), oy + y * sc + (sc >> 1));
-      if (ink === '.') expect(a, `cell ${x},${y}`).toBe(0);
-      else expect([r, g, b, a], `cell ${x},${y} ${ink}`).toEqual([...hex(ink), 255]);
-    }
-    expect(png.at(0, 0)[3]).toBe(0);
-    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
-    expect(html).toMatch(/href="favicon\.ico"/);
+  it('favicon, extension and app icons are byte-for-byte the restored originals (not regenerated from the pixel grid)', () => {
+    const files = Object.keys(manifest.originals);
+    expect(files).toEqual(expect.arrayContaining(['public/favicon.png', 'public/favicon.ico', 'extension/icons/icon128.png', 'src-tauri/icons/icon.png', 'src-tauri/icons/icon.icns']));
+    expect(files.length).toBeGreaterThanOrEqual(56);
+    for (const file of files) expect(sha(file), file).toBe(manifest.originals[file]);
+  }, 20_000);
+
+  it('apple-touch-icon and the 64px logo are the smooth downscales recorded with the originals; index.html links favicon.png', () => {
+    for (const [file, hash] of Object.entries(manifest.derived)) expect(sha(file), file).toBe(hash);
+    const html = readFileSync(join(root, 'index.html'), 'utf8');
+    expect(html).toMatch(/<link rel="icon" type="image\/png" href="favicon\.png" \/>/);
     expect(html).toMatch(/rel="apple-touch-icon" href="apple-touch-icon\.png"/);
+    expect(html).not.toMatch(/pixel grid/);
+  });
+
+  it('every in-app logo spot renders the original logo through brandLogoImg — never NaiwaPixel / NaiwaAgent, never pixelated', () => {
+    const spots: Array<[string, number]> = [
+      ['components/studio/StudioTopMenu.tsx', 1],
+      ['components/studio/CanvasLogoMenu.tsx', 1],
+      ['components/project/ProjectSidebar.tsx', 1],
+      ['components/agent/AgentDrawerSections.tsx', 1],
+      ['components/home/ProjectHome.tsx', 2],
+    ];
+    for (const [file, count] of spots) {
+      const text = source(file);
+      expect(text.match(/<img \{\.\.\.brandLogoImg\(\d+\)\}/g)?.length ?? 0, file).toBe(count);
+      expect(text, file).not.toMatch(/favicon\.png/);
+    }
+    expect(source('components/studio/CanvasLogoMenu.tsx')).not.toMatch(/Naiwa(Pixel|Agent)/);
+    expect(source('components/agent/AgentDrawerSections.tsx')).not.toMatch(/Naiwa(Pixel|Agent)/);
+    expect(source('components/home/ProjectHome.tsx')).not.toMatch(/Naiwa(Pixel|Agent)/);
+    expect(source('utils/brandLogo.ts')).toMatch(/logo-64\.png 64w, \$\{base\}favicon\.png 256w/);
+    for (const file of ['projectHome.css', 'projectSidebar.css', 'canvasLogoMenu.css', 'agentDrawerSections.css']) expect(css(file), file).not.toMatch(/logo[^{]*\{[^}]*image-rendering/);
   });
 });

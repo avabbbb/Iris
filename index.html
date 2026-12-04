@@ -7,9 +7,8 @@
   <!-- Iris is dark only (2026-12-01, like TapNow): the OS colour scheme is not followed. -->
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#0a0a0b" />
-  <!-- 奶蛙 logo: rendered straight from the pixel grid (DESIGN §16.5 logo); .ico carries crisp 16 / 32 / 48 frames. -->
-  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
-  <link rel="icon" type="image/png" sizes="256x256" href="favicon.png" />
+  <!-- 奶蛙 logo: the user's own artwork (DESIGN §16.5 logo), not the pixel sprite. apple-touch-icon is a smooth downscale of favicon.png on the dark ground. -->
+  <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <title>Iris</title>
   <!-- Boot loader (TapNow-style entrance, first frame): a tiny 3-square pixel loader on the dark shell while the app's JS loads.

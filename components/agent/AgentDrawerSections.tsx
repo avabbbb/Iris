@@ -6,10 +6,10 @@ import { AgentActivityPanel } from './AgentActivityPanel';
 import { AgentHostPicker } from './AgentHostPicker';
 import { AgentHeaderLeadingContext } from './agentHeaderSlot';
 import { DrawerChromeCollapse, DrawerChromeTabs } from '../studio/drawerChrome';
+import { brandLogoImg } from '../../utils/brandLogo';
 
 export type AgentDrawerSection = 'chat' | 'connect' | 'status' | 'log';
 
-const LOGO_SRC = `${import.meta.env.BASE_URL}favicon.png`;
 
 const SECTIONS: ReadonlyArray<{ id: AgentDrawerSection; icon: LucideIcon; zho: string; en: string }> = [
   { id: 'chat', icon: MessageSquare, zho: '对话', en: 'Chat' },
@@ -45,7 +45,7 @@ function AgentLogoMenu({ section, onSelect, zh }: { section: AgentDrawerSection;
         title={menuLabel}
         onClick={() => setOpen(value => !value)}
       >
-        <img src={LOGO_SRC} alt="" />
+        <img {...brandLogoImg(20)} />
         <ChevronDown size={12} aria-hidden="true" />
       </button>
       {open && (

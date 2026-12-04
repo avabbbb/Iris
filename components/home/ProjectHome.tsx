@@ -37,6 +37,7 @@ import { HomePixelHorizon } from './HomePixelHorizon';
 import { BrailleLoader } from '../ui/BrailleLoader';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
 import '../../styles/projectHome.css';
+import { brandLogoImg } from '../../utils/brandLogo';
 
 export const HOME_CROSSFADE_MS = 420;
 
@@ -534,7 +535,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
       <aside className={'iris-home__sidebar'} aria-label={zh ? '项目侧栏' : 'Project sidebar'} hidden={!sidebarOpen}>
         <div className={'iris-home__brand'}>
           <button type={'button'} className={'iris-home__logo'} aria-label={zh ? '首页' : 'Home'} title={zh ? '首页' : 'Home'} onClick={() => setSelection(resolveHomeSelection(items, readHomeSelection(), activeProjectId))}>
-            <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} />
+            <img {...brandLogoImg(28)} />
             <span>Iris</span>
           </button>
           <button type={'button'} className={'iris-home__icon'} aria-label={zh ? '收起侧栏' : 'Collapse sidebar'} title={zh ? '收起侧栏' : 'Collapse sidebar'} onClick={() => setSidebarOpen(false)}>
@@ -580,7 +581,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
         <HomePixelHorizon />
         {!sidebarOpen && (
           <button type={'button'} className={'iris-home__reopen'} aria-label={zh ? '展开侧栏' : 'Expand sidebar'} title={zh ? '展开侧栏' : 'Expand sidebar'} onClick={() => setSidebarOpen(true)}>
-            <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} />
+            <img {...brandLogoImg(24)} />
             <PanelLeftOpen size={15} />
           </button>
         )}

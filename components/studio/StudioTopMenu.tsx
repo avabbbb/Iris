@@ -12,6 +12,7 @@ import '../../styles/studio.css';
 import '../../styles/projectCanvasBar.css';
 import { canvasSwitchOriginFromEvent, type CanvasSwitchOrigin } from './canvasSwitchTransition';
 import { useListboxKeyboard, useMenuKeyboard } from '../../hooks/useListboxKeyboard';
+import { brandLogoImg } from '../../utils/brandLogo';
 
 export interface StudioMenuStatus {
   tone: 'ready' | 'warning';
@@ -206,7 +207,7 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
           // 项目首页（#/home）：恢复上次的选中项；当前的视图 / 项目都保留，从首页再进来回到原处。
           onClick={() => navigate('/home')}
         >
-          <img src={import.meta.env.BASE_URL + 'favicon.png'} alt='' className='h-7 w-7 rounded-lg' />
+          <img {...brandLogoImg(28)} className='h-7 w-7 rounded-lg' />
           <span className='hidden text-sm font-black tracking-[-0.03em] sm:inline' style={{ color: 'var(--isl-ink)' }}>Iris</span>
         </button>
         )}

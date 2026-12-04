@@ -22,6 +22,7 @@ import type { WorkflowProject } from '../workflow/types';
 import { timelineRelativeTime } from '../workflow/timeline';
 import { useProjectSidebarOverlay } from './projectSidebarOverlay';
 import '../../styles/projectSidebar.css';
+import { brandLogoImg } from '../../utils/brandLogo';
 
 export const PROJECT_SIDEBAR_STORAGE_KEY = 'iris.projectSidebar.collapsed.v1';
 
@@ -176,7 +177,7 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
       <aside className={'project-sidebar'} data-overlay={overlay ? 'true' : undefined} data-collapsed={collapsed ? 'true' : 'false'} data-narrow={narrow ? 'true' : 'false'} aria-label={zh ? '项目侧栏' : 'Project sidebar'} data-testid={'project-sidebar'}>
         <div className={'project-sidebar__head'}>
           <button type={'button'} className={'project-sidebar__logo'} aria-label={zh ? '返回首页' : 'Back to home'} title={zh ? '返回首页' : 'Back to home'} onClick={() => navigate('/home')}>
-            <img src={import.meta.env.BASE_URL + 'favicon.png'} alt={''} />
+            <img {...brandLogoImg(26)} />
           </button>
           {!collapsed && <strong className={'project-sidebar__project'} title={projectTitle}>{projectTitle}</strong>}
           <button type={'button'} className={'project-sidebar__icon'} aria-label={collapsed ? (zh ? '展开侧栏' : 'Expand sidebar') : (zh ? '收起侧栏' : 'Collapse sidebar')} title={collapsed ? (zh ? '展开侧栏' : 'Expand sidebar') : (zh ? '收起侧栏' : 'Collapse sidebar')} onClick={() => setCollapsed(!collapsed)}>
