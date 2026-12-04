@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **画布 Agent 面板用户气泡去边**（2026-12-05 v2，照 TapNow）：画布面板里用户消息 `box-shadow: none` + `border: 0`，共享层的顶边薄荷高光与 1px 内描边不再出现，只剩中性灰底；只改 `styles/canvasAgentPanelTapnow.css`，主聊天页不变。守卫 `tests/canvasAgentPanelTapnow.test.ts`。
 - **画布 Agent 面板 · TapNow 问答卡 + 灰色步骤行 + 纯文字助手**（2026-12-05 v2，Tapnow2 0:20 / 1:16 逐帧，mock LLM 截图对照）：`AgentAskCard` 把选项拆成「方案 / — / 说明」三段 span（文字内容不变，读屏与测试照旧）；画布面板里问答卡不画卡头图标行（只留给读屏）、标题变灰色小标签、选项 = 加粗方案 + 灰色说明的纯文字行（字母键不画但键盘仍可选，选中 = 6% 白底，选中方案字变薄荷）、「跳过」纯文字 + 28px 小主按钮；步骤行整行 12px 灰、失败不再标红；助手正文去气泡边贴左。主聊天页不变。mock LLM 新增 `ask` 计划。守卫并入 `tests/canvasAgentPanelTapnow.test.ts`。
 - **TapNow 对照 #16 收尾**（2026-12-05 v2）：视频 / 图片节点提示词条的模型按钮不再被挤成「选择…」（未选模型时写「视频模型 / 图片模型」，最窄 6.5rem）；📖 提示词库按钮从提示词条上沿外 30px（压在节点 / 展开的备选叠卡下沿）挪进提示词条自己的工具行、⤢ 左边，无边框图标按钮。守卫并入 `tests/tapnowCanvasMotion.test.ts`。
 - **Hark 复刻 v2 · 第 2 轮：去掉顶部暗色压角、composer 透明底、用户气泡去薄荷边**（2026-12-05）：壁纸只剩 Hark 那条竖向渐变（首段 `#1b2b55`）；composer 不再自己刷底，玻璃条里的颜色 ≈ (76,74,79) 全靠壁纸透过模糊；用户气泡 `box-shadow: none`，薄荷只留在底色。守卫 `tests/chatHarkReplicaV2.test.ts`。

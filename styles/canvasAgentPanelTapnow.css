@@ -22,7 +22,10 @@
   --chat-ambient: none;
 }
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .workflow-agent__messages .workflow-agent__message--user > p {
+  border: 0;
   border-radius: var(--craft-r-sm, 12px);
+  /* TapNow 用户消息没有边：共享层给的顶边薄荷高光 + 1px 内描边在画布面板里都关掉，只剩中性灰底。 */
+  box-shadow: none;
   color: rgba(242, 243, 245, 0.92);
 }
 @media (prefers-reduced-motion: reduce) {

@@ -51,3 +51,9 @@ describe('canvas Agent panel · TapNow question card + step rows (2026-12-05 v2)
     expect(mock).toContain("name: 'iris_ask'");
   });
 });
+
+describe('canvas Agent panel · user bubble has no edge (2026-12-05 v2)', () => {
+  it('the shared mint top highlight + 1px inner edge are switched off in the panel only', () => {
+    expect(css).toMatch(/message--user > p \{\s*border: 0;\s*border-radius: var\(--craft-r-sm, 12px\);\s*box-shadow: none;/);
+  });
+});
