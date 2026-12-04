@@ -32,4 +32,28 @@ describe('shared Hark-quiet chat layer', () => {
     expect(workflow).not.toMatch(/workflow-agent__message--(assistant|system|error)[^{]*\{[^}]*border-left:2px solid var\(--wf-accent\)/);
     expect(workflow).not.toMatch(/workflow-agent__message--assistant>span\{color:var\(--wf-accent\)\}/);
   });
+
+  it('C8 rhythm: 8px within a turn, 24px before a new turn; the hover action row floats in that space', () => {
+    expect(quiet).toMatch(/\.workflow-agent__messages > \.workflow-agent__message \{ margin-bottom: var\(--craft-s-2, 8px\); \}/);
+    expect(quiet).toMatch(/\.workflow-agent__messages > \.workflow-agent__message--user:not\(:first-child\) \{ margin-top: var\(--craft-s-4, 16px\); \}/);
+    expect(quiet).toMatch(/> \.workflow-agent__message-actions \{ position: absolute; bottom: calc\(2px - var\(--craft-s-5, 24px\)\); margin: 0; \}/);
+    expect(workflow).not.toMatch(/\.workflow-agent__messages \.workflow-agent__message\{[^}]*margin-bottom:14px/);
+  });
+
+  it('C9: conversation-nav ticks only on hover / keyboard focus; no fade under reduced motion', () => {
+    expect(quiet).toMatch(/@media \(hover: hover\) \{\s*\.agent-conversation \.agent-turn-rail \{ opacity: 0;/);
+    expect(quiet).toMatch(/\.agent-turn-rail:focus-within,/);
+    expect(quiet).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.agent-conversation \.agent-turn-rail \{ transition: none; \}/);
+  });
+
+  it('C6: the chat composer focus is the craft focus ring on a neutral hairline, no mint border', () => {
+    const focus = page.match(/\.workflow-agent__composer\.agent-composer:focus-within \{([^}]*)\}/)?.[1] ?? '';
+    expect(focus).toMatch(/var\(--craft-focus\)/);
+    expect(focus).not.toMatch(/mint/);
+  });
+
+  it('no dashed tree guide in the local folder browser (dashed is for drop targets only)', () => {
+    expect(workflow).toMatch(/\.local-folder-group__children\{[^}]*border-left:1px solid/);
+    expect(workflow).not.toMatch(/\.local-folder-group__children\{[^}]*dashed/);
+  });
 });

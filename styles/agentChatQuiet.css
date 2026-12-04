@@ -42,6 +42,34 @@
   font-weight: 600;
 }
 
+/* ── 节奏（C8）：同一轮内的消息 / 工具卡相隔 8px；新一轮（用户消息）前留 24px。 ── */
+.workflow-agent__messages > .workflow-agent__message { margin-bottom: var(--craft-s-2, 8px); }
+.workflow-agent__messages > .workflow-agent__message--user:not(:first-child) { margin-top: var(--craft-s-4, 16px); }
+
+/* 悬停才出现的操作行（复制 / 引用 / 钉到画布 / 分支，20px）浮在消息下方的空里，不占消息高度；有操作行的消息下方留 24px，
+   下一条用户消息不再另加——所以同一发送者连续 8px、换人 / 换轮 24px。触屏上操作行常显也不会压到下一条。 */
+.workflow-agent__messages .workflow-agent__message > .workflow-agent__message-actions { position: absolute; bottom: calc(2px - var(--craft-s-5, 24px)); margin: 0; }
+.workflow-agent__messages .workflow-agent__message--user > .workflow-agent__message-actions { right: 2px; }
+.workflow-agent__messages .workflow-agent__message:not(.workflow-agent__message--user) > .workflow-agent__message-actions { left: -4px; }
+.workflow-agent__messages > .workflow-agent__message:has(> .workflow-agent__message-actions) { margin-bottom: var(--craft-s-5, 24px); }
+.workflow-agent__messages > .workflow-agent__message:has(> .workflow-agent__message-actions) + .workflow-agent__message--user { margin-top: 0; }
+/* 只有思考行的回复（正文还没来）不再额外垫底。 */
+.workflow-agent__messages .workflow-agent__message > .agent-reasoning:last-child { margin-bottom: 0; }
+/* 工具卡跟同一节奏：卡与前后消息也是 8px（活卡自己的上下留白见 harkToolCards.css）。 */
+.workflow-agent__messages > .agent-steps:not([data-live-card]) { margin-block: 0 var(--craft-s-2, 8px); }
+
+/* ── 会话导航刻度（C9）：只在指针移到右缘刻度区或键盘聚焦到刻度时出现，不再常驻贴着气泡。刻度一直在 Tab 顺序里。 ── */
+@media (hover: hover) {
+  .agent-conversation .agent-turn-rail { opacity: 0; transition: opacity var(--craft-d-2, 200ms) var(--craft-ease-out, ease-out); }
+  .agent-conversation .agent-turn-rail::before { inset: -16px -6px -16px -28px; }
+  .agent-conversation .agent-turn-rail:hover,
+  .agent-conversation .agent-turn-rail:focus-within,
+  .agent-conversation .agent-turn-rail.is-magnet { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-conversation .agent-turn-rail { transition: none; }
+}
+
 /* ── composer 底栏（C4）：项目 / 连接芯片交给标题与「素材与连接」；手动 / 智能 / 自动三段与框内的审批按钮
    （同一份 ApprovalMode，图标随模式变化）重复——两处都收起，审批从框内按钮切换（键盘可达）。 ── */
 .agent-conversation .agent-composer > .agent-composer-context { display: none; }

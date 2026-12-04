@@ -628,7 +628,7 @@
 .local-folder-group__name{min-width:0;overflow:hidden;color:var(--wf-text);font-weight:700;text-overflow:ellipsis;white-space:nowrap}
 .local-folder-group__count{margin-left:auto;font-variant-numeric:tabular-nums;opacity:.7}
 .local-folder-group__items{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
-.local-folder-group__children{display:flex;flex-direction:column;gap:6px;padding-left:8px;border-left:1px dashed var(--wf-border)}
+.local-folder-group__children{display:flex;flex-direction:column;gap:6px;padding-left:8px;border-left:1px solid color-mix(in srgb,var(--wf-border) 70%,transparent)} /* 树的缩进线：实线发丝（虚线只给拖放落点） */
 .local-folder-card{position:relative;display:flex;min-width:0;flex-direction:column;gap:4px;border:1px solid var(--wf-border);border-radius:9px;padding:4px;color:var(--wf-text);background:var(--wf-panel);cursor:pointer;text-align:left}
 .local-folder-card:hover{border-color:color-mix(in srgb,var(--wf-accent) 55%,var(--wf-border))}
 .local-folder-card.is-selected{border-color:var(--wf-accent);box-shadow:inset 0 0 0 1px var(--wf-accent)}
@@ -1213,7 +1213,7 @@
 .workflow-text-doc__gap { height: 6px; }
 .workflow-text-doc strong { color: var(--wf-text); font-weight: 650; }
 
-.workflow-agent__messages .workflow-agent__message{display:flex;flex-direction:column;margin-bottom:14px}
+.workflow-agent__messages .workflow-agent__message{display:flex;flex-direction:column} /* 间距（同一轮 8px / 新一轮 24px）见 styles/agentChatQuiet.css */
 /* 角色标签、气泡颜色、助手左线：见 styles/agentChatQuiet.css（主聊天与画布框共用的 Hark-quiet 层）；这里只留画布框的尺寸。 */
 .workflow-agent__messages .workflow-agent__message--user{align-items:flex-end}
 .workflow-agent__messages .workflow-agent__message--user>p{max-width:85%;margin:0;padding:8px 12px;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}

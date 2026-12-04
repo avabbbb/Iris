@@ -218,14 +218,12 @@
 
 .iris-chat-page .agent-conversation--page .agent-conversation__viewport { margin-right: 0; }
 .iris-chat-page .agent-conversation--page .workflow-agent__messages { padding: var(--space-2, 8px) 2px var(--space-4, 16px); }
-.iris-chat-page .agent-conversation--page .workflow-agent__message { margin-bottom: var(--craft-s-5, 24px); }
 /* 角色小字（你 / Agent）：读屏可读、屏幕不显示——见共用层 styles/agentChatQuiet.css。 */
 
 .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant {
   position: relative;
   border: 0;
   border-radius: 0;
-  margin-bottom: var(--craft-s-6, 32px);
   padding: 0 2px;
   background: transparent;
   box-shadow: none;
@@ -235,7 +233,6 @@
   overflow-wrap: anywhere;
 }
 .iris-chat-page .agent-conversation--page .workflow-agent__message--user { position: relative; align-items: flex-end; }
-.iris-chat-page .agent-conversation--page .workflow-agent__message--user > .workflow-agent__message-actions { position: absolute; right: 4px; bottom: -20px; margin: 0; }
 .iris-chat-page .agent-conversation--page .workflow-agent__message--user > p {
   /* 形状与颜色在共用层 styles/agentChatQuiet.css；这里只是整页的尺寸。 */
   max-width: 80%;
@@ -246,10 +243,6 @@
 /* 消息操作（复制 / 引用 / 钉到画布 / 分支）悬停或键盘聚焦时才出现；Agent 卡片上浮在右下角，不占卡片高度。 */
 .iris-chat-page .agent-conversation--page .workflow-agent__message-actions { opacity: 0; transition: opacity var(--motion-fast, 120ms) ease; }
 .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant > .workflow-agent__message-actions {
-  position: absolute;
-  left: -4px;
-  bottom: -30px;
-  margin: 0;
   border: 0;
   padding: 0;
   background: transparent;
@@ -281,9 +274,10 @@
   transition: border-color var(--craft-d-2, 200ms) var(--craft-ease-out), box-shadow var(--craft-d-3, 320ms) var(--craft-ease-out);
 }
 :root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer::before { display: none; }
+/* 聚焦（C6）：不再整圈薄荷描边——内侧 1px 中性描边变亮 + 系统焦点环 --craft-focus；薄荷实底只留给发送。 */
 :root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer:focus-within {
-  border-color: color-mix(in srgb, var(--isl-mint) 45%, var(--craft-tools-stroke)) !important;
-  box-shadow: var(--craft-float-shadow) !important;
+  border-color: color-mix(in srgb, var(--isl-ink) 22%, var(--craft-tools-stroke)) !important;
+  box-shadow: var(--craft-tools-shadow), var(--craft-focus) !important;
 }
 .iris-chat-page .agent-conversation--page .agent-composer > * { flex-basis: 100%; }
 .iris-chat-page .agent-conversation--page .agent-composer > .agent-composer__controls,
@@ -613,8 +607,7 @@
 .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant .agent-md { font-size: var(--craft-t-read, 15px); line-height: 1.75; }
 .iris-chat-page .agent-conversation--page .workflow-agent__empty { display: none; }
 
-/* 工具收据在正文里：与正文同一左边线，不另起卡。 */
-.iris-chat-page .agent-conversation--page .agent-steps { margin-block: var(--craft-s-1, 4px) var(--craft-s-3, 12px); }
+/* 工具收据在正文里：与正文同一左边线，不另起卡；上下间距跟线程节奏（共用层 agentChatQuiet.css，8px）。 */
 
 @media (prefers-reduced-motion: reduce) {
   .iris-chat-page__aside, .iris-chat-page .agent-conversation--page[data-empty] .agent-empty { animation: none; }
