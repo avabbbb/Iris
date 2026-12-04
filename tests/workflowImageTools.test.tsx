@@ -202,7 +202,8 @@ describe('workflow image tools UI', () => {
     const filterButton = (await screen.findAllByRole('button', { name: '更多' }), overflowAction('图片调色'));
     expect(filterButton).toBeDisabled();
     fireEvent.click(filterButton);
-    expect(screen.queryByText('图片调色')).not.toBeInTheDocument();
+    // 调色对话框没开（「图片调色」文字本身可能留在「更多」菜单里，所以看对话框的预览图）。
+    expect(screen.queryByAltText('滤镜预览')).not.toBeInTheDocument();
     expect(imageToolService.runWorkflowRemoveBackgroundOperation).toHaveBeenCalledTimes(1);
     expect(imageToolService.runWorkflowRemoveBackgroundOperation).toHaveBeenCalledWith(project.id, 'image-a', expect.any(Object));
 
@@ -236,7 +237,7 @@ describe('workflow image tools UI', () => {
     const filterButton = overflowAction('图片调色');
     expect(filterButton).toBeDisabled();
     fireEvent.click(filterButton);
-    expect(screen.queryByText('图片调色')).not.toBeInTheDocument();
+    expect(screen.queryByAltText('滤镜预览')).not.toBeInTheDocument();
     await act(async () => { pending.get('project-b')?.({ status: 'stale', project: projectB }); });
   }, 15_000);
 });
