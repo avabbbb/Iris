@@ -23,6 +23,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-05 | Hark 复刻 v2 第 3 轮：切换条居中在聊天列上方、会话头 / 已思考静止不出现、回到最新、字重 500 | 本 commit（`feat(chat): Hark replica v2 iteration 3…`） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | 提示词条模型按钮不再截成「选择…」；📖 提示词库按钮挪进提示词条工具行，不再碰备选叠卡 | 本 commit（`fix(canvas): model button never squeezed…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | Hark 复刻 v2 第 2 轮：去暗色压角、composer 透明底、用户气泡去薄荷边 | 本 commit（`fix(chat): Hark replica v2 iteration 2…`） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | 奶蛙可拖 + tether（90ms 跟随 / 600ms 停 / 320ms 弹回）、迷你卡头像 + ◉ 停止 + ⤢ 两行布局、多 Agent 派活动画（领队 → 家人生出 → 牵线飞到节点并行 → 飞回离场） | 本 commit（`feat(canvas): drag a 奶蛙 on a tether…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |

@@ -563,3 +563,116 @@
 @media (max-width: 1359px) {
   :root:root:root .iris-chat-page .agent-conversation--page:not([data-empty]) .agent-conversation__messages > .workflow-agent__messages { padding-bottom: 56px; }
 }
+
+/* ── Hark 复刻 v2 · 第 3 轮（2026-12-05，t=63s 线程 / t=42s 气泡 + 工具条并排对照）──────────────── */
+
+/* 顶部「聊天 / 画布 / 连接」居中在聊天列上方（Hark：轨道中心 = 线程 / composer 中心），不是居中在整个窗口。
+   左栏展开 = 248 + 8 外边距，收起 = 48 + 8；窄屏（≤ 767）切换条另起一行，不挪。 */
+@container app-shell (width > 767px) {
+  :root:root .app-shell:has(.studio-layout[data-view='chat']):has(.project-sidebar[data-collapsed='false']:not([data-narrow='true'], [data-overlay='true'])) .studio-top-menu__modes { translate: 128px 0; }
+  :root:root .app-shell:has(.studio-layout[data-view='chat']):has(.project-sidebar[data-collapsed='true']:not([data-overlay='true'])) .studio-top-menu__modes { translate: 28px 0; }
+}
+:root:root .app-shell:has(.studio-layout[data-view='chat']) .studio-top-menu__modes { transition: translate var(--chat-m-morph) var(--chat-ease-out); }
+
+/* 会话头一行（奶蛙菜单 · 标题 · 复制 · 新对话）：Hark 没有这一行。静止时不占位也不显示，指针移到列顶或键盘 Tab 进来时浮出一条玻璃条。 */
+:root:root:root .iris-chat-page .agent-conversation.agent-conversation--page { position: relative; }
+:root:root:root .iris-chat-page .agent-conversation--page > .agent-conversation__header {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-bottom: 0 !important;
+  border-radius: 12px;
+  background: var(--chat-glass-float);
+  -webkit-backdrop-filter: var(--chat-glass-blur);
+  backdrop-filter: var(--chat-glass-blur);
+  opacity: 0;
+  transition: opacity var(--chat-m-instant) var(--chat-ease-out);
+}
+:root:root:root .iris-chat-page .agent-conversation--page > .agent-conversation__header:is(:hover, :focus-within) { opacity: 1; }
+
+/* 「已思考」：Hark 气泡里没有这一行。收起时折进气泡的悬停元信息——和右上角的消息操作对称，浮在左上角；
+   思考中（data-live）与用户展开（data-open）时照常在气泡里。触屏没有悬停，保持原样。 */
+@media (hover: hover) {
+  :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant:has(> .agent-md) > .agent-reasoning:not([data-live], [data-open]) {
+    position: absolute;
+    z-index: 3;
+    top: -12px;
+    left: 8px;
+    margin: 0;
+    border-radius: 10px;
+    padding: 2px 8px 2px 4px;
+    background: var(--chat-glass-float);
+    -webkit-backdrop-filter: var(--chat-glass-blur);
+    backdrop-filter: var(--chat-glass-blur);
+    opacity: 0;
+    transition: opacity var(--chat-m-instant) var(--chat-ease-out);
+  }
+  :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant:has(> .agent-md):is(:hover, :focus-within) > .agent-reasoning:not([data-live], [data-open]) { opacity: 1; }
+
+  /* 只有思考、没有正文的那条（工具前的思考）：不再是一枚小条，高度 0；指针停在下一条（工具收据）上或键盘聚焦时，浮在收据左上角。 */
+  :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant:not(:has(> .agent-md)):has(> .agent-reasoning:not([data-live], [data-open])) {
+    position: relative;
+    z-index: 3;
+    height: 0;
+    padding: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__messages > .workflow-agent__message--assistant:not(:has(> .agent-md)):has(> .agent-reasoning:not([data-live], [data-open])) + * { margin-top: 0 !important; }
+  :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant:not(:has(> .agent-md)) > .agent-reasoning:not([data-live], [data-open]) {
+    position: absolute;
+    top: -10px;
+    left: 8px;
+    margin: 0;
+    border-radius: 10px;
+    padding: 2px 8px 2px 4px;
+    background: var(--chat-glass-float);
+    -webkit-backdrop-filter: var(--chat-glass-blur);
+    backdrop-filter: var(--chat-glass-blur);
+    opacity: 0;
+    transition: opacity var(--chat-m-instant) var(--chat-ease-out);
+  }
+  :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant:not(:has(> .agent-md)):is(:focus-within, :has(+ :hover)) > .agent-reasoning { opacity: 1; }
+}
+
+/* 回到最新：离底超过 1/3 屏时，composer 上方居中浮出一枚深炭玻璃小方块（圆角矩形，36px），淡入 + 6px 上浮。 */
+:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest { bottom: 12px; }
+:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest__btn {
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  background: var(--chat-tab-track);
+  color: var(--chat-bubble-ink);
+  -webkit-backdrop-filter: var(--chat-glass-blur);
+  backdrop-filter: var(--chat-glass-blur);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -14px rgba(6, 8, 18, 0.8);
+  animation: chat-latest-in var(--chat-m-enter) var(--chat-ease-out) both;
+  transition: background-color var(--chat-m-instant) var(--chat-ease-out);
+}
+:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest__btn:hover { background: rgba(16, 18, 26, 0.86); }
+:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest__btn:focus-visible { outline: none; box-shadow: var(--chat-focus-ring); }
+@keyframes chat-latest-in { from { opacity: 0; transform: translateY(var(--chat-rise)); } }
+
+/* 字重与渲染：Hark 的气泡字比我们重一档、灰度抗锯齿。正文 500、加粗 700；只在聊天整页。 */
+:root:root:root .iris-chat-page .agent-conversation--page :is(.workflow-agent__message--assistant, .workflow-agent__message--user > p, .agent-steps__receipt, .chat-link-card, .workflow-agent__composer textarea) {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-weight: 500;
+}
+:root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant .agent-md strong { font-weight: 700; }
+
+/* 气泡里的链接：Hark 是安静的灰蓝字，不是强调色（薄荷只留给用户气泡 / 聚焦 / 发送 / 活卡）；保留一条淡下划线，不只靠颜色区分。 */
+:root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant .agent-md a {
+  color: #b9c0dc;
+  text-decoration: underline;
+  text-decoration-color: rgba(185, 192, 220, 0.38);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--chat-m-instant) var(--chat-ease-out);
+}
+:root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant .agent-md a:hover { text-decoration-color: currentColor; }
+/* 线程顶上的第一条日期分隔不画发丝线（Hark 只在两段之间才有线）。 */
+:root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__messages > .workflow-agent__divider:first-child { border-top-color: transparent; padding-top: 0; }
