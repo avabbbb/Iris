@@ -1925,3 +1925,8 @@
 .workflow-editor .workflow-node.is-selected .workflow-handle { transition: transform var(--craft-d-1, 120ms) var(--craft-ease-out), border-color var(--craft-d-1, 120ms) var(--craft-ease-out); }
 /* 编组框：TapNow 松手同帧出现（不淡入）。 */
 .workflow-editor .workflow-group-box { animation: none; }
+/* 📖 提示词库按钮（TapNow 对照 #16）：原来浮在提示词条上沿外 30px，正好压在节点 / 展开的备选叠卡下沿。挪进提示词条自己的工具行，
+   放在 ⤢ 放大按钮左边，同样无边框图标按钮；不再碰到节点。 */
+.workflow-node-prompt__library-button { top: 10px; right: 44px; width: 28px; height: 28px; border-color: transparent; background: transparent; }
+.workflow-node-prompt__library-button:hover { background: var(--craft-hover, rgba(255, 255, 255, 0.06)); color: var(--wf-text); }
+.workflow-node-prompt__library-button:focus-visible { outline: none; box-shadow: var(--craft-focus); }

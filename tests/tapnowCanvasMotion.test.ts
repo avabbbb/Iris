@@ -83,3 +83,15 @@ describe('no dashed outside drag (2026-12-05 leftovers)', () => {
     expect(rule).not.toContain('dashed');
   });
 });
+
+describe('TapNow leftovers #16 (2026-12-05 v2)', () => {
+  const bar = readFileSync('components/PromptBar.tsx', 'utf8');
+  it('the model button is never squeezed to 「选择…」: short placeholder + 6.5rem floor', () => {
+    expect(bar).toContain('<div className="relative min-w-[6.5rem] shrink-[2]">');
+    expect(bar).toContain("ui('视频模型', 'Video model') : ui('图片模型', 'Image model')");
+    expect(bar).not.toContain('min-w-[5.5rem] shrink-[2]');
+  });
+  it('the 📖 prompt-library button lives inside the prompt bar row, not 30px above it over the fanned alternates', () => {
+    expect(css).toMatch(/\.workflow-node-prompt__library-button \{ top: 10px; right: 44px; width: 28px; height: 28px; border-color: transparent; background: transparent; \}/);
+  });
+});

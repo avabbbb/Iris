@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **TapNow 对照 #16 收尾**（2026-12-05 v2）：视频 / 图片节点提示词条的模型按钮不再被挤成「选择…」（未选模型时写「视频模型 / 图片模型」，最窄 6.5rem）；📖 提示词库按钮从提示词条上沿外 30px（压在节点 / 展开的备选叠卡下沿）挪进提示词条自己的工具行、⤢ 左边，无边框图标按钮。守卫并入 `tests/tapnowCanvasMotion.test.ts`。
 - **Hark 复刻 v2 · 第 2 轮：去掉顶部暗色压角、composer 透明底、用户气泡去薄荷边**（2026-12-05）：壁纸只剩 Hark 那条竖向渐变（首段 `#1b2b55`）；composer 不再自己刷底，玻璃条里的颜色 ≈ (76,74,79) 全靠壁纸透过模糊；用户气泡 `box-shadow: none`，薄荷只留在底色。守卫 `tests/chatHarkReplicaV2.test.ts`。
 - **多 Agent 派活动画**（2026-12-05 v2，TapNow 录屏无多 Agent 参考帧，按它单个小人的动作语言设计）：新 `components/brand/naiwaFamilyDispatch.ts`——戴王冠的领队奶蛙想一下，家人从它脚边生出（160ms，scale .6→1）、白色点线交接、牵着身份色 1.25px 实线（`d` 与身体同一条 520ms 飞行弹簧，飞的时候线头钉在身上）飞到各自节点并行干活，`recallNaiwaFamily` 飞回领队、缩回离场（120ms）；牵着的家人飞行时不出字、不画点线轨迹。`/naiwa` 预览页的并行画布改用它。减弱动效只剩透明度。守卫 `tests/naiwaFamilyDispatch.test.tsx`。
 - **奶蛙可拖 + tether；迷你卡照 TapNow 两行布局**（2026-12-05 v2，TapNow V1 1:16–1:18 / 78.85 逐帧）：按住奶蛙拖过 4px 就离开节点，≈90ms 跟随（TapNow 快拖时小人落后指针约 1/10 秒），身后一根浅色点线（拖拽态才用点线，带暗色衬底，浅色图上也看得见）连回节点上的原位；松手停 600ms 再 320ms 弹回、线跟着收；拖过不触发打开会话；减弱动效 1:1 跟手、直接回位。迷你卡第一行 = 奶家人像素头像 · 会话标题（身份色淡）· ◉ 停止（只在还在跑时，调 `stopCanvasAgentRun`，store 新增 `registerStop`）· ⤢ 展开，第二行最近一句（14px 白）。守卫 `tests/naiwaPresencePeek.test.tsx`。
