@@ -1,6 +1,6 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
@@ -79,10 +79,10 @@ describe('project home (logo → home)', () => {
     const onOpenProject = renderHome();
     const options = screen.getAllByRole('option');
     expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['新项目（1 张画布）', '旧项目（1 张画布）', '现在：空白画布', '示例：示例 · 用奶蛙做一个 LOGO']);
-    expect(screen.getByRole('heading', { name: '新项目' })).toBeTruthy();
+    // 标题即输入框（TapNow）：「接着做 [项目名]」，项目名是可换的词块，后面空着等你说想改什么。
+    expect(screen.getByTestId('home-project-chip').textContent).toBe('新项目');
     expect(screen.getByTestId('home-primary').textContent).toBe('接着做 →');
-    // 预填的提示词只是建议：没改过就只打开，不发给 Agent。
-    expect((screen.getByTestId('home-prompt') as HTMLInputElement).value).toBe('一只猫');
+    expect((screen.getByTestId('home-prompt') as HTMLInputElement).value).toBe('');
     fireEvent.click(screen.getByTestId('home-primary'));
     expect(onOpenProject).toHaveBeenLastCalledWith('p-new', undefined);
   });
@@ -94,11 +94,33 @@ describe('project home (logo → home)', () => {
     act(() => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
     expect(screen.getByTestId('home-primary').textContent).toBe('打开示例 →');
     act(() => { fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); });
-    expect(screen.getByRole('heading', { name: '旧项目' })).toBeTruthy();
+    expect(screen.getByTestId('home-project-chip').textContent).toBe('旧项目');
     fireEvent.change(screen.getByTestId('home-prompt'), { target: { value: '做成 5 秒短片' } });
     fireEvent.keyDown(screen.getByTestId('home-prompt'), { key: 'Enter' });
     expect(onOpenProject).toHaveBeenLastCalledWith('p-old', '做成 5 秒短片');
     expect(localStorage.getItem(HOME_SELECTION_STORAGE_KEY)).toBe(homeProjectKey('p-old'));
+  });
+
+  it('the project name chip lists recent projects and switches to the picked one', () => {
+    renderHome();
+    fireEvent.click(screen.getByTestId('home-project-chip'));
+    const menu = screen.getByTestId('home-project-menu');
+    expect(within(menu).getByText('换一个项目')).toBeTruthy();
+    fireEvent.click(within(menu).getByText('旧项目'));
+    expect(screen.queryByTestId('home-project-menu')).toBeNull();
+    expect(screen.getByTestId('home-project-chip').textContent).toBe('旧项目');
+  });
+
+  it('on + the big card is the upload area and the title is the prompt', () => {
+    renderHome();
+    fireEvent.click(screen.getByRole('option', { name: '现在：空白画布' }));
+    expect((screen.getByTestId('home-prompt') as HTMLInputElement).placeholder).toBe('想做一张什么样的图？');
+    const input = screen.getByTestId('home-file-input') as HTMLInputElement;
+    const pick = vi.spyOn(input, 'click').mockImplementation(() => undefined);
+    fireEvent.click(screen.getByTestId('home-new'));
+    expect(pick).toHaveBeenCalledOnce();
+    fireEvent.change(screen.getByTestId('home-prompt'), { target: { value: '一张海报' } });
+    expect(screen.getByTestId('home-primary').textContent).toBe('开始制作 →');
   });
 
   it('turns the + tile into an upload and the sample tile into a fresh labelled sample project', () => {

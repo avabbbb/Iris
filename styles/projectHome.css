@@ -966,3 +966,202 @@
 /* 细节随显示尺寸减少（LOD）：大卡窄到看不清字时不画文字摘录（文字节点只留薄荷竖线）。 */
 .iris-mm--hero { container-type: inline-size; }
 @container (max-width: 520px) { .iris-mm__text { display: none; } }
+
+/* ── 货架布局（照 TapNow 首页，2026-12-04）：大卡 → 细线 → 一排小格（最近项目 │ ＋ │ 模板）→ 居中标题 → 输入框。
+   指到哪一格，大卡和标题就先换成它；细线跟着连到那一格。格子名字只在悬停 / 键盘聚焦时冒出来，平时只看作品。 */
+.iris-home__center {
+  --home-card-w: clamp(280px, min(600px, 100cqw - 64px, (100cqh - 400px) * 1.7778), 600px);
+  position: relative;
+  width: min(940px, 100cqw - 48px);
+  align-items: center;
+}
+.iris-home__focus { width: var(--home-card-w); }
+.iris-home__wire { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.iris-home__wire path { fill: none; stroke: rgba(242, 243, 245, 0.42); stroke-width: 1; transition: d var(--craft-d-3) var(--craft-ease-out); }
+.iris-home__wire circle { fill: rgba(242, 243, 245, 0.85); }
+@media (prefers-reduced-motion: reduce) { .iris-home__wire path { transition: none; } }
+
+.iris-home__shelf {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: var(--craft-s-4);
+  width: 100%;
+  margin-top: 56px;
+}
+.iris-home__zone {
+  padding-bottom: 6px;
+  color: var(--isl-ink-ghost);
+  font-size: var(--craft-t-meta);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.iris-home__track {
+  max-width: min(720px, 100cqw - 220px);
+  gap: 10px;
+  margin: 0;
+  padding: 34px 6px 6px; /* 上方留给悬停名字 */
+  align-items: flex-end;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+}
+.iris-home__tile { width: auto; gap: 0; }
+.iris-home__tile-thumb { width: 72px; height: 45px; border-radius: var(--craft-r-sm); transition: width var(--craft-d-3) var(--craft-spring), height var(--craft-d-3) var(--craft-spring), box-shadow var(--craft-d-2) var(--craft-ease-out), transform var(--craft-d-3) var(--craft-spring); }
+.iris-home__tile.is-selected .iris-home__tile-thumb { width: 88px; height: 55px; }
+.iris-home__tile:hover .iris-home__tile-thumb { transform: translateY(-3px); }
+.iris-home__tile[data-kind='blank'] .iris-home__tile-thumb { width: 54px; background: rgba(255, 255, 255, 0.06); }
+.iris-home__tile[data-kind='blank'].is-selected .iris-home__tile-thumb { width: 64px; }
+.iris-home__badge.is-tile { display: none; }
+/* 名字：悬停 / 键盘聚焦时浮在格子上方的小胶囊（TapNow），平时不占地方。 */
+.iris-home__tile-label {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 3;
+  max-width: 180px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(24, 25, 29, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity var(--craft-d-1) ease, transform var(--craft-d-2) var(--craft-ease-out);
+  white-space: nowrap;
+}
+.iris-home__folder-name { display: block; overflow: hidden; color: var(--isl-ink); font-size: var(--craft-t-meta); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; -webkit-line-clamp: unset; }
+.iris-home__folder-count { display: none; }
+.iris-home__tile:hover .iris-home__tile-label,
+.iris-home__track:focus-visible .iris-home__tile.is-selected .iris-home__tile-label { opacity: 1; transform: translate(-50%, 0); }
+.iris-home__folder-wrap[data-open='true'] .iris-home__tile-label { opacity: 0; }
+.iris-home__fan { top: -2px; }
+@media (prefers-reduced-motion: reduce) { .iris-home__tile-label, .iris-home__tile-thumb { transition: none; } }
+
+.iris-home__caption { flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; margin-top: var(--craft-s-6); text-align: center; }
+.iris-home__title { max-width: 100%; }
+.iris-home__facts { justify-content: center; }
+.iris-home__composer { width: min(640px, 100%); }
+
+@container iris-home-stage (width <= 560px) {
+  .iris-home__center { width: calc(100cqw - 28px); }
+  .iris-home__shelf { grid-template-columns: 1fr; }
+  .iris-home__zone { display: none; }
+  .iris-home__track { max-width: 100%; }
+  .iris-home__tile, .iris-home__tile-thumb { width: 72px; }
+  .iris-home__tile-thumb { height: 45px; }
+}
+.iris-home__zone.is-left { text-align: right; }
+.iris-home__zone.is-right { text-align: left; }
+/* 悬停名字比格子宽：左右多留 80px 透明边，别被滚动容器裁掉（负外边距抵消，格子位置不变）。 */
+.iris-home__track { margin: 0 -80px; padding: 34px 80px 6px; -webkit-mask-image: none; mask-image: none; scroll-padding-inline: 80px; }
+
+/* ── 标题即输入框 + 项目名词块 + 操作行（照 TapNow 第二段录屏，2026-12-04）。
+   没有单独的输入框：大标题本身就能打字；项目名是一块可点的词块，点开「换一个项目」；下面一行左「从空白画布开始」、右「＋ / 主按钮」。 */
+.iris-home__caption { gap: 8px; }
+.iris-home__meta { color: var(--isl-ink-ghost); font-size: var(--craft-t-small); }
+.iris-home__title.is-live, .iris-home__title.is-peek { justify-content: center; gap: 8px; overflow: visible; cursor: text; }
+.iris-home__lead { flex: none; }
+.iris-home__chip-wrap { position: relative; flex: none; display: inline-flex; }
+.iris-home__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 420px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: var(--craft-r-sm);
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--isl-ink);
+  font: inherit;
+  line-height: 40px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--craft-d-1) ease;
+}
+.iris-home__chip svg { flex: none; color: var(--isl-ink-soft); }
+.iris-home__chip:hover, .iris-home__chip[aria-expanded='true'] { background: rgba(255, 255, 255, 0.15); }
+.iris-home__chip:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.iris-home__chip.is-static { padding-right: 10px; cursor: default; overflow: hidden; text-overflow: ellipsis; }
+.iris-home__chip-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  text-align: left;
+  animation: iris-home-fact-in var(--craft-d-2) var(--craft-ease-out) both;
+}
+.iris-home__chip-head { padding: 4px 8px 6px; color: var(--isl-ink-ghost); font-size: var(--craft-t-meta); font-weight: 500; letter-spacing: 0; }
+.iris-home__chip-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 8px; letter-spacing: 0; }
+.iris-home__chip-opt[aria-selected='true'] { background: var(--craft-hover); }
+.iris-home__chip-name { max-width: 320px; overflow: hidden; color: var(--isl-ink); font-size: var(--craft-t-body); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.iris-home__chip-time { color: var(--isl-ink-ghost); font-size: var(--craft-t-meta); font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .iris-home__chip-menu { animation: none; } }
+
+/* 自动长宽的输入：隐藏的影子文字撑开宽度，输入框叠在同一格（不用 JS 量字）。 */
+.iris-home__field { position: relative; display: inline-grid; min-width: 2px; max-width: 100%; }
+.iris-home__field::after { content: attr(data-value); grid-area: 1 / 1; visibility: hidden; white-space: pre; font: inherit; }
+.iris-home__title .iris-home__prompt {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 2px;
+  height: auto;
+  padding: 0;
+  color: var(--isl-ink);
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-align: left;
+}
+.iris-home__title .iris-home__prompt.is-suggested { color: var(--isl-ink-soft); }
+.iris-home__title .iris-home__prompt::placeholder { color: var(--isl-ink-ghost); }
+.iris-home__title.is-live:has(.iris-home__chip) .iris-home__prompt:not(:focus)::placeholder { color: transparent; }
+.iris-home__title.is-live:has(.iris-home__chip) .iris-home__field { margin-left: -8px; }
+.iris-home__title.is-live:focus-within .iris-home__caret { display: none; }
+.iris-home__title .iris-home__caret { margin-left: 0; }
+.iris-home__title-text.is-ghost { color: var(--isl-ink-ghost); }
+
+.iris-home__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(640px, 100%);
+  margin-top: var(--craft-s-5);
+}
+.iris-home__actions-gap { flex: 1; }
+.iris-home__from-blank {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--craft-r-sm);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-small);
+  cursor: pointer;
+  transition: color var(--craft-d-1) ease, background var(--craft-d-1) ease;
+}
+.iris-home__from-blank:hover:not(:disabled) { background: var(--craft-hover); color: var(--isl-ink); }
+.iris-home__from-blank:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.iris-home__actions .iris-home__attach { width: 34px; height: 34px; border-radius: 999px; }
+.iris-home__actions .iris-home__primary { height: 34px; border-radius: 999px; }
+
+/* 「+」大卡 = 上传区：整张卡可点，悬停时框线亮一点。 */
+button.iris-home__new { width: 100%; height: 100%; border: 0; background: transparent; font: inherit; cursor: pointer; }
+button.iris-home__new > svg { position: relative; color: var(--isl-ink-soft); }
+button.iris-home__new:hover:not(:disabled) strong { color: #fff; }
+button.iris-home__new:hover:not(:disabled) > svg { color: var(--isl-ink); }
+button.iris-home__new:focus-visible { outline: none; box-shadow: inset var(--craft-focus); }
+.iris-home__card.is-new { transition: box-shadow var(--craft-d-2) ease; }
+.iris-home__card.is-new:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+/* 「接着做 [项目名]」后面没打字、也没聚焦时，输入框不占宽度，光标紧贴词块。 */
+.iris-home__title.is-live:has(.iris-home__chip) .iris-home__field:has(.iris-home__prompt:placeholder-shown:not(:focus)) { width: 0; min-width: 0; overflow: hidden; }

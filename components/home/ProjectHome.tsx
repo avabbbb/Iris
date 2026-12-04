@@ -1,5 +1,5 @@
 import { buildCssFilter } from '../ImageFilterPanel';
-import { ArrowRight, ImagePlus, Images, Loader2, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ImagePlus, Images, Loader2, Upload, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -27,7 +27,6 @@ import {
   homeProjectKey,
   homeProjectAssetCount,
   latestProjectMedia,
-  latestProjectPrompt,
   readHomeSelection,
   resolveHomeSelection,
   sortProjectsByRecent,
@@ -145,17 +144,17 @@ function HeroHaze({ graph }: { graph: MiniPreviewGraph }) {
  * 焦点预览（2026-12-04 小地图）：选中的作品画成它的画布小地图——真实节点位置、真缩略图、连线；后面一层封面雾。
  * 「+」不是虚线拖放框：只是一张安静的新画布，拖放在整页任何地方都能接（拖动时才出现提示）。
  */
-function CardBody({ item, zh, busy, onStartBlank }: { item: HomeStripItem; zh: boolean; busy: string; onStartBlank: () => void }) {
+function CardBody({ item, zh, busy, onUpload }: { item: HomeStripItem; zh: boolean; busy: string; onUpload: () => void }) {
   const graph = usePreviewGraph(item, zh ? 'zho' : 'en');
   if (item.kind === 'blank') {
+    // 「+」（TapNow）：整张大卡就是上传区——拖进来或点一下选文件；「从空白画布开始」在下面的操作行。
     return (
-      <div className={'iris-home__new'} data-testid={'home-new'}>
+      <button type={'button'} className={'iris-home__new'} data-testid={'home-new'} onClick={onUpload} disabled={Boolean(busy)}>
         <span className={'iris-home__new-ghosts'} aria-hidden={'true'}><i /><i /><i /></span>
-        {busy ? <Loader2 size={20} className={'animate-spin'} aria-hidden={'true'} /> : null}
-        <strong>{busy || (zh ? '从一张图、一段视频或一句话开始' : 'Start from an image, a clip or a sentence')}</strong>
-        {!busy && <span>{zh ? '图片和视频可以直接拖到这一页的任何地方' : 'Drop images or videos anywhere on this page'}</span>}
-        {!busy && <button type={'button'} className={'iris-home__blank'} onClick={onStartBlank}>{zh ? '打开空白画布' : 'Open a blank canvas'}<ArrowRight size={13} aria-hidden={'true'} /></button>}
-      </div>
+        {busy ? <Loader2 size={20} className={'animate-spin'} aria-hidden={'true'} /> : <Upload size={18} strokeWidth={1.75} aria-hidden={'true'} />}
+        <strong>{busy || (zh ? '把图片或视频拖到这里' : 'Drop images or videos here')}</strong>
+        {!busy && <span>{zh ? '或点击上传' : 'or click to upload'}</span>}
+      </button>
     );
   }
   const sample = item.kind === 'sample' || Boolean(item.project && isSampleProject(item.project));
@@ -235,7 +234,7 @@ function CanvasThumb({ canvas, index, count }: { canvas: WorkflowProject; index:
  * 「最近」一行里的作品格（2026-12-03）：真封面缩略图 + 下方完整标题（两行内不截断），多画布的项目在封面后叠出纸边；
  * 悬停时项目里的画布以圆角缩略图从封面上沿扇形抽出（--spring-snappy ≈330ms），减弱动效时直接出现。
  */
-function FolderTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripItem; selected: boolean; zh: boolean; onSelect: () => void; onOpen: () => void }) {
+function FolderTile({ item, selected, zh, onSelect, onOpen, onPeek }: { item: HomeStripItem; selected: boolean; zh: boolean; onSelect: () => void; onOpen: () => void; onPeek?: () => void }) {
   const records = useWorkflowStore(state => state.projects);
   const ids = (item.project as HomeProject | undefined)?.canvasIds || (item.project ? [item.project.id] : []);
   const canvases = useMemo(() => {
@@ -253,7 +252,7 @@ function FolderTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripI
       className={'iris-home__folder-wrap'}
       data-open={open ? 'true' : 'false'}
       data-stack={canvases.length > 1 ? 'true' : 'false'}
-      onMouseEnter={() => setHover(true)}
+      onMouseEnter={() => { setHover(true); onPeek?.(); }}
       onMouseLeave={() => setHover(false)}
     >
       <button
@@ -285,13 +284,13 @@ function FolderTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripI
   );
 }
 
-function StripTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripItem; selected: boolean; zh: boolean; onSelect: () => void; onOpen: () => void }) {
+function StripTile({ item, selected, zh, onSelect, onOpen, onPeek }: { item: HomeStripItem; selected: boolean; zh: boolean; onSelect: () => void; onOpen: () => void; onPeek?: () => void }) {
   const graph = usePreviewGraph(item, zh ? 'zho' : 'en');
-  if (item.kind === 'project') return <FolderTile item={item} selected={selected} zh={zh} onSelect={onSelect} onOpen={onOpen} />;
+  if (item.kind === 'project') return <FolderTile item={item} selected={selected} zh={zh} onSelect={onSelect} onOpen={onOpen} onPeek={onPeek} />;
   const label = item.kind === 'blank' ? (zh ? '现在：空白画布' : 'Now: blank canvas') : (zh ? '示例：' : 'Sample: ') + sampleCanvasTitle(zh ? 'zho' : 'en');
   const caption = item.kind === 'blank' ? (zh ? '新建' : 'New') : sampleCanvasTitle(zh ? 'zho' : 'en');
   return (
-    <span role={'presentation'} className={'iris-home__folder-wrap'}>
+    <span role={'presentation'} className={'iris-home__folder-wrap'} onMouseEnter={onPeek}>
       <button
         type={'button'}
         role={'option'}
@@ -432,6 +431,10 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
   }, [hydrated]);
   useEffect(() => { if (hydrated) writeHomeSelection(selection); }, [hydrated, selection]);
   const selected = items.find(item => item.key === selection) || items[items.length - 2];
+  // 悬停预览（TapNow）：指到货架上哪一格，大卡和标题就先换成它；移出货架回到选中项。输入框只跟选中项走，不会被悬停冲掉。
+  const [peek, setPeek] = useState<string | null>(null);
+  const shownKey = peek && items.some(item => item.key === peek) ? peek : (selected?.key || selection);
+  const shown = items.find(item => item.key === shownKey) || selected;
 
   // 侧栏：宽屏默认展开、记住用户选择；窄屏（≤1023px）是覆盖式抽屉，默认收起。
   const [wideSidebarOpen, setWideSidebarOpen] = useState(readSidebarOpen);
@@ -450,9 +453,8 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
     return sortProjectsByRecent(projects).filter(project => !q || (project.title || '').toLowerCase().includes(q));
   }, [projects, query]);
 
-  // 输入框预填：项目 = 最近一条提示词，示例 = 示例里问 Agent 的那句，「+」= 空。预填只是建议：用户没改过就不发送。
+  // 标题即输入框（TapNow，2026-12-04）：项目 = 「接着做 [项目名]」后面空着等你说想改什么；示例 = 示例里问 Agent 的那句；「+」= 空（灰字占位）。预填只是建议：用户没改过就不发送。
   const prefill = useMemo(() => {
-    if (selected?.kind === 'project') return latestProjectPrompt(selected.project);
     if (selected?.kind === 'sample') return language === 'zho' ? SAMPLE_LOGO_PROMPT.zho : SAMPLE_LOGO_PROMPT.eng;
     return '';
   }, [language, selected]);
@@ -462,15 +464,15 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
   const typedPrompt = edited ? prompt.trim() : '';
 
   // 卡片交叉淡化：保留上一张直到新卡淡入完成。
-  const [layers, setLayers] = useState<Array<{ key: string; leaving: boolean }>>(() => [{ key: selection, leaving: false }]);
+  const [layers, setLayers] = useState<Array<{ key: string; leaving: boolean }>>(() => [{ key: shownKey, leaving: false }]);
   useEffect(() => {
     setLayers(current => {
-      if (current.at(-1)?.key === selection) return current;
-      return [...current.filter(layer => !layer.leaving).map(layer => ({ ...layer, leaving: true })), { key: selection, leaving: false }];
+      if (current.at(-1)?.key === shownKey) return current;
+      return [...current.filter(layer => !layer.leaving).map(layer => ({ ...layer, leaving: true })), { key: shownKey, leaving: false }];
     });
     const timer = window.setTimeout(() => setLayers(current => current.filter(layer => !layer.leaving)), HOME_CROSSFADE_MS + 40);
     return () => window.clearTimeout(timer);
-  }, [selection]);
+  }, [shownKey]);
 
   // 「最近」一行：选中格滚进视野（不再平移整条轨道、不再有连接线）。
   const trackRef = useRef<HTMLDivElement>(null);
@@ -565,13 +567,108 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
     },
   };
 
-  const selectedTitle = selected?.kind === 'project'
-    ? (selected.project?.title || (zh ? '未命名工作流' : 'Untitled workflow'))
-    : selected?.kind === 'sample' ? sampleCanvasTitle(language) : (zh ? '空白画布' : 'a blank canvas');
-  const subLine = selected?.kind === 'sample'
-    ? (zh ? '打开会复制一份可编辑的画布 · 浏览与本地处理免 Key' : 'Opens an editable copy · browsing and local prep need no key')
-    : (zh ? '描述想做的作品，或上传一张图、一段视频' : 'Describe what you want to make, or upload an image or clip');
+  const selectedTitle = shown?.kind === 'project'
+    ? (shown.project?.title || (zh ? '未命名工作流' : 'Untitled workflow'))
+    : shown?.kind === 'sample' ? sampleCanvasTitle(language) : (zh ? '空白画布' : 'a blank canvas');
   const hasProjects = items.some(item => item.kind === 'project');
+  const hasTemplates = items.some(item => item.kind === 'sample');
+
+  // 细线（TapNow）：从大卡底边中点连到货架上正在显示的那一格，像「从架子上拎起来」。按格子实际位置量，窗口变化 / 滚动时重算。
+  const centerRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [wire, setWire] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+  useEffect(() => {
+    const measure = () => {
+      const root = centerRef.current;
+      const card = cardRef.current;
+      const tile = trackRef.current?.querySelector<HTMLElement>(`[id="home-tile-${shownKey}"] .iris-home__tile-thumb`);
+      if (!root || !card || !tile) { setWire(null); return; }
+      const base = root.getBoundingClientRect();
+      const c = card.getBoundingClientRect();
+      const t = tile.getBoundingClientRect();
+      if (!c.width || !t.width) { setWire(null); return; }
+      setWire({ x1: c.left + c.width / 2 - base.left, y1: c.bottom - base.top, x2: t.left + t.width / 2 - base.left, y2: t.top - base.top - 2 });
+    };
+    measure();
+    const raf = requestAnimationFrame(measure);
+    const late = window.setTimeout(measure, 360);
+    const track = trackRef.current;
+    window.addEventListener('resize', measure);
+    track?.addEventListener('scroll', measure, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(late); window.removeEventListener('resize', measure); track?.removeEventListener('scroll', measure); };
+  }, [shownKey, items.length, sidebarOpen, hydrated]);
+
+  // 项目名词块（TapNow「换一个项目」）：点一下列出最近的项目和改动时间，选一个就换过去。
+  const [chipOpen, setChipOpen] = useState(false);
+  const chipRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!chipOpen) return;
+    const close = (event: MouseEvent) => { if (!chipRef.current?.contains(event.target as Node)) setChipOpen(false); };
+    const esc = (event: KeyboardEvent) => { if (event.key === 'Escape') setChipOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [chipOpen]);
+  useEffect(() => setChipOpen(false), [selection]);
+  const recentProjects = useMemo(() => sortProjectsByRecent(projects).slice(0, 8), [projects]);
+  // 悬停别的格子时标题先换成它（静态预览）；正在打字时不换，免得把你的话冲掉。
+  const peeking = Boolean(peek && shown && selected && shown.key !== selected.key && !edited);
+  const projectName = (item: HomeStripItem | undefined) => item?.project?.title || (zh ? '未命名工作流' : 'Untitled workflow');
+  const samplePrompt = zh ? SAMPLE_LOGO_PROMPT.zho : SAMPLE_LOGO_PROMPT.eng;
+  const blankPlaceholder = zh ? '想做一张什么样的图？' : 'What do you want to make?';
+  const kicker = shown?.kind === 'sample' ? sampleCanvasTitle(language) : '';
+  const headline = peeking ? (
+    <h1 className={'iris-home__title is-peek'} title={selectedTitle}>
+      {shown?.kind === 'project' && <><span className={'iris-home__lead'}>{zh ? '接着做' : 'Continue'}</span><span className={'iris-home__chip is-static'}>{projectName(shown)}</span></>}
+      {shown?.kind === 'sample' && <span className={'iris-home__title-text'}>{samplePrompt}</span>}
+      {shown?.kind === 'blank' && <span className={'iris-home__title-text is-ghost'}>{blankPlaceholder}</span>}
+      <span className={'iris-home__caret'} aria-hidden={'true'} data-testid={'home-caret'} />
+    </h1>
+  ) : (
+    <h1 className={'iris-home__title is-live'} title={selectedTitle} onMouseDown={event => { const target = event.target as HTMLElement; if (target === promptRef.current || target.closest('.iris-home__chip-wrap')) return; event.preventDefault(); promptRef.current?.focus(); }}>
+      {selected?.kind === 'project' && (
+        <>
+          <span className={'iris-home__lead'}>{zh ? '接着做' : 'Continue'}</span>
+          <span className={'iris-home__chip-wrap'} ref={chipRef}>
+            <button type={'button'} className={'iris-home__chip'} aria-haspopup={'listbox'} aria-expanded={chipOpen} onClick={() => setChipOpen(open => !open)} data-testid={'home-project-chip'}>
+              {projectName(selected)}<ChevronDown size={14} aria-hidden={'true'} />
+            </button>
+            {chipOpen && (
+              <div className={'isl-pop iris-home__chip-menu'} role={'listbox'} aria-label={zh ? '换一个项目' : 'Switch project'} data-testid={'home-project-menu'}>
+                <span className={'iris-home__chip-head'}>{zh ? '换一个项目' : 'Switch project'}</span>
+                {recentProjects.map(project => {
+                  const key = homeProjectKey(project.id);
+                  return (
+                    <button key={key} type={'button'} role={'option'} aria-selected={key === selection} className={'isl-opt iris-home__chip-opt'} onClick={() => { select(key); setChipOpen(false); requestAnimationFrame(() => promptRef.current?.focus()); }}>
+                      <span className={'iris-home__chip-name'}>{project.title || (zh ? '未命名工作流' : 'Untitled workflow')}</span>
+                      <span className={'iris-home__chip-time'}>{timelineRelativeTime(project.updatedAt || project.createdAt, zh ? 'zho' : 'en')}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </span>
+        </>
+      )}
+      <span className={'iris-home__field'} data-value={(prompt || (selected?.kind === 'project' ? '' : blankPlaceholder)) + ' '}>
+        <input
+          ref={promptRef}
+          className={'iris-home__prompt' + (edited ? '' : ' is-suggested')}
+          value={prompt}
+          size={1}
+          placeholder={selected?.kind === 'project' ? (zh ? '，想改点什么？' : ', what should change?') : blankPlaceholder}
+          aria-label={selected?.kind === 'project'
+            ? (zh ? `接着做「${projectName(selected)}」：想改什么直接打字（回车打开并发给 Agent）` : `Continue “${projectName(selected)}”: type what to change (Enter opens and sends to the Agent)`)
+            : (zh ? '描述你想做的作品（回车打开并发给 Agent）' : 'Describe what you want to make (Enter opens and sends to the Agent)')}
+          aria-describedby={'home-keys-hint'}
+          onChange={event => { setPrompt(event.target.value); setEdited(true); }}
+          onFocus={event => { if (!edited && prompt) event.currentTarget.select(); }}
+          data-testid={'home-prompt'}
+        />
+      </span>
+      {!prompt && <span className={'iris-home__caret'} aria-hidden={'true'} data-testid={'home-caret'} />}
+    </h1>
+  );
 
   return (
     // 入场（照 TapNow 首页）：水合前只有一个居中的小点阵 loader（120ms 后才出现，快的时候不闪）；水合后整页一次淡入上移，
@@ -641,13 +738,13 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
             <PanelLeftOpen size={15} />
           </button>
         )}
-        <div className={'iris-home__center'}>
+        <div className={'iris-home__center'} ref={centerRef}>
           <section className={'iris-home__focus'} aria-label={zh ? '当前作品' : 'Current work'}>
-            <div className={'iris-home__card' + (selected?.kind === 'blank' ? ' is-new' : '')} data-kind={selected?.kind} data-testid={'home-card'}>
-              {selected && selected.kind !== 'blank' && (
+            <div ref={cardRef} className={'iris-home__card' + (shown?.kind === 'blank' ? ' is-new' : '')} data-kind={shown?.kind} data-testid={'home-card'}>
+              {shown && shown.kind !== 'blank' && (
                 // 点卡片 = 打开（TapNow：悬停卡片底边出现一颗按钮）。键盘可达，回车 / 空格打开；读屏念出要打开的作品。
-                <button type={'button'} className={'iris-home__card-open'} onClick={() => openSelected()} disabled={Boolean(busy)} aria-label={(zh ? '打开画布：' : 'Open canvas: ') + selectedTitle} data-testid={'home-card-open'}>
-                  <span className={'iris-home__card-hint'} aria-hidden={'true'}>{selected.kind === 'sample' ? (zh ? '打开示例' : 'Open sample') : (zh ? '打开画布' : 'Open canvas')}<ArrowRight size={13} /></span>
+                <button type={'button'} className={'iris-home__card-open'} onClick={() => openSelected(shown)} disabled={Boolean(busy)} aria-label={(zh ? '打开画布：' : 'Open canvas: ') + selectedTitle} data-testid={'home-card-open'}>
+                  <span className={'iris-home__card-hint'} aria-hidden={'true'}>{shown.kind === 'sample' ? (zh ? '打开示例' : 'Open sample') : (zh ? '接着做' : 'Continue')}<ArrowRight size={13} /></span>
                 </button>
               )}
               {layers.map(layer => {
@@ -655,44 +752,21 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
                 if (!item) return null;
                 return (
                   <div key={layer.key} className={'iris-home__layer' + (layer.leaving ? ' is-leaving' : '')} data-testid={layer.leaving ? undefined : 'home-card-layer'} aria-hidden={layer.leaving ? 'true' : undefined}>
-                    <CardBody item={item} zh={zh} busy={busy} onStartBlank={startBlank} />
+                    <CardBody item={item} zh={zh} busy={busy} onUpload={() => fileRef.current?.click()} />
                   </div>
                 );
               })}
             </div>
-            <div className={'iris-home__caption'}>
-              <h1 className={'iris-home__title'} title={selectedTitle}><span className={'iris-home__title-text'}>{selectedTitle}</span><span className={'iris-home__caret'} aria-hidden={'true'} data-testid={'home-caret'} /></h1>
-              {selected?.kind === 'project' && selected.project
-                ? <HomeFacts key={selected.key} project={selected.project as HomeProject} zh={zh} />
-                : <p className={'iris-home__meta'} data-testid={'home-meta'}>{subLine}</p>}
-            </div>
           </section>
-          <div className={'iris-home__composer'}>
-            <button type={'button'} className={'iris-home__attach'} onClick={() => fileRef.current?.click()} disabled={Boolean(busy)} aria-label={zh ? '上传图片或视频（新建项目）' : 'Upload image or video (new project)'} title={zh ? '上传图片或视频' : 'Upload image or video'} data-testid={'home-attach'}>
-              <ImagePlus size={17} strokeWidth={1.75} aria-hidden={'true'} />
-            </button>
-            <input
-              ref={promptRef}
-              className={'iris-home__prompt' + (edited ? '' : ' is-suggested')}
-              value={prompt}
-              placeholder={zh ? '描述你想做的作品' : 'Describe what you want to make'}
-              aria-label={zh ? '描述你想做的作品（回车打开并发给 Agent）' : 'Describe what you want to make (Enter opens and sends to the Agent)'}
-              aria-describedby={'home-keys-hint'}
-              onChange={event => { setPrompt(event.target.value); setEdited(true); }}
-              onFocus={event => { if (!edited) event.currentTarget.select(); }}
-              data-testid={'home-prompt'}
-            />
-            <button type={'button'} className={'isl-go iris-home__primary'} onClick={() => openSelected()} disabled={Boolean(busy)} data-testid={'home-primary'}>
-              {selected?.kind === 'blank' && typedPrompt ? (zh ? '新建并发送 →' : 'Create & send →') : homePrimaryLabel(selected?.kind || 'blank', zh)}
-            </button>
-          </div>
-          <p className={'iris-home__notice'} aria-live={'polite'} data-testid={'home-notice'}>{notice}</p>
-          <span id={'home-keys-hint'} className={'iris-home__sr'}>{zh ? '← / → 切换作品，回车打开' : '← / → to switch work, Enter to open'}</span>
+          {wire && (
+            <svg className={'iris-home__wire'} aria-hidden={'true'} data-testid={'home-wire'}>
+              <path d={`M ${wire.x1} ${wire.y1} C ${wire.x1} ${(wire.y1 + wire.y2) / 2}, ${wire.x2} ${(wire.y1 + wire.y2) / 2}, ${wire.x2} ${wire.y2}`} />
+              <circle cx={wire.x1} cy={wire.y1} r={2.5} />
+              <circle cx={wire.x2} cy={wire.y2} r={2.5} />
+            </svg>
+          )}
           <div className={'iris-home__shelf'}>
-            <div className={'iris-home__shelf-head'}>
-              <span>{hasProjects ? (zh ? '最近' : 'Recent') : (zh ? '开始' : 'Start')}</span>
-              {hasProjects && <span className={'iris-home__count isl-num'}>{items.filter(item => item.kind === 'project').length}</span>}
-            </div>
+            <span className={'iris-home__zone is-left'} aria-hidden={'true'}>{hasProjects ? (zh ? '最近项目' : 'Recent') : (zh ? '开始' : 'Start')}</span>
             <div
               ref={trackRef}
               role={'listbox'}
@@ -702,12 +776,33 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
               aria-activedescendant={'home-tile-' + selection}
               className={'iris-home__track'}
               data-testid={'home-strip'}
+              onMouseLeave={() => setPeek(null)}
             >
               {items.map(item => (
-                <StripTile key={item.key} item={item} zh={zh} selected={item.key === selection} onSelect={() => select(item.key)} onOpen={() => { select(item.key); openSelected(item); }} />
+                <StripTile key={item.key} item={item} zh={zh} selected={item.key === selection} onPeek={() => setPeek(item.key)} onSelect={() => { setPeek(null); select(item.key); }} onOpen={() => { select(item.key); openSelected(item); }} />
               ))}
             </div>
+            <span className={'iris-home__zone is-right'} aria-hidden={'true'}>{hasTemplates ? (zh ? '模板' : 'Templates') : ''}</span>
           </div>
+          <div className={'iris-home__caption'}>
+            {shown?.kind === 'project' && shown.project
+              ? <HomeFacts key={shown.key} project={shown.project as HomeProject} zh={zh} />
+              : kicker ? <p className={'iris-home__meta'} data-testid={'home-meta'}>{kicker}</p> : null}
+            {headline}
+          </div>
+          {/* 操作行（TapNow）：左边「从空白画布开始」，右边上传和主按钮；没有单独的输入框——标题本身就能打字。 */}
+          <div className={'iris-home__actions'}>
+            <button type={'button'} className={'iris-home__from-blank'} onClick={startBlank} disabled={Boolean(busy)} data-testid={'home-from-blank'}>{zh ? '从空白画布开始' : 'Start from a blank canvas'}<ArrowRight size={13} aria-hidden={'true'} /></button>
+            <span className={'iris-home__actions-gap'} />
+            <button type={'button'} className={'iris-home__attach'} onClick={() => fileRef.current?.click()} disabled={Boolean(busy)} aria-label={zh ? '上传图片或视频（新建项目）' : 'Upload image or video (new project)'} title={zh ? '上传图片或视频' : 'Upload image or video'} data-testid={'home-attach'}>
+              <Plus size={17} strokeWidth={1.75} aria-hidden={'true'} />
+            </button>
+            <button type={'button'} className={'isl-go iris-home__primary'} onClick={() => openSelected()} disabled={Boolean(busy)} data-testid={'home-primary'}>
+              {selected?.kind === 'blank' && typedPrompt ? (zh ? '开始制作 →' : 'Start →') : homePrimaryLabel(selected?.kind || 'blank', zh)}
+            </button>
+          </div>
+          <p className={'iris-home__notice'} aria-live={'polite'} data-testid={'home-notice'}>{notice}</p>
+          <span id={'home-keys-hint'} className={'iris-home__sr'}>{zh ? '← / → 切换作品，回车打开' : '← / → to switch work, Enter to open'}</span>
         </div>
         {dragOver && (
           <div className={'iris-home__drop-overlay'} data-testid={'home-drop-overlay'} aria-hidden={'true'}>
