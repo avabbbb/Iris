@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-04 | [把 logo 还给奶蛙，再用奶蛙教新手](2026-12-04-naiwa-logo-tutorial.md) | 像素 logo 撤回（56 个图标逐字节恢复 + `utils/brandLogo.ts` 单一来源 + SHA-256 守卫）；新手示例「用奶蛙做一个 LOGO」脚本回放不花钱、复用 NaiFamily 引导；`focusBounds` 避开停靠面板、70%–100% 取景、封面 `data-fit=contain`；Before/After 报告 [docs/reports/2026-12-04-logo-tutorial](../reports/2026-12-04-logo-tutorial/README.md) |
 | 2026-12-02 | [先搭奶蛙动画系统，再做新手教程](2026-12-02-naiwa-anim-system.md) | 一张状态表（11 种）、一个渲染件、一个画布在场层；身份 = 环色、等待 = 静止、失败 = 断环不变红；三处旧奶蛙迁移 |
 | 2026-12-02 | [一个项目多张画布，这次在顶栏看得见](2026-12-02-multi-canvas-tabs.md) | 真机诊断：数据对、界面仍是「项目 = 画布」（顶栏扁平工作流列表、只写画布名、首页总落第一张）；顶栏「项目 › 画布」标签、只列本项目画布的菜单、记住上次画布 |
 | 2026-12-01 | [只有暗色：像 TapNow 一样，Iris 不再有浅色主题](2026-12-01-dark-only.md) | 删除顶栏 / 首页主题开关与 store 里的 light / system，浅色 token 块与浅色专用规则清零，暗色 token 并进 `:root`，存档 v6 迁移，系统浅色下截图证明仍是暗色 |
