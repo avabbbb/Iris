@@ -90,10 +90,10 @@ export default function ChatCardsGallery() {
           <AgentToolSteps tools={[doneSteps[0]]} running={false} language="zho" />
         </Section>
         <Section id="result" title="结果：表格卡 + 代码卡">
-          <div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text={codeAndTable} language="zho" /></div>
+          <div className="workflow-agent__messages"><div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text={codeAndTable} language="zho" /></div></div>
         </Section>
         <Section id="photos" title="附件：正文之后，照片叠放">
-          <div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text="示例 · 三张参考已放进画布。" language="zho" /><ImageFan className="workflow-agent__message-fan" items={photos} /></div>
+          <div className="workflow-agent__messages"><div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text="示例 · 三张参考已放进画布。" language="zho" /><ImageFan className="workflow-agent__message-fan" items={photos} /></div></div>
         </Section>
         <Section id="approval" title="审批卡：一个主按钮，标签原地变化">
           <AgentConfirmCard

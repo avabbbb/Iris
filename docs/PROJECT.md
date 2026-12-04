@@ -11,6 +11,7 @@
 
 | 事情 | 选项 | 推荐 | 链接 |
 | --- | --- | --- | --- |
+| 聊天 composer 聚焦：保留 `--craft-focus` 细薄荷环，还是完全中性（更像 Hark） | 保留 / 中性 | 报告推荐：先保留（键盘焦点更清楚），看真机再定 | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 手机宽（390）的新手示例取景 | 报告方案 C：重新算每一步取景 / 先不做 | 报告推荐：等桌面版定稿后再做 | [报告 §5](reports/2026-12-04-logo-tutorial/README.md) |
 | 仓库里误提交的临时产物 `tmp/*.png`、`tmp/smoke.mp4`（约 0.9 MB）要不要 `git rm` | 删除（历史里仍在）/ 保留 | 推荐删除 | [assets/INDEX.md](assets/INDEX.md) |
 | 大型宣传片 `pic/readme/vision/*.mp4`（约 55 MB）是否改放 GitHub Release Assets | 迁到 Release 并改 README 链接（历史里仍在）/ 保持 | 推荐迁移，下一次发版时做 | [assets/INDEX.md](assets/INDEX.md) |
@@ -19,6 +20,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-04 | Hark-quiet 聊天阶段报告（对照板 + 1440 前后截图 + 自查 + 未解决） | 本 commit（`docs(chat): Hark-quiet chat report…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | 线程 C8 + C6 + C9：8 / 24px 节奏、composer 聚焦用 `--craft-focus`、会话刻度只在悬停 / 聚焦时出现；文件夹树去虚线 | 本 commit（`feat(chat): 8 / 24px thread rhythm…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | 工具卡 T2 + T6 + T7 + T8：单色细勾、活卡无空行 / 停止 3s 后出现、展开 = 结果卡 +「查看步骤」、收据对齐正文 | 本 commit（`feat(chat): plain ticks, a tighter live card…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | 工具收据写一句结果、去掉「执行完成」徽章、<1s 不显示用时与「已思考」（T4 + T1 + C5 + T3） | 本 commit（`feat(chat): tool receipts say the result…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
