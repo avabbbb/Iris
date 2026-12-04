@@ -25,6 +25,7 @@
 
 | 目录 | 功能 | 版本 | 内容 | 来源 |
 | --- | --- | --- | --- | --- |
+| [reports/2026-12-05-tapnow-canvas/img/](../reports/2026-12-05-tapnow-canvas/README.md) | 画布照 TapNow 逐帧复刻（手感 / 奶蛙迷你卡 / 零虚线 / 单浮层） | `abf5c5cd`（Before `68818ffb`） | 4 张 webp 对照板（仅 Iris 之前 / 之后；TapNow 三栏版留在项目笔记）+ `docs/media/2026-12-05-canvas-*.mp4` 两段 |
 | [reports/2026-12-04-edit-toolbar/img/](../reports/2026-12-04-edit-toolbar/README.md) | 素材编辑 + LibTV 式节点工具条 | `83db2f9d` | 6 张 webp：第 5 步 Before / After（含 390 宽）、首页封面、工具条对照板 | 示例 |
 | [reports/2026-12-04-logo-tutorial/img/](../reports/2026-12-04-logo-tutorial/README.md) | logo 撤回 + 新手示例 LOGO | `b7a6ab57`（Before `76c824e6` / After `7444ba41`） | 21 张：favicon、顶栏、聊天头像、首页、教程每一步 Before / After | 示例 |
 | [blog/assets/2026-12-02-naiwa-anim-system/](../blog/assets/2026-12-02-naiwa-anim-system/preview.html) | 奶蛙动画系统 Phase 0 | `e8fe1b07` | 5 张截图 + `preview.html` + `transitions.mp4` | 真实 |

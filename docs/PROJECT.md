@@ -6,7 +6,7 @@
 
 | 事情 | 谁提的 | 状态 | 链接 |
 | --- | --- | --- | --- |
-| 画布照 TapNow 逐帧复刻：P1 画布手感 → P2 Agent↔画布 → P3 多 Agent → P4 画布 Agent 面板（首页由另一个 agent 负责） | 用户 2026-12-05 00:16 | P1 已推；P2 起进行中 | [报告](reports/2026-12-05-tapnow-canvas/README.md) |
+| 画布照 TapNow 逐帧复刻：P1 画布手感 → P2 Agent↔画布 → P3 多 Agent → P4 画布 Agent 面板（首页由另一个 agent 负责） | 用户 2026-12-05 00:16 | 已推：手感、单浮层、零虚线、奶蛙迷你卡、面板 TapNow 层；未完成见报告 | [报告](reports/2026-12-05-tapnow-canvas/README.md) |
 
 ## 待用户决定
 

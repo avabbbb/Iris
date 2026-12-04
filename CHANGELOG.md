@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **TapNow 画布逐帧复刻 · 阶段报告与博客**（2026-12-05）：`docs/reports/2026-12-05-tapnow-canvas/`（4 张 Iris 之前 / 之后对照板、帧数表、未完成清单）、`docs/blog/2026-12-05-tapnow-canvas-feel.md`、`docs/media/2026-12-05-canvas-*.mp4`。
 - **画布 Agent 框 TapNow 层**（2026-12-05，Tapnow2 录屏左侧面板逐帧）：新 `styles/canvasAgentPanelTapnow.css` 只作用于画布面板（主聊天页仍是 Hark 风格），覆盖 `--chat-*` token：实底无毛玻璃、助手正文无底、用户消息中性灰 12px 圆角矩形（无尾角）、消息出现 160ms / 4px；薄荷只留发送 / 聚焦。守卫 `tests/canvasAgentPanelTapnow.test.ts`。
 - **悬停奶蛙出会话迷你卡**（2026-12-05，TapNow 逐帧：悬停小人 1 帧出卡、离开更快）：画布会话卡投影的奶蛙带 `peek`（会话标题 + 流式回复最后一行 / 这一轮的问题，不编造）；悬停或键盘聚焦奶蛙 80ms 出卡、60ms 收，身旁 caption 让位；卡上 ⤢ / 点奶蛙 → `openAgentSessionInDrawer`（store 新增 `registerOpen`，与确认卡同一种登记方式）。守卫 `tests/naiwaPresencePeek.test.tsx`。
 - **空图片 / 视频节点与上传层不再用虚线**（2026-12-05，TapNow 对照 #15 + 节点角标收尾）：空节点静止无内框（TapNow 空卡是实底无框）、悬停 / 选中 1px 中性发丝，只有拖文件进来时才是薄荷虚线；上传玻璃层同样实线。守卫并入 `tests/tapnowCanvasMotion.test.ts`。
