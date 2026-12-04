@@ -62,11 +62,18 @@ export function sortProjectsByRecent(projects: WorkflowProject[]): WorkflowProje
  */
 export function buildHomeStrip(projects: WorkflowProject[]): HomeStripItem[] {
   const recent = sortProjectsByRecent(projects).slice(0, HOME_RECENT_LIMIT);
+  // 已经开过示例（选择带里有一张示例画布）：不再并排放第二张同名的「示例」入口，打开那张就是继续示例。
+  const sampleOpened = recent.some(project => isSampleProject(project));
   return [
     ...recent.map(project => ({ key: homeProjectKey(project.id), kind: 'project' as const, project })),
     { key: HOME_BLANK_KEY, kind: 'blank' },
-    { key: HOME_SAMPLE_KEY, kind: 'sample' },
+    ...(sampleOpened ? [] : [{ key: HOME_SAMPLE_KEY, kind: 'sample' as const }]),
   ];
+}
+
+/** 这个项目是「用奶蛙做一个 LOGO」示例画布（有示例照片节点）。和 naiFamilySampleLogoTrack.isSampleLogoCanvas 同一个判据，这里不引入教程模块。 */
+export function isSampleProject(project: Pick<WorkflowProject, 'nodes'>): boolean {
+  return (project.nodes || []).some(node => node.metadata?.sampleRole === 'naiwa-logo:photo' && node.isVisible !== false);
 }
 
 /**

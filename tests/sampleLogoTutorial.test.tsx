@@ -80,7 +80,11 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
 
     act(() => { armSampleLogoTutorial(h.host, 'sample-p'); });
     expect(sampleLogoTutorialStep()).toBe('upload');
-    expect(screen.getByTestId('naifamily-guide-bubble')).toHaveTextContent('示例：用奶蛙做一个 LOGO');
+    // 第 1 步的标题和后面每一步同一个格式「第 N 步 · …」；示例名放在正文里。
+    expect(screen.getByTestId('naifamily-guide-bubble').querySelector('.nf-guide-bubble__title')).toHaveTextContent(/^第 1 步 · 上传照片$/);
+    expect(screen.getByTestId('naifamily-guide-bubble')).toHaveTextContent('示例「用奶蛙做一个 LOGO」');
+    const titles: string[] = [];
+    const unsubscribe = useNaiFamilyChoreographyStore.subscribe(state => { if (state.guide?.title && titles.at(-1) !== state.guide.title) titles.push(state.guide.title); });
     expect(screen.getByTestId('naifamily-guide-primary')).toHaveTextContent('Tab');
     expect(screen.getByTestId('naifamily-progress-pill')).toHaveTextContent('上传照片');
 
@@ -132,6 +136,12 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
     expect(h.host.collapseAlternates).toHaveBeenCalledWith(logo.id);
     expect(vi.mocked(h.host.focusBounds).mock.calls.length).toBeGreaterThanOrEqual(3);
     for (const [, zoom] of vi.mocked(h.host.focusBounds).mock.calls) expect(zoom).toEqual({ min: 0.7, max: 1 });
+    // 取景只框节点本身（呼吸空间由 focusBounds 按停靠面板留）：照片 → 深色版三张 + 两个间距，70% 时放得进
+    // 1440 宽下图层栏与对话面板之间（≈790px）并两边各留 24px。
+    const last = vi.mocked(h.host.focusBounds).mock.calls.at(-1)![0];
+    expect(last.x).toBe(seed.nodes[0].position.x);
+    expect(last.x + last.width).toBe(dark.position.x + dark.width);
+    expect(last.width * 0.7).toBeLessThanOrEqual(790 - 2 * 24);
     expect(dark.position.x).toBeGreaterThan(filled.position.x + filled.width); // 深色版在右边
     expect(screen.getByTestId('naifamily-guide-secondary')).toHaveTextContent('导出');
 
@@ -140,6 +150,11 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
     expect(h.nodes().find(node => node.id === dark.id)?.metadata.projectCover).toBe(true); // 暗色界面：封面用深色背景版
     expect(latestProjectMedia({ nodes: h.nodes() })).toMatchObject({ fit: 'contain', href: expect.stringMatching(/mark-thinking-dark\.webp$/) });
     expect(h.nodes().every(node => node.title.startsWith('示例'))).toBe(true);
+    unsubscribe();
+    // 每一步（包括「在做」的过渡）都是「第 N 步 · …」，N 和进度条一致；只有收尾的「做好了」不编号。
+    expect(titles.slice(0, -1).every(title => /^第 [1-5] 步 · /.test(title))).toBe(true);
+    expect(titles).toContain('第 3 步 · 奶蛙在出图（示例）');
+    expect(titles.at(-1)).toMatch(/^做好了/);
   });
 
   it('reopening a finished sample canvas lands on the last step instead of replaying', () => {
@@ -177,5 +192,46 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
     expect(Number(css.match(/\.workflow-node__empty\.is-pending \{ font-size: (\d+)px/)?.[1])).toBeGreaterThanOrEqual(14);
     // 进度胶囊在顶栏下方
     expect(readFileSync(join(root, 'styles/naiwaSprite.css'), 'utf8')).toMatch(/\.nf-progress-pill \{[^}]*top: calc\(var\(--topbar-h, 48px\) \+ 8px\)/);
+  });
+
+  it('frames with a 24px gap from docked panels, never shows 「还原缩放」 for tutorial moves, and never asks for an API key during the sample', () => {
+    const workflow = readFileSync(join(root, 'components/workflow/InfiniteWorkflow.tsx'), 'utf8');
+    expect(workflow).toMatch(/const FOCUS_DOCK_GAP = 24;/);
+    expect(workflow).toMatch(/rect\.width - insetRight - FOCUS_DOCK_GAP/);
+    expect(workflow).toMatch(/focusBounds: \(box, zoom\) => focusBounds\([^)]*zoom, \{ quiet: true \}\)/);
+    expect(workflow).toMatch(/const showBadge = !options\?\.quiet;/);
+    expect(workflow).toMatch(/prefers-reduced-motion: reduce\)'\)\.matches\) \{\s*focusAnimRef\.current = null;\s*patchProject\(\{ viewport: \{ x: targetX, y: targetY, k: targetK \} \}\)/);
+    // 规格写进 docs/design，并从 DESIGN §16.5 链过去。
+    expect(readFileSync(join(root, 'docs/design/tutorial-spec.md'), 'utf8')).toMatch(/第 N 步[\s\S]*24px[\s\S]*不花钱[\s\S]*减弱动效[\s\S]*键盘/);
+    expect(readFileSync(join(root, 'docs/design/DESIGN.md'), 'utf8')).toMatch(/\[tutorial-spec\.md\]\(\.\/tutorial-spec\.md\)/);
+    const panel = readFileSync(join(root, 'components/agent/IrisAgentPanel.tsx'), 'utf8');
+    expect(panel).toMatch(/hideKeyPrompt = sampleTutorialRunning && setupBlocker === 'credential' && conversationEmpty && isSampleLogoCanvas\(project\.nodes\)/);
+    expect(panel).toMatch(/\{setupBlocker && !hideKeyPrompt && \(/);
+  });
+
+  it('sample node titles stay legible at the 70% framing (≥11px on screen) in body colour', () => {
+    const node = readFileSync(join(root, 'components/workflow/WorkflowNode.tsx'), 'utf8');
+    expect(node).toMatch(/node\.metadata\.sampleRole \? ' is-sample' : ''/);
+    const css = readFileSync(join(root, 'styles/workflow.css'), 'utf8');
+    const rule = css.match(/\.workflow-node\.is-sample \.workflow-node__title \{([^}]*)\}/)?.[1] || '';
+    expect(Number(rule.match(/font-size:(\d+)px/)?.[1]) * 0.7).toBeGreaterThanOrEqual(11);
+    expect(rule).toMatch(/color:var\(--wf-text\)/);
+  });
+
+  it('keyboard: when the last step no longer takes Tab, focus lands on its button; closing the guide returns focus to the canvas', () => {
+    const editor = document.createElement('div');
+    editor.tabIndex = -1;
+    editor.setAttribute('data-testid', 'workflow-editor');
+    document.body.appendChild(editor);
+    const store = useNaiFamilyChoreographyStore.getState();
+    render(<NaiFamilyHudOverlay projectId="sample-p" nodes={[]} language="zho" onAction={() => {}} />);
+    act(() => { store.setGuide({ visible: true, step: 4, totalSteps: 5, actorCharacter: 'naiwa', actorState: 'present', title: '第 5 步', body: '', tabHint: 'Tab', primaryLabel: '设为项目封面', primaryActionId: 'sample-logo:next' }); });
+    expect(document.activeElement).toBe(document.body);
+    act(() => { store.setGuide({ visible: true, step: 5, totalSteps: 5, actorCharacter: 'naiwa', actorState: 'done', title: '做好了', body: '', primaryLabel: '导入我的照片', primaryActionId: 'onboarding-pick-image', secondaryLabel: '关闭', secondaryActionId: 'dismiss-guide' }); });
+    expect(document.activeElement).toBe(screen.getByTestId('naifamily-guide-primary'));
+    (document.activeElement as HTMLElement).blur();
+    act(() => { store.setGuide(null); });
+    expect(document.activeElement).toBe(editor);
+    editor.remove();
   });
 });

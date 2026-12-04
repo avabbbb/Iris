@@ -2,7 +2,7 @@
 // + Layer 5 (克制向导 + 自动向上避让)
 // 严格对齐 TapNow Less-is-More：画布内绝不悬浮额外停机坪，抓拖奶家人收归右侧栏与总台。
 import { ArrowRight, ChevronDown, ChevronUp, X } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { canvasLiveBelongsTo, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
 import {
   useNaiFamilyChoreographyStore,
@@ -47,6 +47,25 @@ export function NaiFamilyHudOverlay({
   const setOnboarding = useNaiFamilyChoreographyStore(state => state.setOnboarding);
 
   const liveMap = useCanvasAgentStore(state => state.live);
+
+  // 键盘焦点跟着向导走（教程是 Tab 一步步按过来的，焦点一直在 body 上）：
+  // · 最后一步（主按钮不再吃 Tab）：焦点放到它的主按钮上，下一下 Tab 在向导里走，不跳到顶栏；
+  // · 向导关掉：焦点回到画布（不是顶栏第一个按钮）。只在焦点没有落在别处时接手。
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const previousGuideRef = useRef<{ visible: boolean; tab: boolean }>({ visible: false, tab: false });
+  const guideVisible = Boolean(guide?.visible && !hubOpen);
+  const primaryIsTab = isTabAction(guide?.primaryActionId);
+  useEffect(() => {
+    const previous = previousGuideRef.current;
+    previousGuideRef.current = { visible: guideVisible, tab: primaryIsTab };
+    const idle = !document.activeElement || document.activeElement === document.body;
+    if (!idle) return;
+    if (guideVisible && previous.visible && previous.tab && !primaryIsTab) {
+      primaryRef.current?.focus({ preventScroll: true });
+    } else if (!guideVisible && previous.visible) {
+      document.querySelector<HTMLElement>('[data-testid="workflow-editor"]')?.focus({ preventScroll: true });
+    }
+  }, [guideVisible, primaryIsTab, guide?.primaryActionId]);
 
   const liveApprovalEntries = useMemo<DecisionQueueEntry[]>(() => {
     return nodes
@@ -167,6 +186,7 @@ export function NaiFamilyHudOverlay({
             {guide.primaryLabel && guide.primaryActionId && (
               <button
                 type="button"
+                ref={primaryRef}
                 className="nf-guide-btn is-primary"
                 data-testid="naifamily-guide-primary"
                 disabled={onboardingBusy}

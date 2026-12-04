@@ -20,6 +20,8 @@ import { WorkflowAgentMessages, type WorkflowAgentDisplayMessage } from '../work
 import type { AgentCompactionLive } from './AgentCompaction';
 import type { WorkflowNode, WorkflowProject } from '../workflow/types';
 import { useWorkflowStore } from '../workflow/store';
+import { isSampleLogoCanvas } from '../workflow/naiFamilySampleLogoTrack';
+import { useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
 import { insertLocalImagesIntoProject } from '../workflow/WorkflowWorkspace';
 import type { AgentPanelStatus } from './agentWorkspaceStore';
 import { consumeSpendMandate, createSpendMandate, defaultMandateTasks, describeMandateDenial, evaluateSpendMandate, planBlocked, spendDemand, type AgentConfirmRequest, type AgentSpendMandate } from '../../services/agentSpendMandate';
@@ -2139,6 +2141,9 @@ const userApiKeysRef = useRef(userApiKeys);
   const headerLeading = useContext(AgentHeaderLeadingContext);
   const conversationEmpty = !messages.some(message => message.role === 'user' || message.role === 'assistant' || message.role === 'tool');
   const setupGate = Boolean(setupBlocker);
+  // 新手示例「用奶蛙做一个 LOGO」全程脚本回放、不花钱：教程还在走、你也还没发过消息时，不弹「添加 API Key」。
+  const sampleTutorialRunning = useNaiFamilyChoreographyStore(state => state.onboardingTrack === 'sample-logo' && Boolean(state.guide?.visible));
+  const hideKeyPrompt = sampleTutorialRunning && setupBlocker === 'credential' && conversationEmpty && isSampleLogoCanvas(project.nodes);
   // 复制与渲染用同一份可见消息：设置引导卡里的重复错误不导出。
   const transcriptMessages = setupGate ? messages.filter(message => message.id !== 'agent-text-config') : messages;
   const uiLanguage: 'en' | 'zho' = language === 'zho' ? 'zho' : 'en';
@@ -2302,7 +2307,7 @@ const userApiKeysRef = useRef(userApiKeys);
         <AgentTurnTimeline rootRef={messagesRef} turns={conversationTurns} language={uiLanguage} onJump={() => { stickToBottom.current = false; }} />
         <AgentScrollToLatest visible={awayFromBottom && hasMessages} language={uiLanguage} onClick={scrollToLatest} />
         </div>
-        {setupBlocker && (
+        {setupBlocker && !hideKeyPrompt && (
           <div role="alert" data-testid="agent-setup-card" className="agent-setup-card agent-card-on-shell mx-3 mb-2 rounded-2xl px-3.5 py-3">
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: 'var(--isl-ink-soft)' }}>{localizedAgentSetupMessage(setupBlocker, undefined, language)}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
@@ -2555,7 +2560,7 @@ const userApiKeysRef = useRef(userApiKeys);
                 void send('enter');
               }
             }}
-            placeholder={variant === 'page' && !sending ? (language === 'zho' ? '给 Iris 发消息' : 'Message Iris') : needsConfiguration ? t('agentPanel.composerNeedConfig') : status === 'ready' ? (sending ? t('agentPanel.inputQueueRunningHint') : composerPlaceholder || t('agentPanel.composerPlaceholder')) : t('agentPanel.composerOffline')}
+            placeholder={variant === 'page' && !sending ? (language === 'zho' ? '给 Iris 发消息' : 'Message Iris') : hideKeyPrompt ? (language === 'zho' ? '示例教程全程免费，跟着向导走就好' : 'The sample tutorial is free: just follow the guide') : needsConfiguration ? t('agentPanel.composerNeedConfig') : status === 'ready' ? (sending ? t('agentPanel.inputQueueRunningHint') : composerPlaceholder || t('agentPanel.composerPlaceholder')) : t('agentPanel.composerOffline')}
             aria-label={t('agentPanel.composerAria')}
             onPaste={event => {
               const files = Array.from(event.clipboardData?.files || []);

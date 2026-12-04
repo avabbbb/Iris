@@ -606,6 +606,7 @@
   color: var(--isl-ink);
   background: var(--nf-surface-hover);
 }
+.nf-guide-btn:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
 .nf-guide-btn.is-primary {
   border-color: rgba(255, 255, 255, 0.16);
   background: var(--nf-surface-btn);

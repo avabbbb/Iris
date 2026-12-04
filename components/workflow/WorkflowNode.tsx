@@ -451,7 +451,7 @@ export function WorkflowNode({
       data-color-tag={node.metadata.colorTag || undefined}
       data-buddy-drop-target={isBuddyDropTarget ? 'true' : undefined}
       data-work-mode={status === 'loading' ? (hasMediaReference ? 'refine' : 'create') : undefined}
-      className={`workflow-node workflow-node--${node.type}${selected ? ' is-selected' : ''}${node.isLocked ? ' is-locked' : ''}${isDropTarget ? ' is-drop-target' : ''}${lifted ? ' is-lifted' : ''}${contextSource ? ' is-context-source' : ''}${isContextCard ? ' is-context-card' : ''}${isAgentSession ? ' is-agent-session' : ''}${status === 'loading' ? (hasMediaReference ? ' is-naiwa-refining' : ' is-naiwa-working') : ''}`}
+      className={`workflow-node workflow-node--${node.type}${selected ? ' is-selected' : ''}${node.isLocked ? ' is-locked' : ''}${isDropTarget ? ' is-drop-target' : ''}${lifted ? ' is-lifted' : ''}${contextSource ? ' is-context-source' : ''}${isContextCard ? ' is-context-card' : ''}${isAgentSession ? ' is-agent-session' : ''}${node.metadata.sampleRole ? ' is-sample' : ''}${status === 'loading' ? (hasMediaReference ? ' is-naiwa-refining' : ' is-naiwa-working') : ''}`}
       role="group"
       aria-label={language === 'en' ? `${node.title} workflow node` : `${node.title} 工作流节点`}
       tabIndex={0}

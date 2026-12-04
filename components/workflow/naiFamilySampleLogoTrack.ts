@@ -29,9 +29,22 @@ export const SAMPLE_LOGO_AGENT_ID = 'tutorial:naiwa-logo';
 export const SAMPLE_LOGO_TIMING = { think: 1600, work: 1800, finish: 900 } as const;
 
 const STEP_INDEX: Record<SampleLogoStep, number> = { upload: 0, ask: 1, working: 1, approval: 2, pick: 3, finish: 4, done: 5 };
+const stepIndex = (step: SampleLogoStep) => (step === 'working' && memory.approved ? STEP_INDEX.approval : STEP_INDEX[step]);
 const TOTAL_STEPS = 5;
 /** 示例每一步移视图都限定在 70%–100%：节点不会缩到看不清，也不会放到糊。 */
 const SAMPLE_ZOOM = { min: 0.7, max: 1 } as const;
+/** 示例节点之间的横向间距（世界坐标）。照片 · logo · 深色版三张 280 宽 + 两个间距，70% 时 ≈728px，
+ * 1440 宽下放得进图层栏和对话面板之间、两边各留 ≥24px（focusBounds 的停靠间距）。 */
+export const SAMPLE_LOGO_SPACING = 100;
+
+/** 取景框：横向只框节点本身（两边的呼吸空间由 focusBounds 按停靠面板留），纵向给下面的向导卡留位置。 */
+function frame(left: number, right: number, node: Pick<WorkflowNode, 'position' | 'height'>) {
+  return { x: left, y: node.position.y - 100, width: right - left, height: node.height + 340 };
+}
+/** 从照片到「深色版的位置」——第 1–5 步同一个横向范围，镜头不来回跳。 */
+function fullFrame(photo: Pick<WorkflowNode, 'position' | 'width' | 'height'>) {
+  return frame(photo.position.x, photo.position.x + photo.width * 3 + SAMPLE_LOGO_SPACING * 2, photo);
+}
 
 const memory = {
   projectId: '' as string,
@@ -39,6 +52,8 @@ const memory = {
   logoNodeId: '' as string,
   darkNodeId: '' as string,
   initialVariant: '' as string,
+  /** 已经点过「确认」：之后的「在做」属于第 3 步（出图），不是第 2 步。 */
+  approved: false,
   timers: [] as Array<ReturnType<typeof setTimeout>>,
   unregister: null as null | (() => void),
 };
@@ -75,6 +90,7 @@ export function resetSampleLogoTutorial() {
   memory.logoNodeId = '';
   memory.darkNodeId = '';
   memory.initialVariant = '';
+  memory.approved = false;
 }
 
 /** 向导被关掉：停下脚本、收走奶蛙（画布上已经放好的示例节点留着），这张画布不再重新布置。 */
@@ -92,20 +108,20 @@ export function dismissSampleLogoTutorial() {
 export const sampleLogoTutorialProjectId = () => memory.projectId;
 
 function stages(zh: boolean, step: SampleLogoStep): ProgressStageItem[] {
-  const order: Array<{ id: string; zho: string; en: string; at: SampleLogoStep[] }> = [
-    { id: 'upload', zho: '上传照片', en: 'Photo', at: ['upload'] },
-    { id: 'ask', zho: '问 Agent', en: 'Ask', at: ['ask', 'working'] },
-    { id: 'approve', zho: '确认', en: 'Approve', at: ['approval'] },
-    { id: 'pick', zho: '三选一', en: 'Pick', at: ['pick'] },
-    { id: 'finish', zho: '封面 / 导出', en: 'Cover', at: ['finish'] },
+  const order: Array<{ id: string; zho: string; en: string }> = [
+    { id: 'upload', zho: '上传照片', en: 'Photo' },
+    { id: 'ask', zho: '问 Agent', en: 'Ask' },
+    { id: 'approve', zho: '确认', en: 'Approve' },
+    { id: 'pick', zho: '三选一', en: 'Pick' },
+    { id: 'finish', zho: '封面 / 导出', en: 'Cover' },
   ];
-  const current = STEP_INDEX[step];
+  const current = stepIndex(step);
   return order.map((item, index) => ({
     id: item.id,
     label: zh ? item.zho : item.en,
     color: '#3ad9c9',
     count: 0,
-    status: step === 'done' || index < current ? 'done' : item.at.includes(step) ? 'active' : 'pending',
+    status: step === 'done' || index < current ? 'done' : index === current ? 'active' : 'pending',
   }));
 }
 
@@ -114,16 +130,16 @@ function showStep(host: ChoreographyHostCallbacks, step: SampleLogoStep) {
   memory.step = step;
   const store = useNaiFamilyChoreographyStore.getState();
   store.setProgressStages(stages(zh, step));
-  const base = { visible: true, step: STEP_INDEX[step], totalSteps: TOTAL_STEPS, actorCharacter: 'naiwa' as const };
+  const base = { visible: true, step: stepIndex(step), totalSteps: TOTAL_STEPS, actorCharacter: 'naiwa' as const };
   const prompt = zh ? SAMPLE_LOGO_PROMPT.zho : SAMPLE_LOGO_PROMPT.eng;
   if (step === 'upload') {
     store.setGuide({
       ...base,
       actorState: 'idle',
-      title: zh ? '示例：用奶蛙做一个 LOGO' : 'Sample: make a logo from Naiwa',
+      title: zh ? '第 1 步 · 上传照片' : 'Step 1 · Upload a photo',
       body: zh
-        ? '第 1 步 · 上传照片。示例照片已经在画布上了（你也可以拖入自己的）。下一步，把它交给 Agent。'
-        : 'Step 1 · Upload a photo. The sample photo is already on the canvas (you can drop your own). Next, hand it to the Agent.',
+        ? '示例「用奶蛙做一个 LOGO」：照片已经在画布上了（你也可以拖入自己的）。下一步，把它交给 Agent。'
+        : 'Sample “Make a logo from Naiwa”: the photo is already on the canvas (you can drop your own). Next, hand it to the Agent.',
       tabHint: 'Tab',
       primaryLabel: zh ? '下一步：问 Agent' : 'Next: ask the Agent',
       primaryActionId: 'sample-logo:next',
@@ -143,8 +159,12 @@ function showStep(host: ChoreographyHostCallbacks, step: SampleLogoStep) {
     store.setGuide({
       ...base,
       actorState: 'think',
-      title: zh ? '奶蛙在做（示例）' : 'Naiwa is on it (sample)',
-      body: zh ? '它先看照片、找轮廓，再画 logo。示例不调用模型、不花钱。' : 'It studies the photo, finds the outline, then draws. The sample calls no model and costs nothing.',
+      title: memory.approved
+        ? (zh ? '第 3 步 · 奶蛙在出图（示例）' : 'Step 3 · Naiwa is drawing (sample)')
+        : (zh ? '第 2 步 · 奶蛙在做（示例）' : 'Step 2 · Naiwa is on it (sample)'),
+      body: memory.approved
+        ? (zh ? '你确认了，奶蛙在出 3 个方案。示例不调用模型、不花钱。' : 'You said OK; Naiwa is making 3 marks. The sample calls no model and costs nothing.')
+        : (zh ? '它先看照片、找轮廓，再画 logo。示例不调用模型、不花钱。' : 'It studies the photo, finds the outline, then draws. The sample calls no model and costs nothing.'),
       quote: prompt,
     });
   } else if (step === 'approval') {
@@ -218,7 +238,7 @@ export function armSampleLogoTutorial(host: ChoreographyHostCallbacks, projectId
   }
   const photo = nodeByRole(nodes, 'naiwa-logo:photo');
   // 示例只有一张照片时「适配视图」会放到很大：留出右边两张结果的位置，向导卡也不压住照片。
-  if (photo) later(350, () => host.focusBounds({ x: photo.position.x - 60, y: photo.position.y - 100, width: photo.width * 2 + 420, height: photo.height + 340 }, SAMPLE_ZOOM));
+  if (photo) later(350, () => host.focusBounds(fullFrame(photo), SAMPLE_ZOOM));
   if (photo) useNaiwaPresenceStore.getState().upsert({ id: SAMPLE_LOGO_AGENT_ID, canvasId: projectId, name: zhOf(host) ? '奶蛙' : 'Naiwa', tint: 'mint', character: 'naiwa', state: 'idle', target: { nodeId: photo.id } });
   showStep(host, 'upload');
 }
@@ -256,7 +276,7 @@ function startWorking(host: ChoreographyHostCallbacks) {
   later(SAMPLE_LOGO_TIMING.think, () => {
     // 结果节点先空着出现（奶蛙站上去画：空白节点上是微光骨架），确认后才填进三张。
     const logo: WorkflowNode = {
-      ...createWorkflowNode(nanoid(), 'image', { x: photo.position.x + photo.width + 140, y: photo.position.y }, {
+      ...createWorkflowNode(nanoid(), 'image', { x: photo.position.x + photo.width + SAMPLE_LOGO_SPACING, y: photo.position.y }, {
         prompt,
         status: 'idle',
         sampleRole: 'naiwa-logo:logo',
@@ -272,7 +292,7 @@ function startWorking(host: ChoreographyHostCallbacks) {
     if (!host.applyOps(ops)) return;
     memory.logoNodeId = logo.id;
     host.selectNodes([]); // 新节点不带选中：不弹提示词条（示例不是让你真的去生成）
-    host.focusBounds({ x: photo.position.x - 60, y: photo.position.y - 100, width: photo.width * 2 + 420, height: photo.height + 340 }, SAMPLE_ZOOM);
+    host.focusBounds(fullFrame(photo), SAMPLE_ZOOM);
     const live = useNaiwaPresenceStore.getState();
     live.patch(SAMPLE_LOGO_AGENT_ID, { caption: zh ? '奶蛙正在画 logo…（示例）' : 'Naiwa is drawing… (sample)', thought: zh ? ['极简', '黑白', '一笔一笔'] : ['minimal', 'black & white'] });
     live.moveTo(SAMPLE_LOGO_AGENT_ID, { nodeId: logo.id }, 'working');
@@ -316,6 +336,7 @@ function deliverResults(host: ChoreographyHostCallbacks) {
   const zh = zhOf(host);
   memory.unregister?.();
   memory.unregister = null;
+  memory.approved = true;
   const presence = useNaiwaPresenceStore.getState();
   presence.patch(SAMPLE_LOGO_AGENT_ID, { state: 'working', approval: undefined, caption: zh ? '奶蛙在出 3 个方案…（示例）' : 'Naiwa is making 3 marks… (sample)' });
   showStep(host, 'working');
@@ -344,8 +365,7 @@ function deliverResults(host: ChoreographyHostCallbacks) {
     memory.initialVariant = `${logo.id}-${first}`;
     // 照片 + 斜叠卡一起留在视图里（和上一步同一个取景，不在图层栏后面丢掉照片），向导卡在下面也不压住它。
     const photo = nodeByRole(host.getNodes(), 'naiwa-logo:photo');
-    const left = Math.min(photo?.position.x ?? logo.position.x, logo.position.x) - 60;
-    host.focusBounds({ x: left, y: logo.position.y - 100, width: logo.position.x + logo.width * 2 + 200 - left, height: logo.height + 340 }, SAMPLE_ZOOM);
+    host.focusBounds(photo ? fullFrame(photo) : frame(logo.position.x, logo.position.x + logo.width * 2 + SAMPLE_LOGO_SPACING, logo), SAMPLE_ZOOM);
     const live = useNaiwaPresenceStore.getState();
     live.patch(SAMPLE_LOGO_AGENT_ID, { state: 'done', caption: zh ? '好了 3 个（示例）' : '3 ready (sample)' });
     later(2400, () => useNaiwaPresenceStore.getState().remove(SAMPLE_LOGO_AGENT_ID));
@@ -367,7 +387,7 @@ function confirmPick(host: ChoreographyHostCallbacks) {
     host.applyOps([{ type: 'update_node', id: existing.id, metadata: markMedia(face, zh, true) }]);
   } else {
     const dark: WorkflowNode = {
-      ...createWorkflowNode(nanoid(), 'image', { x: logo.position.x + logo.width + 140, y: logo.position.y }, { ...markMedia(face, zh, true), status: 'success', sampleRole: 'naiwa-logo:dark' }),
+      ...createWorkflowNode(nanoid(), 'image', { x: logo.position.x + logo.width + SAMPLE_LOGO_SPACING, y: logo.position.y }, { ...markMedia(face, zh, true), status: 'success', sampleRole: 'naiwa-logo:dark' }),
       title: zh ? '示例 · 深色背景版' : 'Sample · Dark-ground version',
       width: logo.width,
       height: logo.height,
@@ -375,9 +395,10 @@ function confirmPick(host: ChoreographyHostCallbacks) {
     if (!host.applyOps([{ type: 'add_node', node: dark }, { type: 'connect_nodes', fromNodeId: logo.id, toNodeId: dark.id }])) return;
     memory.darkNodeId = dark.id;
     host.selectNodes([]); // 深色版不带选中：不弹提示词条压住向导卡
+    // 和上一步同一个取景（照片 → 深色版）；深色版离对话面板至少 24px（focusBounds 的停靠间距，放不下时贴右边对齐）。
     const photo = nodeByRole(host.getNodes(), 'naiwa-logo:photo');
-    const left = Math.min(photo?.position.x ?? logo.position.x, logo.position.x) - 80;
-    host.focusBounds({ x: left, y: logo.position.y - 120, width: dark.position.x + dark.width + 80 - left, height: logo.height + 420 }, SAMPLE_ZOOM);
+    const left = Math.min(photo?.position.x ?? logo.position.x, logo.position.x);
+    host.focusBounds(frame(left, dark.position.x + dark.width, logo), SAMPLE_ZOOM);
   }
   showStep(host, 'finish');
 }

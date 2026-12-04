@@ -36,6 +36,13 @@ describe('project home model', () => {
     expect(buildHomeStrip([newer, older]).map(item => item.key)).toEqual([homeProjectKey('p-new'), homeProjectKey('p-old'), HOME_BLANK_KEY, HOME_SAMPLE_KEY]);
   });
 
+  it('shows one tile per sample: once a 示例 canvas exists, the strip drops the second same-named 示例 entry', () => {
+    const opened = project('p-sample', '示例 · 用奶蛙做一个 LOGO', '2026-11-30T21:00:00+08:00', [
+      { id: 's1', type: 'image', title: '示例 · 上传的奶蛙照片', position: { x: 0, y: 0 }, width: 280, height: 280, isVisible: true, isLocked: false, metadata: { sampleRole: 'naiwa-logo:photo' } },
+    ]);
+    expect(buildHomeStrip([newer, opened]).map(item => item.key)).toEqual([homeProjectKey('p-sample'), homeProjectKey('p-new'), HOME_BLANK_KEY]);
+  });
+
   it('restores the last selection, else falls back to the active / newest project, else +', () => {
     const items = buildHomeStrip([newer, older]);
     expect(resolveHomeSelection(items, HOME_SAMPLE_KEY, 'p-new')).toBe(HOME_SAMPLE_KEY);

@@ -186,6 +186,8 @@ const EDITABLE_TARGET = 'textarea,input,select,video,audio,[contenteditable="tru
 const SPACE_BLOCKED_TARGET = `${EDITABLE_TARGET},[role="menu"],[role="dialog"]`;
 // Delete/Backspace 只在画布本身生效：对话框、菜单里的按键不能删掉背后的节点。
 const DELETE_BLOCKED_TARGET = `${SPACE_BLOCKED_TARGET},[role="alertdialog"],[aria-modal="true"]`;
+/** focusBounds 取景时，内容离停靠的图层栏 / 对话面板至少留这么多（屏幕像素）。 */
+const FOCUS_DOCK_GAP = 24;
 const CONNECTION_NODE_PADDING = 24;
 const CONNECTION_HANDLE_RADIUS = 18;
 /** 视口裁剪留出的世界坐标边距，避免节点刚滑出屏幕就被卸载。 */
@@ -1701,7 +1703,8 @@ export function InfiniteWorkflow({
 
   // 聚焦到一块世界坐标区域（单节点=其包围盒，多选=选区包围盒），
   // 与 focusNodeRequest 共用同一套 drawer-inset 感知动画。
-  const focusBounds = useCallback((minX: number, minY: number, maxX: number, maxY: number, zoom?: { min: number; max: number }) => {
+  // options.quiet：视图是教程 / 编排自己移的（不是用户要的聚焦），不弹「还原缩放」——用户没缩放过，没有东西可还原。
+  const focusBounds = useCallback((minX: number, minY: number, maxX: number, maxY: number, zoom?: { min: number; max: number }, options?: { quiet?: boolean }) => {
     const rect = rootRef.current?.getBoundingClientRect();
     if (!rect) return;
     // 停靠在画布上的图层栏 / 右侧抽屉盖住的部分不算可见区域：把内容放进两者之间（没有停靠面板时就是整块画布）。
@@ -1719,15 +1722,30 @@ export function InfiniteWorkflow({
     const targetK = zoom ? Math.min(zoom.max, Math.max(zoom.min, fitK)) : fitK;
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
-    const targetX = insetLeft + availableWidth / 2 - centerX * targetK;
+    let targetX = insetLeft + availableWidth / 2 - centerX * targetK;
     const targetY = rect.height / 2 - centerY * targetK;
+    // 停靠面板旁边至少留 FOCUS_DOCK_GAP：缩放被限住、内容比可见区宽时，最右边（最新放上来的节点）贴着右侧留白对齐，
+    // 宁可让最左边那张滑进图层栏下面，也不让新结果挤到对话面板边上。
+    if (zoom) {
+      const rightLimit = rect.width - insetRight - FOCUS_DOCK_GAP;
+      const overflowRight = maxX * targetK + targetX - rightLimit;
+      if (overflowRight > 0) targetX -= overflowRight;
+    }
     const start = { ...viewportRef.current };
     const dx = targetX - start.x;
     const dy = targetY - start.y;
     const dk = targetK - start.k;
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(dk) < 0.01) { setFocusBadge(true); return; }
+    const showBadge = !options?.quiet;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(dk) < 0.01) { setFocusBadge(showBadge); return; }
     if (focusAnimRef.current !== null) window.cancelAnimationFrame(focusAnimRef.current);
     setFocusBadge(false);
+    // 减弱动效：直接到位，不做 420ms 的镜头动画。
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      focusAnimRef.current = null;
+      patchProject({ viewport: { x: targetX, y: targetY, k: targetK } });
+      setFocusBadge(showBadge);
+      return;
+    }
     const duration = 420;
     const startTime = window.performance.now();
     const easeInOutCubic = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -1740,7 +1758,7 @@ export function InfiniteWorkflow({
         focusAnimRef.current = window.requestAnimationFrame(tick);
       } else {
         focusAnimRef.current = null;
-        setFocusBadge(true);
+        setFocusBadge(showBadge);
       }
     };
     focusAnimRef.current = window.requestAnimationFrame(tick);
@@ -2961,7 +2979,8 @@ export function InfiniteWorkflow({
     getNodes: () => projectRef.current.nodes,
     applyOps,
     selectNodes,
-    focusBounds: (box, zoom) => focusBounds(box.x, box.y, box.x + box.width, box.y + box.height, zoom),
+    // 教程 / 编排移的视图：quiet，不弹「还原缩放」。
+    focusBounds: (box, zoom) => focusBounds(box.x, box.y, box.x + box.width, box.y + box.height, zoom, { quiet: true }),
     focusNode,
     askAgentAt: (world, text) => { void askAgentAt(world, text); },
     discussWithAgent: (ids, prompt) => { void discussWithAgent(ids, prompt); },

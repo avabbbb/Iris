@@ -68,6 +68,12 @@
 .workflow-node__title-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workflow-node__title-meta { flex:0 0 auto;color:var(--wf-muted);font-family:var(--font-machine,ui-monospace,monospace);font-size:9.5px;font-variant-numeric:tabular-nums;opacity:.8; }
 .workflow-node__title-edit-icon { opacity: 0; transition: opacity .15s; }
+/* 新手示例的节点（metadata.sampleRole）：教程取景在 70%–100%，11px 标题会缩成 ~7.7px。标题按 16px 排（70% 时 ≈11.2px），
+   颜色用正文色保证 AA。只作用于示例节点，普通画布的标题不变。 */
+.workflow-node.is-sample .workflow-node__title { top:-36px; min-height:32px; font-size:16px; color:var(--wf-text); }
+.workflow-node.is-sample .workflow-node__title svg { width:16px; height:16px; }
+/* 尺寸角标（768 × 768）在示例里没有信息量，让位给完整的标题。 */
+.workflow-node.is-sample .workflow-node__title-meta { display:none; }
 .workflow-node:hover .workflow-node__title-edit-icon { opacity: .4; }
 /* 共享 chip 基类：锚点批准 / 配置项 / 本地文件夹筛选。只在各自规则里写尺寸与圆角差异。 */
 .workflow-node__anchor-chip,.workflow-config__chip,.local-folder-chip { display:inline-flex;align-items:center;gap:4px;border:1px solid var(--wf-border);background:transparent;color:var(--wf-muted);font:inherit;font-size:10px;line-height:1; }
