@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatToolDuration, joinNames, sanitizeToolDetail, summarizeToolCall, toolRawText, toolStepsHeadline } from '../components/agent/agentToolSummary';
+import { formatToolDuration, joinNames, sanitizeToolDetail, summarizeToolCall, toolRawText, toolReceiptHeadline, toolStepsHeadline } from '../components/agent/agentToolSummary';
 
 const BASE64 = 'iVBORw0KGgo'.repeat(60);
 
@@ -88,8 +88,10 @@ describe('sanitizeToolDetail / toolRawText', () => {
 });
 
 describe('formatting helpers', () => {
-  it('formats durations like the boot sequence rows', () => {
-    expect(formatToolDuration(180)).toBe('180ms');
+  it('formats durations: nothing under 1s (Hark shows no timings), seconds after', () => {
+    expect(formatToolDuration(180)).toBe('');
+    expect(formatToolDuration(999)).toBe('');
+    expect(formatToolDuration(1000)).toBe('1.0s');
     expect(formatToolDuration(1260)).toBe('1.2s');
     expect(formatToolDuration(65_000)).toBe('1m 05s');
     expect(formatToolDuration(undefined)).toBe('');
@@ -99,6 +101,17 @@ describe('formatting helpers', () => {
     expect(joinNames(['a', 'b', 'a'])).toBe('a、b');
     expect(joinNames(['1', '2', '3', '4', '5', '6'])).toBe('1、2、3、4 等 6 个');
     expect(joinNames(['1', '2', '3', '4', '5'], 'en')).toBe('1, 2, 3, 4 and 1 more');
+  });
+
+  it('the receipt headline is one result sentence, falling back to the tool title', () => {
+    expect(toolReceiptHeadline([{ title: '读取画布', summary: '读取了画布：5 个节点', status: 'success' }])).toBe('读取了画布：5 个节点');
+    expect(toolReceiptHeadline([{ title: '写备注', summary: '', status: 'success' }])).toBe('写备注');
+    expect(toolReceiptHeadline([
+      { title: '读取画布', summary: '读取了画布：5 个节点', status: 'success' },
+      { title: '写备注', summary: '', status: 'success' },
+    ])).toBe('读取了画布：5 个节点 · 2 步');
+    expect(toolReceiptHeadline([{ title: '读取画布', summary: 'x', status: 'success' }, { title: '定位节点', summary: '找不到', status: 'error' }])).toBe('定位节点 · 2 步');
+    expect(toolReceiptHeadline([{ title: 'Read canvas', summary: 'Read canvas: 5 nodes', status: 'success' }, { title: 'Note', summary: '', status: 'success' }], 'en')).toBe('Read canvas: 5 nodes · 2 steps');
   });
 
   it('builds the steps headline from real statuses only', () => {

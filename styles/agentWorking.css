@@ -122,15 +122,18 @@
   line-height: 16px;
 }
 .agent-steps__count { min-width: 0; overflow: hidden; color: var(--isl-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.agent-steps__state { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); color: var(--isl-ink-soft); }
+.agent-steps__state { position: relative; display: inline-flex; flex: none; align-items: center; gap: var(--space-1); color: var(--isl-ink-soft); }
 .agent-steps__state > i { position: relative; width: 6px; height: 6px; border-radius: var(--isl-r-round); background: var(--isl-ink-ghost); }
 .agent-steps[data-tone='active'] .agent-steps__state { color: var(--isl-mint-deep); }
 .agent-steps[data-tone='active'] .agent-steps__state > i { background: var(--isl-mint); }
 .agent-steps[data-tone='active'] .agent-steps__state > i::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; background: var(--isl-mint); opacity: .35; animation: agent-step-ping 1.4s var(--ease-soft-out) infinite; }
 .agent-steps[data-tone='done'] .agent-steps__state > i { background: var(--isl-mint); }
+/* 完成是默认情况：「已完成」只给读屏（收据本身就是结果句）。 */
+.agent-steps__state[data-quiet] > .agent-steps__state-text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .agent-steps[data-tone='error'] .agent-steps__state { color: var(--isl-coral-deep); }
 .agent-steps[data-tone='error'] .agent-steps__state > i { background: var(--isl-coral); }
-.agent-steps__elapsed { margin-left: auto; flex: none; color: var(--isl-ink-ghost); font-family: var(--font-machine, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+/* 用时（T3）：<1s 不显示（formatToolDuration 返回空串就不渲染）；≥1s 用正文字体 + tabular-nums 的秒，次级墨色（AA）。 */
+.agent-steps__elapsed { margin-left: auto; flex: none; color: var(--isl-ink-soft); font-family: inherit; font-variant-numeric: tabular-nums; }
 .agent-steps__list { display: grid; min-width: 0; gap: 1px; margin: 0; padding: 0; list-style: none; }
 
 .agent-step { display: grid; min-width: 0; border-radius: var(--isl-r-sm); padding: var(--space-1) var(--space-2); transition: background var(--motion-base) var(--ease-standard); }
@@ -153,10 +156,10 @@
 .agent-step__name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .agent-step[data-status='pending']:not([data-live]) .agent-step__name { color: var(--isl-ink-soft); font-weight: 500; }
 .agent-step__summary { flex: 1 1 10rem; min-width: 0; overflow: hidden; color: var(--isl-ink-soft); font-size: 11px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
-.agent-step__chip { flex: none; border-radius: var(--isl-r-sm); padding: 0 var(--space-2); color: var(--isl-ink-soft); background: var(--isl-surface-2); font-size: 10px; line-height: 18px; white-space: nowrap; }
-.agent-step[data-status='success'] .agent-step__chip { color: var(--isl-mint-deep); background: color-mix(in srgb, var(--isl-mint) 12%, transparent); }
-.agent-step[data-status='error'] .agent-step__chip, .agent-step[data-status='denied'] .agent-step__chip { color: var(--isl-coral-deep); background: color-mix(in srgb, var(--isl-coral) 12%, transparent); }
-.agent-step__time { flex: none; min-width: 3ch; color: var(--isl-ink-ghost); font-family: var(--font-machine, ui-monospace, monospace); font-size: 10.5px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+/* 状态徽章（T4）：只给失败 / 拒绝；6px 圆角矩形（不是胶囊）、12px 字、珊瑚字在 12% 珊瑚底上 ≥ 5:1（AA）。 */
+.agent-step__chip { flex: none; border-radius: var(--craft-r-xs, 6px); padding: 0 var(--space-2); color: var(--isl-coral); background: color-mix(in srgb, var(--isl-coral) 12%, transparent); font-size: var(--craft-t-small, 12px); line-height: 20px; white-space: nowrap; }
+.agent-step__time { flex: none; min-width: 3ch; color: var(--isl-ink-soft); font-family: inherit; font-size: var(--craft-t-meta, 11px); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.agent-step__time:empty { min-width: 0; }
 .agent-step__dots { display: inline-flex; gap: 2px; }
 .agent-step__dots > i { width: 3px; height: 3px; border-radius: var(--isl-r-round); background: currentColor; animation: agent-step-dot 1.1s var(--ease-standard) infinite; }
 .agent-step__dots > i:nth-child(2) { animation-delay: .15s; }

@@ -262,14 +262,32 @@ export function toolRawText(args: unknown, result: unknown, language: Lang = 'zh
   return JSON.stringify(parts, null, 2);
 }
 
-/** 步骤行右侧的等宽用时：<1s 用 ms，<60s 一位小数秒，再长用 1m 05s。 */
+/**
+ * 工具用时（2026-12-04 Hark 对比 T3）：<1s 不显示（Hark 不显示用时，几百毫秒只是噪音）；
+ * <60s 一位小数秒，再长用 1m 05s。用正文字体 + tabular-nums 显示（agentWorking.css），不用等宽 + 毫秒。
+ */
 export function formatToolDuration(ms: number | undefined): string {
   if (ms === undefined || !Number.isFinite(ms)) return '';
   const value = Math.max(0, ms);
-  if (value < 1000) return Math.round(value) + 'ms';
+  if (value < 1000) return '';
   if (value < 60_000) return (Math.floor(value / 100) / 10).toFixed(1) + 's';
   const seconds = Math.floor(value / 1000);
   return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
+}
+
+/**
+ * 收据的标题（2026-12-04 Hark 对比 T1）：一句结果，而不是「N 个步骤」。
+ * - 单步：这一步的结果句（「读取了画布：5 个节点」），没有结果句就用工具名。
+ * - 多步：最后一个有结果句的步骤 + 「· N 步」；有失败时用第一个失败步骤的工具名（状态里写「N 个失败」）。
+ * 只从真实摘要推出，不编造。
+ */
+export function toolReceiptHeadline(steps: ReadonlyArray<{ title: string; summary: string; status?: 'pending' | 'success' | 'error' | 'denied' }>, language: Lang = 'zho'): string {
+  if (!steps.length) return '';
+  const failed = steps.find(step => step.status === 'error' || step.status === 'denied');
+  const chosen = failed ?? [...steps].reverse().find(step => step.summary.trim()) ?? steps[steps.length - 1];
+  const sentence = (failed ? failed.title : chosen.summary.trim() || chosen.title).trim();
+  if (steps.length === 1) return sentence;
+  return sentence + (language === 'en' ? ` · ${steps.length} steps` : ` · ${steps.length} 步`);
 }
 
 /** 步骤卡头部：「3 个步骤 · 执行中」/「3 个步骤 · 已完成」/「… · 1 个失败」。只数真实状态。 */

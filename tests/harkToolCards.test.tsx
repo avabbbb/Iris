@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { AgentToolSteps } from '../components/agent/AgentToolSteps';
 import { AgentConfirmCard } from '../components/agent/AgentConfirmCard';
+import { AgentReasoningBlock } from '../components/agent/AgentReasoningBlock';
 import { WorkflowAgentMessages, type WorkflowAgentDisplayMessage } from '../components/workflow/WorkflowAgentMessages';
 
 const css = readFileSync('styles/harkToolCards.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -32,6 +33,35 @@ describe('Hark tool cards', () => {
     const receipt = screen.getByTestId('agent-steps-receipt');
     expect(receipt).toHaveTextContent('读取画布');
     expect(receipt).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('T1/T4/T3: the receipt is the result sentence; no 执行完成 badge; no sub-second timings; done state is for screen readers only', () => {
+    const done = { ...tool('a', 'success', '读取画布'), detail: { content: [{ type: 'text', text: JSON.stringify({ nodes: [{ title: 'a' }, { title: 'b' }], edges: [] }) }] } };
+    render(<AgentToolSteps tools={[done]} running={false} />);
+    const receipt = screen.getByTestId('agent-steps-receipt');
+    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('读取了画布：2 个节点、0 条连线');
+    expect(receipt.querySelector('.agent-steps__state')).toHaveAttribute('data-quiet');
+    expect(receipt.querySelector('.agent-steps__elapsed')).toBeNull();
+    fireEvent.click(receipt);
+    expect(screen.queryByText('执行完成')).toBeNull();
+    expect(document.querySelector('.agent-step__chip')).toBeNull();
+    expect(document.querySelector('.agent-step__time')?.textContent).toBe('');
+  });
+
+  it('T4: a failed single step keeps its status label', () => {
+    render(<AgentToolSteps tools={[tool('a', 'error', '定位节点')]} running={false} />);
+    fireEvent.click(screen.getByTestId('agent-steps-receipt'));
+    expect(document.querySelector('.agent-step__chip')).toHaveTextContent('执行失败');
+    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__state')).not.toHaveAttribute('data-quiet');
+  });
+
+  it('C5: 已思考 is not rendered under 1s without text; with text it shows no 0s', () => {
+    const { container, rerender } = render(<AgentReasoningBlock text="" live={false} ms={300} language="zho" />);
+    expect(container.querySelector('[data-testid="agent-reasoning"]')).toBeNull();
+    rerender(<AgentReasoningBlock text="先拆成五镜。" live={false} ms={300} language="zho" />);
+    expect(screen.getByTestId('agent-reasoning')).toHaveTextContent(/^已思考$/);
+    rerender(<AgentReasoningBlock text="先拆成五镜。" live={false} ms={4200} language="zho" />);
+    expect(screen.getByTestId('agent-reasoning')).toHaveTextContent('已思考 4s');
   });
 
   it('one status at a time: no typing indicator while the live card is the last thing in the turn', () => {

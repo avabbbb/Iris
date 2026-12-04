@@ -7,9 +7,10 @@ import { AgentMarkdown } from '../workflow/AgentMarkdown';
 import { formatElapsed } from './agentWorkingPhase';
 import '../../styles/agentWorking.css';
 
+/** <1s 的用时不写（「已思考 0s」只是噪音，2026-12-04 Hark 对比 C5）。 */
 export function reasoningSummary({ live, ms, language }: { live: boolean; ms?: number; language: 'en' | 'zho' }): string {
   const en = language === 'en';
-  const time = ms === undefined ? '' : formatElapsed(ms);
+  const time = ms === undefined || ms < 1000 ? '' : formatElapsed(ms);
   if (live) return en ? `Thinking… ${time}`.trim() : `思考中… ${time}`.trim();
   if (!time) return en ? 'Thought' : '已思考';
   return en ? `Thought for ${time}` : `已思考 ${time}`;
@@ -47,6 +48,8 @@ export function AgentReasoningBlock({ text, live, startedAt, ms, language = 'zho
 
   const elapsed = live ? (startedAt === undefined ? undefined : Math.max(0, now - startedAt)) : ms;
   const summary = reasoningSummary({ live, ms: elapsed, language });
+  // 已结束、不到 1 秒、也没有思考正文：这一行什么都没说，不渲染（C5）。
+  if (!live && (elapsed === undefined || elapsed < 1000) && !text.trim()) return null;
 
   return (
     <div className="agent-reasoning" data-live={live ? '' : undefined} data-open={open ? '' : undefined} data-testid="agent-reasoning">

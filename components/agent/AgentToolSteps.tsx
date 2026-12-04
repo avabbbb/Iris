@@ -8,7 +8,7 @@ import type { WorkflowAgentDisplayMessage } from '../../services/agentDisplayTyp
 import { AgentOrbIcon } from './AgentWorkingOrb';
 import type { NaiwaState } from '../brand/naiwaAgentModel';
 import { agentWorkingPhase } from './agentWorkingPhase';
-import { formatToolDuration, skillReadContent, summarizeToolCall, toolRawText, toolStepsHeadline } from './agentToolSummary';
+import { formatToolDuration, skillReadContent, summarizeToolCall, toolRawText, toolReceiptHeadline, toolStepsHeadline } from './agentToolSummary';
 import '../../styles/agentWorking.css';
 import '../../styles/chatComposerPlus.css';
 
@@ -23,6 +23,12 @@ function useTicker(active: boolean): number {
     return () => window.clearInterval(timer);
   }, [active]);
   return now;
+}
+
+/** 工具结果：tool-start 时 detail 就是参数；结束后才是结果。快照恢复的卡片只有结果文字（text）。 */
+function toolResultOf(tool: WorkflowAgentDisplayMessage): unknown {
+  const state = tool.status || 'pending';
+  return tool.detail === tool.args ? undefined : tool.detail ?? (state === 'pending' ? undefined : tool.text);
 }
 
 function statusText(state: NonNullable<WorkflowAgentDisplayMessage['status']>, live: boolean, language: Lang) {
@@ -80,15 +86,20 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
     return text === (focus.title || '') ? '' : text;
   }, [focus, language]);
   const focusTitle = focus?.title || (en ? 'Tool call' : '工具调用');
-  const receiptLabel = checklist ? headline.count : focusTitle;
+  // 收据写一句结果（T1）：单步 = 结果句，多步 = 最后的结果句 · N 步；没有结果句时用工具名。
+  const receiptLabel = useMemo(() => toolReceiptHeadline(tools.map(tool => {
+    const status = tool.status || 'pending';
+    return { title: tool.title || (en ? 'Tool call' : '工具调用'), status, summary: status === 'pending' ? '' : summarizeToolCall({ toolName: tool.toolName, args: tool.args, result: toolResultOf(tool), status, language }).text };
+  }), language), [tools, language, en]);
   const orb = live && focus ? agentWorkingPhase({ turnPhase: 'sending', messages: [focus], language }).state : 'working';
   return (
     <section className="agent-steps" data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}>
       {foldable ? (
         <button type="button" className="agent-steps__head agent-steps__receipt" data-testid="agent-steps-receipt" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}>
-          <span className="agent-steps__count">{receiptLabel}</span>
-          <span className="agent-steps__state"><i aria-hidden="true" />{headline.state}</span>
-          {total !== undefined && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
+          <span className="agent-steps__count" title={receiptLabel}>{receiptLabel}</span>
+          {/* 完成是默认情况：屏幕上只留图标，「已完成」给读屏；失败 / 未完成照常写出来。 */}
+          <span className="agent-steps__state" data-quiet={headline.tone === 'done' ? '' : undefined}><i aria-hidden="true" /><span className="agent-steps__state-text">{headline.state}</span></span>
+          {formatToolDuration(total) && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
           <ChevronRight size={12} className="agent-steps__chev" aria-hidden="true" />
         </button>
       ) : (
@@ -98,7 +109,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
             <strong className="agent-steps__now">{live ? focusTitle : headline.state}</strong>
             {focusSummary && <span className="agent-steps__detail" title={focusSummary}>{focusSummary}</span>}
           </span>
-          {total !== undefined && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
+          {formatToolDuration(total) && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
           {live && checklist && onStop && (
             <button type="button" className="agent-steps__stop" data-testid="agent-steps-stop" onClick={onStop}
               aria-label={en ? 'Stop this turn' : '停止这一轮'} title={en ? 'Stop' : '停止'}>
@@ -124,8 +135,7 @@ const ToolStep = memo(function ToolStep({ tool, running, current, now, language,
   const state = tool.status || 'pending';
   const live = state === 'pending' && Boolean(running);
   const en = language === 'en';
-  // tool-start 时 detail 就是参数；结束后才是结果。快照恢复的卡片只有结果文字（text）。
-  const result = tool.detail === tool.args ? undefined : tool.detail ?? (state === 'pending' ? undefined : tool.text);
+  const result = toolResultOf(tool);
   const summary = useMemo(
     () => summarizeToolCall({ toolName: tool.toolName, args: tool.args, result, status: state, language }),
     [tool.toolName, tool.args, result, state, language],
@@ -165,7 +175,8 @@ const ToolStep = memo(function ToolStep({ tool, running, current, now, language,
           <strong className="agent-step__name" title={tool.toolName && tool.toolName !== title ? tool.toolName : undefined}>{title}</strong>
           {summaryText && <span className="agent-step__summary" title={summaryText}>{summaryText}</span>}
         </span>
-        {single && <span className="agent-step__chip">{statusText(state, live, language)}</span>}
+        {/* 状态徽章只给失败 / 拒绝（T4）：成功由收据和图标说明，不再重复「执行完成」。 */}
+        {single && (state === 'error' || state === 'denied') && <span className="agent-step__chip">{statusText(state, live, language)}</span>}
         <span className="agent-step__time" aria-label={single ? undefined : statusText(state, live, language)}>
           {time || (live ? <span className="agent-step__dots" aria-hidden="true"><i /><i /><i /></span> : state === 'pending' ? '–' : '')}
         </span>
