@@ -1,0 +1,30 @@
+/* 画布 Agent 框 · TapNow 层（2026-12-05，TapNow 录屏逐帧：Tapnow2 0:08 / 0:22 / 1:30 的左侧 Agent 面板）。
+   只作用于画布里的面板（.workflow-agent.agent-conversation:not(.agent-conversation--page)）；主聊天页保持 Hark 风格（chatGlassMotion.css /
+   agentChatQuiet.css 不改，这里只覆盖 --chat-* token 和少量形状）。
+   TapNow 面板量到的：实底深炭面板、无毛玻璃；助手正文无底；用户消息 = 右侧中性灰底圆角矩形（≈12px，无尾角、无薄荷）；
+   「思考 1s ›」「完成了 2 个操作 · 11s ›」是一行灰色折叠行；composer = 深底 1px 发丝描边 ≈16px 圆角；消息出现几乎不位移（≤4px，≈160ms）。
+   Iris 保留：薄荷只在发送 / 聚焦环 / 选中；圆角矩形；不用虚线；减弱动效只剩透明度（chatGlassMotion 的 reduce 块照常生效）。 */
+.workflow-agent.agent-conversation:not(.agent-conversation--page) {
+  --chat-m-enter: 160ms;
+  --chat-rise: 4px;
+  --chat-scale-from: 1;
+  --chat-glass-blur: none;
+  --chat-glass-blur-strong: none;
+  --chat-glass-assistant: transparent;
+  --chat-glass-user: rgba(255, 255, 255, 0.08);
+  --chat-glass-user-edge: transparent;
+  --chat-glass-composer: #18181b;
+  --chat-glass-card: rgba(255, 255, 255, 0.04);
+  --chat-glass-float: #1b1c21;
+  --chat-glass-edge: rgba(255, 255, 255, 0.08);
+  --chat-glass-highlight: none;
+  --chat-glass-shadow: none;
+  --chat-ambient: none;
+}
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .workflow-agent__messages .workflow-agent__message--user > p {
+  border-radius: var(--craft-r-sm, 12px);
+  color: rgba(242, 243, 245, 0.92);
+}
+@media (prefers-reduced-motion: reduce) {
+  .workflow-agent.agent-conversation:not(.agent-conversation--page) { --chat-rise: 0px; --chat-m-enter: 120ms; }
+}
