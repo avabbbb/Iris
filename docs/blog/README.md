@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-05 | [照着录屏取色，然后为了 AA 故意偏一点：主聊天 Hark 复刻 v2 复盘](2026-12-05-hark-chat-replica.md) | 录屏取色（用户气泡炭色 ≈30% 无青色 → 37% + 2% 薄荷过 AA、composer 颜色来自壁纸）；会话头 / 已思考 / composer 按钮静止不出现；±4° 链接卡斜叠；有意不同（圆角 18、小字暗底）与没量到的动效；报告 [docs/reports/2026-12-05-hark-replica-v2](../reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | [晚的那一帧不在挂载，在 opacity 0：画布手感 v2 复盘](2026-12-05-tapnow-canvas-v2.md) | 工具条选中帧半出 80ms、悬停只描边、把手 0ms / 离边 22px；奶蛙可拖 + tether、迷你卡两行、多 Agent 派活（TapNow 无参考，自行设计）；画布面板问答卡 / 「完成了 N 个操作 · Ns」；报告 [docs/reports/2026-12-05-tapnow-canvas-v2](../reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | [首页这次照着录屏对，而不是照着印象做](2026-12-05-home-tapnow-1to1.md) | 首页按 TapNow 录屏 1:1 重排：小黑卡、横穿舞台的货架（选中格居中）、地平线光带 + 静态透视点阵、逐帧量出的动效；报告 [docs/reports/2026-12-05-home-tapnow-1to1](../reports/2026-12-05-home-tapnow-1to1/README.md) |
 | 2026-12-05 | [66 毫秒：照着竞品录屏一帧一帧调画布手感](2026-12-05-tapnow-canvas-feel.md) | TapNow 录屏逐帧计数 → 工具条 120ms、选中细框 40ms 无光圈、奶蛙悬停会话迷你卡、静止态零虚线、`canvasFit` 共用可见区；如实记录「以为是 bug 其实不是」 |

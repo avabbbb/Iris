@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Hark 复刻 v2 · 主聊天报告与博客**（2026-12-05）：`docs/reports/2026-12-05-hark-replica-v2/`（之前 `1b9c4961` / 之后 `e774b61e`，7 条编号对照：切换条、会话头 / 已思考、用户气泡、composer、收据、链接卡、气泡里的链接；Hark 数字写在 ▲ 图注、仓库图只有 Iris；4 张图含状态板与 375 / 768 / 1920 补拍；迭代轮数与未完成清单）、`docs/blog/2026-12-05-hark-chat-replica.md`、`docs/media/2026-12-05-chat-hark-replica-v2.mp4`（28 s，只有 Iris）。只改文档与媒体。
 - **TapNow 画布逐帧复刻 v2 · 报告与博客**（2026-12-05）：`docs/reports/2026-12-05-tapnow-canvas-v2/`（9 张 Iris 之前 / 之后对照板，TapNow 数字写在图注；覆盖 `a7b61956`、`3feb70d3`、`3c3d1a6d`、`a9f1c177`、`8c7db97a`、`cbb0a98a`、`96dd97db`、`02b7f7b3`；迭代轮数与未完成清单）、`docs/blog/2026-12-05-tapnow-canvas-v2.md`、`docs/media/2026-12-05-canvas-v2-drag-tether.mp4`、`docs/media/2026-12-05-canvas-v2-multi-agent.mp4`。只改文档与素材。
 - **视频节点提示词条最窄 560px**（2026-12-05 v2，接上一条）：单选视频节点时提示词条最窄从 460px 提到 560px——实测这一行（未配置图标 · 视频模型 · 文生视频 · 16:9 · 5s · 镜头 · 草稿）要 363px，460px 的条只给 272px，参数按钮仍被裁成「16:9 · 5」、镜头 / 草稿两个图标被裁掉；560px 给 372px，全部放下。图片节点不变。守卫并入 `tests/tapnowCanvasMotion.test.ts`。
 - **Hark 复刻 v2 · 第 4 轮：用户气泡中性炭色、composer 静止只剩「+」与麦克风、链接卡更方**（2026-12-05，t=42s 取色）：用户气泡录屏取色 = 同一块炭色约 30% 压在壁纸上、没有青色，聊天整页改成 37% + 2% 薄荷（壁纸最亮段上近白字 ≥ 4.8:1）；composer 静止时只有「+」与麦克风，Skill / 模型 / 审批 / 发送在聚焦、有字或菜单打开时才出现（运行中的「停止」始终在）；链接卡高宽比 0.9。守卫 `tests/chatHarkReplicaV2Iter4.test.ts`。
