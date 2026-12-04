@@ -17,6 +17,7 @@ import {
 import { setAgentGateKeysProvider, WorkflowAgentBridge } from '../../services/workflowAgentBridge';
 import { notifyAgentLinkDecision, notifyAgentLinkRunner, registerAgentLinkHost } from '../../services/link/agentLinkHost';
 import { WorkflowAgentMessages, type WorkflowAgentDisplayMessage } from '../workflow/WorkflowAgentMessages';
+import { AgentStepsVariantContext } from './agentStepsVariant';
 import type { AgentCompactionLive } from './AgentCompaction';
 import type { WorkflowNode, WorkflowProject } from '../workflow/types';
 import { useWorkflowStore } from '../workflow/store';
@@ -2283,7 +2284,7 @@ const userApiKeysRef = useRef(userApiKeys);
         {attachDragActive && <AgentDropCard language={language} count={attachDragCount} />}
         {/* When setup is the blocker, the setup card is the one thing to read: drop the duplicate red config error and the browse/skill decks under it. */}
         <div className="agent-conversation__viewport">
-        <div ref={messagesRef} className="agent-conversation__messages"><WorkflowAgentMessages
+        <div ref={messagesRef} className="agent-conversation__messages"><AgentStepsVariantContext.Provider value={variant === 'page' ? 'chat' : 'canvas'}><WorkflowAgentMessages
           messages={transcriptMessages}
           running={sending}
           working={sending ? agentWorkingPhase({
@@ -2306,7 +2307,7 @@ const userApiKeysRef = useRef(userApiKeys);
           renderTurnFooter={renderTurnPlans}
           compaction={compaction}
           onStop={sending ? stop : undefined}
-        /></div>
+        /></AgentStepsVariantContext.Provider></div>
         <AgentTurnTimeline rootRef={messagesRef} turns={conversationTurns} language={uiLanguage} onJump={() => { stickToBottom.current = false; }} />
         <AgentScrollToLatest visible={awayFromBottom && hasMessages} language={uiLanguage} onClick={scrollToLatest} />
         </div>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **画布 Agent 面板步骤收据照 TapNow 写「完成了 N 个操作 · Ns」**（2026-12-05 v2，Tapnow2 1:16）：新 `components/agent/agentStepsVariant.ts`（`AgentStepsVariantContext` + `canvasStepsReceipt` + 整秒 `formatCanvasSeconds`），只有 `IrisAgentPanel` 的 drawer（画布）变体提供 `'canvas'`；失败 / 中断写在括号里，状态字只给读屏，结果句留在 title。主聊天页（page 变体，无 Provider）收据写法不变。守卫 `tests/agentStepsCanvasVariant.test.tsx`。
 - **视频节点比例按钮不再截成「16:9 · 7…」**（2026-12-05 v2）：提示词条上的参数按钮改放短标签 `paramChipLabel`（视频「比例 · 时长」、图片「比例 · 分辨率」，数量 >1 才加「×N」），按钮 `shrink-0` 不再被压缩，窄的时候让模型按钮先收（最窄 6.5rem）；完整摘要（含分辨率 / 画质 / 数量）仍在参数面板里。守卫并入 `tests/tapnowCanvasMotion.test.ts`。
 - **聊天里的链接叠成一摞卡（Hark 复刻 v2 第 3 轮）**（2026-12-05，Hark t=42s 两张斜叠卡）：助手回复里的 http(s) 链接（Markdown 链接与裸 url，去重、最多 3 张）在气泡下面叠成卡片——左张 -4°、右张 +4°、向右下错开压住一角，14px 圆角矩形、深炭玻璃、标题 + 「域名 · 网页」；悬停 / 键盘聚焦的那张摆正、抬起、置顶；窄屏错开距离按列宽收；减少动效无位移动画。演示对话加一条带链接的回复（链接全是 example.com / example.org，标「示例」）。`components/workflow/chatLinks.ts`、`ChatLinkStack.tsx`、`styles/chatLinkStack.css`；守卫 `tests/chatLinkStack.test.ts`。
 - **Hark 复刻 v2 · 第 3 轮：切换条居中在聊天列上方、会话头与「已思考」静止不出现、回到最新、字重**（2026-12-05，t=63s / t=42s 并排）：「聊天 / 画布 / 连接」平移半个左栏宽（展开 128px / 收起 28px，≤767px 不挪），中心对齐线程；会话头一行改成悬停 / 键盘聚焦才浮出的玻璃条，不占位；「已思考」折进气泡的悬停元信息（左上角，和右上角的消息操作对称），只有思考的那条高度 0、停在下一条收据上才浮出，思考中 / 展开时照常；回到最新 = 36px 深炭玻璃圆角方块、淡入上浮；气泡字 500 + 灰度抗锯齿；气泡里的链接改成安静灰蓝 + 淡下划线（不再是强调色）；第一条日期分隔不画线。守卫 `tests/chatHarkReplicaV2Iter3.test.ts`。

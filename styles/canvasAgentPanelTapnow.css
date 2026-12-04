@@ -75,3 +75,5 @@
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .workflow-agent__messages .workflow-agent__message--assistant:has(> .agent-md) { padding: 0; box-shadow: none; max-width: 100%; }
 /* 步骤行的状态点：失败不再是红点，和 TapNow 一样整行灰（在跑的时候仍是薄荷呼吸点）。 */
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps:not([data-tone='active']) .agent-steps__state > i { background: rgba(242, 243, 245, 0.35); }
+/* 步骤收据写「完成了 N 个操作 · Ns」（AgentToolSteps 的 canvas 变体，只有画布面板提供）：中点与秒数同一种灰。 */
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps__sep { color: rgba(242, 243, 245, 0.4); }

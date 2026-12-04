@@ -4,6 +4,7 @@
 
 | 日期 | 决定 | 考虑过的方案 | 谁决定 | 链接 |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | 步骤收据的 TapNow 写法用 React Context（`AgentStepsVariantContext`，由 IrisAgentPanel 按 `variant` 提供）而不是一路透传 prop：不动 WorkflowAgentMessages（主聊天页共享层，另一个 agent 在改）；秒数取整、失败写括号、整行灰 | 透传 `stepsVariant` prop 经 WorkflowAgentMessages（否决：碰共享层）/ 只用 CSS 改字（否决：文字在 DOM 里，CSS 改不了） | Agent（用户授权全自主） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | 参数按钮只显示「比例 · 时长 / 分辨率」短标签、不收缩；分辨率 / 画质 / 数量留在参数面板 | 继续整串摘要 + 加宽（否决：窄节点仍会截）/ 两行显示（否决：提示词条变高） | Agent（用户授权全自主） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | 链接卡不抓网页预览图，预览区留空的深色块（Hark 的卡在录屏里也是空预览）；只显示回复里已有的文字与域名，不发额外网络请求 | 抓 og:image / 留空 | Agent（用户授权全自主） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | 会话头一行与「已思考」不删除，只在静止时隐藏（悬停 / 键盘聚焦浮出）：Hark 没有这两样，但复制整段会话、看思考过程是 Iris 已有功能 | 删掉 / 照旧常显 / 静止隐藏 | Agent（用户授权全自主，标准 = 并排 1:1） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |

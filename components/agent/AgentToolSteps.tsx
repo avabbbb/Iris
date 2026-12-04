@@ -2,13 +2,14 @@
 // 每个工具一行——待执行 = 点阵球（20px）/ 完成 = 实心勾 / 失败 = 实心叉，中文工具名 + 一句摘要，右侧等宽用时；
 // 当前行带浅色底。连续多个调用叠成一张卡，头部是步骤数、真实状态与总用时。没有进度条：总步数事先未知，不画假进度。
 // 原始数据（已脱敏）收在每行的「查看原始数据」里。
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight, Square, X } from 'lucide-react';
 import type { WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
 import { AgentOrbIcon } from './AgentWorkingOrb';
 import type { NaiwaState } from '../brand/naiwaAgentModel';
 import { agentWorkingPhase } from './agentWorkingPhase';
 import { formatToolDuration, skillReadContent, summarizeToolCall, toolRawText, toolReceiptHeadline, toolStepsHeadline } from './agentToolSummary';
+import { AgentStepsVariantContext, canvasStepsReceipt, formatCanvasSeconds } from './agentStepsVariant';
 import '../../styles/agentWorking.css';
 import '../../styles/chatComposerPlus.css';
 
@@ -67,6 +68,8 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
   onStop?: () => void;
 }) {
   const en = language === 'en';
+  // 画布面板（IrisAgentPanel variant="drawer"）的收据照 TapNow 写「完成了 N 个操作 · Ns」；主聊天页没有这个 Provider，仍是 'chat'。
+  const variant = useContext(AgentStepsVariantContext);
   const live = Boolean(running) && tools.some(tool => (tool.status || 'pending') === 'pending');
   const current = currentToolStepIndex(tools.map(tool => tool.status), Boolean(running));
   const checklist = tools.length > 1;
@@ -128,16 +131,25 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
     </ol>
   );
   return (
-    <section className="agent-steps" data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={running ? '' : undefined} data-just-done={justDone && !running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}>
+    <section className="agent-steps" data-variant={variant === 'canvas' ? 'canvas' : undefined} data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={running ? '' : undefined} data-just-done={justDone && !running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}>
       {foldable ? (
         <button type="button" className="agent-steps__head agent-steps__receipt" data-testid="agent-steps-receipt" aria-expanded={open} aria-controls={hasResultCard ? resultId : listId} onClick={() => setOpen(value => !value)}>
           {/* 完成是默认情况：屏幕上只留一个单色细勾，「已完成」给读屏；失败 / 未完成照常写出来（T2 / T4）。 */}
-          <span className="agent-steps__state" data-quiet={headline.tone === 'done' ? '' : undefined}>
+          <span className="agent-steps__state" data-quiet={headline.tone === 'done' || variant === 'canvas' ? '' : undefined}>
             {headline.tone === 'done' ? <Check size={13} strokeWidth={2} className="agent-steps__tick" aria-hidden="true" /> : <i aria-hidden="true" />}
             <span className="agent-steps__state-text">{headline.state}</span>
           </span>
-          <span className="agent-steps__count" title={receiptLabel}>{receiptLabel}</span>
-          {formatToolDuration(total) && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
+          {variant === 'canvas' ? (
+            <>
+              <span className="agent-steps__count" title={receiptLabel} data-testid="agent-steps-canvas-receipt">{canvasStepsReceipt(tools.map(tool => tool.status), en ? 'en' : 'zho')}</span>
+              {formatCanvasSeconds(total) && <><span className="agent-steps__sep" aria-hidden="true">·</span><span className="agent-steps__elapsed">{formatCanvasSeconds(total)}</span></>}
+            </>
+          ) : (
+            <>
+              <span className="agent-steps__count" title={receiptLabel}>{receiptLabel}</span>
+              {formatToolDuration(total) && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
+            </>
+          )}
           <ChevronRight size={12} className="agent-steps__chev" aria-hidden="true" />
         </button>
       ) : (
