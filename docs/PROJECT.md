@@ -26,6 +26,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-05 | TapNow 画布 v2 报告 + 博客 + 两段录屏（9 张对照板、迭代轮数、未完成清单；只改文档） | 本 commit（`docs(canvas): TapNow canvas v2 report…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) · [博客](blog/2026-12-05-tapnow-canvas-v2.md) |
 | 2026-12-05 | Hark 复刻 v2 第 4 轮：用户气泡中性炭色（取色 30% → 37% 过 AA）、composer 静止只剩 + / 麦克风、链接卡 0.9 | 本 commit（`feat(chat): Hark replica v2 iteration 4…`） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | 聊天链接卡叠放（Hark t=42s）：±4° 斜叠、悬停 / 聚焦摆正置顶、最多 3 张 | 本 commit（`feat(chat): link cards stack…`） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | Hark 复刻 v2 第 3 轮：切换条居中在聊天列上方、会话头 / 已思考静止不出现、回到最新、字重 500 | 本 commit（`feat(chat): Hark replica v2 iteration 3…`） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |
