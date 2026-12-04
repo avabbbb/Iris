@@ -25,13 +25,16 @@ export interface ChoreographyHostCallbacks {
   getNodes: () => readonly WorkflowNode[];
   applyOps: (ops: WorkflowDocumentOperation[]) => boolean;
   selectNodes: (ids: string[]) => void;
-  focusBounds: (bounds: { x: number; y: number; width: number; height: number }) => void;
+  /** 把视图移到一块世界坐标区域；zoom 限定缩放范围（不给 = 只按区域适配）。 */
+  focusBounds: (bounds: { x: number; y: number; width: number; height: number }, zoom?: { min: number; max: number }) => void;
   focusNode: (nodeId: string) => void;
   askAgentAt: (world: WorkflowPoint, text: string) => void;
   discussWithAgent: (nodeIds: string[], prompt?: string) => void;
   openSettings?: () => void;
   pickOwnImageFile: () => void;
   setNotice: (msg: string) => void;
+  /** 收起某个节点展开的斜叠多结果（新手示例选定后用）。 */
+  collapseAlternates?: (nodeId: string) => void;
 }
 
 function computeSafeAnchor(existingNodes: readonly WorkflowNode[]): WorkflowPoint {

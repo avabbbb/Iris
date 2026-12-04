@@ -414,6 +414,15 @@
   background: var(--isl-surface-sunk);
 }
 .iris-home__media.is-empty { display: block; }
+/* 设为封面的图片（logo）：整张放进去、留白，不裁切。封面放在 grid 里，方图的固有高度会把行撑高（820×820 被卡片裁掉）：
+   contain 时铺满卡片 / 格子的绝对框，高度由容器定、不由图定。 */
+.iris-home__media[data-fit='contain'],
+.iris-home__tile-media[data-fit='contain'],
+.iris-home__fan-media[data-fit='contain'],
+.iris-home__row-media[data-fit='contain'] { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; box-sizing: border-box; }
+.iris-home__media[data-fit='contain'] { padding: 8%; }
+.iris-home__tile-media[data-fit='contain'], .iris-home__fan-media[data-fit='contain'] { padding: 6%; }
+.iris-home__row-thumb { position: relative; }
 
 .iris-home__placeholder {
   position: relative;
@@ -531,6 +540,7 @@
 .iris-home__sample-nodes span:nth-child(3) { top: 12%; left: 71%; width: 22%; height: 34%; }
 .iris-home__sample-nodes span:nth-child(4) { top: 56%; left: 70%; width: 18%; height: 26%; }
 .iris-home__sample.is-small .iris-home__badge { top: 6px; left: 6px; padding: 1px 5px; font-size: 10px; }
+.iris-home__sample.is-small .iris-home__sample-nodes span:nth-child(1) { top: 34%; } /* clear of the 示例 badge */
 .iris-home__sample.is-small .iris-home__sample-nodes span { padding: 0; border-radius: var(--craft-r-xs); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
 
 /* 标题与事实：一行，标题左、事实右，基线对齐；靠字号区分，不靠容器。 */

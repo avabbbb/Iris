@@ -93,6 +93,8 @@ export function stepHomeSelection(items: HomeStripItem[], current: string, delta
 
 export interface HomeProjectMedia {
   type: 'image' | 'video';
+  /** 设为项目封面的图片（多半是 logo / 方图）：整张放进卡片、不裁切。 */
+  fit?: 'contain';
   storageKey?: string;
   href?: string;
   artifactRef?: WorkflowArtifactRef;
@@ -123,6 +125,7 @@ export function latestProjectMedia(project: Pick<WorkflowProject, 'nodes'> | nul
     if (!hasMedia(node)) continue;
     return {
       type: node.type === 'video' ? 'video' : 'image',
+      ...(meta.projectCover && node.type === 'image' ? { fit: 'contain' as const } : {}),
       storageKey: meta.storageKey,
       href: meta.href,
       artifactRef: meta.artifactRef,

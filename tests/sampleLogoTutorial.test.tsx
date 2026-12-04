@@ -47,6 +47,7 @@ function makeHost(initial: WorkflowNode[]) {
     discussWithAgent: vi.fn(),
     pickOwnImageFile: vi.fn(),
     setNotice: vi.fn(),
+    collapseAlternates: vi.fn(),
   };
   return { host, nodes: () => nodes, setNodes: (next: WorkflowNode[]) => { nodes = next; }, connections, applyOps };
 }
@@ -104,6 +105,7 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
     const waiting = useNaiwaPresenceStore.getState().agents[SAMPLE_LOGO_AGENT_ID]!;
     expect(waiting.state).toBe('approval');
     expect(waiting.approval?.detail).toMatch(/示例.*不调用模型、不花钱/);
+    expect(waiting.approval!.detail!.length).toBeLessThanOrEqual(16); // 一行说完
     // 「改一下」/「先不」只说明，不往前走；「确认」才出结果。
     act(() => { runNaiwaApproval(SAMPLE_LOGO_AGENT_ID, 'revise'); runNaiwaApproval(SAMPLE_LOGO_AGENT_ID, 'decline'); });
     expect(sampleLogoTutorialStep()).toBe('approval');
@@ -125,12 +127,18 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
     const dark = h.nodes().find(node => node.metadata.sampleRole === 'naiwa-logo:dark')!;
     expect(dark.title).toBe('示例 · 深色背景版');
     expect(dark.metadata.href).toMatch(/mark-thinking-dark\.webp$/);
+    // 向导从不替你选中节点（不弹提示词条压住向导卡）；选定后斜叠卡收起；每次移视图都限定 70%–100%。
+    expect(vi.mocked(h.host.selectNodes).mock.calls.every(([ids]) => ids.length === 0)).toBe(true);
+    expect(h.host.collapseAlternates).toHaveBeenCalledWith(logo.id);
+    expect(vi.mocked(h.host.focusBounds).mock.calls.length).toBeGreaterThanOrEqual(3);
+    for (const [, zoom] of vi.mocked(h.host.focusBounds).mock.calls) expect(zoom).toEqual({ min: 0.7, max: 1 });
+    expect(dark.position.x).toBeGreaterThan(filled.position.x + filled.width); // 深色版在右边
     expect(screen.getByTestId('naifamily-guide-secondary')).toHaveTextContent('导出');
 
     fireEvent.click(screen.getByTestId('naifamily-guide-primary'));
     expect(sampleLogoTutorialStep()).toBe('done');
-    expect(h.nodes().find(node => node.id === logo.id)?.metadata.projectCover).toBe(true);
-    expect(latestProjectMedia({ nodes: h.nodes() })?.href).toMatch(/mark-thinking\.webp$/);
+    expect(h.nodes().find(node => node.id === dark.id)?.metadata.projectCover).toBe(true); // 暗色界面：封面用深色背景版
+    expect(latestProjectMedia({ nodes: h.nodes() })).toMatchObject({ fit: 'contain', href: expect.stringMatching(/mark-thinking-dark\.webp$/) });
     expect(h.nodes().every(node => node.title.startsWith('示例'))).toBe(true);
   });
 

@@ -71,7 +71,7 @@ function HomeMedia({ media, className }: { media: HomeProjectMedia; className: s
   if (media.type === 'video' && !usePoster) {
     return <video className={className} src={source.url} muted playsInline preload={'metadata'} aria-label={media.name} />;
   }
-  return <img className={className} src={source.url} alt={media.name || ''} draggable={false} />;
+  return <img className={className} src={source.url} alt={media.name || ''} draggable={false} data-fit={media.fit} />;
 }
 
 /**

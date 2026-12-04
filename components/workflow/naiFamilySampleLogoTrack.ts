@@ -30,6 +30,8 @@ export const SAMPLE_LOGO_TIMING = { think: 1600, work: 1800, finish: 900 } as co
 
 const STEP_INDEX: Record<SampleLogoStep, number> = { upload: 0, ask: 1, working: 1, approval: 2, pick: 3, finish: 4, done: 5 };
 const TOTAL_STEPS = 5;
+/** 示例每一步移视图都限定在 70%–100%：节点不会缩到看不清，也不会放到糊。 */
+const SAMPLE_ZOOM = { min: 0.7, max: 1 } as const;
 
 const memory = {
   projectId: '' as string,
@@ -131,7 +133,7 @@ function showStep(host: ChoreographyHostCallbacks, step: SampleLogoStep) {
       ...base,
       actorState: 'present',
       title: zh ? '第 2 步 · 问 Agent' : 'Step 2 · Ask the Agent',
-      body: zh ? '选中照片，跟 Agent 说一句要做什么：' : 'With the photo selected, tell the Agent what to make:',
+      body: zh ? '跟 Agent 说一句要拿这张照片做什么：' : 'Tell the Agent what to make from the photo:',
       quote: prompt,
       tabHint: 'Tab',
       primaryLabel: zh ? '发送' : 'Send',
@@ -173,8 +175,8 @@ function showStep(host: ChoreographyHostCallbacks, step: SampleLogoStep) {
       actorState: 'present',
       title: zh ? '第 5 步 · 设为项目封面 / 导出' : 'Step 5 · Cover or export',
       body: zh
-        ? '旁边多了一张深色背景版（白色线条）。设为封面后，首页上这个项目就显示这个 logo。'
-        : 'A dark-ground version (white lines) sits beside it. Make it the cover and Home shows this logo for the project.',
+        ? '旁边多了一张深色背景版（白色线条，给深色界面用）。设为封面后，首页上这个项目就显示它；导出的是原图。'
+        : 'A dark-ground version (white lines, for dark screens) sits beside it. Make it the cover and Home shows it; Export saves the original.',
       tabHint: 'Tab',
       primaryLabel: zh ? '设为项目封面' : 'Set as project cover',
       primaryActionId: 'sample-logo:next',
@@ -210,11 +212,13 @@ export function armSampleLogoTutorial(host: ChoreographyHostCallbacks, projectId
   if (logo && logo.metadata.href) {
     memory.logoNodeId = logo.id;
     memory.darkNodeId = nodeByRole(nodes, 'naiwa-logo:dark')?.id || '';
-    showStep(host, logo.metadata.projectCover ? 'done' : memory.darkNodeId ? 'finish' : 'pick');
+    showStep(host, nodes.some(node => node.metadata?.projectCover) ? 'done' : memory.darkNodeId ? 'finish' : 'pick');
     memory.initialVariant = logo.metadata.mediaVariantId || logo.id;
     return;
   }
   const photo = nodeByRole(nodes, 'naiwa-logo:photo');
+  // 示例只有一张照片时「适配视图」会放到很大：留出右边两张结果的位置，向导卡也不压住照片。
+  if (photo) later(350, () => host.focusBounds({ x: photo.position.x - 60, y: photo.position.y - 100, width: photo.width * 2 + 420, height: photo.height + 340 }, SAMPLE_ZOOM));
   if (photo) useNaiwaPresenceStore.getState().upsert({ id: SAMPLE_LOGO_AGENT_ID, canvasId: projectId, name: zhOf(host) ? '奶蛙' : 'Naiwa', tint: 'mint', character: 'naiwa', state: 'idle', target: { nodeId: photo.id } });
   showStep(host, 'upload');
 }
@@ -267,7 +271,8 @@ function startWorking(host: ChoreographyHostCallbacks) {
     ];
     if (!host.applyOps(ops)) return;
     memory.logoNodeId = logo.id;
-    host.focusBounds({ x: photo.position.x - 60, y: photo.position.y - 80, width: photo.width * 2 + 260, height: photo.height + 200 });
+    host.selectNodes([]); // 新节点不带选中：不弹提示词条（示例不是让你真的去生成）
+    host.focusBounds({ x: photo.position.x - 60, y: photo.position.y - 100, width: photo.width * 2 + 420, height: photo.height + 340 }, SAMPLE_ZOOM);
     const live = useNaiwaPresenceStore.getState();
     live.patch(SAMPLE_LOGO_AGENT_ID, { caption: zh ? '奶蛙正在画 logo…（示例）' : 'Naiwa is drawing… (sample)', thought: zh ? ['极简', '黑白', '一笔一笔'] : ['minimal', 'black & white'] });
     live.moveTo(SAMPLE_LOGO_AGENT_ID, { nodeId: logo.id }, 'working');
@@ -284,7 +289,7 @@ function askApproval(host: ChoreographyHostCallbacks) {
     thought: undefined,
     approval: {
       title: zh ? '出 3 个 logo 方案？' : 'Make 3 logo marks?',
-      detail: zh ? '示例 · 结果是预先做好的，不调用模型、不花钱' : 'Sample · results are pre-made; no model call, no cost',
+      detail: zh ? '示例结果 · 不调用模型、不花钱' : 'Sample results · no model call, no cost',
       confirmLabel: zh ? '确认' : 'Confirm',
     },
   });
@@ -337,10 +342,13 @@ function deliverResults(host: ChoreographyHostCallbacks) {
     }]);
     if (!ok) return;
     memory.initialVariant = `${logo.id}-${first}`;
+    // 照片 + 斜叠卡一起留在视图里（和上一步同一个取景，不在图层栏后面丢掉照片），向导卡在下面也不压住它。
+    const photo = nodeByRole(host.getNodes(), 'naiwa-logo:photo');
+    const left = Math.min(photo?.position.x ?? logo.position.x, logo.position.x) - 60;
+    host.focusBounds({ x: left, y: logo.position.y - 100, width: logo.position.x + logo.width * 2 + 200 - left, height: logo.height + 340 }, SAMPLE_ZOOM);
     const live = useNaiwaPresenceStore.getState();
     live.patch(SAMPLE_LOGO_AGENT_ID, { state: 'done', caption: zh ? '好了 3 个（示例）' : '3 ready (sample)' });
     later(2400, () => useNaiwaPresenceStore.getState().remove(SAMPLE_LOGO_AGENT_ID));
-    host.selectNodes([logo.id]);
     useNaiFamilyChoreographyStore.getState().setOnboarding({ busy: false });
     showStep(host, 'pick');
     playNaiwaChime('done');
@@ -353,6 +361,7 @@ function confirmPick(host: ChoreographyHostCallbacks) {
   const logo = host.getNodes().find(node => node.id === memory.logoNodeId);
   if (!logo) return;
   const face = sampleLogoFaceOf(logo.metadata.href) || 'neutral';
+  host.collapseAlternates?.(logo.id); // 选定了：斜叠卡收起，深色版放在它右边
   const existing = memory.darkNodeId ? host.getNodes().find(node => node.id === memory.darkNodeId) : undefined;
   if (existing) {
     host.applyOps([{ type: 'update_node', id: existing.id, metadata: markMedia(face, zh, true) }]);
@@ -365,18 +374,23 @@ function confirmPick(host: ChoreographyHostCallbacks) {
     };
     if (!host.applyOps([{ type: 'add_node', node: dark }, { type: 'connect_nodes', fromNodeId: logo.id, toNodeId: dark.id }])) return;
     memory.darkNodeId = dark.id;
-    host.focusBounds({ x: logo.position.x - 60, y: logo.position.y - 80, width: logo.width * 2 + 260, height: logo.height + 200 });
+    host.selectNodes([]); // 深色版不带选中：不弹提示词条压住向导卡
+    const photo = nodeByRole(host.getNodes(), 'naiwa-logo:photo');
+    const left = Math.min(photo?.position.x ?? logo.position.x, logo.position.x) - 80;
+    host.focusBounds({ x: left, y: logo.position.y - 120, width: dark.position.x + dark.width + 80 - left, height: logo.height + 420 }, SAMPLE_ZOOM);
   }
   showStep(host, 'finish');
 }
 
+/** 封面用深色背景版（白线透明底）：Iris 只有暗色，首页上白底大方块会很刺眼；没有深色版时用选定的那张。 */
 function setCover(host: ChoreographyHostCallbacks) {
   const zh = zhOf(host);
   const nodes = host.getNodes();
+  const coverId = memory.darkNodeId && nodes.some(node => node.id === memory.darkNodeId) ? memory.darkNodeId : memory.logoNodeId;
   const ops: WorkflowDocumentOperation[] = nodes
-    .filter(node => node.metadata?.projectCover && node.id !== memory.logoNodeId)
+    .filter(node => node.metadata?.projectCover && node.id !== coverId)
     .map(node => ({ type: 'update_node' as const, id: node.id, metadata: { projectCover: false } }));
-  ops.push({ type: 'update_node', id: memory.logoNodeId, metadata: { projectCover: true } });
+  ops.push({ type: 'update_node', id: coverId, metadata: { projectCover: true } });
   if (!host.applyOps(ops)) return;
   host.setNotice(zh ? '已设为项目封面（示例）' : 'Set as the project cover (sample)');
   showStep(host, 'done');
@@ -395,12 +409,7 @@ export function exportSampleLogo(host: ChoreographyHostCallbacks) {
 export function advanceSampleLogoTutorial(host: ChoreographyHostCallbacks) {
   if (useNaiFamilyChoreographyStore.getState().onboardingBusy) return;
   switch (memory.step) {
-    case 'upload': {
-      const photo = nodeByRole(host.getNodes(), 'naiwa-logo:photo');
-      if (photo) host.selectNodes([photo.id]);
-      showStep(host, 'ask');
-      return;
-    }
+    case 'upload': showStep(host, 'ask'); return;
     case 'ask': startWorking(host); return;
     case 'approval': onApproval(host, 'confirm'); return;
     case 'pick': confirmPick(host); return;

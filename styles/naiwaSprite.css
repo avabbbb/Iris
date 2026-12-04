@@ -298,7 +298,7 @@
 /* ==================== LAYER 2: 对标 TapNow 顶部哑光极简进度条 ==================== */
 .nf-progress-pill {
   position: absolute;
-  top: 14px;
+  top: calc(var(--topbar-h, 48px) + 8px); /* below the floating top bar, never over its canvas tabs / menus */
   left: 50%;
   transform: translateX(-50%);
   z-index: 62;

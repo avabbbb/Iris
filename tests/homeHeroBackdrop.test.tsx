@@ -33,6 +33,21 @@ describe('home hero backdrop (Inspora wafer-page)', () => {
     expect(screen.getByTestId('home-backdrop').querySelector('.is-leaving')).not.toBeNull();
   });
 
+  it('shows a project cover (logo) whole in the big card and the tiles — contained, sized by the card, never cropped', () => {
+    const cover = { id: 'n2', type: 'image' as const, title: '封面', position: { x: 0, y: 0 }, width: 10, height: 10, isVisible: true, isLocked: false, metadata: { storageKey: 'k-logo', projectCover: true } };
+    const [withOutput, empty] = useWorkflowStore.getState().projects;
+    useWorkflowStore.setState({ projects: [{ ...withOutput, nodes: [cover, ...withOutput.nodes] }, empty] });
+    act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
+    const big = document.querySelector('.iris-home__card img.iris-home__media');
+    expect(big?.getAttribute('src')).toBe('blob:k-logo');
+    expect(big?.getAttribute('data-fit')).toBe('contain');
+    expect(document.querySelector('img.iris-home__tile-media')?.getAttribute('data-fit')).toBe('contain');
+    // 方图的固有高度不能撑高卡片里的 grid 行：contain 的封面是铺满容器的绝对框。
+    const css = readFileSync('styles/projectHome.css', 'utf8');
+    expect(css).toMatch(/\.iris-home__media\[data-fit='contain'\],[\s\S]*?\{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;/);
+    expect(css).toMatch(/\.iris-home__tile-media\[data-fit='contain'\]/);
+  });
+
   it('replaced the dot floor; blur, crossfade and fallbacks live in CSS tokens', () => {
     expect(existsSync('components/home/HomeDotFloor.tsx')).toBe(false);
     expect(readFileSync('components/home/ProjectHome.tsx', 'utf8')).not.toMatch(/HomeDotFloor/);

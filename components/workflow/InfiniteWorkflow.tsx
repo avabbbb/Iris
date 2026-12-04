@@ -1701,15 +1701,25 @@ export function InfiniteWorkflow({
 
   // 聚焦到一块世界坐标区域（单节点=其包围盒，多选=选区包围盒），
   // 与 focusNodeRequest 共用同一套 drawer-inset 感知动画。
-  const focusBounds = useCallback((minX: number, minY: number, maxX: number, maxY: number) => {
+  const focusBounds = useCallback((minX: number, minY: number, maxX: number, maxY: number, zoom?: { min: number; max: number }) => {
     const rect = rootRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const availableWidth = Math.max(360, rect.width);
+    // 停靠在画布上的图层栏 / 右侧抽屉盖住的部分不算可见区域：把内容放进两者之间（没有停靠面板时就是整块画布）。
+    const covered = (selector: string, side: 'left' | 'right') => {
+      const panel = document.querySelector(selector)?.getBoundingClientRect();
+      if (!panel || panel.width <= 0 || panel.bottom <= rect.top || panel.top >= rect.bottom) return 0;
+      return side === 'left' ? Math.max(0, Math.min(rect.width / 2, panel.right - rect.left)) : Math.max(0, Math.min(rect.width / 2, rect.right - panel.left));
+    };
+    const insetLeft = covered('.workflow-sidebar[data-docked]', 'left');
+    const insetRight = covered(".compact-right-panel[data-open='true'][data-docked='true']", 'right');
+    const availableWidth = Math.max(360, rect.width - insetLeft - insetRight);
     const padding = 120;
-    const targetK = Math.min(1.5, Math.max(0.12, Math.min((availableWidth - padding) / Math.max(1, maxX - minX), (rect.height - padding) / Math.max(1, maxY - minY))));
+    const fitK = Math.min(1.5, Math.max(0.12, Math.min((availableWidth - padding) / Math.max(1, maxX - minX), (rect.height - padding) / Math.max(1, maxY - minY))));
+    // 调用方可以限定缩放范围（新手示例：70%–100%，节点不会小到看不清、也不会放到糊）；超出的部分以区域中心为准。
+    const targetK = zoom ? Math.min(zoom.max, Math.max(zoom.min, fitK)) : fitK;
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
-    const targetX = availableWidth / 2 - centerX * targetK;
+    const targetX = insetLeft + availableWidth / 2 - centerX * targetK;
     const targetY = rect.height / 2 - centerY * targetK;
     const start = { ...viewportRef.current };
     const dx = targetX - start.x;
@@ -2951,13 +2961,14 @@ export function InfiniteWorkflow({
     getNodes: () => projectRef.current.nodes,
     applyOps,
     selectNodes,
-    focusBounds: box => focusBounds(box.x, box.y, box.x + box.width, box.y + box.height),
+    focusBounds: (box, zoom) => focusBounds(box.x, box.y, box.x + box.width, box.y + box.height, zoom),
     focusNode,
     askAgentAt: (world, text) => { void askAgentAt(world, text); },
     discussWithAgent: (ids, prompt) => { void discussWithAgent(ids, prompt); },
     openSettings: onOpenSettings,
     pickOwnImageFile: () => { naiFamilyOwnImageRef.current?.click(); },
     setNotice: message => setNotice(message),
+    collapseAlternates: nodeId => setExpandedAlternateStacks(current => { if (!current.has(nodeId)) return current; const next = new Set(current); next.delete(nodeId); return next; }),
   };
 
   const handleNaiFamilyAction = useCallback((actionId: string, entry?: DecisionQueueEntry) => {
