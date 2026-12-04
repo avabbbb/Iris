@@ -65,7 +65,8 @@ describe('chat page · Hark layout', () => {
     expect(box).toMatch(/background: var\(--craft-tools-bg\)/);
     expect(box).not.toMatch(/999px/);
     expect(css).toMatch(/\.agent-composer > \.agent-composer__controls,[\s\S]*?\{ display: contents; \}/);
-    expect(css).toMatch(/\.agent-composer > \.agent-composer-context \{ display: none; \}/);
+    // 底栏收起写在主聊天与画布框共用的 Hark-quiet 层里（2026-12-04 C4），不再只挂在 .iris-chat-page 下。
+    expect(readFileSync(resolve(root, 'styles/agentChatQuiet.css'), 'utf8')).toMatch(/\.agent-conversation \.agent-composer > \.agent-composer-context \{ display: none; \}/);
     // inner controls are concentric rounded rectangles, never circles
     expect(rule('.iris-chat-page .agent-conversation--page .agent-composer .agent-composer__send')).toMatch(/border-radius: calc\(var\(--craft-r-lg\) - 8px\)/);
     expect(rule('.iris-chat-page .agent-conversation--page .agent-composer .agent-approval-trigger')).not.toMatch(/r-round/);

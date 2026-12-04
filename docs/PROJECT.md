@@ -19,6 +19,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-04 | 画布 Agent 框 Hark-quiet（C3 + C4）：与主聊天共用 `styles/agentChatQuiet.css`，去掉薄荷气泡 / 竖线 / 名字标签 / 底栏 | 本 commit（`feat(chat): one Hark-quiet layer…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | 聊天工具卡 T5：前几轮完成的工具不再在新一轮变回活卡（主聊天 + 画布框） | 本 commit（`fix(chat): only the active tool group is live…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | SOUL.md + SOD 版 AGENTS.md（项目细则原样移到 `docs/dev/project-rules.md`，章节号不变）；Dreaming 入口 `docs/MEMORY.md`、素材索引 `docs/assets/INDEX.md` | 本 commit（`docs: SOUL.md + SOD AGENTS.md…`，见 git log） | [AGENTS.md](../AGENTS.md)、[MEMORY.md](MEMORY.md)、[assets/INDEX.md](assets/INDEX.md) |
 | 2026-12-04 | 操作录屏归档进 `docs/media/` + 阶段 SOP / 项目管理（本表与 decisions.md） | `e06d0fdc` | [docs/media/README.md](media/README.md)、[project-rules §11](dev/project-rules.md) |

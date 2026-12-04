@@ -1,0 +1,47 @@
+/* Hark-quiet 聊天线程：主聊天（.iris-chat-page）与画布 Agent 框（IrisAgentPanel，非 page 变体）共用这一层。
+   2026-12-04（Hark 对比 C3 / C4 / C8）：以前这些规则只写在 `.iris-chat-page …` 下面（161605ce），画布框还走
+   styles/workflow.css 的旧样式（薄荷气泡 + 薄荷描边、「你 / Agent」标签、助手左侧薄荷竖线、底部芯片 + 审批三段）。
+   现在两处读同一份：只在这里改气泡 / 标签 / 节奏 / composer 底栏，页面自己的文件只留尺寸（主聊天 15px 阅读字号、680px 列宽）。
+   规则：只有暗色；强调色只有薄荷，且只给发送 / 主按钮 / 焦点；圆角矩形，不用胶囊；不用虚线。 */
+
+/* ── 角色标签（你 / Agent / 系统）：版式已经区分左右，屏幕上不显示，读屏照读。错误标签留在屏幕上（它是信息）。 ── */
+.workflow-agent__messages .workflow-agent__message { position: relative; }
+.workflow-agent__messages .workflow-agent__message:not(.workflow-agent__message--error) > span:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── 用户气泡：中性实底、无描边，大圆角 + 右下小尾角（同心：外 20 / 尾 6）。 ── */
+.workflow-agent__messages .workflow-agent__message--user > p {
+  border: 0;
+  border-radius: var(--craft-r-lg, 20px) var(--craft-r-lg, 20px) var(--craft-r-xs, 6px) var(--craft-r-lg, 20px);
+  color: var(--isl-ink);
+  background: color-mix(in srgb, var(--isl-ink) 10%, var(--isl-card));
+}
+
+/* ── 助手 / 系统 / 错误：无底纯文字，没有彩色竖线。错误只靠标签和文字颜色区分。 ── */
+.workflow-agent__messages .workflow-agent__message--assistant,
+.workflow-agent__messages .workflow-agent__message--system,
+.workflow-agent__messages .workflow-agent__message--error {
+  border-left: 0;
+  padding-left: 2px;
+  background: transparent;
+}
+.workflow-agent__messages .workflow-agent__message--system { color: var(--isl-ink-soft); }
+.workflow-agent__messages .workflow-agent__message--error > span:first-child {
+  margin-bottom: 2px;
+  color: var(--isl-coral-deep);
+  font-size: var(--craft-t-meta, 11px);
+  font-weight: 600;
+}
+
+/* ── composer 底栏（C4）：项目 / 连接芯片交给标题与「素材与连接」；手动 / 智能 / 自动三段与框内的审批按钮
+   （同一份 ApprovalMode，图标随模式变化）重复——两处都收起，审批从框内按钮切换（键盘可达）。 ── */
+.agent-conversation .agent-composer > .agent-composer-context { display: none; }

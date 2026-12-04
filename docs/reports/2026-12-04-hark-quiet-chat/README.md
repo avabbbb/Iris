@@ -7,3 +7,4 @@
 | # | 问题 | 之前 | 之后 | commit |
 | --- | --- | --- | --- | --- |
 | T5 | 跨轮工具卡状态（bug） | 新一轮运行时，前几轮早已完成的工具组重新变回活卡（头像 + 已完成 + 11ms）：`WorkflowAgentMessages` 把全局 `running` 传给每一个工具段 | 只有「最后一轮、排在最后（或还有未结束调用）」的工具段拿到 `running`（`activeToolSegmentIndex`）；其余都是收起的收据。守卫 `tests/harkToolCards.test.tsx` | 见 git log |
+| C3 + C4 | 画布 Agent 框没跟上主聊天 | 用户气泡薄荷底 + 薄荷描边；「你 / Agent」标签；助手 2px 薄荷左线；底部项目 / 连接芯片 + 手动 / 智能 / 自动 | 共用层 `styles/agentChatQuiet.css`：中性气泡、无左线、标签只给读屏、底栏收起（审批走框内手形按钮）；主聊天同一份规则，`agentChatPage.css` 只留尺寸。守卫 `tests/chatQuietShared.test.ts` | 见 git log |

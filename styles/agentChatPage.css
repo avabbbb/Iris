@@ -219,8 +219,7 @@
 .iris-chat-page .agent-conversation--page .agent-conversation__viewport { margin-right: 0; }
 .iris-chat-page .agent-conversation--page .workflow-agent__messages { padding: var(--space-2, 8px) 2px var(--space-4, 16px); }
 .iris-chat-page .agent-conversation--page .workflow-agent__message { margin-bottom: var(--craft-s-5, 24px); }
-/* 角色小字（你 / Agent）在整页里不显示：版式本身已区分左右。 */
-.iris-chat-page .agent-conversation--page .workflow-agent__message > span:first-child { display: none; }
+/* 角色小字（你 / Agent）：读屏可读、屏幕不显示——见共用层 styles/agentChatQuiet.css。 */
 
 .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant {
   position: relative;
@@ -238,17 +237,11 @@
 .iris-chat-page .agent-conversation--page .workflow-agent__message--user { position: relative; align-items: flex-end; }
 .iris-chat-page .agent-conversation--page .workflow-agent__message--user > .workflow-agent__message-actions { position: absolute; right: 4px; bottom: -20px; margin: 0; }
 .iris-chat-page .agent-conversation--page .workflow-agent__message--user > p {
+  /* 形状与颜色在共用层 styles/agentChatQuiet.css；这里只是整页的尺寸。 */
   max-width: 80%;
-  border: 0;
-  border-radius: var(--craft-r-lg, 20px) var(--craft-r-lg, 20px) var(--craft-r-xs, 6px) var(--craft-r-lg, 20px);
   padding: 10px 16px;
-  color: var(--isl-ink);
-  background: var(--isl-surface-2);
   font-size: var(--craft-t-read, 15px);
   line-height: 1.6;
-}
-:root[data-theme='dark'] .iris-chat-page .agent-conversation--page .workflow-agent__message--user > p {
-  background: color-mix(in srgb, var(--isl-ink) 10%, var(--isl-card));
 }
 /* 消息操作（复制 / 引用 / 钉到画布 / 分支）悬停或键盘聚焦时才出现；Agent 卡片上浮在右下角，不占卡片高度。 */
 .iris-chat-page .agent-conversation--page .workflow-agent__message-actions { opacity: 0; transition: opacity var(--motion-fast, 120ms) ease; }
@@ -614,9 +607,7 @@
 .iris-chat-page .agent-conversation--page .agent-empty__row > svg:last-child { display: none; }
 .iris-chat-page .agent-conversation--page .agent-empty__row > span { flex: none; }
 
-/* 输入框只剩一行：项目 / 连接 chip 交给标题与「素材与连接」状态，审批三段与框内的审批按钮（同一份 ApprovalMode，
-   图标随模式变化）重复，整页里收起底栏，审批从框内按钮切换。 */
-.iris-chat-page .agent-conversation--page .agent-composer > .agent-composer-context { display: none; }
+/* 输入框只剩一行：底栏（项目 / 连接 chip + 审批三段）在共用层 styles/agentChatQuiet.css 里收起，两处一致。 */
 
 /* 正文用阅读字号（15px），列表 / 段落跟随。 */
 .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant .agent-md { font-size: var(--craft-t-read, 15px); line-height: 1.75; }

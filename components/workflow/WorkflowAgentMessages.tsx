@@ -15,6 +15,7 @@ import { translations } from '../../utils/translations';
 import { AgentCompactionLiveCard, type AgentCompactionLive } from '../agent/AgentCompaction';
 import { agentWorkingMeta, agentWorkingPhase, type AgentOrbState } from '../agent/agentWorkingPhase';
 import '../../styles/harkToolCards.css';
+import '../../styles/agentChatQuiet.css';
 
 export type { WorkflowAgentDisplayAttachment, WorkflowAgentDisplayMessage };
 

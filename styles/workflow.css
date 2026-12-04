@@ -1214,15 +1214,10 @@
 .workflow-text-doc strong { color: var(--wf-text); font-weight: 650; }
 
 .workflow-agent__messages .workflow-agent__message{display:flex;flex-direction:column;margin-bottom:14px}
-.workflow-agent__messages .workflow-agent__message>span{margin-bottom:4px;color:var(--wf-muted);font-size:10px;font-weight:600;letter-spacing:.02em}
+/* 角色标签、气泡颜色、助手左线：见 styles/agentChatQuiet.css（主聊天与画布框共用的 Hark-quiet 层）；这里只留画布框的尺寸。 */
 .workflow-agent__messages .workflow-agent__message--user{align-items:flex-end}
-.workflow-agent__messages .workflow-agent__message--user>p{max-width:85%;margin:0;border:1px solid color-mix(in srgb,var(--wf-accent) 35%,transparent);border-radius:12px 12px 4px 12px;padding:8px 12px;color:var(--wf-text);background:color-mix(in srgb,var(--wf-accent) 22%,var(--wf-strong));font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.workflow-agent__messages .workflow-agent__message--user>p{max-width:85%;margin:0;padding:8px 12px;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .workflow-agent__messages .workflow-agent__message--user .workflow-agent__message-attachments{width:min(85%,240px)}
-.workflow-agent__messages .workflow-agent__message--assistant,.workflow-agent__messages .workflow-agent__message--system,.workflow-agent__messages .workflow-agent__message--error{border-left:2px solid var(--wf-accent);padding-left:10px}
-.workflow-agent__messages .workflow-agent__message--assistant>span{color:var(--wf-accent)}
-.workflow-agent__messages .workflow-agent__message--system{border-left-color:var(--wf-border)}
-.workflow-agent__messages .workflow-agent__message--error{border-left-color:#dc4f4f}
-.workflow-agent__messages .workflow-agent__message--error>span{color:#dc4f4f}
 .agent-md{min-width:0;color:var(--wf-text);font-size:12.5px;line-height:1.6;overflow-wrap:anywhere}
 .agent-md>:first-child{margin-top:0}.agent-md>:last-child{margin-bottom:0}
 .workflow-agent__message .agent-md p{margin:0 0 8px;border-radius:0;padding:0;background:none;font-size:inherit;line-height:inherit;white-space:normal}
