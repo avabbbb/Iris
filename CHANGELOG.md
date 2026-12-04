@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **画布手感 v2：选中帧就看得到工具条、悬停只描边、把手离边 22px**（2026-12-05，TapNow V1 80.50 / 80.83 逐帧第 4–6 轮）：工具条选中那一帧已挂载（rAF 实测同帧），改从半透明 + 横向 .94 起步、80ms 定格（原来 opacity 0 起步 = 看起来晚 1 帧）；选中细框与 ⊕ 把手 0ms 瞬切；悬停只有 1px 浅描边（把手只在选中或指针进到边上吸附区时出现，不选中也能拉线）；⊕ 中性灰、静止离边 22px；缩放角与尺寸字静止不画；选中标题不再有面板底；编组框同帧出现、多选工具条抬 12px 不压框线。守卫 `tests/tapnowCanvasMotion.test.ts`、`tests/canvasCraft.test.ts`。
 - **TapNow 画布逐帧复刻 · 阶段报告与博客**（2026-12-05）：`docs/reports/2026-12-05-tapnow-canvas/`（4 张 Iris 之前 / 之后对照板、帧数表、未完成清单）、`docs/blog/2026-12-05-tapnow-canvas-feel.md`、`docs/media/2026-12-05-canvas-*.mp4`。
 - **画布 Agent 框 TapNow 层**（2026-12-05，Tapnow2 录屏左侧面板逐帧）：新 `styles/canvasAgentPanelTapnow.css` 只作用于画布面板（主聊天页仍是 Hark 风格），覆盖 `--chat-*` token：实底无毛玻璃、助手正文无底、用户消息中性灰 12px 圆角矩形（无尾角）、消息出现 160ms / 4px；薄荷只留发送 / 聚焦。守卫 `tests/canvasAgentPanelTapnow.test.ts`。
 - **悬停奶蛙出会话迷你卡**（2026-12-05，TapNow 逐帧：悬停小人 1 帧出卡、离开更快）：画布会话卡投影的奶蛙带 `peek`（会话标题 + 流式回复最后一行 / 这一轮的问题，不编造）；悬停或键盘聚焦奶蛙 80ms 出卡、60ms 收，身旁 caption 让位；卡上 ⤢ / 点奶蛙 → `openAgentSessionInDrawer`（store 新增 `registerOpen`，与确认卡同一种登记方式）。守卫 `tests/naiwaPresencePeek.test.tsx`。

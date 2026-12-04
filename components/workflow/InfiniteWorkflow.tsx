@@ -3510,7 +3510,9 @@ export function InfiniteWorkflow({
     return Math.min(top, ...members.map(member => member.position.y - 64));
   }, Infinity);
   const overlayTop = overlayBounds ? Math.min(overlayBounds.top, selectedGroupTop) : 0;
-  const toolbarTop = overlayBounds ? Math.max(8, project.viewport.y + overlayTop * project.viewport.k - Math.max(72, 56 + 28 * project.viewport.k) + (overlayTop < overlayBounds.top ? 24 : 0)) : 0;
+  // 多选时编组框把标题行也包进去（框顶 = 节点顶 − 14 − 28k），共享工具条再抬 12px，落在框线之上、不压住框线（TapNow 逐帧 v2）。
+  const groupLift = selectedNodeData.length > 1 ? 12 : 0;
+  const toolbarTop = overlayBounds ? Math.max(8, project.viewport.y + overlayTop * project.viewport.k - Math.max(72, 56 + 28 * project.viewport.k) - groupLift + (overlayTop < overlayBounds.top ? 24 : 0)) : 0;
   // 工具条避开悬浮的图层栏 / Agent 面板（见 toolbarVisibleBand.ts）：每次渲染后量一次，面板开合 / 拖宽时再量。
   const toolbarOverlayRef = useRef<HTMLDivElement>(null);
   const placeToolbar = useCallback(() => {

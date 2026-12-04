@@ -32,9 +32,9 @@ describe('canvasFit — F / 回到节点 / 小地图重置 land in the visible a
 });
 
 describe('TapNow feel (frame-counted)', () => {
-  it('node toolbar: 120ms, 2px, no spring (TapNow settles in 2 frames ≈ 66ms)', () => {
-    expect(css).toMatch(/animation: craft-toolbar-rise var\(--craft-d-1, 120ms\) var\(--craft-ease-out\) both/);
-    expect(css).toMatch(/@keyframes craft-toolbar-rise \{ from \{ opacity: 0; transform: translateY\(2px\) scale\(0\.98\); \}/);
+  it('node toolbar: visible on the selection frame (starts half-out like TapNow frame 1), settles in 80ms, no spring', () => {
+    expect(css).toMatch(/animation: craft-toolbar-rise 80ms var\(--craft-ease-out\) both/);
+    expect(css).toMatch(/@keyframes craft-toolbar-rise \{ from \{ opacity: 0\.5; transform: scaleX\(0\.94\); \}/);
     expect(css).not.toMatch(/craft-toolbar-rise var\(--spring-snappy-duration/);
   });
 
@@ -43,6 +43,17 @@ describe('TapNow feel (frame-counted)', () => {
     expect(css).toMatch(/\.workflow-editor \.workflow-node\.is-selected \{ animation: none; \}/);
     expect(css).toMatch(/\.workflow-editor \.workflow-handle \{ transition: opacity 80ms/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.workflow-editor \.workflow-node, \.workflow-editor \.workflow-handle \{ transition: none; \} \}/);
+  });
+
+  it('v2: selection frame + handles switch in 0ms (TapNow frame 1); hover shows only the outline; handles rest 22px off the edge, neutral ⊕', () => {
+    expect(css).toMatch(/\.workflow-editor \.workflow-node\.is-selected \{ transition-duration: 0ms; \}/);
+    expect(css).toMatch(/\.workflow-editor \.workflow-node:hover:not\(\.is-selected\) \.workflow-handle \{ opacity: 0; \}/);
+    expect(css).toMatch(/\.workflow-editor \.workflow-node \.workflow-handle-zone:hover \.workflow-handle,/);
+    expect(css).toMatch(/\.workflow-handle--source \{ left: var\(--wf-handle-x, 42px\); \}/);
+    expect(css).toMatch(/\.workflow-editor \.workflow-handle__plus \{ color: inherit;/);
+    expect(css).toMatch(/\.workflow-editor \.workflow-node__title\.is-editing \{ padding: 0 2px; background: transparent; box-shadow: none; \}/);
+    expect(css).toMatch(/\.workflow-editor \.workflow-group-box \{ animation: none; \}/);
+    expect(src).toContain('const groupLift = selectedNodeData.length > 1 ? 12 : 0;');
   });
 
   it('group box is a solid hairline (no dashed outside drag)', () => {

@@ -1727,9 +1727,11 @@
   /* TapNow 逐帧（2026-12-05）：选中后工具条 2 帧（≈66ms）就定格，原地出现、不上浮。Iris 取 120ms ease-out + 2px，
      比 330ms 弹簧快约 3 倍——工具条是点一下就要用的东西，不该等它飞进来。原点在下沿（贴着节点）。 */
   transform-origin: 50% 100%;
-  animation: craft-toolbar-rise var(--craft-d-1, 120ms) var(--craft-ease-out) both;
+  animation: craft-toolbar-rise 80ms var(--craft-ease-out) both;
 }
-@keyframes craft-toolbar-rise { from { opacity: 0; transform: translateY(2px) scale(0.98); } to { opacity: 1; transform: none; } }
+/* v2（2026-12-05 逐帧第 4 轮）：TapNow 第 1 帧工具条就已「半出」（≈90% 宽、半透明），第 2 帧定格。Iris 选中那一帧工具条已挂载（rAF 实测同帧），
+   但从 opacity 0 起步 → 第一帧看不见 = 「晚 1 帧」。改成从半透明 + 横向 .94 起步、80ms 定格：选中帧就能看到工具条。 */
+@keyframes craft-toolbar-rise { from { opacity: 0.5; transform: scaleX(0.94); } to { opacity: 1; transform: none; } }
 .workflow-node-toolbar-glass.workflow-node-toolbar-glass button { border-radius: calc(var(--craft-r-md) - var(--craft-s-1)); }
 @media (prefers-reduced-motion: reduce) {
   .workflow-node .workflow-resize, .workflow-workspace .workflow-toolbar .isl-icon-btn, .workflow-quick-toggle { transition: none; }
@@ -1891,3 +1893,35 @@
 /* 2026-12-04 · 节点提示词框的参考图行：overflow-x:auto 会把 overflow-y 也变成 auto，角标（-6px）多出 1px 就冒出一条原生竖滚动条
    （Windows 上是 ▲●▼ 小控件）。纵向裁掉、上下留 8px 给角标；横向只有真放不下时才出一条细的低调滚动条。 */
 .prompt-image-refs { overflow-y: hidden; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--isl-ink-ghost, #6b6e76) 45%, transparent) transparent; }
+
+/* ── TapNow 逐帧 v2（2026-12-05，第 4–6 轮对照）──────────────────────────────────────────────
+   V1 80.50 悬停：只有 1px 浅描边，没有把手、没有尺寸字、没有缩放角；V1 80.83 选中：细框 + 工具条 + 节点外 ≈22px 的 ⊕ 把手。
+   Iris：把手只在选中、或指针进到节点边上的吸附区时出现（不选中也能从边上拉线）；静止位置离边 22px；⊕ 中性灰（悬停转薄荷）；
+   缩放角只在选中时、中性浅色（不是薄荷方块）；尺寸字只在悬停标题行时出现。 */
+.workflow-editor .workflow-node:hover:not(.is-selected) .workflow-handle { opacity: 0; }
+.workflow-editor .workflow-node .workflow-handle-zone:hover .workflow-handle,
+.workflow-editor .workflow-node.is-selected .workflow-handle,
+.workflow-editor .workflow-node .workflow-handle:focus-visible { opacity: 1; }
+.workflow-editor .workflow-handle-zone--target .workflow-handle--target { left: var(--wf-handle-x, 42px); }
+.workflow-editor .workflow-handle-zone--source .workflow-handle--source { left: var(--wf-handle-x, 42px); }
+.workflow-editor .workflow-handle { width: 20px; height: 20px; margin-top: -10px; border-color: rgba(236, 238, 242, 0.6); background: #141416; color: rgba(236, 238, 242, 0.86); box-shadow: none; }
+.workflow-editor .workflow-handle__plus { color: inherit; font-size: 15px; font-weight: 400; }
+.workflow-editor .workflow-handle:hover .workflow-handle__plus, .workflow-editor .workflow-handle:focus-visible .workflow-handle__plus { color: var(--isl-mint, #3ad9c9); }
+.workflow-editor .workflow-node .workflow-resize { border-color: #141416; background: rgba(236, 238, 242, 0.82); }
+/* 缩放角：TapNow 选中时看不到；Iris 选中时也不画，指针到角上（光标已变 ↘）或键盘聚焦才显出来。 */
+.workflow-editor .workflow-node .workflow-resize, .workflow-editor .workflow-node:hover .workflow-resize, .workflow-editor .workflow-node.is-selected .workflow-resize { opacity: 0; transform: scale(0.8); }
+.workflow-editor .workflow-node .workflow-resize:hover, .workflow-editor .workflow-node .workflow-resize:focus-visible { opacity: 1; transform: none; }
+.workflow-editor .workflow-node__title-meta { opacity: 0; transition: opacity 80ms var(--craft-ease-out); }
+.workflow-editor .workflow-node__title:hover .workflow-node__title-meta { opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .workflow-editor .workflow-node__title-meta { transition: none; } }
+.workflow-editor .workflow-handle-zone .workflow-handle { margin: -10px 0 0 -10px; }
+/* 选中时标题是可编辑输入框（TapNow 同），但不画面板底和阴影：TapNow 的标题行选中前后长得一样。悬停只描边，不出编辑笔。 */
+.workflow-editor .workflow-node__title.is-editing { padding: 0 2px; background: transparent; box-shadow: none; }
+.workflow-editor .workflow-node:hover .workflow-node__title-edit-icon { opacity: 0; }
+.workflow-editor .workflow-node__title:hover .workflow-node__title-edit-icon { opacity: .4; }
+.workflow-editor .workflow-node { --tn-hover: rgba(236, 238, 242, 0.5); }
+/* 逐帧第 5 轮：TapNow 选中第 1 帧就同时有细框 + ⊕ 把手 + 半出的工具条。细框、把手在选中时 0ms（瞬切），只有工具条走 80ms。 */
+.workflow-editor .workflow-node.is-selected { transition-duration: 0ms; }
+.workflow-editor .workflow-node.is-selected .workflow-handle { transition: transform var(--craft-d-1, 120ms) var(--craft-ease-out), border-color var(--craft-d-1, 120ms) var(--craft-ease-out); }
+/* 编组框：TapNow 松手同帧出现（不淡入）。 */
+.workflow-editor .workflow-group-box { animation: none; }
