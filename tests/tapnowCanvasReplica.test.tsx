@@ -34,12 +34,13 @@ describe('TapNow canvas replica · 选中 / 悬停 / 添加', () => {
     expect(screen.queryByRole('menuitem', { name: /上传/ })).toBeNull();
   });
 
-  it('node toolbar follows TapNow order: 标签 / 收藏 │ 快速切分 / 圈画 / 下载 / 全屏查看 │ ⋯ (rounded rect, not pill)', () => {
+  it('node toolbar follows LibTV order: labelled tools · 更多 │ 标签 / 圈画 / 下载 / 全屏查看 icons (rounded rect, not pill)', () => {
     const onSetColorTag = vi.fn();
     render(<WorkflowNodeToolbar nodes={[image]} onSetColorTag={onSetColorTag} onCopy={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} onSaveMedia={vi.fn()} onAnnotate={vi.fn()} onReplaceMedia={vi.fn()} onPreviewMedia={vi.fn()} imageTools={{ splitGrid: vi.fn() }} />);
     const bar = screen.getByTestId('workflow-node-toolbar');
     const names = Array.from(bar.querySelectorAll(':scope > button, :scope > .workflow-toolbar-menu > button, :scope > [role=separator]')).map(el => el.getAttribute('aria-label') || '│');
-    expect(names).toEqual(['标签', '收藏', '│', '快速切分', '圈画', '下载', '全屏查看', '更多']);
+    // 快速切分 / 收藏 不是常用动作：在「更多」里。
+    expect(names).toEqual(['更多', '│', '标签', '圈画', '下载', '全屏查看']);
     fireEvent.click(screen.getByRole('button', { name: '标签' }));
     fireEvent.click(screen.getByRole('menuitem', { name: '薄荷绿' }));
     expect(onSetColorTag).toHaveBeenCalledWith(['img'], 'mint');

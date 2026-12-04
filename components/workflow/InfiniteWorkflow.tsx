@@ -474,6 +474,10 @@ function workflowPromptBarTarget(node: WorkflowNodeData): boolean {
   return node.type === 'image' || node.type === 'video' || node.type === 'operation' || Boolean(node.metadata.operation);
 }
 
+/** 单个节点工具条不比节点宽（OVERHANG = 0）；节点窄于 120px 时仍给 120px（「更多」+ 两个图标），这是唯一会超出节点的情况。 */
+const NODE_TOOLBAR_OVERHANG = 0;
+const NODE_TOOLBAR_MIN_WIDTH = 120;
+
 export function InfiniteWorkflow({
   project,
   updateProject,
@@ -2974,6 +2978,8 @@ export function InfiniteWorkflow({
 
   const naiFamilyOwnImageRef = useRef<HTMLInputElement>(null);
   const naiFamilyHostRef = useRef<ChoreographyHostCallbacks | null>(null);
+  const imageFilterApiRef = useRef({ preview: previewImageFilters, confirm: confirmImageTool });
+  imageFilterApiRef.current = { preview: previewImageFilters, confirm: confirmImageTool };
   naiFamilyHostRef.current = {
     language,
     getNodes: () => projectRef.current.nodes,
@@ -2988,6 +2994,16 @@ export function InfiniteWorkflow({
     pickOwnImageFile: () => { naiFamilyOwnImageRef.current?.click(); },
     setNotice: message => setNotice(message),
     collapseAlternates: nodeId => setExpandedAlternateStacks(current => { if (!current.has(nodeId)) return current; const next = new Set(current); next.delete(nodeId); return next; }),
+    // 教程脚本拿着的是某一次渲染的 host：经 ref 读最新的工具状态，计时器回调里也不会用到过期闭包。
+    imageFilters: {
+      open: nodeId => {
+        if (imageControls.isLocked()) return false;
+        openImageTool('filter', nodeId);
+        return true;
+      },
+      preview: filters => imageFilterApiRef.current.preview(filters),
+      confirm: filters => { void imageFilterApiRef.current.confirm({ kind: 'filter', filters }); },
+    },
   };
 
   const handleNaiFamilyAction = useCallback((actionId: string, entry?: DecisionQueueEntry) => {
@@ -4237,6 +4253,8 @@ export function InfiniteWorkflow({
           <WorkflowNodeToolbar
             nodes={selectedNodeData}
             language={language}
+            // 工具条不比节点宽（NODE_TOOLBAR_OVERHANG）；节点窄了先挪走不常用的、再收文字只留图标、再挪进「更多」。
+            availableWidth={Math.min(workflowWidth - 16, Math.max(NODE_TOOLBAR_MIN_WIDTH, overlayScreenWidth + NODE_TOOLBAR_OVERHANG * 2))}
             onSetColorTag={(ids, tag) => applyOps(ids.map(id => ({ type: 'update_node' as const, id, metadata: { colorTag: tag } })))}
             onCopy={ids => copyNodesToClipboard(ids)}
             onDelete={ids => applyOps([{ type: 'delete_nodes', ids }])}

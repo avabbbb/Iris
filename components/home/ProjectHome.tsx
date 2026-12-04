@@ -1,3 +1,4 @@
+import { buildCssFilter } from '../ImageFilterPanel';
 import { ArrowRight, ImagePlus, Images, Loader2, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
@@ -70,6 +71,16 @@ function HomeMedia({ media, className }: { media: HomeProjectMedia; className: s
   if (!source.url) return <span className={className + ' is-empty'} aria-hidden={'true'} />;
   if (media.type === 'video' && !usePoster) {
     return <video className={className} src={source.url} muted playsInline preload={'metadata'} aria-label={media.name} />;
+  }
+  const filter = buildCssFilter(media.filters);
+  // 原地调过色的图（如示例 logo 的「反相」深色底）：filter 只给图本身，外框保留卡片的深色底——
+  // CSS filter 会连元素自己的背景一起反相，直接挂在带背景的 <img> 上，深色卡片会变成浅灰框。
+  if (filter) {
+    return (
+      <span className={className} data-fit={media.fit} style={{ display: 'block' }}>
+        <img src={source.url} alt={media.name || ''} draggable={false} style={{ display: 'block', width: '100%', height: '100%', objectFit: media.fit === 'contain' ? 'contain' : 'cover', filter }} />
+      </span>
+    );
   }
   return <img className={className} src={source.url} alt={media.name || ''} draggable={false} data-fit={media.fit} />;
 }

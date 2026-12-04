@@ -1,5 +1,6 @@
 // 项目首页（logo → 首页）的纯数据层：一条选择带 = 最近项目 · 「+」空白画布 · 示例。
 // 不存第二份项目：项目全部来自 Workflow store（components/workflow/store.ts），这里只排序、选默认、找封面。
+import type { ImageFilters } from '../../types';
 import type { WorkflowArtifactRef, WorkflowNode, WorkflowProject } from '../workflow/types';
 import { projectGroups } from '../workflow/projectCanvases';
 
@@ -102,6 +103,8 @@ export interface HomeProjectMedia {
   type: 'image' | 'video';
   /** 设为项目封面的图片（多半是 logo / 方图）：整张放进卡片、不裁切。 */
   fit?: 'contain';
+  /** 图片节点上原地调过的色（node.metadata.filters，如新手示例 LOGO 的「反相」深色底）：首页照样显示调过的样子。 */
+  filters?: Partial<ImageFilters>;
   storageKey?: string;
   href?: string;
   artifactRef?: WorkflowArtifactRef;
@@ -133,6 +136,7 @@ export function latestProjectMedia(project: Pick<WorkflowProject, 'nodes'> | nul
     return {
       type: node.type === 'video' ? 'video' : 'image',
       ...(meta.projectCover && node.type === 'image' ? { fit: 'contain' as const } : {}),
+      ...(node.type === 'image' && meta.filters && Object.keys(meta.filters).length ? { filters: meta.filters } : {}),
       storageKey: meta.storageKey,
       href: meta.href,
       artifactRef: meta.artifactRef,

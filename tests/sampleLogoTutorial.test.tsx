@@ -9,6 +9,7 @@ import { nodeAlternates, usesAlternateStack } from '../components/workflow/batch
 import type { ChoreographyHostCallbacks } from '../components/workflow/naiFamilyOnboardingChoreographer';
 import {
   SAMPLE_LOGO_AGENT_ID,
+  SAMPLE_LOGO_EDIT_TIMING,
   SAMPLE_LOGO_TIMING,
   advanceSampleLogoTutorial,
   armSampleLogoTutorial,
@@ -25,7 +26,9 @@ import { runNaiwaApproval, useNaiwaPresenceStore } from '../stores/useNaiwaPrese
 
 const root = join(__dirname, '..');
 
-function makeHost(initial: WorkflowNode[]) {
+const EDIT_TOTAL = SAMPLE_LOGO_EDIT_TIMING.open + 4 * SAMPLE_LOGO_EDIT_TIMING.step + SAMPLE_LOGO_EDIT_TIMING.hold;
+
+function makeHost(initial: WorkflowNode[], { editorAvailable = true } = {}) {
   let nodes = initial.map(node => ({ ...node, metadata: { ...node.metadata } }));
   const connections: Array<{ from: string; to: string }> = [];
   const applyOps = vi.fn((ops: WorkflowDocumentOperation[]) => {
@@ -48,7 +51,15 @@ function makeHost(initial: WorkflowNode[]) {
     pickOwnImageFile: vi.fn(),
     setNotice: vi.fn(),
     collapseAlternates: vi.fn(),
+    // 素材编辑（图片调色）：像真画布一样，预览 / 应用都写 node.metadata.filters。
+    imageFilters: {
+      open: vi.fn(() => editorAvailable),
+      preview: vi.fn(),
+      confirm: vi.fn(filters => { editing.forEach(id => { nodes = nodes.map(node => (node.id === id ? { ...node, metadata: { ...node.metadata, filters } } : node)); }); }),
+    },
   };
+  const editing: string[] = [];
+  vi.mocked(host.imageFilters!.open).mockImplementation(id => { editing.push(id); return editorAvailable; });
   return { host, nodes: () => nodes, setNodes: (next: WorkflowNode[]) => { nodes = next; }, connections, applyOps };
 }
 
@@ -64,15 +75,14 @@ afterEach(() => {
 });
 
 describe('新手示例 · 用奶蛙做一个 LOGO', () => {
-  it('ships the user’s own photo and three marks (each with a white-on-dark copy) as sample assets', () => {
+  it('ships the user’s own photo and three marks as sample assets', () => {
     expect(existsSync(join(root, 'public/assets/samples/naiwa-logo/photo.webp'))).toBe(true);
     for (const face of SAMPLE_LOGO_FACES) {
       expect(existsSync(join(root, 'public/assets/samples/naiwa-logo', sampleLogoMarkFile(face))), face).toBe(true);
-      expect(existsSync(join(root, 'public/assets/samples/naiwa-logo', sampleLogoMarkFile(face, true))), `${face} dark`).toBe(true);
     }
   });
 
-  it('runs upload → ask → thinking/working → 等你确认 → three results in the AlternatesStack → pick → project cover, all labelled 示例', () => {
+  it('runs upload → ask → thinking/working → 等你确认 → three results in the AlternatesStack → pick → 素材编辑 dark ground in place → project cover, all labelled 示例', () => {
     const seed = buildSampleCanvasSeed('zho');
     expect(isSampleLogoCanvas(seed.nodes)).toBe(true);
     const h = makeHost(seed.nodes);
@@ -123,36 +133,52 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
     expect(nodeAlternates(filled).map(item => item.metadata.href?.match(/mark-(\w+)\.webp/)?.[1])).toEqual(['thinking', 'laughing']);
     expect(nodeAlternates(filled).every(item => item.title?.startsWith('示例'))).toBe(true);
 
-    // 在斜叠卡里「设为首图」= 换了 mediaVariantId 与媒体：当作选定，旁边放深色背景版。
+    // 在斜叠卡里「设为首图」= 换了 mediaVariantId 与媒体：当作选定，进入「素材编辑：换成深色底」。
     const thinking = nodeAlternates(filled)[0];
     h.setNodes(h.nodes().map(node => (node.id === logo.id ? { ...node, metadata: { ...node.metadata, ...thinking.metadata, mediaVariantId: thinking.id } } : node)));
     act(() => { noteSampleLogoNodes(h.host, h.nodes()); });
+    expect(sampleLogoTutorialStep()).toBe('edit');
+    expect(screen.getByTestId('naifamily-guide-bubble').querySelector('.nf-guide-bubble__title')).toHaveTextContent('第 5 步 · 素材编辑：换成深色底');
+    expect(screen.getByTestId('naifamily-guide-bubble')).toHaveTextContent('「调色」');
+    expect(screen.getByTestId('naifamily-guide-primary')).toHaveTextContent('打开调色');
+
+    // 「打开调色」：打开 Iris 自带的图片调色（同一个工具条按钮背后的那个），「反相」一格一格拉到 100%，再应用——原地改这张 logo。
+    fireEvent.click(screen.getByTestId('naifamily-guide-primary'));
+    expect(sampleLogoTutorialStep()).toBe('editing');
+    expect(h.host.imageFilters!.open).toHaveBeenCalledWith(logo.id);
+    expect(screen.queryByTestId('naifamily-guide-primary')).toBeNull(); // 在调色的时候没有按钮
+    act(() => { vi.advanceTimersByTime(EDIT_TOTAL); });
+    expect(vi.mocked(h.host.imageFilters!.preview).mock.calls.map(([filters]) => filters.invert)).toEqual([25, 50, 75, 100]);
+    expect(h.host.imageFilters!.confirm).toHaveBeenCalledWith({ invert: 100 });
     expect(sampleLogoTutorialStep()).toBe('finish');
-    const dark = h.nodes().find(node => node.metadata.sampleRole === 'naiwa-logo:dark')!;
-    expect(dark.title).toBe('示例 · 深色背景版');
-    expect(dark.metadata.href).toMatch(/mark-thinking-dark\.webp$/);
+    // 没有多出来的「生成」节点：画布上仍然只有照片 + logo，深色底是 logo 自己的调色参数（媒体不变）。
+    expect(h.nodes()).toHaveLength(2);
+    expect(h.nodes().some(node => node.metadata.sampleRole === 'naiwa-logo:dark')).toBe(false);
+    const edited = h.nodes().find(node => node.id === logo.id)!;
+    expect(edited.metadata.filters).toEqual({ invert: 100 });
+    expect(edited.metadata.href).toMatch(/mark-thinking\.webp$/);
     // 向导从不替你选中节点（不弹提示词条压住向导卡）；选定后斜叠卡收起；每次移视图都限定 70%–100%。
     expect(vi.mocked(h.host.selectNodes).mock.calls.every(([ids]) => ids.length === 0)).toBe(true);
     expect(h.host.collapseAlternates).toHaveBeenCalledWith(logo.id);
     expect(vi.mocked(h.host.focusBounds).mock.calls.length).toBeGreaterThanOrEqual(3);
     for (const [, zoom] of vi.mocked(h.host.focusBounds).mock.calls) expect(zoom).toEqual({ min: 0.7, max: 1 });
-    // 取景只框节点本身（呼吸空间由 focusBounds 按停靠面板留）：照片 → 深色版三张 + 两个间距，70% 时放得进
-    // 1440 宽下图层栏与对话面板之间（≈790px）并两边各留 24px。
+    // 取景只框节点本身：照片 → logo 两张 + 一个间距，70% 时放得进 1440 宽下图层栏与对话面板之间（≈790px）并两边各留 24px。
     const last = vi.mocked(h.host.focusBounds).mock.calls.at(-1)![0];
     expect(last.x).toBe(seed.nodes[0].position.x);
-    expect(last.x + last.width).toBe(dark.position.x + dark.width);
+    expect(last.x + last.width).toBe(edited.position.x + edited.width);
     expect(last.width * 0.7).toBeLessThanOrEqual(790 - 2 * 24);
-    expect(dark.position.x).toBeGreaterThan(filled.position.x + filled.width); // 深色版在右边
+    expect(screen.getByTestId('naifamily-guide-bubble').querySelector('.nf-guide-bubble__title')).toHaveTextContent('第 6 步 · 设为项目封面 / 导出');
     expect(screen.getByTestId('naifamily-guide-secondary')).toHaveTextContent('导出');
 
     fireEvent.click(screen.getByTestId('naifamily-guide-primary'));
     expect(sampleLogoTutorialStep()).toBe('done');
-    expect(h.nodes().find(node => node.id === dark.id)?.metadata.projectCover).toBe(true); // 暗色界面：封面用深色背景版
-    expect(latestProjectMedia({ nodes: h.nodes() })).toMatchObject({ fit: 'contain', href: expect.stringMatching(/mark-thinking-dark\.webp$/) });
+    expect(h.nodes().find(node => node.id === logo.id)?.metadata.projectCover).toBe(true); // 暗色界面：封面就是调成深色底的那张
+    expect(latestProjectMedia({ nodes: h.nodes() })).toMatchObject({ fit: 'contain', href: expect.stringMatching(/mark-thinking\.webp$/), filters: { invert: 100 } });
     expect(h.nodes().every(node => node.title.startsWith('示例'))).toBe(true);
     unsubscribe();
     // 每一步（包括「在做」的过渡）都是「第 N 步 · …」，N 和进度条一致；只有收尾的「做好了」不编号。
-    expect(titles.slice(0, -1).every(title => /^第 [1-5] 步 · /.test(title))).toBe(true);
+    expect(titles.slice(0, -1).every(title => /^第 [1-6] 步 · /.test(title))).toBe(true);
+    expect(titles).toContain('第 5 步 · 正在调色（示例）');
     expect(titles).toContain('第 3 步 · 奶蛙在出图（示例）');
     expect(titles.at(-1)).toMatch(/^做好了/);
   });
@@ -166,12 +192,51 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
     vi.advanceTimersByTime(SAMPLE_LOGO_TIMING.think + SAMPLE_LOGO_TIMING.work);
     runNaiwaApproval(SAMPLE_LOGO_AGENT_ID, 'confirm');
     vi.advanceTimersByTime(SAMPLE_LOGO_TIMING.finish);
+    advanceSampleLogoTutorial(h.host); // 就用这张 → 素材编辑
+    resetSampleLogoTutorial();
+    armSampleLogoTutorial(h.host, 'sample-p');
+    expect(sampleLogoTutorialStep()).toBe('pick'); // 还没调成深色底：回到三选一
     advanceSampleLogoTutorial(h.host);
+    advanceSampleLogoTutorial(h.host); // 打开调色
+    vi.advanceTimersByTime(EDIT_TOTAL);
+    resetSampleLogoTutorial();
+    armSampleLogoTutorial(h.host, 'sample-p');
+    expect(sampleLogoTutorialStep()).toBe('finish'); // 已经是深色底：停在封面这步
     advanceSampleLogoTutorial(h.host);
     resetSampleLogoTutorial();
     armSampleLogoTutorial(h.host, 'sample-p');
     expect(sampleLogoTutorialStep()).toBe('done');
     expect(useNaiwaPresenceStore.getState().agents[SAMPLE_LOGO_AGENT_ID]).toBeUndefined();
+  });
+
+  it('if the editor cannot open (another image tool is open) the same filters are written directly — still in place, still undoable', () => {
+    const seed = buildSampleCanvasSeed('zho');
+    const h = makeHost(seed.nodes, { editorAvailable: false });
+    armSampleLogoTutorial(h.host, 'sample-p');
+    advanceSampleLogoTutorial(h.host);
+    advanceSampleLogoTutorial(h.host);
+    vi.advanceTimersByTime(SAMPLE_LOGO_TIMING.think + SAMPLE_LOGO_TIMING.work);
+    runNaiwaApproval(SAMPLE_LOGO_AGENT_ID, 'confirm');
+    vi.advanceTimersByTime(SAMPLE_LOGO_TIMING.finish);
+    advanceSampleLogoTutorial(h.host);
+    advanceSampleLogoTutorial(h.host);
+    expect(sampleLogoTutorialStep()).toBe('finish');
+    const logo = h.nodes().find(node => node.metadata.sampleRole === 'naiwa-logo:logo')!;
+    expect(logo.metadata.filters).toEqual({ invert: 100 });
+    expect(h.applyOps).toHaveBeenCalledWith([{ type: 'update_node', id: logo.id, metadata: { filters: { invert: 100 } } }]);
+  });
+
+  it('素材编辑 = the image node’s existing 图片调色 (CSS filters on the node, Home cover included), now with 反相', () => {
+    const panel = readFileSync(join(root, 'components/ImageFilterPanel.tsx'), 'utf8');
+    expect(panel).toMatch(/key: 'invert',\s+label: '反相'/);
+    expect(panel).toMatch(/invert\(\$\{/);
+    expect(readFileSync(join(root, 'components/workflow/WorkflowNode.tsx'), 'utf8')).toMatch(/filter: buildCssFilter\(node\.metadata\.filters\)/);
+    const home = readFileSync(join(root, 'components/home/ProjectHome.tsx'), 'utf8');
+    expect(home).toMatch(/buildCssFilter\(media\.filters\)/);
+    // filter 只挂在内层 <img> 上：外框（带卡片深色底的那层）不被反相成浅灰。
+    expect(home).toMatch(/<span className=\{className\} data-fit=\{media\.fit\}[^>]*>\s*<img [^>]*filter \}\} \/>/);
+    const workflow = readFileSync(join(root, 'components/workflow/InfiniteWorkflow.tsx'), 'utf8');
+    expect(workflow).toMatch(/imageFilters: \{\s*open: nodeId => \{[\s\S]{0,120}openImageTool\('filter', nodeId\)/);
   });
 
   it('is scripted: no model / agent run / network calls in the track; reuses the shared guide, presence and alternates machinery', () => {

@@ -1,6 +1,7 @@
 // Round 3 + A1 方案 A：MagicOS「真实素材第一分钟」扩展到单图 / 视频抽帧 / 杂乱文件夹分诊折叠 + [Tab] 零费示例备用轨
 // - 全部调用真实本机 $0 算法（zeroKeyOnboardingRunner / localImageProcessing / localMediaFirstMinute / assetTriage），绝无假占位。
 // - 克制风格（对标 TapNow）：哑光中性色、简短直白文案、绝不挪动用户已有节点、绝不把重复或坏文件倾倒成画布垃圾场。
+import type { ImageFilters } from '../../types';
 import { nanoid } from 'nanoid';
 import { createWorkflowNode } from './constants';
 import type { WorkflowConnection, WorkflowDocumentOperation, WorkflowNode, WorkflowPoint } from './types';
@@ -35,6 +36,15 @@ export interface ChoreographyHostCallbacks {
   setNotice: (msg: string) => void;
   /** 收起某个节点展开的斜叠多结果（新手示例选定后用）。 */
   collapseAlternates?: (nodeId: string) => void;
+  /**
+   * 素材编辑（图片调色，原地、不生成新图、不花钱）：打开 / 预览 / 应用。新手示例 LOGO 第 5 步用它把选定的 logo 换成深色底。
+   * open 返回 false = 当前有别的图片工具开着，没打开。
+   */
+  imageFilters?: {
+    open: (nodeId: string) => boolean;
+    preview: (filters: Partial<ImageFilters>) => void;
+    confirm: (filters: Partial<ImageFilters>) => void;
+  };
 }
 
 function computeSafeAnchor(existingNodes: readonly WorkflowNode[]): WorkflowPoint {

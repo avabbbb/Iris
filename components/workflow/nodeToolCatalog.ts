@@ -24,7 +24,7 @@ const OPERATION_TOOL_LABELS = Object.fromEntries(WORKFLOW_OPERATION_NODE_TOOLS.m
 export const WORKFLOW_NODE_TOOL_LABELS: Record<WorkflowNodeToolName, string> = {
   ...OPERATION_TOOL_LABELS,
   'reverse-prompt': '反推提示词',
-  filter: '图片滤镜',
+  filter: '图片调色',
   outpaint: '扩展画面',
   mask: '蒙版编辑',
 };

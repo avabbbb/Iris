@@ -11,6 +11,7 @@ import { WORKFLOW_NODE_TOOL_LABELS } from './nodeToolCatalog';
 import type { WorkflowNode, WorkflowNodeColorTag } from './types';
 import { WORKFLOW_TAG_SWATCHES } from './nodeColorTags';
 import { WORKFLOW_TEXT_ASSET_KINDS, canGenerateTextAssets, type WorkflowTextAssetKind } from './textAssets';
+import { planNodeToolbar, type NodeToolbarSlot } from './nodeToolbarLayout';
 
 
 type Alignment = WorkflowAlignment;
@@ -65,7 +66,7 @@ const TOOL_LABELS_EN: Record<string, string> = {
   'split-grid': 'Split grid', 'video-trim': 'Trim video', 'video-merge': 'Merge videos', 'audio-trim': 'Trim audio', 'audio-speed': 'Audio speed', 'audio-stem-split': 'Split stems',
 };
 
-export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, onExport, onRun, onStop, onPromptFocus, onSaveMedia, onReversePrompt, onReplaceMedia, onToggleFreeResize, onToggleLock, onTogglePin, onAlign, onDistribute, onLayer, onGroup, onUngroup, onExecuteGroup, onArrange, onSequencedExport, onDiscussWithAgent, onAddToAgent, onFocusRegionForAgent, onAnnotate, onGenerateAsset, onMergeNotePrompt, toolHints, onPreviewMedia, onFrameSelection, imageTools, imageToolBusy = false, videoTools, videoToolBusy = false, audioTools, audioToolBusy = false, language = 'zho' }: {
+export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, onExport, onRun, onStop, onPromptFocus, onSaveMedia, onReversePrompt, onReplaceMedia, onToggleFreeResize, onToggleLock, onTogglePin, onAlign, onDistribute, onLayer, onGroup, onUngroup, onExecuteGroup, onArrange, onSequencedExport, onDiscussWithAgent, onAddToAgent, onFocusRegionForAgent, onAnnotate, onGenerateAsset, onMergeNotePrompt, toolHints, onPreviewMedia, onFrameSelection, imageTools, imageToolBusy = false, videoTools, videoToolBusy = false, audioTools, audioToolBusy = false, language = 'zho', availableWidth }: {
   nodes: WorkflowNode[];
   /** TapNow 「标签」：颜色标签（与右键菜单同一份数据 metadata.colorTag）；钉选也收在这里。 */
   onSetColorTag?: (ids: string[], tag: WorkflowNodeColorTag | undefined) => void;
@@ -115,6 +116,8 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
   audioTools?: WorkflowAudioToolHandlers;
   audioToolBusy?: boolean;
   language?: 'en' | 'zho';
+  /** 单个图片 / 视频节点：工具条最多能占多宽（屏幕 px，≈ 节点在屏幕上的宽度）。不给 = 不受限，常用动作全部带文字。 */
+  availableWidth?: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [arrangeGap, setArrangeGap] = useState<number>(24);
@@ -158,11 +161,13 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     media?.type === 'video' && hasMediaSource && videoTools?.extractFrame && { key: 'video-frame-current', label: L('截取当前帧', 'Grab current frame'), icon: <Aperture size={18} />, disabled: videoToolBusy || mediaPending || media.metadata.status === 'loading', onClick: () => videoTools.extractFrame?.(media.id, 'current', getVideoPlayhead(media.id)) },
     media && hasMediaSource && onPreviewMedia && { key: 'preview', label: L('全屏查看', 'View full screen'), icon: <Maximize2 size={18} />, group: 'output', disabled: !mediaUrl, onClick: () => onPreviewMedia(media.id) },
     (media?.type === 'image' || media?.type === 'video') && mediaUrl && onReversePrompt && { key: 'reverse-prompt', label: L('反推提示词', 'Reverse prompt'), icon: <ScanText size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.['reverse-prompt']), hint: toolHints?.['reverse-prompt'], onClick: () => onReversePrompt(media.id, mediaUrl) },
+    // 再生成：只给「有提示词、已经生成好」的图片 / 视频（同一提示词再跑一次，会调用模型）；示例节点不给——示例全程不花钱。
+    (media?.type === 'image' || media?.type === 'video') && onRun && media.metadata.status === 'success' && Boolean(media.metadata.prompt?.trim()) && !media.metadata.sampleRole && { key: 'regenerate', label: L('再生成', 'Regenerate'), hint: L('再生成：同一提示词再跑一次（会调用模型）', 'Regenerate: run the same prompt again (calls the model)'), icon: <RefreshCw size={18} />, group: 'ai', onClick: () => onRun(media.id) },
     media && onReplaceMedia && { key: 'replace', label: L('替换', 'Replace'), icon: <FilePenLine size={18} />, group: 'output', onClick: () => inputRef.current?.click() },
     node?.type === 'image' && mediaUrl && imageTools?.crop && { key: 'crop', label: toolLabel('crop'), icon: <Crop size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.crop?.(node.id) },
-    node?.type === 'image' && mediaUrl && imageTools?.localCutoutQa && { key: 'local-cutout-qa', label: L('本地抠图', 'Local cutout'), icon: <Scissors size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.localCutoutQa?.(node.id) },
-    node?.type === 'image' && mediaUrl && imageTools?.filter && { key: 'filter', label: L('图片滤镜', 'Filters'), icon: <SlidersHorizontal size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.filter?.(node.id) },
-    node?.type === 'image' && mediaUrl && imageTools?.upscale && { key: 'upscale', label: toolLabel('upscale'), icon: <ZoomIn size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.upscale), hint: toolHints?.upscale, onClick: () => imageTools.upscale?.(node.id) },
+    node?.type === 'image' && mediaUrl && imageTools?.localCutoutQa && { key: 'local-cutout-qa', label: L('本地抠图', 'Local cutout'), short: L('抠图', 'Cutout'), hint: L('本地抠图：在这台电脑上算，不花钱', 'Cut out locally on this computer, no cost'), icon: <Scissors size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.localCutoutQa?.(node.id) },
+    node?.type === 'image' && mediaUrl && imageTools?.filter && { key: 'filter', label: L('图片调色', 'Adjust colours'), short: L('调色', 'Adjust'), hint: L('图片调色：亮度 / 对比 / 反相…原地改，不生成新图、不花钱', 'Adjust in place: brightness, contrast, invert… no new image, no cost'), icon: <SlidersHorizontal size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.filter?.(node.id) },
+    node?.type === 'image' && mediaUrl && imageTools?.upscale && { key: 'upscale', label: toolLabel('upscale'), short: L('高清', 'Upscale'), icon: <ZoomIn size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.upscale), hint: toolHints?.upscale, onClick: () => imageTools.upscale?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.removeBackground && { key: 'remove-background', label: toolLabel('remove-background'), icon: <Eraser size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.['remove-background']), hint: toolHints?.['remove-background'], onClick: () => imageTools.removeBackground?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.outpaint && { key: 'outpaint', label: L('扩展画面', 'Outpaint'), icon: <Expand size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.outpaint), hint: toolHints?.outpaint, onClick: () => imageTools.outpaint?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.mask && { key: 'mask', label: L('编辑蒙版', 'Edit mask'), icon: <ScanLine size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.mask), hint: toolHints?.mask, onClick: () => imageTools.mask?.(node.id) },
@@ -173,7 +178,7 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     node?.type === 'image' && mediaUrl && imageTools?.layer && { key: 'layer', label: L('叠加层', 'Overlay layer'), icon: <Layers size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.layer), hint: toolHints?.layer, onClick: () => imageTools.layer?.(node.id) },
     node?.type === 'text' && (node.metadata.noteMergeTargetIds?.length || 0) > 0 && onMergeNotePrompt && { key: 'merge-note-prompt', label: L('并入下游提示词', 'Merge into downstream prompt'), icon: <CornerDownRight size={18} />, onClick: () => onMergeNotePrompt(node.id) },
     selectedMedia.length > 1 && selectedMedia.every(n => n.type === 'image') && imageTools?.storyboard && { key: 'storyboard', label: L('分镜组拼接', 'Storyboard sheet'), icon: <Frame size={18} />, disabled: advancedToolBusy, onClick: () => imageTools.storyboard?.(ids) },
-    node?.type === 'video' && videoTools?.trim && { key: 'video-trim', label: hasMediaSource ? toolLabel('video-trim') : toolLabel('video-trim') + L('（请先上传视频）', ' (upload a video first)'), icon: <Scissors size={18} />, disabled: videoToolBusy || mediaPending || !hasMediaSource, onClick: () => videoTools.trim?.(node.id) },
+    node?.type === 'video' && videoTools?.trim && { key: 'video-trim', label: hasMediaSource ? toolLabel('video-trim') : toolLabel('video-trim') + L('（请先上传视频）', ' (upload a video first)'), short: L('剪辑', 'Trim'), icon: <Scissors size={18} />, disabled: videoToolBusy || mediaPending || !hasMediaSource, onClick: () => videoTools.trim?.(node.id) },
     node?.type === 'video' && videoTools?.smartSplit && { key: 'video-smart-split', label: L('智能拆条', 'Smart split'), icon: <SplitSquareHorizontal size={18} />, disabled: videoToolBusy || mediaPending || !hasMediaSource, onClick: () => videoTools.smartSplit?.(node.id) },
     node?.type === 'video' && videoTools?.extend && { key: 'video-extend', label: L('延长镜头', 'Extend clip'), icon: <FastForward size={18} />, disabled: videoToolBusy || mediaPending || !hasMediaSource, onClick: () => videoTools.extend?.(node.id) },
     node?.type === 'video' && videoTools?.retake && { key: 'video-retake', label: L('视频重拍', 'Retake'), icon: <RefreshCw size={18} />, disabled: videoToolBusy || mediaPending || !hasMediaSource, onClick: () => videoTools.retake?.(node.id) },
@@ -188,8 +193,8 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     // Generate lives in the prompt bar. The toolbar only carries the state
     // change you need right now: Stop while running, Retry after a failure.
     node && node.type !== 'audio' && node.type !== 'script' && node.metadata.status === 'loading' && onStop
-      ? { key: 'stop', label: L('停止节点', 'Stop node'), icon: <Square size={17} />, onClick: () => onStop(node.id) }
-      : node && node.type !== 'audio' && node.type !== 'script' && node.metadata.status === 'error' && onRun && { key: 'run', label: L('重试节点', 'Retry node'), icon: <RefreshCw size={18} />, onClick: () => onRun(node.id) },
+      ? { key: 'stop', label: L('停止节点', 'Stop node'), short: L('停止', 'Stop'), icon: <Square size={17} />, onClick: () => onStop(node.id) }
+      : node && node.type !== 'audio' && node.type !== 'script' && node.metadata.status === 'error' && onRun && { key: 'run', label: L('重试节点', 'Retry node'), short: L('重试', 'Retry'), icon: <RefreshCw size={18} />, onClick: () => onRun(node.id) },
     { key: 'delete', label: L('删除节点', 'Delete node'), icon: <Trash2 size={18} />, danger: true, onClick: () => onDelete(ids) },
   ];
   // LibTV 式：分离音视频与截帧各自收成一个下拉。空视频节点或媒体还在加载时置灰，而不是整组消失。
@@ -223,9 +228,10 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
       { key: 'distribute-vertical', label: L('垂直等距分布', 'Distribute vertically'), icon: <AlignVerticalSpaceAround size={16} />, onClick: () => onDistribute('vertical') },
     ] : []),
   ] : [];
-  // 节点悬浮工具条只露图标（tooltip + aria-label），TapNow 式固定顺序：
-  // 图片 = 标签 / 收藏 │ 快速切分 / 圈画 / 下载 / 全屏查看 │ ⋯；视频 = 标签 / 收藏 │ 截取当前帧 / 下载 / 全屏查看 │ ⋯。
-  // 「标签」是一个小菜单（颜色标签 + 钉选）；替换等其余已有动作一律收进 ⋯ 溢出菜单（不删除）；没接线的动作直接不渲染。
+  // 单个图片 / 视频节点（2026-12-04，LibTV 式渐进披露）：
+  // 常用动作 = 图标 + 短文字（图片：调色 / 抠图 / 高清 / 再生成；视频：截取当前帧 / 剪辑 / 再生成）· 「更多 ▾」│ 只露图标的 标签 / 圈画 / 下载 / 全屏查看。
+  // 节点在屏幕上窄了先去文字、再把最不常用的挪进「更多」（nodeToolbarLayout.planNodeToolbar），工具条不比 availableWidth 宽。
+  // 没接线的动作不渲染；其余已有动作（复制、删除、收藏、快速切分、AI 工具、分离音视频、首尾帧…）都在「更多」里，不删。
   const present = actions.filter((action): action is WorkflowToolbarAction => Boolean(action));
   const quickOrder = workflowNodeQuickActionKeys(node);
   const stateKeys = new Set(['stop', 'run']);
@@ -241,31 +247,52 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     ...present.filter(action => action.key === 'pin-node'),
   ] : [];
   const tagKeys = new Set(tagActions.map(action => action.key));
-  const ordered = quickOrder ? quickOrder.map(key => present.find(action => action.key === key)).filter((action): action is WorkflowToolbarAction => Boolean(action)) : [];
-  const quickLead = ordered.filter(action => WORKFLOW_QUICK_LEAD_KEYS.has(action.key));
-  const quick = quickOrder
-    ? [...ordered.filter(action => !WORKFLOW_QUICK_LEAD_KEYS.has(action.key)), ...present.filter(action => stateKeys.has(action.key))]
-    : present.filter(action => PRIMARY_KEYS.has(action.key) && action.key !== 'delete');
-  const quickKeys = new Set([...quick, ...quickLead].map(action => action.key));
+  const find = (key: string) => present.find(action => action.key === key);
+  const primaryActions = quickOrder ? [
+    ...present.filter(action => stateKeys.has(action.key)),
+    ...quickOrder.primary.map(find).filter((action): action is WorkflowToolbarAction => Boolean(action)),
+  ] : [];
+  const iconActions = quickOrder ? quickOrder.icons.map(find).filter((action): action is WorkflowToolbarAction => Boolean(action)) : [];
+  const TAG_MENU = 'tag-menu';
+  const slots: NodeToolbarSlot[] = quickOrder ? [
+    ...primaryActions.map(action => ({ key: action.key, text: action.short || action.label, kind: 'primary' as const, pinned: stateKeys.has(action.key) })),
+    ...(tagActions.length ? [{ key: TAG_MENU, text: L('标签', 'Tag'), kind: 'icon' as const }] : []),
+    ...iconActions.map(action => ({ key: action.key, text: action.label, kind: 'icon' as const })),
+  ] : [];
+  const plan = quickOrder ? planNodeToolbar(slots, { available: availableWidth, moreText: L('更多', 'More'), dropOrder: WORKFLOW_QUICK_DROP_ORDER }) : null;
+  const shown = new Set(plan?.visible || []);
+  const movedActions = (plan?.moved || []).flatMap(key => key === TAG_MENU ? [] : present.filter(action => action.key === key));
+  const movedTag = Boolean(plan?.moved.includes(TAG_MENU));
+  const quick = quickOrder ? primaryActions.filter(action => shown.has(action.key)) : present.filter(action => PRIMARY_KEYS.has(action.key) && action.key !== 'delete');
+  const quickIcons = iconActions.filter(action => shown.has(action.key));
+  const quickKeys = new Set([...primaryActions, ...iconActions].map(action => action.key));
   const trailing = quickOrder ? [] : [...present.filter(action => ICON_KEYS.has(action.key)), ...present.filter(action => action.key === 'delete')];
   const trailingKeys = new Set(trailing.map(action => action.key));
   const menuGroups = quickOrder ? [...assetActions, ...avSplitActions, ...frameActions] : [];
-  const overflow = [...present.filter(action => !quickKeys.has(action.key) && !trailingKeys.has(action.key) && !tagKeys.has(action.key)), ...menuGroups, ...alignActions];
-  const showLead = quickOrder && (tagActions.length > 0 || quickLead.length > 0);
+  const overflow = [
+    ...movedActions,
+    ...present.filter(action => (quickOrder ? !quickKeys.has(action.key) : !quick.includes(action)) && !trailingKeys.has(action.key) && !tagKeys.has(action.key)),
+    ...menuGroups,
+    ...alignActions,
+    ...(movedTag ? tagActions : []),
+  ];
+  const labels = Boolean(plan?.labels);
+  const showTag = quickOrder && tagActions.length > 0 && shown.has(TAG_MENU);
+  const hasRight = showTag || quickIcons.length > 0;
   return (
-    <WorkflowToolbarShell testId="workflow-node-toolbar" className="workflow-node-toolbar--icons">
+    <WorkflowToolbarShell testId="workflow-node-toolbar" className={quickOrder ? (labels ? 'workflow-node-toolbar--labelled' : 'workflow-node-toolbar--icons') : 'workflow-node-toolbar--icons'} label={L('节点工具', 'Node tools')}>
       {media && onReplaceMedia && <>
         <input ref={inputRef} hidden type="file" accept={`${media.type}/*`} onChange={event => { const file = event.target.files?.[0]; if (file) onReplaceMedia(media.id, file); event.target.value = ''; }} />
       </>}
       {!quickOrder && assetActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('生成资产', 'Generate asset')} icon={<Sparkles size={16} />} actions={assetActions} disabled={!textAssetReady} />}
-      {quickOrder && tagActions.length > 0 && <WorkflowToolbarMenu label={L('标签', 'Tag')} icon={<Tag size={18} />} actions={tagActions} />}
-      {quickOrder && <WorkflowToolbarActions actions={quickLead} />}
-      {showLead && quick.length > 0 && <span className="workflow-toolbar-divider" role="separator" aria-orientation="vertical" />}
-      <WorkflowToolbarActions actions={quick} />
+      <WorkflowToolbarActions actions={quick} showLabels={labels} />
       {!quickOrder && avSplitActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('分离音视频', 'Split audio & video')} icon={<AudioLines size={16} />} actions={avSplitActions} disabled={videoBusy} />}
       {!quickOrder && frameActions.length > 0 && <WorkflowToolbarMenu variant="icon-chevron" label={L('视频截帧', 'Extract frame')} icon={<Camera size={16} />} actions={frameActions} />}
       {trailing.length > 0 && <WorkflowToolbarActions actions={trailing} />}
-      {overflow.length > 0 && <WorkflowToolbarMenu label={L('更多', 'More')} icon={<MoreHorizontal size={18} />} actions={overflow} />}
+      {overflow.length > 0 && <WorkflowToolbarMenu label={L('更多', 'More')} variant={labels ? 'labelled' : 'icon'} icon={<MoreHorizontal size={18} />} actions={overflow} />}
+      {quickOrder && hasRight && (quick.length > 0 || overflow.length > 0) && <span className="workflow-toolbar-divider" role="separator" aria-orientation="vertical" />}
+      {showTag && <WorkflowToolbarMenu label={L('标签', 'Tag')} icon={<Tag size={18} />} actions={tagActions} />}
+      {quickOrder && <WorkflowToolbarActions actions={quickIcons} />}
       {namingOpen && onSequencedExport && selectedMedia.length > 0 && (
         <form
           className="workflow-group-naming flv-glass flv-glass--thick"
@@ -282,13 +309,17 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
   );
 }
 
-/** 单个图片 / 视频节点的固定快捷图标顺序；其他选择返回 null（沿用常用动作 + 溢出菜单）。 */
-export function workflowNodeQuickActionKeys(node: WorkflowNode | null): readonly string[] | null {
-  if (node?.type === 'image') return WORKFLOW_IMAGE_QUICK_ACTIONS;
-  if (node?.type === 'video') return WORKFLOW_VIDEO_QUICK_ACTIONS;
+/** 单个图片 / 视频节点的工具条：primary = 带文字露出的常用动作，icons = 只露图标的通用动作（标签菜单排在 icons 之前）。其他选择返回 null。 */
+export function workflowNodeQuickActionKeys(node: WorkflowNode | null): { primary: readonly string[]; icons: readonly string[] } | null {
+  if (node?.type === 'image') return { primary: WORKFLOW_IMAGE_PRIMARY_ACTIONS, icons: WORKFLOW_IMAGE_ICON_ACTIONS };
+  if (node?.type === 'video') return { primary: WORKFLOW_VIDEO_PRIMARY_ACTIONS, icons: WORKFLOW_VIDEO_ICON_ACTIONS };
   return null;
 }
-export const WORKFLOW_IMAGE_QUICK_ACTIONS = ['save', 'splitGrid', 'annotate', 'download', 'preview'] as const;
-export const WORKFLOW_VIDEO_QUICK_ACTIONS = ['save', 'video-frame-current', 'download', 'preview'] as const;
-/** 分隔线之前的「整理」组（标签菜单之后）；其余是「处理 / 输出」组。 */
-const WORKFLOW_QUICK_LEAD_KEYS = new Set(['save']);
+/** 图片：调色（原地、$0）/ 抠图（本地、$0）/ 高清（放大）/ 再生成（有提示词的生成图）。 */
+export const WORKFLOW_IMAGE_PRIMARY_ACTIONS = ['filter', 'local-cutout-qa', 'upscale', 'regenerate'] as const;
+export const WORKFLOW_IMAGE_ICON_ACTIONS = ['annotate', 'download', 'preview'] as const;
+/** 视频：截取当前帧 / 剪辑 / 再生成。 */
+export const WORKFLOW_VIDEO_PRIMARY_ACTIONS = ['video-frame-current', 'video-trim', 'regenerate'] as const;
+export const WORKFLOW_VIDEO_ICON_ACTIONS = ['download', 'preview'] as const;
+/** 挤不下时先挪进「更多」的顺序（最不常用的在前）；下载与第一个常用动作最后才挪。 */
+export const WORKFLOW_QUICK_DROP_ORDER = ['preview', 'annotate', 'tag-menu', 'regenerate', 'upscale', 'video-trim', 'local-cutout-qa', 'download'] as const;

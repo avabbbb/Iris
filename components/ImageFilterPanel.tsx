@@ -1,11 +1,12 @@
 import React, { useCallback, useState } from 'react';
+import { SunMoon, Contrast, Droplets, Eye, Focus, Palette, RotateCw, ScrollText, Square, Sun, Thermometer, type LucideIcon } from 'lucide-react';
 import type { ImageFilters } from '../types';
 import { DEFAULT_IMAGE_FILTERS } from '../types';
 
 interface FilterSliderDef {
   key: keyof ImageFilters;
   label: string;
-  icon: string;
+  icon: LucideIcon;
   min: number;
   max: number;
   step: number;
@@ -13,16 +14,17 @@ interface FilterSliderDef {
 }
 
 const FILTER_SLIDERS: FilterSliderDef[] = [
-  { key: 'brightness',  label: '亮度',   icon: '☀️', min: 0,    max: 200, step: 1, unit: '%' },
-  { key: 'contrast',    label: '对比度', icon: '◐',  min: 0,    max: 200, step: 1, unit: '%' },
-  { key: 'saturate',    label: '饱和度', icon: '🎨', min: 0,    max: 200, step: 1, unit: '%' },
-  { key: 'temperature', label: '色温',   icon: '🌡️', min: -100, max: 100, step: 1, unit: '' },
-  { key: 'hueRotate',   label: '色相',   icon: '🔄', min: 0,    max: 360, step: 1, unit: '°' },
-  { key: 'sharpen',     label: '锐化',   icon: '🔍', min: 0,    max: 100, step: 1, unit: '%' },
-  { key: 'blur',        label: '模糊',   icon: '💧', min: 0,    max: 20,  step: 0.5, unit: 'px' },
-  { key: 'grayscale',   label: '灰度',   icon: '⬛', min: 0,    max: 100, step: 1, unit: '%' },
-  { key: 'sepia',       label: '复古',   icon: '📜', min: 0,    max: 100, step: 1, unit: '%' },
-  { key: 'opacity',     label: '透明度', icon: '👁️', min: 0,    max: 100, step: 1, unit: '%' },
+  { key: 'brightness',  label: '亮度',   icon: Sun, min: 0,    max: 200, step: 1, unit: '%' },
+  { key: 'contrast',    label: '对比度', icon: Contrast,  min: 0,    max: 200, step: 1, unit: '%' },
+  { key: 'saturate',    label: '饱和度', icon: Palette, min: 0,    max: 200, step: 1, unit: '%' },
+  { key: 'temperature', label: '色温',   icon: Thermometer, min: -100, max: 100, step: 1, unit: '' },
+  { key: 'hueRotate',   label: '色相',   icon: RotateCw, min: 0,    max: 360, step: 1, unit: '°' },
+  { key: 'sharpen',     label: '锐化',   icon: Focus, min: 0,    max: 100, step: 1, unit: '%' },
+  { key: 'invert',      label: '反相',   icon: SunMoon,  min: 0,    max: 100, step: 1, unit: '%' },
+  { key: 'blur',        label: '模糊',   icon: Droplets, min: 0,    max: 20,  step: 0.5, unit: 'px' },
+  { key: 'grayscale',   label: '灰度',   icon: Square, min: 0,    max: 100, step: 1, unit: '%' },
+  { key: 'sepia',       label: '复古',   icon: ScrollText, min: 0,    max: 100, step: 1, unit: '%' },
+  { key: 'opacity',     label: '透明度', icon: Eye, min: 0,    max: 100, step: 1, unit: '%' },
 ];
 
 interface ImageFilterPanelProps {
@@ -41,13 +43,13 @@ export const ImageFilterPanel: React.FC<ImageFilterPanelProps> = ({
   const [expandedGroup, setExpandedGroup] = useState<'' | 'basic' | 'color' | 'effect'>('basic');
 
   const getValue = useCallback(
-    (key: keyof ImageFilters) => filters[key] ?? DEFAULT_IMAGE_FILTERS[key],
+    (key: keyof ImageFilters) => filters[key] ?? DEFAULT_IMAGE_FILTERS[key] ?? 0,
     [filters]
   );
 
   const handleChange = useCallback(
     (key: keyof ImageFilters, value: number) => {
-      const defaultVal = DEFAULT_IMAGE_FILTERS[key];
+      const defaultVal = DEFAULT_IMAGE_FILTERS[key] ?? 0;
       const next = { ...filters };
       if (value === defaultVal) {
         delete next[key];
@@ -62,7 +64,7 @@ export const ImageFilterPanel: React.FC<ImageFilterPanelProps> = ({
   const isModified = Object.keys(filters).length > 0;
 
   const groups: { id: 'basic' | 'color' | 'effect'; label: string; keys: (keyof ImageFilters)[] }[] = [
-    { id: 'basic',  label: '基础调整', keys: ['brightness', 'contrast', 'sharpen', 'blur'] },
+    { id: 'basic',  label: '基础调整', keys: ['brightness', 'contrast', 'invert', 'sharpen', 'blur'] },
     { id: 'color',  label: '色彩',     keys: ['saturate', 'temperature', 'hueRotate'] },
     { id: 'effect', label: '效果',     keys: ['grayscale', 'sepia', 'opacity'] },
   ];
@@ -91,7 +93,7 @@ export const ImageFilterPanel: React.FC<ImageFilterPanelProps> = ({
           borderBottom: '1px solid var(--isl-border)',
         }}
       >
-        <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--isl-ink)' }}>🎨 图片调色</span>
+        <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--isl-ink)' }}>图片调色</span>
         <div style={{ display: 'flex', gap: 6 }}>
           {isModified && (
             <button
@@ -156,7 +158,7 @@ export const ImageFilterPanel: React.FC<ImageFilterPanelProps> = ({
                 <div style={{ padding: '4px 14px 8px' }}>
                   {sliders.map(slider => {
                     const val = getValue(slider.key);
-                    const def = DEFAULT_IMAGE_FILTERS[slider.key];
+                    const def = DEFAULT_IMAGE_FILTERS[slider.key] ?? 0;
                     const modified = val !== def;
                     const pct = ((val - slider.min) / (slider.max - slider.min)) * 100;
 
@@ -171,7 +173,7 @@ export const ImageFilterPanel: React.FC<ImageFilterPanelProps> = ({
                           }}
                         >
                           <span style={{ fontSize: 11, fontWeight: 600, color: modified ? 'var(--isl-mint-deep)' : 'var(--isl-ink-soft)' }}>
-                            {slider.icon} {slider.label}
+                            <slider.icon size={12} aria-hidden style={{ verticalAlign: '-2px', marginRight: 4 }} />{slider.label}
                           </span>
                           <span style={{ fontSize: 11, fontFamily: 'monospace', minWidth: 40, textAlign: 'right' }}>
                             {slider.key === 'temperature' && val > 0 ? '+' : ''}{val}{slider.unit}
@@ -187,11 +189,13 @@ export const ImageFilterPanel: React.FC<ImageFilterPanelProps> = ({
                             onChange={e => handleChange(slider.key, parseFloat(e.target.value))}
                             onDoubleClick={() => handleChange(slider.key, def)}
                             title="双击重置"
+                            aria-label={slider.label}
                             style={{
                               width: '100%',
                               height: 4,
                               appearance: 'none',
-                              background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${pct}%, #d1d5db ${pct}%, #d1d5db 100%)`,
+                              background: `linear-gradient(to right, var(--isl-mint, #3ad9c9) 0%, var(--isl-mint, #3ad9c9) ${pct}%, var(--isl-border-strong, rgba(255,255,255,.18)) ${pct}%, var(--isl-border-strong, rgba(255,255,255,.18)) 100%)`,
+                              accentColor: 'var(--isl-mint, #3ad9c9)',
                               borderRadius: 2,
                               outline: 'none',
                               cursor: 'pointer',
@@ -224,6 +228,7 @@ export function buildCssFilter(filters: Partial<ImageFilters> | undefined): stri
   if (f.opacity !== 100)    parts.push(`opacity(${f.opacity / 100})`);
   if (f.grayscale > 0)      parts.push(`grayscale(${f.grayscale / 100})`);
   if (f.sepia > 0)          parts.push(`sepia(${f.sepia / 100})`);
+  if ((f.invert ?? 0) > 0)  parts.push(`invert(${(f.invert ?? 0) / 100})`);
   return parts.join(' ');
 }
 

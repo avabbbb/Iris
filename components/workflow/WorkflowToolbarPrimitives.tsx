@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMenuKeyboard } from '../../hooks/useListboxKeyboard';
 import { ChevronDown } from 'lucide-react';
 
-export function WorkflowToolbarShell({ children, className = '', testId }: { children: ReactNode; className?: string; testId?: string }) {
+export function WorkflowToolbarShell({ children, className = '', testId, label }: { children: ReactNode; className?: string; testId?: string; label?: string }) {
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   return (
     <div
       data-workflow-overlay
       data-testid={testId}
+      aria-label={label}
+      role={label ? 'group' : undefined}
       className={`isl-shell flv-glass workflow-node-toolbar-glass isl-pop-in flex items-center justify-start gap-2 overflow-visible p-1.5 ${className}`}
       onMouseDown={stop}
       onPointerDown={stop}
@@ -21,6 +23,8 @@ export function WorkflowToolbarShell({ children, className = '', testId }: { chi
 export interface WorkflowToolbarAction {
   key: string;
   label: string;
+  /** 工具条上露出的短文字（「调色」）；完整名 label 仍是 aria-label / tooltip，且包含这段短文字（WCAG 2.5.3）。 */
+  short?: string;
   icon: ReactNode;
   onClick?: () => void;
   href?: string;
@@ -37,9 +41,9 @@ export interface WorkflowToolbarAction {
 export function WorkflowToolbarActions({ actions, showLabels = false }: { actions: Array<WorkflowToolbarAction | null | false | undefined>; showLabels?: boolean }) {
   const sizeClass = showLabels ? 'workflow-toolbar-labelled h-9 w-auto gap-1.5 px-2.5' : 'h-9 w-9';
   return <>{actions.filter((action): action is WorkflowToolbarAction => Boolean(action)).map(action => action.href ? (
-    <a key={action.key} className={`isl-icon-btn ${sizeClass}`} aria-label={action.label} title={action.label} href={action.href} download={action.download}>{action.icon}{showLabels && <span>{action.label}</span>}</a>
+    <a key={action.key} className={`isl-icon-btn ${sizeClass}`} aria-label={action.label} title={action.label} href={action.href} download={action.download}>{action.icon}{showLabels && <span>{action.short || action.label}</span>}</a>
   ) : (
-    <button key={action.key} type="button" disabled={action.disabled} className={`isl-icon-btn ${sizeClass} disabled:opacity-40 ${action.active ? 'isl-icon-btn--active' : ''}`} aria-label={action.label} title={action.hint || action.label} style={action.danger ? { color: 'var(--isl-coral-deep)' } : undefined} onClick={action.onClick}>{action.icon}{showLabels && <span>{action.label}</span>}</button>
+    <button key={action.key} type="button" disabled={action.disabled} className={`isl-icon-btn ${sizeClass} disabled:opacity-40 ${action.active ? 'isl-icon-btn--active' : ''}`} aria-label={action.label} title={action.hint || action.label} style={action.danger ? { color: 'var(--isl-coral-deep)' } : undefined} onClick={action.onClick}>{action.icon}{showLabels && <span>{action.short || action.label}</span>}</button>
   ))}</>;
 }
 

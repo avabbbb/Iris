@@ -14,6 +14,8 @@ export interface ImageFilters {
   sepia: number;        // 0�?00, default 0
   temperature: number;  // -100�?00, default 0 (暖色/冷色)
   sharpen: number;      // 0�?00, default 0
+  /** 反相 0–100，default 0：黑线白底的 logo 拉到 100 = 白线深底（新手示例「换成深色底」用它，原地、不生成新图）。 */
+  invert?: number;
 }
 
 export const DEFAULT_IMAGE_FILTERS: ImageFilters = {
@@ -27,6 +29,7 @@ export const DEFAULT_IMAGE_FILTERS: ImageFilters = {
   sepia: 0,
   temperature: 0,
   sharpen: 0,
+  invert: 0,
 };
 
 export interface UserEffect {

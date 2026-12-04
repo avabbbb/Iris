@@ -125,7 +125,7 @@ describe('workflow image tools UI', () => {
 
   it('previews filters on the canvas, confirms one history entry, and restores them on cancel', async () => {
     render(<ImageHarness initial={imageProject()} />);
-    fireEvent.click(overflowAction('图片滤镜'));
+    fireEvent.click(overflowAction('图片调色'));
     fireEvent.change(document.querySelector('.image-filter-panel input[type="range"]')!, { target: { value: '135' } });
     await waitFor(() => expect(screen.getByRole('img', { name: '图片' })).toHaveStyle({ filter: 'brightness(1.35)' }));
     expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled();
@@ -134,7 +134,7 @@ describe('workflow image tools UI', () => {
     fireEvent.click(screen.getByRole('button', { name: '撤销' }));
     expect(screen.getByRole('img', { name: '图片' }).style.filter).toBe('');
 
-    fireEvent.click(overflowAction('图片滤镜'));
+    fireEvent.click(overflowAction('图片调色'));
     fireEvent.change(document.querySelector('.image-filter-panel input[type="range"]')!, { target: { value: '145' } });
     fireEvent.click(document.querySelector('.image-filter-panel button')!);
     await waitFor(() => expect(screen.getByRole('img', { name: '图片' }).style.filter).toBe(''));
@@ -199,7 +199,7 @@ describe('workflow image tools UI', () => {
     fireEvent.click(overflowAction('移除背景'));
     fireEvent.pointerDown(document.querySelector('[data-workflow-node-id="image-b"]')!, { button: 0, pointerId: 2, clientX: 520, clientY: 120 });
     fireEvent.pointerUp(window, { pointerId: 2, clientX: 520, clientY: 120 });
-    const filterButton = (await screen.findAllByRole('button', { name: '更多' }), overflowAction('图片滤镜'));
+    const filterButton = (await screen.findAllByRole('button', { name: '更多' }), overflowAction('图片调色'));
     expect(filterButton).toBeDisabled();
     fireEvent.click(filterButton);
     expect(screen.queryByText('图片调色')).not.toBeInTheDocument();
@@ -233,7 +233,7 @@ describe('workflow image tools UI', () => {
       await Promise.resolve();
     });
 
-    const filterButton = overflowAction('图片滤镜');
+    const filterButton = overflowAction('图片调色');
     expect(filterButton).toBeDisabled();
     fireEvent.click(filterButton);
     expect(screen.queryByText('图片调色')).not.toBeInTheDocument();
