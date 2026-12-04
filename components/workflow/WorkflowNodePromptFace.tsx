@@ -10,6 +10,9 @@ import '../../styles/workflowNodePromptFace.css';
 /** 翻面一半的时长（前半程转出、后半程转入），合起来 = craft --craft-d-3 320ms。 */
 export const PROMPT_FLIP_HALF_MS = 160;
 
+/** 工具条「提示词」按钮 → 节点翻面（detail = nodeId）。 */
+export const WORKFLOW_FLIP_PROMPT_EVENT = 'iris:workflow-flip-prompt';
+
 export function workflowNodeHasPromptFace(node: Pick<WorkflowNodeData, 'type' | 'metadata'>, hasMedia: boolean): boolean {
   return (node.type === 'image' || node.type === 'video') && hasMedia && Boolean(node.metadata.prompt?.trim());
 }

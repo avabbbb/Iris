@@ -288,7 +288,8 @@ export function WorkflowNodePromptBar({ node, nodes, connections = [], t, theme,
     cameraMovement: config.cameraMovement,
     rig3d: node.metadata.cameraRig,
   }, language);
-  const showCameraControl = !isLocalOperation && (generationMode === 'image' || generationMode === 'video');
+  // 2026-12-04 用户反馈：做 logo 时不该看到「电影镜头 · 3D 视角」。机位只在视频模式、或这张图已经设过机位时出现（渐进披露）。
+  const showCameraControl = !isLocalOperation && (generationMode === 'video' || (generationMode === 'image' && Boolean(cameraSummary)));
   const isDraftVideo = generationMode === 'video' && Boolean(config.draftMode);
   const hasDraftUpgrade = isDraftVideo && node.metadata.status === 'success' && Boolean(node.metadata.storageKey || node.metadata.href || node.metadata.artifactRef);
   const toggleDraftMode = () => {

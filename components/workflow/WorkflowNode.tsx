@@ -28,7 +28,7 @@ import type { WorkflowLayerPreview } from './layerPreview';
 import { WorkflowLayerCandidates } from './WorkflowLayerCandidates';
 import { WorkflowVideoTrimBar } from './WorkflowVideoTrimBar';
 import { NaiwaSprite } from '../brand/NaiwaSprite';
-import { usePromptFlip, workflowNodeHasPromptFace, WorkflowNodePromptFace, WorkflowNodePromptFlipButton } from './WorkflowNodePromptFace';
+import { usePromptFlip, workflowNodeHasPromptFace, WorkflowNodePromptFace, WorkflowNodePromptFlipButton, WORKFLOW_FLIP_PROMPT_EVENT } from './WorkflowNodePromptFace';
 import { useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
 
 function WorkflowPluginSurface({ plugin, pluginContext }: { plugin: WorkflowNodePluginDefinition; pluginContext: WorkflowNodePluginContext }) {
@@ -301,6 +301,14 @@ export function WorkflowNode({
   const hasMediaReference = Boolean(node.metadata.storageKey || node.metadata.href || node.metadata.artifactRef?.taskId);
   // C2：生成节点原地翻面看 / 改提示词（TapNow 显示提示词 ⇄ 回到图片）。
   const promptFlip = usePromptFlip(workflowNodeHasPromptFace(node, Boolean(media.url || hasMediaReference)) && !lassoActive && !trimEditing);
+  // 工具条上的「提示词」按钮发这个事件，翻到背面（图上不再常驻「提示词」小标）。
+  const flipRef = useRef(promptFlip.flip);
+  flipRef.current = promptFlip.flip;
+  useEffect(() => {
+    const onFlip = (event: Event) => { if ((event as CustomEvent<string>).detail === node.id) flipRef.current('prompt'); };
+    window.addEventListener(WORKFLOW_FLIP_PROMPT_EVENT, onFlip);
+    return () => window.removeEventListener(WORKFLOW_FLIP_PROMPT_EVENT, onFlip);
+  }, [node.id]);
   const posterSourceKey = node.type === 'video' ? `${node.metadata.storageKey || ''}|${node.metadata.href || ''}|${node.metadata.artifactRef?.taskId || ''}` : '';
   // 视频默认展示封面：缺失时通知画布按需补齐，避免画布上出现空白占位。
   useEffect(() => {
@@ -550,7 +558,7 @@ export function WorkflowNode({
         </div>
       )}
       {promptFlip.face === 'media' && !promptFlip.phase && workflowNodeHasPromptFace(node, Boolean(media.url || hasMediaReference)) && !lassoActive && !trimEditing && <WorkflowNodePromptFlipButton language={language} onFlip={() => promptFlip.flip('prompt')} />}
-      {!isContextCard && !plugin && <span className="workflow-node__type-badge" aria-hidden="true" data-testid="workflow-node-type-badge">{workflowNodeTypeBadge(node, language)}</span>}
+      {!isContextCard && !plugin && node.type !== 'image' && node.type !== 'video' && <span className="workflow-node__type-badge" aria-hidden="true" data-testid="workflow-node-type-badge">{workflowNodeTypeBadge(node, language)}</span>}
       {isContextCard ? null : (isEditingTitle || titleField) && onChangeTitle ? (
         <div className={'workflow-node__title is-editing' + (isEditingTitle ? '' : ' is-field')} data-workflow-overlay data-testid="workflow-node-title-field">
           <TitleIcon size={12} aria-hidden="true" />

@@ -49,3 +49,6 @@
   .workflow-node__body[data-flip] { animation: none !important; }
   .workflow-node__flip { transition: none; }
 }
+
+/* 2026-12-04：图上不再常驻「提示词」小标（和类型标重复，还压住作品）；入口在节点工具条的「提示词」图标。 */
+.workflow-node__flip { display: none; }

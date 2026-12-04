@@ -22,21 +22,21 @@ const generated = createWorkflowNode('gen', 'image', { x: 0, y: 0 }, { href: 'da
 const labelOf = (el: Element) => el.querySelector('span:not(.workflow-tag-swatch)')?.textContent || null;
 
 describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04, replaces C1 icon-only)', () => {
-  it('image node: 调色 / 抠图 / 高清 with icon + short label, 「更多」, then 标签 / 圈画 / 下载 / 全屏查看 as icons; the rest in 更多', () => {
+  it('image node (2026-12-04 user order): 加到 Agent / 裁剪 / 调色 / 抠图 / 高清 with icon + short label, 「更多」, then 标签 / 圈画 / 下载 / 全屏查看 as icons; the rest in 更多', () => {
     render(<WorkflowNodeToolbar nodes={[image]} onCopy={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} onSaveMedia={vi.fn()} onAnnotate={vi.fn()} onReplaceMedia={vi.fn()} onPreviewMedia={vi.fn()} onDiscussWithAgent={vi.fn()} imageTools={{ filter: vi.fn(), localCutoutQa: vi.fn(), upscale: vi.fn(), splitGrid: vi.fn(), crop: vi.fn() }} />);
-    expect(quickNames()).toEqual(['图片调色', '本地抠图', '高清放大', '标签', '圈画', '下载', '全屏查看']);
+    expect(quickNames()).toEqual(['裁剪图片', '图片调色', '本地抠图', '高清放大', '标签', '圈画', '下载', '全屏查看']);
     const toolbar = screen.getByTestId('workflow-node-toolbar');
     expect(toolbar).toHaveAttribute('role', 'group');
     expect(toolbar).toHaveAccessibleName('节点工具');
     // 常用动作带短文字，且短文字包含在可访问名里（WCAG 2.5.3 label in name）；图标动作只露图标、有 tooltip。
     const buttons = Array.from(toolbar.querySelectorAll(':scope > button')) as HTMLButtonElement[];
-    expect(buttons.slice(0, 3).map(labelOf)).toEqual(['调色', '抠图', '高清']);
-    buttons.slice(0, 3).forEach(button => expect(button.getAttribute('aria-label')).toContain(labelOf(button)!));
-    buttons.slice(3).forEach(button => { expect(labelOf(button)).toBeNull(); expect(button.getAttribute('title')).toBeTruthy(); });
+    expect(buttons.slice(0, 4).map(labelOf)).toEqual(['裁剪', '调色', '抠图', '高清']);
+    buttons.slice(0, 4).forEach(button => expect(button.getAttribute('aria-label')).toContain(labelOf(button)!));
+    buttons.slice(4).forEach(button => { expect(labelOf(button)).toBeNull(); expect(button.getAttribute('title')).toBeTruthy(); });
     expect(screen.getByRole('button', { name: '更多' })).toHaveTextContent('更多');
     expect(within(toolbar).queryByRole('button', { name: '复制' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '更多' }));
-    ['复制', '删除节点', '与 Agent 讨论', '收藏', '快速切分', '裁剪图片'].forEach(name => expect(screen.getByRole('menuitem', { name })).toBeInTheDocument());
+    ['复制', '删除节点', '与 Agent 讨论', '收藏', '快速切分'].forEach(name => expect(screen.getByRole('menuitem', { name })).toBeInTheDocument());
   });
 
   it('hides actions without a backend instead of rendering dead buttons', () => {
@@ -63,9 +63,9 @@ describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04,
     const extractFrame = vi.fn();
     setVideoPlayhead('vid', 7.25);
     render(<WorkflowNodeToolbar nodes={[video]} onCopy={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} onSaveMedia={vi.fn()} onReplaceMedia={vi.fn()} onPreviewMedia={vi.fn()} videoTools={{ extractFrame, avSplit: vi.fn(), trim: vi.fn() }} />);
-    expect(quickNames()).toEqual(['截取当前帧', '视频剪辑', '标签', '下载', '全屏查看']);
+    expect(quickNames()).toEqual(['视频剪辑', '截取当前帧', '标签', '下载', '全屏查看']);
     const toolbar = screen.getByTestId('workflow-node-toolbar');
-    expect(Array.from(toolbar.querySelectorAll(':scope > button')).slice(0, 2).map(labelOf)).toEqual(['截取当前帧', '剪辑']);
+    expect(Array.from(toolbar.querySelectorAll(':scope > button')).slice(0, 2).map(labelOf)).toEqual(['剪辑', '截取当前帧']);
     fireEvent.click(screen.getByRole('button', { name: '截取当前帧' }));
     expect(extractFrame).toHaveBeenCalledWith('vid', 'current', 7.25);
   });
@@ -78,7 +78,7 @@ describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04,
     expect(screen.getByTestId('workflow-node-toolbar')).toHaveClass('workflow-node-toolbar--labelled');
     expect(quickNames()).toEqual(['图片调色', '本地抠图', '高清放大', '下载']);
     fireEvent.click(screen.getByRole('button', { name: '更多' }));
-    expect(screen.getAllByRole('menuitem').slice(0, 4).map(item => item.getAttribute('aria-label'))).toEqual(['全屏查看', '圈画', '再生成', '复制']);
+    expect(screen.getAllByRole('menuitem').slice(0, 4).map(item => item.getAttribute('aria-label'))).toEqual(['全屏查看', '圈画', '提示词', '再生成']);
     unmount();
     // 新手示例 70% 下 280 宽的节点（≈196px）：只露图标，最不常用的挪进「更多」。
     render(<WorkflowNodeToolbar nodes={[generated]} {...props} availableWidth={196 + 48} />);
@@ -86,6 +86,23 @@ describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04,
     expect(bar).toHaveClass('workflow-node-toolbar--icons');
     bar.querySelectorAll(':scope > button').forEach(button => expect(labelOf(button)).toBeNull());
     expect(quickNames()).toEqual(['图片调色', '本地抠图', '高清放大', '再生成', '下载']);
+  });
+
+  it('2026-12-04: 添加到 Agent leads the image and video toolbars; 提示词 is a toolbar icon that flips the node', () => {
+    const onAddToAgent = vi.fn();
+    const flips: string[] = [];
+    const onFlip = (event: Event) => flips.push((event as CustomEvent<string>).detail);
+    window.addEventListener('iris:workflow-flip-prompt', onFlip);
+    const { unmount } = render(<WorkflowNodeToolbar nodes={[generated]} onCopy={vi.fn()} onDelete={vi.fn()} onAddToAgent={onAddToAgent} imageTools={{ crop: vi.fn(), filter: vi.fn() }} />);
+    expect(quickNames().slice(0, 3)).toEqual(['添加到 Agent', '裁剪图片', '图片调色']);
+    fireEvent.click(screen.getByRole('button', { name: /添加到 Agent/ }));
+    expect(onAddToAgent).toHaveBeenCalledWith(['gen']);
+    fireEvent.click(screen.getByRole('button', { name: '提示词' }));
+    expect(flips).toEqual(['gen']);
+    unmount();
+    window.removeEventListener('iris:workflow-flip-prompt', onFlip);
+    render(<WorkflowNodeToolbar nodes={[video]} onCopy={vi.fn()} onDelete={vi.fn()} onAddToAgent={vi.fn()} videoTools={{ extractFrame: vi.fn(), trim: vi.fn() }} />);
+    expect(quickNames().slice(0, 3)).toEqual(['添加到 Agent', '视频剪辑', '截取当前帧']);
   });
 
   it('planNodeToolbar: estimated width never exceeds the room (down to 「更多」 + two icons), labels only while ≥2 labelled fit', () => {

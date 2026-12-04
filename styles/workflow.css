@@ -1869,3 +1869,15 @@
 .wf-ctx-key { flex: none; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--craft-r-xs, 6px); background: rgba(255, 255, 255, 0.06); color: var(--text-muted, #8b8d94); font: 600 10.5px/1 var(--font-machine, ui-monospace, monospace); }
 .wf-ctx-divider { height: 1px; margin: 4px 8px; background: rgba(255, 255, 255, 0.07); }
 .workflow-context-menu .wf-ctx-section-label { padding: 6px 9px 4px; color: var(--text-muted, #8b8d94); font-size: var(--craft-t-meta, 11px); }
+
+/* 2026-12-04 · 用户反馈「图上标签太多、互相压住」：作品优先（Content First）。
+   - 替换素材：工具条「更多」里已有，图上不再常驻 ⇄。
+   - 「N张」：只在悬停 / 选中 / 键盘聚焦 / 已展开时出现，贴右上角，不再给 ⇄ 让位。
+   - 「提示词」：从图左下角挪进工具条图标（WorkflowNodeToolbar 'prompt-face'），见 workflowNodePromptFace.css。 */
+.workflow-node:not(:has(.workflow-node__empty)) .workflow-node__media-swap { display: none; }
+.workflow-alt-stack__toggle { right: 8px; opacity: 0; transition: opacity var(--motion-fast, 140ms) ease; }
+.workflow-node:hover .workflow-alt-stack__toggle,
+.workflow-node.is-selected .workflow-alt-stack__toggle,
+.workflow-alt-stack__toggle:focus-visible,
+.workflow-alt-stack__toggle.is-active { opacity: 1; }
+@media (hover: none) { .workflow-alt-stack__toggle { opacity: 1; } }

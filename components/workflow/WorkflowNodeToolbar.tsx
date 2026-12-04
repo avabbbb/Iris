@@ -2,7 +2,8 @@ import { AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, Aud
 import { AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Bot, Box, Camera, Focus, LayoutGrid, Mic, Mountain, Music, Sparkles, StretchHorizontal, StretchVertical, Space, UserRound } from 'lucide-react';
 import { sequencedFileNames, type WorkflowAlignment, type WorkflowArrangeLayout, type WorkflowDistributeAxis } from './arrange';
 import { useRef, useState } from 'react';
-import { MessageSquarePlus, MoreHorizontal, Star, Brush, Aperture, Tag, X } from 'lucide-react';
+import { MessageSquarePlus, MoreHorizontal, Star, Brush, Aperture, Tag, X, FileText } from 'lucide-react';
+import { WORKFLOW_FLIP_PROMPT_EVENT } from './WorkflowNodePromptFace';
 import { getVideoPlayhead } from './videoPlayhead';
 import { saveMediaUrl } from '../../services/desktopNetwork';
 import { WorkflowToolbarActions, WorkflowToolbarMenu, WorkflowToolbarShell, type WorkflowToolbarAction } from './WorkflowToolbarPrimitives';
@@ -145,7 +146,7 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     nodes.length > 1 && onExecuteGroup && { key: 'execute-group', label: L('整组执行', 'Run group'), icon: <Play size={18} />, onClick: () => onExecuteGroup(ids) },
     onUngroup && nodes.some(n => (nodes.length > 1 && n.batchId) || (n.type === 'subgraph' && n.metadata.groupKind === 'group')) && { key: 'ungroup', label: L('取消打组', 'Ungroup'), icon: <Ungroup size={18} />, onClick: () => onUngroup(ids) },
     nodes.length > 1 && selectedMedia.length > 0 && onExport && { key: 'export-selection', label: L('批量导出所选媒体', 'Export selected media'), icon: <Download size={18} />, onClick: () => onExport(nodes) },
-    (nodes.length > 1 || Boolean(node)) && onAddToAgent && nodes.some(item => item.type !== 'plugin:agent-session') && { key: 'add-to-agent', label: nodes.length > 1 ? L('添加到 Agent', 'Add to Agent') : L('加入上下文', 'Add context'), icon: <Bot size={18} />, onClick: () => onAddToAgent(ids) },
+    (nodes.length > 1 || Boolean(node)) && onAddToAgent && nodes.some(item => item.type !== 'plugin:agent-session') && { key: 'add-to-agent', label: L('添加到 Agent', 'Add to Agent'), short: L('加到 Agent', 'To Agent'), icon: <Bot size={18} />, onClick: () => onAddToAgent(ids) },
     node?.type === 'image' && hasMediaSource && onFocusRegionForAgent && { key: 'focus-region-agent', label: L('圈选区域', 'Focus region'), icon: <ScanLine size={18} />, onClick: () => onFocusRegionForAgent(node.id) },
     nodes.length > 1 && onArrange && { key: 'arrange-grid', label: L('网格排列', 'Arrange in grid'), icon: <LayoutGrid size={18} />, onClick: () => onArrange(ids, 'grid', arrangeGap) },
     nodes.length > 1 && onArrange && { key: 'arrange-row', label: L('横向排成一行', 'Arrange in a row'), icon: <StretchVertical size={18} />, onClick: () => onArrange(ids, 'row', arrangeGap) },
@@ -154,6 +155,7 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     nodes.length > 1 && selectedMedia.length > 0 && onSequencedExport && { key: 'sequenced-export', label: L('按顺序批量下载…', 'Download in order…'), icon: <Download size={18} />, active: namingOpen, onClick: () => setNamingOpen(open => !open) },
     onLayer && { key: 'front', label: L('移到最前', 'Bring to front'), icon: <ChevronsUp size={18} />, onClick: () => onLayer('front') },
     onLayer && { key: 'back', label: L('移到最后', 'Send to back'), icon: <ChevronsDown size={18} />, onClick: () => onLayer('back') },
+    (media?.type === 'image' || media?.type === 'video') && hasMediaSource && Boolean(media.metadata.prompt?.trim()) && { key: 'prompt-face', label: L('提示词', 'Prompt'), hint: L('翻到背面看 / 改提示词', 'Flip to see or edit the prompt'), icon: <FileText size={18} />, onClick: () => window.dispatchEvent(new CustomEvent(WORKFLOW_FLIP_PROMPT_EVENT, { detail: media.id })) },
     node && onPromptFocus && node.type !== 'audio' && node.type !== 'script' && { key: 'prompt', label: L('编辑提示词', 'Edit prompt'), icon: <MessageSquareText size={18} />, onClick: () => onPromptFocus(node.id) },
     media && hasMediaSource && { key: 'download', label: L('下载', 'Download'), icon: <Download size={18} />, group: 'output', disabled: !mediaUrl, onClick: () => { if (mediaUrl) void saveMediaUrl(mediaUrl, media.metadata.name || media.id).catch(error => console.warn('[Workflow] Media download failed.', error)); } },
     (media?.type === 'image' || media?.type === 'video') && hasMediaSource && onSaveMedia && { key: 'save', label: L('收藏', 'Favorite'), hint: L('收藏到素材库', 'Save to media library'), icon: <Star size={18} />, group: 'output', onClick: () => onSaveMedia(media.id) },
@@ -164,7 +166,7 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     // 再生成：只给「有提示词、已经生成好」的图片 / 视频（同一提示词再跑一次，会调用模型）；示例节点不给——示例全程不花钱。
     (media?.type === 'image' || media?.type === 'video') && onRun && media.metadata.status === 'success' && Boolean(media.metadata.prompt?.trim()) && !media.metadata.sampleRole && { key: 'regenerate', label: L('再生成', 'Regenerate'), hint: L('再生成：同一提示词再跑一次（会调用模型）', 'Regenerate: run the same prompt again (calls the model)'), icon: <RefreshCw size={18} />, group: 'ai', onClick: () => onRun(media.id) },
     media && onReplaceMedia && { key: 'replace', label: L('替换', 'Replace'), icon: <FilePenLine size={18} />, group: 'output', onClick: () => inputRef.current?.click() },
-    node?.type === 'image' && mediaUrl && imageTools?.crop && { key: 'crop', label: toolLabel('crop'), icon: <Crop size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.crop?.(node.id) },
+    node?.type === 'image' && mediaUrl && imageTools?.crop && { key: 'crop', label: toolLabel('crop'), short: L('裁剪', 'Crop'), icon: <Crop size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.crop?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.localCutoutQa && { key: 'local-cutout-qa', label: L('本地抠图', 'Local cutout'), short: L('抠图', 'Cutout'), hint: L('本地抠图：在这台电脑上算，不花钱', 'Cut out locally on this computer, no cost'), icon: <Scissors size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.localCutoutQa?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.filter && { key: 'filter', label: L('图片调色', 'Adjust colours'), short: L('调色', 'Adjust'), hint: L('图片调色：亮度 / 对比 / 反相…原地改，不生成新图、不花钱', 'Adjust in place: brightness, contrast, invert… no new image, no cost'), icon: <SlidersHorizontal size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.filter?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.upscale && { key: 'upscale', label: toolLabel('upscale'), short: L('高清', 'Upscale'), icon: <ZoomIn size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.upscale), hint: toolHints?.upscale, onClick: () => imageTools.upscale?.(node.id) },
@@ -316,10 +318,11 @@ export function workflowNodeQuickActionKeys(node: WorkflowNode | null): { primar
   return null;
 }
 /** 图片：调色（原地、$0）/ 抠图（本地、$0）/ 高清（放大）/ 再生成（有提示词的生成图）。 */
-export const WORKFLOW_IMAGE_PRIMARY_ACTIONS = ['filter', 'local-cutout-qa', 'upscale', 'regenerate'] as const;
-export const WORKFLOW_IMAGE_ICON_ACTIONS = ['annotate', 'download', 'preview'] as const;
+// 2026-12-04 用户反馈：最常用的是「添加到 Agent」和「裁切」，排最前；提示词从图上的小标挪进工具条图标。
+export const WORKFLOW_IMAGE_PRIMARY_ACTIONS = ['add-to-agent', 'crop', 'filter', 'local-cutout-qa', 'upscale', 'regenerate'] as const;
+export const WORKFLOW_IMAGE_ICON_ACTIONS = ['prompt-face', 'annotate', 'download', 'preview'] as const;
 /** 视频：截取当前帧 / 剪辑 / 再生成。 */
-export const WORKFLOW_VIDEO_PRIMARY_ACTIONS = ['video-frame-current', 'video-trim', 'regenerate'] as const;
-export const WORKFLOW_VIDEO_ICON_ACTIONS = ['download', 'preview'] as const;
+export const WORKFLOW_VIDEO_PRIMARY_ACTIONS = ['add-to-agent', 'video-trim', 'video-frame-current', 'regenerate'] as const;
+export const WORKFLOW_VIDEO_ICON_ACTIONS = ['prompt-face', 'download', 'preview'] as const;
 /** 挤不下时先挪进「更多」的顺序（最不常用的在前）；下载与第一个常用动作最后才挪。 */
-export const WORKFLOW_QUICK_DROP_ORDER = ['preview', 'annotate', 'tag-menu', 'regenerate', 'upscale', 'video-trim', 'local-cutout-qa', 'download'] as const;
+export const WORKFLOW_QUICK_DROP_ORDER = ['preview', 'annotate', 'tag-menu', 'prompt-face', 'regenerate', 'upscale', 'local-cutout-qa', 'filter', 'video-frame-current', 'video-trim', 'crop', 'download', 'add-to-agent'] as const;
