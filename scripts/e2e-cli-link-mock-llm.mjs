@@ -38,6 +38,15 @@ const PLANS = {
     { tool: { name: 'iris_note_write', args: { title: '分镜色调', text: '暖色、低饱和；第 3 镜雨天。' } } },
     { text: '已把色调结论写成备注「分镜色调」。' },
   ],
+  // 画布 Agent 面板的问答卡截图（TapNow 问答卡对照，2026-12-05 v2）：一题单选，选项是完整方案 + 灰色说明。
+  ask: [
+    { reasoning: '收藏夹是空的，先问清楚用途再动手。', tool: { name: 'iris_ask', args: { title: '先确认用途', questions: [{ id: 'use', question: '示例：这个文件夹现在是空的（0 个素材），你想用它做什么？', type: 'single', options: [
+      { label: '把画布上的图存进来', description: '把奶蛙照片、logo 存进文件夹，以后别的画布也能直接用' },
+      { label: '用它包动效素材', description: '建一个专门的文件夹，把动效模板要用的图和标题存进去', recommended: true },
+      { label: '我想先看看里面有什么', description: '现在是空的，我什么都看不到；换个文件夹给你看' },
+    ] }] } } },
+    { text: '好，就用它包动效素材。' },
+  ],
   canvas: [
     { reasoning: '在画布会话卡里回答：先看看画布。', tool: { name: 'iris_workflow_inspect', args: { summary: true } } },
     { text: '画布上有两个节点；这轮回答也落在了会话卡上。' },

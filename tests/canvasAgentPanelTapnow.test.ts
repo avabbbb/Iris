@@ -22,3 +22,32 @@ describe('canvas Agent panel · TapNow layer', () => {
     expect(readFileSync('components/agent/IrisAgentPanel.tsx', 'utf8')).toContain("import '../../styles/chatGlassMotion.css';\nimport '../../styles/canvasAgentPanelTapnow.css';");
   });
 });
+
+describe('canvas Agent panel · TapNow question card + step rows (2026-12-05 v2)', () => {
+  const card = readFileSync('components/agent/AgentAskCard.tsx', 'utf8');
+  const mock = readFileSync('scripts/e2e-cli-link-mock-llm.mjs', 'utf8');
+  it('option text is split into label / sep / description spans; the text content stays the same', () => {
+    expect(card).toContain("label.indexOf(' — ')");
+    expect(card).toContain('agent-ask__option-label');
+    expect(card).toContain('<span className="agent-ask__option-sep"> — </span>');
+    expect(card).toContain('agent-ask__option-desc');
+    expect(card).toContain('<AskOptionText label={option.label} />');
+  });
+  it('the panel draws the TapNow question card: no head row, bold label + grey description, keys hidden but still on the keyboard', () => {
+    expect(css).toMatch(/\.agent-ask \.flv-card__head \{\s*position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\)/);
+    expect(css).toMatch(/\.agent-ask \.agent-ask__key \{ display: none; \}/);
+    expect(css).toMatch(/\.agent-ask__option-label \{ color: #f2f3f5; font-weight: 600; \}/);
+    expect(css).toMatch(/\.agent-ask__option-desc \{ margin-left: 8px; color: rgba\(242, 243, 245, 0\.55\); \}/);
+    expect(css).toMatch(/\.agent-ask \.agent-ask__option:focus-visible \{ outline: none; box-shadow: var\(--craft-focus\); \}/);
+    expect(css).toMatch(/\.agent-ask__option\[data-checked\] \.agent-ask__option-label \{ color: var\(--isl-mint, #3ad9c9\); \}/);
+  });
+  it('step rows are one grey line (failure no longer red); assistant text is plain, edge-less', () => {
+    expect(css).toMatch(/\.agent-steps__head \{[^}]*border: 0; background: transparent; color: rgba\(242, 243, 245, 0\.55\)/);
+    expect(css).toMatch(/\.agent-steps:not\(\[data-tone='active'\]\) \.agent-steps__state > i \{ background: rgba\(242, 243, 245, 0\.35\); \}/);
+    expect(css).toMatch(/\{ --chat-bubble-edge: none; \}/);
+  });
+  it('mock LLM has an `ask` plan for the question-card screenshot (mock only, no real provider)', () => {
+    expect(mock).toMatch(/\n  ask: \[\n/);
+    expect(mock).toContain("name: 'iris_ask'");
+  });
+});

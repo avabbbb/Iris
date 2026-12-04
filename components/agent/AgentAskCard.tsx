@@ -7,6 +7,20 @@ import { collectAgentAskAnswers, isFallbackLabel, type AgentAskField, type Agent
 import { AgentCardButton, AgentCardFoot, AgentCardHead } from './AgentCardShell';
 import '../../styles/agentWorking.css';
 
+/** 选项文字拆成「方案 · 说明」两段（agentAskForm 拼成「方案 — 说明」）：文字内容不变（读屏 / 测试照旧），
+ *  画布 Agent 面板（canvasAgentPanelTapnow.css）据此把方案加粗、说明变灰、藏掉破折号——TapNow 问答卡的样子。主聊天页看起来不变。 */
+function AskOptionText({ label }: { label: string }) {
+  const cut = label.indexOf(' — ');
+  if (cut < 0) return <span className="agent-ask__option-text"><span className="agent-ask__option-label">{label}</span></span>;
+  return (
+    <span className="agent-ask__option-text">
+      <span className="agent-ask__option-label">{label.slice(0, cut)}</span>
+      <span className="agent-ask__option-sep"> — </span>
+      <span className="agent-ask__option-desc">{label.slice(cut + 3)}</span>
+    </span>
+  );
+}
+
 interface AgentAskCardProps {
   form: AgentAskForm;
   language: 'zho' | 'en';
@@ -204,7 +218,7 @@ export function AgentAskCard({ form, language, onSubmit, onCancel }: AgentAskCar
               onClick={() => pick(index)}
             >
               <kbd className="agent-ask__key" aria-hidden="true">{letterOf(index)}</kbd>
-              <span className="agent-ask__option-text">{option.label}</span>
+              <AskOptionText label={option.label} />
             </button>
           );
         })}

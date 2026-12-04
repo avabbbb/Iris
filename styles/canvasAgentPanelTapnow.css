@@ -28,3 +28,47 @@
 @media (prefers-reduced-motion: reduce) {
   .workflow-agent.agent-conversation:not(.agent-conversation--page) { --chat-rise: 0px; --chat-m-enter: 120ms; }
 }
+
+/* ── v2（2026-12-05，Tapnow2 0:20 问答卡 / 1:16 步骤行逐帧，mock LLM 截图对照）──────────────────────
+   问答卡：TapNow 没有卡头图标行，问题加粗一行，选项是「加粗方案 + 灰色说明」的纯文字行（无字母键、无框），底部「跳过」纯文字 + 小号主按钮。
+   Iris：卡头只留给读屏；标题变成问题上方的灰色小标签；字母键仍可用（键盘），只是不画；选中行 = 6% 白底，不用薄荷框；主按钮仍是薄荷（Iris 的提交色）但收小、去阴影。
+   步骤行：TapNow「⇄ 完成了 2 个操作 · 11s ⌄」整行 12px 灰、无底；失败写在括号里也是灰。Iris 同样一行灰，失败数不再标红。 */
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: #1c1c1f;
+  box-shadow: none;
+  padding: 14px 14px 12px;
+}
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .flv-card__head {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__title { margin: 0 0 4px; color: rgba(242, 243, 245, 0.55); font-size: 11px; font-weight: 500; line-height: 16px; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__question { color: #f2f3f5; font-size: 13.5px; font-weight: 600; line-height: 20px; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__required { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__options { gap: 2px; margin-top: 8px; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option {
+  min-height: 30px; padding: 5px 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: rgba(242, 243, 245, 0.6); font-size: 12.5px; line-height: 18px;
+}
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option[data-active],
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option[data-checked] { background: rgba(255, 255, 255, 0.06); }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__key { display: none; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option-label { color: #f2f3f5; font-weight: 600; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option-sep { font-size: 0; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option-desc { margin-left: 8px; color: rgba(242, 243, 245, 0.55); }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option[data-checked] .agent-ask__option-label { color: var(--isl-mint, #3ad9c9); }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .flv-card__btn { height: 28px; min-height: 28px; padding: 0 12px; border-radius: 8px; box-shadow: none; font-size: 12px; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__skip { border-color: transparent; background: transparent; color: rgba(242, 243, 245, 0.62); }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__skip:hover { background: var(--craft-hover, rgba(255, 255, 255, 0.06)); color: #f2f3f5; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .flv-card__enter { display: none; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps__head { min-height: 24px; padding: 2px 0; border: 0; background: transparent; color: rgba(242, 243, 245, 0.55); font-size: 12px; gap: 6px; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps__state-text { color: rgba(242, 243, 245, 0.55); font-weight: 400; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps__count, .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps__elapsed { color: rgba(242, 243, 245, 0.55); }
+/* 问答卡第 2 轮：TapNow 选项一行写完，说明太长就省略号（完整文字仍在 DOM 里，读屏照读）。 */
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 助手正文：TapNow 是贴左的纯文字，没有气泡边。主聊天页（Hark 风格）给助手气泡加了 --chat-bubble-edge 描边，画布面板里关掉、内边距归零。 */
+.workflow-agent.agent-conversation:not(.agent-conversation--page) { --chat-bubble-edge: none; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .workflow-agent__messages .workflow-agent__message--assistant:has(> .agent-md) { padding: 0; box-shadow: none; max-width: 100%; }
+/* 步骤行的状态点：失败不再是红点，和 TapNow 一样整行灰（在跑的时候仍是薄荷呼吸点）。 */
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps:not([data-tone='active']) .agent-steps__state > i { background: rgba(242, 243, 245, 0.35); }

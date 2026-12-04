@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **画布 Agent 面板 · TapNow 问答卡 + 灰色步骤行 + 纯文字助手**（2026-12-05 v2，Tapnow2 0:20 / 1:16 逐帧，mock LLM 截图对照）：`AgentAskCard` 把选项拆成「方案 / — / 说明」三段 span（文字内容不变，读屏与测试照旧）；画布面板里问答卡不画卡头图标行（只留给读屏）、标题变灰色小标签、选项 = 加粗方案 + 灰色说明的纯文字行（字母键不画但键盘仍可选，选中 = 6% 白底，选中方案字变薄荷）、「跳过」纯文字 + 28px 小主按钮；步骤行整行 12px 灰、失败不再标红；助手正文去气泡边贴左。主聊天页不变。mock LLM 新增 `ask` 计划。守卫并入 `tests/canvasAgentPanelTapnow.test.ts`。
 - **TapNow 对照 #16 收尾**（2026-12-05 v2）：视频 / 图片节点提示词条的模型按钮不再被挤成「选择…」（未选模型时写「视频模型 / 图片模型」，最窄 6.5rem）；📖 提示词库按钮从提示词条上沿外 30px（压在节点 / 展开的备选叠卡下沿）挪进提示词条自己的工具行、⤢ 左边，无边框图标按钮。守卫并入 `tests/tapnowCanvasMotion.test.ts`。
 - **Hark 复刻 v2 · 第 2 轮：去掉顶部暗色压角、composer 透明底、用户气泡去薄荷边**（2026-12-05）：壁纸只剩 Hark 那条竖向渐变（首段 `#1b2b55`）；composer 不再自己刷底，玻璃条里的颜色 ≈ (76,74,79) 全靠壁纸透过模糊；用户气泡 `box-shadow: none`，薄荷只留在底色。守卫 `tests/chatHarkReplicaV2.test.ts`。
 - **多 Agent 派活动画**（2026-12-05 v2，TapNow 录屏无多 Agent 参考帧，按它单个小人的动作语言设计）：新 `components/brand/naiwaFamilyDispatch.ts`——戴王冠的领队奶蛙想一下，家人从它脚边生出（160ms，scale .6→1）、白色点线交接、牵着身份色 1.25px 实线（`d` 与身体同一条 520ms 飞行弹簧，飞的时候线头钉在身上）飞到各自节点并行干活，`recallNaiwaFamily` 飞回领队、缩回离场（120ms）；牵着的家人飞行时不出字、不画点线轨迹。`/naiwa` 预览页的并行画布改用它。减弱动效只剩透明度。守卫 `tests/naiwaFamilyDispatch.test.tsx`。
