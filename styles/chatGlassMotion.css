@@ -77,9 +77,9 @@
   }
 }
 
-/* ── 环境光：玻璃下面要有东西。很暗：右上一点靛蓝，左下一点薄荷，固定不随滚动。 ── */
+/* ── 环境光：玻璃下面要有东西。很暗：右上一点靛蓝，左下一点薄荷。只给主聊天页；画布 Agent 框的样子由它自己的面板层定（TapNow 复刻），
+   这里不写画布框专属规则——要改材质 / 时长，在面板层里覆盖上面的 --chat-* token 即可。 ── */
 :root:root .iris-chat-page { background-color: var(--app-bg); background-image: var(--chat-ambient); }
-:root:root .agent-conversation:not(.agent-conversation--page) { background-image: var(--chat-ambient) !important; background-attachment: local; }
 
 /* ── 线程：顶缘像 Hark 一样让经过的内容淡出（遮罩，不在长列表上叠实时模糊）；底部内容从 composer 玻璃下面经过。 ── */
 .agent-conversation .agent-conversation__messages {
