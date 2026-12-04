@@ -41,6 +41,30 @@ describe('Hark tool cards', () => {
     expect(screen.getByTestId('agent-typing').querySelector('.workflow-agent__typing')).not.toBeNull();
   });
 
+  it('T5: while a new turn runs, tool groups from earlier turns stay folded receipts; only the active group is live', () => {
+    const messages: WorkflowAgentDisplayMessage[] = [
+      { id: 'u1', role: 'user', text: '画布上有什么' }, tool('a', 'success', '读取画布'), { id: 'm1', role: 'assistant', text: '两个节点。' },
+      { id: 'u2', role: 'user', text: '整理一下' }, tool('b', 'success', '查找节点'), tool('c', 'pending', '写备注'),
+    ];
+    render(<WorkflowAgentMessages messages={messages} running />);
+    const cards = screen.getAllByTestId('agent-tool-steps');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).not.toHaveAttribute('data-live-card');
+    expect(within(cards[0]).getByTestId('agent-steps-receipt')).toHaveAttribute('aria-expanded', 'false');
+    expect(cards[0].querySelector('.agent-steps__avatar')).toBeNull();
+    expect(cards[1]).toHaveAttribute('data-live-card');
+  });
+
+  it('T5: a new turn that has not called a tool yet does not wake the previous turn\'s group', () => {
+    const messages: WorkflowAgentDisplayMessage[] = [
+      { id: 'u1', role: 'user', text: '画布上有什么' }, tool('a', 'success', '读取画布'),
+      { id: 'u2', role: 'user', text: '再来' },
+    ];
+    render(<WorkflowAgentMessages messages={messages} running />);
+    expect(screen.getByTestId('agent-tool-steps')).not.toHaveAttribute('data-live-card');
+    expect(screen.getByTestId('agent-steps-receipt')).toBeInTheDocument();
+  });
+
   it('approval: one primary button whose label changes in place (允许 → 处理中…)', () => {
     const onDecide = vi.fn();
     render(<AgentConfirmCard summary="修改画布" request={{ kind: 'other', command: 'x', tier: 'write', grantable: true } as never} nodes={[]} language="zho" mandateTasks={3} onMandateTasksChange={vi.fn()} onDecide={onDecide} />);

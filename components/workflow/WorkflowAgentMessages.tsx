@@ -67,6 +67,22 @@ export function segmentTurnIndexes(segments: readonly MessageSegment[]): number[
   });
 }
 
+/**
+ * 正在运行时唯一的活卡段：最后一轮里最后一个工具段，且它要么是整个线程的最后一段，要么还有没结束的调用。
+ * 不在运行 / 最后一轮还没有工具段时为 -1。其余工具段都按「已结束」渲染成收据。
+ */
+export function activeToolSegmentIndex(segments: readonly MessageSegment[], turns: readonly number[], running: boolean): number {
+  if (!running || !segments.length) return -1;
+  const lastTurn = turns[turns.length - 1];
+  for (let index = segments.length - 1; index >= 0 && turns[index] === lastTurn; index -= 1) {
+    const segment = segments[index];
+    if (segment.kind !== 'tools') continue;
+    const pending = segment.tools.some(tool => (tool.status || 'pending') === 'pending');
+    return index === segments.length - 1 || pending ? index : -1;
+  }
+  return -1;
+}
+
 export function WorkflowAgentMessages({ messages, running, working, turnStartedAt, nodes, onOpenReference, language = 'zho', onCopyMessage, onBranchMessage, branchDisabled, onQuoteMessage, onPinMessage, pinDisabled, renderTurnFooter, compaction, onStop }: {
   messages: WorkflowAgentDisplayMessage[];
   running?: boolean;
@@ -105,7 +121,9 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
   const turns = segmentTurnIndexes(segments);
   // 本轮卡在等用户（审批 / 提问）时，只有最后一张工具卡的奶蛙换成等你的姿态。
   const waiting = running && (working?.naiwa === 'approval' || working?.naiwa === 'asking') ? working.naiwa : undefined;
-  const lastToolsIndex = segments.map(segment => segment.kind).lastIndexOf('tools');
+  // 只有「这一轮正在跑、且排在最后」的工具段是活卡；更早的工具段（前几轮，或本轮已被正文接上的段）一律是收据。
+  // 以前把全局 running 传给每一段，新一轮开始时前面早已完成的工具会重新变回活卡（T5）。
+  const activeToolsIndex = activeToolSegmentIndex(segments, turns, Boolean(running));
   return (
     <div className="workflow-agent__messages">
       {segments.flatMap((segment, index) => {
@@ -114,7 +132,7 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
         // 压缩记录不在历史里画任何东西：压缩过程只用末尾的奶蛙胶囊表示。
         if (segment.kind === 'message' && segment.message.compaction) return footer ? [<Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [];
         const body = segment.kind === 'tools'
-        ? <AgentToolSteps key={segment.key} tools={segment.tools} language={language} running={running} onStop={onStop} waiting={index === lastToolsIndex ? waiting : undefined} />
+        ? <AgentToolSteps key={segment.key} tools={segment.tools} language={language} running={index === activeToolsIndex} onStop={onStop} waiting={index === activeToolsIndex ? waiting : undefined} />
         : ((message: WorkflowAgentDisplayMessage) => (
           <div
             key={message.id}
