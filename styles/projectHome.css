@@ -1165,3 +1165,222 @@ button.iris-home__new:focus-visible { outline: none; box-shadow: inset var(--cra
 .iris-home__card.is-new:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
 /* 「接着做 [项目名]」后面没打字、也没聚焦时，输入框不占宽度，光标紧贴词块。 */
 .iris-home__title.is-live:has(.iris-home__chip) .iris-home__field:has(.iris-home__prompt:placeholder-shown:not(:focus)) { width: 0; min-width: 0; overflow: hidden; }
+
+/* ══ TapNow 首页 1:1（2026-12-05，逐帧对照 Tapnow-af467e1cc960 / Tapnow-3d4de19dde27 录屏）══════════════════
+   布局：小黑卡居中靠上 → 一根竖直细线 → 一整排小格横穿舞台（选中格永远在正中、卡片正下方，左边最近项目、右边模板）
+   → 小格那条线就是地平线：背后一道暖白光带，线下一片透视点阵 → 灰色小字副标题 → 大号常规字重标题（能直接打字）
+   → 操作行（左「从空白画布开始 →」，右「＋」和白底主按钮）。不再有整页模糊背景、不再有大卡阴影。
+   动效（逐帧量出来的，见 /docs/reports 里的表）：换选中项时整排平移 250ms expo-out、选中格放大 1.22；大卡内容 180ms 交叉淡化、
+   不缩放；细线下端跟着格子走再拉直；标题 230ms 由糊变清、副标题早 70ms；悬停格子只冒一个小名牌（100ms，上移 3px），格子本身不动。 */
+.iris-home {
+  --home-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --home-ease-fade: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --home-dur-slide: 250ms;
+  --home-dur-fade: 180ms;
+  --home-dur-quick: 100ms;
+  --home-crossfade: var(--home-dur-fade);
+}
+.iris-home__backdrop { display: none; }
+.iris-home__stage { background: #0b0b0c; overflow-x: hidden; }
+.iris-home__stage > .iris-home__horizon { display: none; }
+.iris-home__center {
+  --home-card-w: clamp(300px, min(34cqw, (100cqh - 460px) * 1.7778), 520px);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: clamp(40px, 17cqh, 190px) 0 48px;
+  align-items: center;
+}
+.iris-home__card {
+  border-radius: 10px;
+  background: #050506 radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.2px) 0 0 / 12px 12px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.iris-home__card.is-new { background: #050506 radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.2px) 0 0 / 12px 12px; }
+.iris-home__layer { animation: iris-home-xfade-in var(--home-dur-fade) var(--home-ease-fade) both; }
+.iris-home__layer.is-leaving { animation: iris-home-fade-out var(--home-dur-fade) var(--home-ease-fade) both; }
+@keyframes iris-home-xfade-in { from { opacity: 0; } to { opacity: 1; } }
+.iris-home__haze { display: none; }
+/* 「+」：卡里一块深色内框，上传图标 + 两行字（TapNow）；没有假节点。 */
+.iris-home__new { background: transparent; }
+.iris-home__new-ghosts { display: none; }
+.iris-home__new > svg { position: relative; color: var(--isl-ink-soft); }
+.iris-home__new::before {
+  content: '';
+  position: absolute;
+  inset: 18% 24%;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transition: background var(--home-dur-quick) ease;
+}
+.iris-home__new:hover::before { background: rgba(255, 255, 255, 0.06); }
+.iris-home__new strong { font-size: 13px; font-weight: 500; }
+.iris-home__new > span:not(.iris-home__new-ghosts) { font-size: 12px; color: var(--isl-ink-ghost); }
+
+/* 细线：竖直、1px、两端小圆点。 */
+.iris-home__wire path { stroke: rgba(242, 243, 245, 0.55); transition: none; }
+.iris-home__wire circle { fill: #f2f3f5; }
+
+/* 货架 = 地平线。整排横穿舞台，选中格在正中（JS 量好位移写进 --home-track-x）。 */
+.iris-home__shelf {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin-top: 44px;
+  isolation: isolate;
+}
+.iris-home__shelf::before { /* 暖白光带：贴着地平线最亮，往上淡成一层薄雾 */
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: min(1200px, 96cqw);
+  height: 220px;
+  transform: translate(-50%, -62%);
+  background:
+    radial-gradient(50% 12% at 50% 80%, rgba(255, 244, 228, 0.5), rgba(255, 244, 228, 0) 100%),
+    radial-gradient(46% 60% at 50% 80%, rgba(200, 190, 175, 0.22), rgba(200, 190, 175, 0) 100%);
+  pointer-events: none;
+}
+.iris-home__ground {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 14px);
+  z-index: -2;
+  width: min(1400px, 100cqw);
+  height: 46cqh;
+  transform: translateX(-50%);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  mask-image: linear-gradient(to bottom, #000 30%, transparent);
+}
+.iris-home__zone {
+  position: absolute;
+  top: 50%;
+  padding: 0;
+  transform: translateY(-50%);
+  color: var(--isl-ink-ghost);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.iris-home__zone.is-left { left: 24px; }
+.iris-home__zone.is-right { right: 24px; }
+.iris-home__track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 46px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  transform: translateX(var(--home-track-x, 0px));
+  transition: transform var(--home-dur-slide) var(--home-ease-out);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.iris-home__shelf { overflow: visible; }
+.iris-home__shelf-clip {
+  position: absolute;
+  inset: -40px 0 -6px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+}
+.iris-home__shelf-clip > .iris-home__track { top: 40px; }
+.iris-home__folder-wrap, .iris-home__tile-wrap { flex: none; }
+.iris-home__tile { width: 66px; display: flex; justify-content: center; padding: 0; background: none; border: 0; }
+.iris-home__tile-thumb {
+  width: 58px;
+  height: 34px;
+  border-radius: 4px;
+  background: #121214;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  filter: brightness(0.72);
+  transform-origin: 50% 50%;
+  transition: transform var(--home-dur-slide) var(--home-ease-out), filter var(--home-dur-slide) var(--home-ease-out), box-shadow var(--home-dur-quick) ease;
+}
+.iris-home__tile.is-selected .iris-home__tile-thumb {
+  width: 58px;
+  height: 34px;
+  filter: none;
+  transform: scale(1.22);
+  box-shadow: 0 0 0 1.5px #f2f3f5;
+}
+.iris-home__tile:hover .iris-home__tile-thumb { transform: none; filter: brightness(0.9); }
+.iris-home__tile.is-selected:hover .iris-home__tile-thumb { transform: scale(1.22); filter: none; }
+.iris-home__tile[data-kind='blank'] .iris-home__tile-thumb, .iris-home__tile[data-kind='blank'].is-selected .iris-home__tile-thumb { width: 58px; display: grid; place-items: center; background: #1a1a1d; color: #f2f3f5; }
+.iris-home__tile[data-kind='blank'] .iris-home__tile-thumb > svg { width: 15px; height: 15px; padding: 1px; border-radius: var(--isl-r-round); background: #f2f3f5; color: #111; }
+.iris-home__track:focus-visible .iris-home__tile.is-selected .iris-home__tile-thumb { box-shadow: 0 0 0 1.5px #f2f3f5, var(--craft-focus); }
+.iris-home__tile-label {
+  bottom: calc(100% + 10px);
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(20, 20, 22, 0.94);
+  transform: translate(-50%, 3px);
+  transition: opacity var(--home-dur-quick) ease-out, transform var(--home-dur-quick) ease-out;
+}
+.iris-home__folder-name { font-size: 11px; line-height: 15px; }
+.iris-home__tile.is-selected .iris-home__folder-name { font-weight: 400; }
+
+/* 标题区：灰色小副标题 + 大号常规字重标题，按内容重新挂载时由糊变清。 */
+.iris-home__caption { gap: 10px; margin-top: 34px; }
+.iris-home__facts { gap: 0; }
+.iris-home__fact:not([data-fact='edited']) { display: none; }
+.iris-home__fact[data-fact='edited'] .iris-home__fact-label { display: none; }
+.iris-home[lang='zh'] .iris-home__fact[data-fact='edited'] .iris-home__fact-value::after { content: '改过'; }
+.iris-home__fact-value, .iris-home__meta { color: rgba(236, 238, 242, 0.5); font-size: 13px; font-weight: 400; }
+.iris-home__caption > :first-child { animation: iris-home-title-in var(--home-dur-quick) var(--home-ease-fade) both; }
+.iris-home__title {
+  font-size: clamp(22px, 2.3cqw, 32px);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #f2f3f5;
+  animation: iris-home-title-in 230ms var(--home-ease-fade) 70ms both;
+}
+@keyframes iris-home-title-in { from { opacity: 0.4; filter: blur(6px); } to { opacity: 1; filter: none; } }
+.iris-home__lead { font-weight: 400; color: #f2f3f5; }
+.iris-home__chip {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+  font: inherit;
+  font-weight: 400;
+  color: #f2f3f5;
+}
+.iris-home__chip:hover, .iris-home__chip[aria-expanded='true'] { background: rgba(255, 255, 255, 0.12); }
+.iris-home__chip svg { opacity: 0.45; }
+.iris-home__title .iris-home__prompt { font-weight: 400; }
+.iris-home__title-text.is-ghost, .iris-home__title .iris-home__prompt::placeholder { color: rgba(236, 238, 242, 0.42); }
+.iris-home__chip-menu { animation: iris-flymenu-in 120ms var(--home-ease-out) both; }
+
+/* 操作行：比标题宽一些，左右分开。 */
+.iris-home__actions { width: min(760px, 100cqw - 64px); margin-top: 22px; }
+.iris-home__from-blank { color: rgba(236, 238, 242, 0.55); font-size: 13px; }
+.iris-home__from-blank:hover { color: #f2f3f5; }
+.iris-home__actions .iris-home__attach { background: transparent; box-shadow: none; color: rgba(236, 238, 242, 0.6); }
+.iris-home__actions .iris-home__attach:hover { color: #f2f3f5; background: rgba(255, 255, 255, 0.06); }
+.iris-home__actions .iris-home__primary {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: #f2f3f5;
+  color: #0b0b0c;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.iris-home__actions .iris-home__primary:hover:not(:disabled) { background: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-home__track, .iris-home__tile-thumb { transition: none; }
+  .iris-home__title, .iris-home__caption > :first-child, .iris-home__layer, .iris-home__layer.is-leaving, .iris-home__chip-menu { animation: none; filter: none; }
+  .iris-home__tile-label { transition: opacity 1ms; }
+}
+.iris-home__title .iris-home__caret { background: #f2f3f5; }

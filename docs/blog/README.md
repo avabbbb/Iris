@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-05 | [首页这次照着录屏对，而不是照着印象做](2026-12-05-home-tapnow-1to1.md) | 首页按 TapNow 录屏 1:1 重排：小黑卡、横穿舞台的货架（选中格居中）、地平线光带 + 静态透视点阵、逐帧量出的动效；报告 [docs/reports/2026-12-05-home-tapnow-1to1](../reports/2026-12-05-home-tapnow-1to1/README.md) |
 | 2026-12-05 | [66 毫秒：照着竞品录屏一帧一帧调画布手感](2026-12-05-tapnow-canvas-feel.md) | TapNow 录屏逐帧计数 → 工具条 120ms、选中细框 40ms 无光圈、奶蛙悬停会话迷你卡、静止态零虚线、`canvasFit` 共用可见区；如实记录「以为是 bug 其实不是」 |
 | 2026-12-04 | [把 logo 还给奶蛙，再用奶蛙教新手](2026-12-04-naiwa-logo-tutorial.md) | 像素 logo 撤回（56 个图标逐字节恢复 + `utils/brandLogo.ts` 单一来源 + SHA-256 守卫）；新手示例「用奶蛙做一个 LOGO」脚本回放不花钱、复用 NaiFamily 引导；`focusBounds` 避开停靠面板、70%–100% 取景、封面 `data-fit=contain`；Before/After 报告 [docs/reports/2026-12-04-logo-tutorial](../reports/2026-12-04-logo-tutorial/README.md) |
 | 2026-12-02 | [先搭奶蛙动画系统，再做新手教程](2026-12-02-naiwa-anim-system.md) | 一张状态表（11 种）、一个渲染件、一个画布在场层；身份 = 环色、等待 = 静止、失败 = 断环不变红；三处旧奶蛙迁移 |

@@ -79,7 +79,8 @@ export function buildHomeStrip(projects: WorkflowProject[]): HomeStripItem[] {
   // 已经开过示例（选择带里有一张示例画布）：不再并排放第二张同名的「示例」入口，打开那张就是继续示例。
   const sampleOpened = recent.some(project => isSampleProject(project));
   return [
-    ...recent.map(project => ({ key: homeProjectKey(project.id), kind: 'project' as const, project })),
+    // 时间从左往右流向「现在」（TapNow）：最旧的在最左，最近改过的紧挨着「+」。
+    ...[...recent].reverse().map(project => ({ key: homeProjectKey(project.id), kind: 'project' as const, project })),
     { key: HOME_BLANK_KEY, kind: 'blank' },
     ...(sampleOpened ? [] : [{ key: HOME_SAMPLE_KEY, kind: 'sample' as const }]),
   ];
@@ -101,7 +102,7 @@ export function resolveHomeSelection(items: HomeStripItem[], saved: string | nul
     const key = homeProjectKey(activeProjectId);
     if (items.some(item => item.key === key)) return key;
   }
-  return projects[0]?.key || HOME_BLANK_KEY;
+  return projects.at(-1)?.key || HOME_BLANK_KEY; // 最近的项目紧挨着「+」，在最右
 }
 
 /** ←/→：在选择带里移动，到两端停住（不循环）。 */

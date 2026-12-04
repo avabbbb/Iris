@@ -1,6 +1,6 @@
 import { buildCssFilter } from '../ImageFilterPanel';
 import { ArrowRight, ChevronDown, ImagePlus, Images, Loader2, Upload, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings, Sparkles, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { listBrowserAgentSessions } from '../../services/browserAgentKernel';
@@ -38,6 +38,7 @@ import {
 } from './homeModel';
 import { PixelScatter, useFlyingMenu } from './FlyingMenu';
 import { HomePixelHorizon } from './HomePixelHorizon';
+import { HomeDotGround } from './HomeDotGround';
 import { BrailleLoader } from '../ui/BrailleLoader';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
 import { brandLogoImg } from '../../utils/brandLogo';
@@ -474,12 +475,28 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
     return () => window.clearTimeout(timer);
   }, [shownKey]);
 
-  // 「最近」一行：选中格滚进视野（不再平移整条轨道、不再有连接线）。
+  // 货架（TapNow）：整排横穿舞台，选中格永远在正中、卡片正下方——换选中项时整排平移（CSS 250ms expo-out）。
   const trackRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const option = trackRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    option?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  }, [selection, items.length]);
+  const shelfRef = useRef<HTMLDivElement>(null);
+  const [trackX, setTrackX] = useState(0);
+  useLayoutEffect(() => {
+    const place = () => {
+      const shelf = shelfRef.current;
+      const track = trackRef.current;
+      const thumb = track?.querySelector<HTMLElement>('[aria-selected="true"] .iris-home__tile-thumb');
+      if (!shelf || !track || !thumb) return;
+      // 量格子缩略图本身（不是外层包裹）：去掉轨道此刻的平移量，得到它在轨道里的中心，再让它落到货架正中。
+      const matrix = getComputedStyle(track).transform;
+      const moved = typeof DOMMatrixReadOnly === 'function' && matrix && matrix !== 'none' ? new DOMMatrixReadOnly(matrix).m41 : 0;
+      const t = thumb.getBoundingClientRect();
+      const base = shelf.getBoundingClientRect();
+      const inTrack = t.left + t.width / 2 - base.left - moved;
+      setTrackX(Math.round(base.width / 2 - inTrack));
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [selection, items.length, sidebarOpen, hydrated]);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const promptRef = useRef<HTMLInputElement>(null);
@@ -589,14 +606,17 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
       if (!c.width || !t.width) { setWire(null); return; }
       setWire({ x1: c.left + c.width / 2 - base.left, y1: c.bottom - base.top, x2: t.left + t.width / 2 - base.left, y2: t.top - base.top - 2 });
     };
+    // 整排平移时细线下端跟着格子走（逐帧量），停下后自然拉直；减弱动效时只量一次。
     measure();
-    const raf = requestAnimationFrame(measure);
-    const late = window.setTimeout(measure, 360);
-    const track = trackRef.current;
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0;
+    const until = performance.now() + 420;
+    const follow = () => { measure(); if (performance.now() < until) raf = requestAnimationFrame(follow); };
+    if (!reduce) raf = requestAnimationFrame(follow);
+    const late = window.setTimeout(measure, 460);
     window.addEventListener('resize', measure);
-    track?.addEventListener('scroll', measure, { passive: true });
-    return () => { cancelAnimationFrame(raf); window.clearTimeout(late); window.removeEventListener('resize', measure); track?.removeEventListener('scroll', measure); };
-  }, [shownKey, items.length, sidebarOpen, hydrated]);
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(late); window.removeEventListener('resize', measure); };
+  }, [shownKey, trackX, items.length, sidebarOpen, hydrated]);
 
   // 项目名词块（TapNow「换一个项目」）：点一下列出最近的项目和改动时间，选一个就换过去。
   const [chipOpen, setChipOpen] = useState(false);
@@ -618,14 +638,14 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
   const blankPlaceholder = zh ? '想做一张什么样的图？' : 'What do you want to make?';
   const kicker = shown?.kind === 'sample' ? sampleCanvasTitle(language) : '';
   const headline = peeking ? (
-    <h1 className={'iris-home__title is-peek'} title={selectedTitle}>
+    <h1 key={'peek-' + shownKey} className={'iris-home__title is-peek'} title={selectedTitle}>
       {shown?.kind === 'project' && <><span className={'iris-home__lead'}>{zh ? '接着做' : 'Continue'}</span><span className={'iris-home__chip is-static'}>{projectName(shown)}</span></>}
       {shown?.kind === 'sample' && <span className={'iris-home__title-text'}>{samplePrompt}</span>}
       {shown?.kind === 'blank' && <span className={'iris-home__title-text is-ghost'}>{blankPlaceholder}</span>}
       <span className={'iris-home__caret'} aria-hidden={'true'} data-testid={'home-caret'} />
     </h1>
   ) : (
-    <h1 className={'iris-home__title is-live'} title={selectedTitle} onMouseDown={event => { const target = event.target as HTMLElement; if (target === promptRef.current || target.closest('.iris-home__chip-wrap')) return; event.preventDefault(); promptRef.current?.focus(); }}>
+    <h1 key={'live-' + selection} className={'iris-home__title is-live'} title={selectedTitle} onMouseDown={event => { const target = event.target as HTMLElement; if (target === promptRef.current || target.closest('.iris-home__chip-wrap')) return; event.preventDefault(); promptRef.current?.focus(); }}>
       {selected?.kind === 'project' && (
         <>
           <span className={'iris-home__lead'}>{zh ? '接着做' : 'Continue'}</span>
@@ -673,7 +693,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
   return (
     // 入场（照 TapNow 首页）：水合前只有一个居中的小点阵 loader（120ms 后才出现，快的时候不闪）；水合后整页一次淡入上移，
     // 侧栏项目列表最后到；标题末尾一个闪烁的光标，底部像素地平线一直轻轻闪。减弱动效：全部静止、直接出现。首页没有奶蛙。
-    <div className={'iris-home'} data-testid={'project-home'} data-entrance={hydrated ? 'in' : 'boot'} data-sidebar={sidebarOpen ? 'open' : 'closed'} data-narrow={narrow ? 'true' : 'false'} data-dragover={dragOver ? 'true' : undefined} ref={rootRef} {...dragHandlers}>
+    <div className={'iris-home'} lang={zh ? 'zh' : 'en'} data-testid={'project-home'} data-entrance={hydrated ? 'in' : 'boot'} data-sidebar={sidebarOpen ? 'open' : 'closed'} data-narrow={narrow ? 'true' : 'false'} data-dragover={dragOver ? 'true' : undefined} ref={rootRef} {...dragHandlers}>
       {!hydrated && (
         <div className={'iris-home__boot'} role={'status'} data-testid={'home-boot'}>
           <BrailleLoader size={16} label={zh ? '正在打开' : 'Opening'} />
@@ -765,8 +785,10 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
               <circle cx={wire.x2} cy={wire.y2} r={2.5} />
             </svg>
           )}
-          <div className={'iris-home__shelf'}>
+          <div className={'iris-home__shelf'} ref={shelfRef}>
+            <HomeDotGround />
             <span className={'iris-home__zone is-left'} aria-hidden={'true'}>{hasProjects ? (zh ? '最近项目' : 'Recent') : (zh ? '开始' : 'Start')}</span>
+            <div className={'iris-home__shelf-clip'}>
             <div
               ref={trackRef}
               role={'listbox'}
@@ -777,17 +799,19 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
               className={'iris-home__track'}
               data-testid={'home-strip'}
               onMouseLeave={() => setPeek(null)}
+              style={{ '--home-track-x': trackX + 'px' } as CSSProperties}
             >
               {items.map(item => (
-                <StripTile key={item.key} item={item} zh={zh} selected={item.key === selection} onPeek={() => setPeek(item.key)} onSelect={() => { setPeek(null); select(item.key); }} onOpen={() => { select(item.key); openSelected(item); }} />
+                <StripTile key={item.key} item={item} zh={zh} selected={item.key === selection} onPeek={undefined /* TapNow：悬停只冒名牌，不换大卡（逐帧核对） */} onSelect={() => { setPeek(null); select(item.key); }} onOpen={() => { select(item.key); openSelected(item); }} />
               ))}
+            </div>
             </div>
             <span className={'iris-home__zone is-right'} aria-hidden={'true'}>{hasTemplates ? (zh ? '模板' : 'Templates') : ''}</span>
           </div>
           <div className={'iris-home__caption'}>
             {shown?.kind === 'project' && shown.project
               ? <HomeFacts key={shown.key} project={shown.project as HomeProject} zh={zh} />
-              : kicker ? <p className={'iris-home__meta'} data-testid={'home-meta'}>{kicker}</p> : null}
+              : kicker ? <p key={shownKey} className={'iris-home__meta'} data-testid={'home-meta'}>{kicker}</p> : null}
             {headline}
           </div>
           {/* 操作行（TapNow）：左边「从空白画布开始」，右边上传和主按钮；没有单独的输入框——标题本身就能打字。 */}

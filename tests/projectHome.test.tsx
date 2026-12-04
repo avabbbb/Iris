@@ -33,14 +33,14 @@ const newer = project('p-new', '新项目', '2026-11-30T12:00:00.000Z', [
 
 describe('project home model', () => {
   it('orders the strip as recent projects (newest first), then +, then the sample', () => {
-    expect(buildHomeStrip([newer, older]).map(item => item.key)).toEqual([homeProjectKey('p-new'), homeProjectKey('p-old'), HOME_BLANK_KEY, HOME_SAMPLE_KEY]);
+    expect(buildHomeStrip([newer, older]).map(item => item.key)).toEqual([homeProjectKey('p-old'), homeProjectKey('p-new'), HOME_BLANK_KEY, HOME_SAMPLE_KEY]);
   });
 
   it('shows one tile per sample: once a 示例 canvas exists, the strip drops the second same-named 示例 entry', () => {
     const opened = project('p-sample', '示例 · 用奶蛙做一个 LOGO', '2026-11-30T21:00:00+08:00', [
       { id: 's1', type: 'image', title: '示例 · 上传的奶蛙照片', position: { x: 0, y: 0 }, width: 280, height: 280, isVisible: true, isLocked: false, metadata: { sampleRole: 'naiwa-logo:photo' } },
     ]);
-    expect(buildHomeStrip([newer, opened]).map(item => item.key)).toEqual([homeProjectKey('p-sample'), homeProjectKey('p-new'), HOME_BLANK_KEY]);
+    expect(buildHomeStrip([newer, opened]).map(item => item.key)).toEqual([homeProjectKey('p-new'), homeProjectKey('p-sample'), HOME_BLANK_KEY]);
   });
 
   it('restores the last selection, else falls back to the active / newest project, else +', () => {
@@ -78,7 +78,7 @@ describe('project home (logo → home)', () => {
   it('shows one strip with recent projects, a + tile and a labelled sample, and opens the selection', () => {
     const onOpenProject = renderHome();
     const options = screen.getAllByRole('option');
-    expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['新项目（1 张画布）', '旧项目（1 张画布）', '现在：空白画布', '示例：示例 · 用奶蛙做一个 LOGO']);
+    expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['旧项目（1 张画布）', '新项目（1 张画布）', '现在：空白画布', '示例：示例 · 用奶蛙做一个 LOGO']);
     // 标题即输入框（TapNow）：「接着做 [项目名]」，项目名是可换的词块，后面空着等你说想改什么。
     expect(screen.getByTestId('home-project-chip').textContent).toBe('新项目');
     expect(screen.getByTestId('home-primary').textContent).toBe('接着做 →');
@@ -89,11 +89,11 @@ describe('project home (logo → home)', () => {
 
   it('moves the selection with ←/→ and sends a typed prompt to the opened project', () => {
     const onOpenProject = renderHome();
-    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
+    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
     expect(screen.getByTestId('home-primary').textContent).toBe('上传图片或视频');
     act(() => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
     expect(screen.getByTestId('home-primary').textContent).toBe('打开示例 →');
-    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); });
+    act(() => { fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); });
     expect(screen.getByTestId('home-project-chip').textContent).toBe('旧项目');
     fireEvent.change(screen.getByTestId('home-prompt'), { target: { value: '做成 5 秒短片' } });
     fireEvent.keyDown(screen.getByTestId('home-prompt'), { key: 'Enter' });
