@@ -4,7 +4,7 @@
 // 并为每个等确认的 Agent 登记确认卡按钮的处理函数：先不 / 确认 → decideCanvasAgentApproval（与 Drawer 确认卡、卡片上的批准同一入口，
 // 不绕过预算门）；改一下 → 在 Drawer 里打开这个会话。不计时、不编造进度；做完的停 2.4s 笑脸后离场。
 import { useEffect, useMemo } from 'react';
-import { canvasLiveBelongsTo, decideCanvasAgentApproval, useCanvasAgentStore, type CanvasAgentLive } from '../../stores/useCanvasAgentStore';
+import { canvasLiveBelongsTo, decideCanvasAgentApproval, stopCanvasAgentRun, useCanvasAgentStore, type CanvasAgentLive } from '../../stores/useCanvasAgentStore';
 import { useNaiwaPresenceStore, type NaiwaApprovalAction, type NaiwaPresenceAgent, type NaiwaPresencePeek } from '../../stores/useNaiwaPresenceStore';
 import { naiwaCanvasMember } from '../brand/naiwaTeamModel';
 import type { NaiwaState } from '../brand/naiwaAgentModel';
@@ -125,6 +125,8 @@ export function CanvasAgentPresenceBridge({ projectId, nodes, language = 'zho' }
       if (linger !== null) timers.push(setTimeout(() => useNaiwaPresenceStore.getState().remove(agent.id), Math.max(0, linger - (Date.now() - updatedAt))));
       if (agent.approval) unregister.push(store.registerApproval(agent.id, action => decideCanvasPresenceApproval({ projectId, cardId, action })));
       unregister.push(store.registerOpen(agent.id, () => openAgentSessionInDrawer(projectId, cardId)));
+      // 迷你卡上的 ◉ 停止（TapNow 卡上第二个图标）：只在还在跑的时候登记，调与会话卡「停止」同一入口。
+      if (agent.state === 'working' || agent.state === 'thinking' || agent.state === 'queued') unregister.push(store.registerStop(agent.id, () => { stopCanvasAgentRun(cardId); }));
     }
     return () => { timers.forEach(clearTimeout); unregister.forEach(off => off()); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

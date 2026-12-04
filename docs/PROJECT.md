@@ -21,6 +21,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-05 | 奶蛙可拖 + tether（90ms 跟随 / 600ms 停 / 320ms 弹回）、迷你卡头像 + ◉ 停止 + ⤢ 两行布局、多 Agent 派活动画（领队 → 家人生出 → 牵线飞到节点并行 → 飞回离场） | 本 commit（`feat(canvas): drag a 奶蛙 on a tether…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | 主聊天 Hark 复刻 v2：壁纸 + 深炭玻璃气泡 + 几何 / 节奏 + 日期分隔 + 顶部轨道 + composer 玻璃条 | 本 commit（`feat(chat): Hark replica v2…`） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | 画布手感 v2：选中帧即见工具条（半出起步 80ms）、悬停只描边、⊕ 把手离边 22px 中性灰、编组框同帧 + 工具条不压框线 | 本 commit（`feat(canvas): TapNow v2 feel…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | Hark 玻璃与动效报告（对照板 + 动效视频 + 材质 / 动效表 + 滚动实测 + 缺口） | 本 commit（`docs(chat): Hark glass + motion report…`） | [报告](reports/2026-12-04-hark-glass-motion/README.md) |

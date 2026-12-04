@@ -4,6 +4,7 @@
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useNaiwaPresenceStore } from '../../stores/useNaiwaPresenceStore';
+import { cancelNaiwaFamily, dispatchNaiwaFamily, recallNaiwaFamily, type NaiwaFamilyJob } from './naiwaFamilyDispatch';
 import { AgentWorkingOrb } from '../agent/AgentWorkingOrb';
 import { NaiwaAgent, useNaiwaState } from './NaiwaAgent';
 import { NaiwaPresenceLayer, type NaiwaPresenceNode } from './NaiwaPresenceLayer';
@@ -128,27 +129,24 @@ const MINI_NODES: NaiwaPresenceNode[] = [
 ];
 const MINI_LABEL: Record<string, string> = { 'n-script': '② 剧本', 'n-a': '角色 · 阿蓁', 'n-b': '角色 · 老周', 'n-c': '角色 · 团子', 'n-video': '③ 开场镜头', 'n-music': '④ 配乐' };
 
-/** 五个家人的脚本：返回下一步的等待时间。奶蛙是戴王冠的领队，先想、再把活一件件交给家人（白色点线交接），
- *  家人各自停在自己的节点上；奶兔后来也去「团子」那张卡帮忙，和奶猫排在同一条上沿（防重叠：往左排队、只有先到的出字）。 */
+/** 多 Agent 派活（naiwaFamilyDispatch.ts，2026-12-05 v2）：戴王冠的领队奶蛙先想一下，再把活一件件交给家人——
+ *  家人从它脚边生出来、白色点线交接、牵着身份色细线飞到各自的节点同时干活，干完飞回领队身上缩回离场。返回下一步的等待时间。 */
+const FAMILY_JOBS: NaiwaFamilyJob[] = [
+  { id: 'b', name: '奶蛋', tint: 'sky', nodeId: 'n-a', thought: '画阿蓁' },
+  { id: 'd', name: '奶猫', tint: 'peach', nodeId: 'n-b', thought: '画老周' },
+  { id: 'c', name: '奶兔', tint: 'violet', nodeId: 'n-c', thought: '画团子' },
+  { id: 'e', name: '奶鼠', tint: 'leaf', nodeId: 'n-video', thought: '开场镜头' },
+];
 const CONCURRENT_SCRIPT: Array<(store: ReturnType<typeof useNaiwaPresenceStore.getState>) => number> = [
   store => {
     store.clear();
     store.upsert({ id: 'a', name: '奶蛙', tint: 'mint', leader: true, state: 'thinking', target: { nodeId: 'n-script' }, thought: ['先读剧本', '角色要三个', '分给家人'] });
-    store.upsert({ id: 'b', name: '奶蛋', tint: 'sky', state: 'idle', target: { nodeId: 'group' }, bracket: true });
-    store.upsert({ id: 'd', name: '奶猫', tint: 'peach', state: 'idle', target: { nodeId: 'n-c' } });
-    store.upsert({ id: 'e', name: '奶鼠', tint: 'leaf', state: 'queued', target: { nodeId: 'n-music' } });
-    store.upsert({ id: 'c', name: '奶兔', tint: 'violet', state: 'queued', target: { nodeId: 'n-video' } });
-    return 2600;
+    return 2200;
   },
-  store => { store.handoff('a', 'b'); store.patch('b', { state: 'working', caption: '奶蛋正在画角色…' }); return 1200; },
-  store => { store.handoff('a', 'd'); store.patch('d', { state: 'working' }); return 1200; },
-  store => { store.handoff('a', 'e'); store.patch('e', { state: 'listening' }); store.patch('a', { state: 'working', thought: undefined }); return 1400; },
-  store => { store.moveTo('a', { nodeId: 'n-a' }, 'working'); store.handoff('a', 'c'); store.patch('c', { state: 'working' }); return 1600; },
-  store => { store.patch('a', { state: 'placing' }); store.patch('d', { state: 'approval' }); return 1200; },
-  store => { store.moveTo('c', { nodeId: 'n-c' }, 'working'); store.patch('b', { state: 'asking', caption: undefined }); store.patch('e', { state: 'thinking' }); return 1800; },
-  store => { store.patch('b', { state: 'working', caption: '奶蛋正在画角色…' }); store.patch('d', { state: 'working' }); return 1400; },
-  store => { store.patch('a', { state: 'done' }); store.patch('c', { state: 'error' }); store.patch('e', { state: 'working' }); return 1800; },
-  store => { store.patch('b', { state: 'done', bracket: false }); store.patch('c', { state: 'stopped' }); store.patch('d', { state: 'done' }); store.moveTo('e', { nodeId: 'n-video' }, 'working'); return 2200; },
+  () => dispatchNaiwaFamily('a', FAMILY_JOBS) + 2600,
+  store => { store.patch('d', { state: 'approval' }); store.patch('b', { state: 'placing' }); return 1600; },
+  store => { store.patch('d', { state: 'working' }); store.patch('b', { state: 'done' }); return 1400; },
+  () => recallNaiwaFamily('a') + 1800,
 ];
 
 function ConcurrentCanvas() {
@@ -158,7 +156,7 @@ function ConcurrentCanvas() {
     const timer = window.setTimeout(() => setStep(current => (current + 1) % CONCURRENT_SCRIPT.length), wait);
     return () => window.clearTimeout(timer);
   }, [step]);
-  useEffect(() => () => useNaiwaPresenceStore.getState().clear(), []);
+  useEffect(() => () => { cancelNaiwaFamily('a'); useNaiwaPresenceStore.getState().clear(); }, []);
   const nodes = useMemo(() => MINI_NODES, []);
   return (
     <div className={'naiwa-gallery__canvas'} data-testid={'naiwa-canvas'}>

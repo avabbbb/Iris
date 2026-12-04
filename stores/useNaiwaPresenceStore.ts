@@ -55,6 +55,12 @@ export interface NaiwaPresenceAgent {
   handoffFrom?: string;
   /** 在等你（approval / asking）时节点上挂的确认卡；按钮调 approvalHandlers[id]。 */
   approval?: NaiwaPresenceApproval;
+  /** 子 Agent 牵着谁（领队 id）：在场期间从领队身上到自己身上一根身份色细线，飞行时跟着身体一起伸长（多 Agent 派活，2026-12-05 v2）。 */
+  tetherTo?: string;
+  /** 从领队脚边生出来（scale .6→1 + 淡入 160ms），而不是从节点后升起。 */
+  spawned?: boolean;
+  /** 正在回到领队身上、马上离场：缩回 .6 + 淡出 120ms。 */
+  leaving?: boolean;
   /** 悬停 / 聚焦奶蛙时的会话迷你卡（TapNow 逐帧 2026-12-05）：会话标题 + 最近一句；点「打开」调 openHandlers[id]。 */
   peek?: NaiwaPresencePeek;
 }
@@ -78,6 +84,9 @@ interface NaiwaPresenceStore {
   /** 迷你卡「打开」的处理函数（按 Agent id），与 approvalHandlers 同一种登记方式。 */
   openHandlers: Record<string, () => void>;
   registerOpen: (id: string, handler: () => void) => () => void;
+  /** 迷你卡「停止」的处理函数（TapNow 卡上第二个图标 ◉）：只停这一位的这一轮；没登记就不画停止。 */
+  stopHandlers: Record<string, () => void>;
+  registerStop: (id: string, handler: () => void) => () => void;
 }
 
 /** 与 styles/naiwa.css 的 --naiwa-flight-ms、moving 精灵条、craft --craft-d-4 一致。 */
@@ -129,6 +138,15 @@ export const useNaiwaPresenceStore = create<NaiwaPresenceStore>((set, get) => ({
       if (state.openHandlers[id] !== handler) return state;
       const { [id]: _gone, ...rest } = state.openHandlers;
       return { openHandlers: rest };
+    });
+  },
+  stopHandlers: {},
+  registerStop: (id, handler) => {
+    set(state => ({ stopHandlers: { ...state.stopHandlers, [id]: handler } }));
+    return () => set(state => {
+      if (state.stopHandlers[id] !== handler) return state;
+      const { [id]: _gone, ...rest } = state.stopHandlers;
+      return { stopHandlers: rest };
     });
   },
   approvalHandlers: {},

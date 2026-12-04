@@ -215,3 +215,45 @@
 .naiwa-presence:has(.naiwa-peek[data-open]) .naiwa-presence__caption { opacity: 0; }
 .naiwa-peek__open:hover { background: var(--craft-hover, rgba(255, 255, 255, 0.05)); }
 @media (prefers-reduced-motion: reduce) { .naiwa-peek__card, .naiwa-peek[data-open] .naiwa-peek__card { transition: none; } }
+
+/* 拖奶蛙的 tether（TapNow V1 1:16–1:18）：从节点上的原位（小人脚下）到小人身上一条 1.25px 浅色细点线——这是拖拽态，Iris 只在拖拽时用点线。
+   拖着时 .7 不透明；弹回时随身体收短。小人拖起来时去掉 rise / 飞行过渡，跟着 JS 的 90ms 跟随走。 */
+.naiwa-presence__tether { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.naiwa-presence__tether line { stroke: rgba(236, 238, 242, 0.7); stroke-width: var(--tether-w, 1.25px); stroke-dasharray: 1 4; stroke-linecap: round; }
+.naiwa-presence__tether[data-phase='return'] line { stroke: rgba(236, 238, 242, 0.5); }
+.naiwa-presence__body[data-drag] { transition: none; }
+.naiwa-presence__body[data-drag='drag'] .naiwa-presence__rise, .naiwa-presence__body[data-drag='hold'] .naiwa-presence__rise { animation: none; }
+.naiwa-peek[data-dragging] .naiwa-peek__hit { cursor: grabbing; }
+.naiwa-peek__hit { cursor: grab; touch-action: none; }
+
+/* 迷你卡 v2（TapNow V1 78.85）：第一行 头像 · 标题（身份色、淡）· ◉ 停止 · ⤢ 展开；第二行最近一句（白）。图标是无边框 24px 圆角矩形按钮。 */
+.naiwa-peek__card { grid-template-columns: minmax(0, 1fr); row-gap: 4px; padding: 8px 8px 9px 10px; min-width: 200px; max-width: 280px; }
+.naiwa-peek__head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.naiwa-peek__avatar { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; }
+.naiwa-peek__head .naiwa-peek__title { flex: 1 1 auto; color: color-mix(in srgb, var(--naiwa-tint, #3ad9c9) 45%, #e9eaee); opacity: .78; font-size: 12px; }
+.naiwa-peek__icon { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--craft-r-xs, 6px); background: transparent; color: rgba(242, 243, 245, 0.62); cursor: pointer; }
+.naiwa-peek__icon svg circle { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.naiwa-peek__icon svg rect { fill: currentColor; }
+.naiwa-peek__icon:hover { color: #f2f3f5; background: var(--craft-hover, rgba(255, 255, 255, 0.06)); }
+.naiwa-peek__card .naiwa-peek__open { grid-column: auto; grid-row: auto; border: 0; }
+.naiwa-peek__line { grid-column: 1; padding-left: 26px; color: #f2f3f5; font-size: 12.5px; }
+/* 迷你卡第 2 轮（对 TapNow 78.85）：最近一句比标题大一号、加粗一点、与卡片左边对齐（不缩进到头像后面）；卡片内边距放大到 12/14，行距 8。 */
+.naiwa-peek__card { row-gap: 8px; padding: 10px 10px 12px 12px; border-radius: 14px; }
+.naiwa-peek__line { padding-left: 0; font-size: 14px; font-weight: 500; line-height: 1.45; }
+/* tether 在浅色图上也要看得见：先画一道暗色衬底，再画浅色点线。 */
+.naiwa-presence__tether line.naiwa-presence__tether-halo { stroke: rgba(10, 10, 12, 0.55); stroke-width: calc(var(--tether-w, 1.25px) + 2px); stroke-dasharray: none; }
+
+/* 多 Agent 派活（components/brand/naiwaFamilyDispatch.ts）：家人从领队脚边生出（scale .6→1 + 淡入 160ms，原点在脚下），回到领队身上后缩回离场（120ms）。
+   牵线：1.25px 实线、身份色 55%（不是虚线——不是拖拽态），d 与身体同一条 --naiwa-flight 曲线、同 520ms，所以飞行时线头一直钉在身体上。 */
+.naiwa-presence[data-spawned] .naiwa-presence__rise { animation: naiwa-spawn 160ms var(--craft-ease-out, ease-out) both; transform-origin: 50% 100%; }
+.naiwa-presence[data-leaving] .naiwa-presence__rise { animation: naiwa-despawn 120ms var(--craft-ease-exit, ease-in) both; }
+@keyframes naiwa-spawn { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+@keyframes naiwa-despawn { from { opacity: 1; scale: 1; } to { opacity: 0; scale: .6; } }
+.naiwa-presence__family { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.naiwa-presence__family path { fill: none; stroke: color-mix(in srgb, var(--naiwa-tint) 55%, transparent); stroke-width: var(--family-w, 1.25px); stroke-linecap: round; transition: d var(--naiwa-flight-ms, 520ms) var(--naiwa-flight, ease-in-out), opacity 120ms ease-in; animation: naiwa-fade 160ms var(--craft-ease-out, ease-out) both; }
+.naiwa-presence__family path[data-leaving] { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .naiwa-presence[data-spawned] .naiwa-presence__rise, .naiwa-presence[data-leaving] .naiwa-presence__rise { animation: naiwa-fade 120ms linear both; }
+  .naiwa-presence[data-leaving] .naiwa-presence__rise { animation-direction: reverse; }
+  .naiwa-presence__family path { transition: opacity 120ms linear; animation: none; }
+}
