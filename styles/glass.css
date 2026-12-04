@@ -110,11 +110,11 @@
 .workflow-node__media-menu button { border-radius: 7px; color: var(--isl-ink); }
 .workflow-node__media-menu button:hover { background: color-mix(in srgb, var(--isl-ink) 8%, transparent); }
 
-/* ── 5. 空的图片 / 视频节点：居中空态 + 实线发丝内框 + 上传入口（2026-12-05：TapNow 空卡是实底无虚线；Iris 规则只在拖文件进来时用虚线） ── */
+/* ── 5. 空的图片 / 视频节点：居中空态 + 无内框（悬停 / 选中才出 1px 中性发丝）+ 上传入口（2026-12-05：TapNow 空卡是实底、没有内框；Iris 规则只在拖文件进来时用虚线） ── */
 .workflow-node__empty {
   position: absolute; inset: 10px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  border: 1px solid color-mix(in srgb, var(--isl-ink) 10%, transparent);
+  border: 1px solid transparent;
   border-radius: 10px;
   color: var(--isl-ink-ghost);
   font-size: 11px; font-weight: 500; text-align: center;
