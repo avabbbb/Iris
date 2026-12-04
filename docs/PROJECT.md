@@ -29,6 +29,7 @@
 | 2026-12-04 | 新手示例 LOGO 细节 1–7（离停靠面板 24px、不弹 API Key / 还原缩放、16px 标题、「第 N 步」、完成后焦点、首页只一个示例） | `a63e272f` | [tutorial-spec.md](design/tutorial-spec.md) |
 | 2026-12-04 | 新手示例第 5 步改用自带「图片调色」（加反相）原地换深色底，不再多一张生成节点；图片 / 视频节点工具条改成 LibTV 式（常用动作带字 + 「更多」，不比节点宽）；录屏重录（反相部分已被下一行撤回） | `83db2f9d` | [报告](reports/2026-12-04-edit-toolbar/README.md)、[tutorial-spec.md](design/tutorial-spec.md)、[录屏](media/2026-12-04-tutorial-naiwa-logo.mp4) |
 | 2026-12-04 | 新手示例 LOGO 去掉「换深色底 / 反相」步骤：回到 5 步，三张 logo、封面、图层缩略图、首页示例卡都用用户给的三张奶蛙原画（黑线白底）原样显示；旧版留下的 `metadata.filters` / 「深色背景版」节点 / 深色封面在加载时清掉（`migrateSampleLogoNodes`）；删 `mark-*-dark.webp`；「图片调色」里的反相滑杆保留（默认 0）；录屏重录 | 本 commit（`fix(tutorial): 新手示例 LOGO 去掉反相…`，见 git log） | [tutorial-spec.md](design/tutorial-spec.md)、[decisions.md](decisions.md)、[录屏](media/2026-12-04-tutorial-naiwa-logo.mp4) |
+| 2026-12-04 | 首页项目预览改成画布小地图（TapNow 式：真实节点位置、缩略图、连线、点阵；卡内封面雾，整页背景 = 小地图模糊副本；「最近」小格同样是小地图，空项目安静空态；点卡片打开） | `88be5e35`、`ce6ad205` + 本 commit | [报告](reports/2026-12-04-home-minimap/README.md)、[录屏](media/2026-12-04-home-minimap.mp4) |
 
 ## 已知问题
 
@@ -37,6 +38,7 @@
 | 浏览器标签页里的 favicon 没有真实截图（无头浏览器不画标签栏） | [报告 §4](reports/2026-12-04-logo-tutorial/README.md) | 未验证 |
 | 原图缩到 16px 时托腮的手和脸挤在一起（只用 Lanczos 模拟过） | 同上 | 未验证 |
 | 新手示例只验了 1440×900，390 宽没截图 | 同上 | 2026-12-04 已补 390 宽截图（素材编辑那一步）；取景仍未专门为手机调 |
+| 首页小地图里视频节点不播放（TapNow 会播）；侧栏行小封面仍是最新输出 | [报告 §5](reports/2026-12-04-home-minimap/README.md) | 待用户看过再定 |
 | 「图片调色」的结果不烧进文件：「导出」与下载仍是原图（用户 2026-12-04 14:47 选 D：先不做导出带调色 / 透明底预设） | [报告 §5](reports/2026-12-04-edit-toolbar/README.md) | 按用户决定暂不做 |
 | 节点窄于 120px 时工具条仍给 120px，会比节点宽；「再生成」直接调用模型、没有花费确认（用户 14:47 选 D：花费确认先不做） | 同上 | 按用户决定暂不做 |
 | 顶栏「项目 › 画布」两个标签都显示「示例 · 用奶蛙做一…」，看不出区别 | 报告 §4 细节候选第 8 条（`a63e272f` 只做了 1–7） | 未做 |
