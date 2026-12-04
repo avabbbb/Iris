@@ -47,6 +47,19 @@ export function homeProjects(projects: WorkflowProject[]): HomeProject[] {
   });
 }
 
+/**
+ * 首页小地图画哪张画布：项目里最近改过的那张（多画布项目的 nodes 是全部画布拼起来的，位置会互相重叠，不能直接画）。
+ * records 是 store 里全部画布；找不到就退回项目投影自己。
+ */
+export function homePreviewCanvas(project: WorkflowProject | null | undefined, records: readonly WorkflowProject[]): Pick<WorkflowProject, 'id' | 'nodes' | 'connections' | 'updatedAt'> | null {
+  if (!project) return null;
+  const ids = (project as Partial<HomeProject>).canvasIds?.length ? (project as HomeProject).canvasIds : [project.id];
+  const byId = new Map(records.map(record => [record.id, record]));
+  const canvases = ids.map(id => byId.get(id)).filter((canvas): canvas is WorkflowProject => Boolean(canvas));
+  if (!canvases.length) return project;
+  return canvases.reduce((best, canvas) => (updatedAtOf(canvas) > updatedAtOf(best) ? canvas : best));
+}
+
 /** 某张画布所在项目在首页的 id（项目第一张画布的 id）。 */
 export function homeProjectIdOf(projects: WorkflowProject[], canvasId: string | null | undefined): string | null {
   if (!canvasId) return null;

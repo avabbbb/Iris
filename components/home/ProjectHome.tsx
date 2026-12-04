@@ -8,16 +8,20 @@ import { requestUiConfirm } from '../../services/uiConfirm';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
 import { useWorkflowMediaUrl } from '../workflow/media';
 import { createSampleCanvasProject, sampleCanvasTitle } from '../workflow/sampleProject';
+import { CanvasMiniPreview } from './CanvasMiniPreview';
+import type { MiniPreviewGraph } from './miniPreviewPlan';
 import { useWorkflowStore } from '../workflow/store';
-import { SAMPLE_LOGO_FACES, SAMPLE_LOGO_PROMPT, sampleLogoAssetHref, sampleLogoFaceLabel, sampleLogoMarkFile } from '../workflow/templates';
+import { SAMPLE_LOGO_FACES, SAMPLE_LOGO_PROMPT, buildSampleCanvasSeed, sampleLogoAssetHref, sampleLogoFaceLabel, sampleLogoMarkFile } from '../workflow/templates';
 import { timelineRelativeTime } from '../workflow/timeline';
-import type { WorkflowProject } from '../workflow/types';
+import type { WorkflowConnection, WorkflowNode, WorkflowProject } from '../workflow/types';
 import { canvasLabel } from '../workflow/projectCanvases';
 import {
   HOME_BLANK_KEY,
   HOME_SIDEBAR_STORAGE_KEY,
   buildHomeStrip,
   homeProjectIdOf,
+  homePreviewCanvas,
+  isSampleProject,
   homeProjects,
   homePrimaryLabel,
   homeProjectKey,
@@ -86,10 +90,63 @@ function HomeMedia({ media, className }: { media: HomeProjectMedia; className: s
 }
 
 /**
- * 焦点预览（2026-12-03 content-first）：选中的作品是画面主体——真封面、大尺寸、一道长而软的投影。
- * 「+」不再是虚线拖放框：只是一张安静的新画布，拖放在整页任何地方都能接（拖动时才出现提示）。
+ * 示例「用奶蛙做一个 LOGO」做完时的画布（还没打开过示例时，首页给它画小地图用）：上传的照片 → 奶蛙 logo 节点，
+ * 节点首图是第一张原画，另外两张是它的候选（画布上的斜叠卡）。三张都是用户给的原画（黑线白底），原样显示、不加任何滤镜。
+ */
+const sampleGraphCache = new Map<string, MiniPreviewGraph>();
+export function sampleMiniGraph(language: string): MiniPreviewGraph {
+  const zh = language === 'zho';
+  const cached = sampleGraphCache.get(language);
+  if (cached) return cached;
+  const [photo] = buildSampleCanvasSeed(language).nodes;
+  const [first, ...rest] = SAMPLE_LOGO_FACES.map(face => ({ face, href: sampleLogoAssetHref(sampleLogoMarkFile(face)) }));
+  const logo: WorkflowNode = {
+    id: 'home-sample-logo',
+    type: 'image',
+    title: zh ? '示例 · 奶蛙 logo' : 'Sample · Naiwa logo',
+    position: { x: photo.position.x + photo.width + 100, y: photo.position.y },
+    width: photo.width,
+    height: photo.height,
+    isVisible: true,
+    isLocked: false,
+    metadata: {
+      href: first.href,
+      status: 'success',
+      sampleRole: 'naiwa-logo:logo',
+      alternates: rest.map(mark => ({ id: 'home-sample-' + mark.face, type: 'image' as const, title: sampleLogoFaceLabel(mark.face, zh ? 'zho' : 'en'), metadata: { href: mark.href, status: 'success' as const } })),
+    },
+  };
+  const connection: WorkflowConnection = { id: 'home-sample-edge', fromNodeId: photo.id, toNodeId: logo.id };
+  const graph = { nodes: [photo, logo], connections: [connection] };
+  sampleGraphCache.set(language, graph);
+  return graph;
+}
+
+/** 选择带里一项的小地图数据：项目 = 最近改过的那张画布；示例 = 做完的示例画布；「+」没有。 */
+function usePreviewGraph(item: HomeStripItem | undefined, language: string): MiniPreviewGraph | null {
+  const records = useWorkflowStore(state => state.projects);
+  return useMemo(() => {
+    if (!item) return null;
+    if (item.kind === 'sample') return sampleMiniGraph(language);
+    if (item.kind !== 'project') return null;
+    return homePreviewCanvas(item.project, records);
+  }, [item, records, language]);
+}
+
+/** 卡片里小地图后面的「封面雾」（TapNow 同款）：项目封面放大、重度模糊、压暗，只做氛围；节点、连线、点阵永远清晰。 */
+function HeroHaze({ graph }: { graph: MiniPreviewGraph }) {
+  // 示例：雾取上传的照片（暖黄），不拿黑线白底的 logo 原画去糊——logo 只在节点里原样出现。
+  const media = latestProjectMedia({ nodes: graph.nodes.filter(node => node.metadata?.sampleRole !== 'naiwa-logo:logo') as WorkflowNode[] });
+  if (!media) return null;
+  return <span className={'iris-home__haze'} aria-hidden={'true'} data-testid={'home-card-haze'}><HomeMedia media={{ ...media, filters: undefined }} className={'iris-home__haze-media'} /></span>;
+}
+
+/**
+ * 焦点预览（2026-12-04 小地图）：选中的作品画成它的画布小地图——真实节点位置、真缩略图、连线；后面一层封面雾。
+ * 「+」不是虚线拖放框：只是一张安静的新画布，拖放在整页任何地方都能接（拖动时才出现提示）。
  */
 function CardBody({ item, zh, busy, onStartBlank }: { item: HomeStripItem; zh: boolean; busy: string; onStartBlank: () => void }) {
+  const graph = usePreviewGraph(item, zh ? 'zho' : 'en');
   if (item.kind === 'blank') {
     return (
       <div className={'iris-home__new'} data-testid={'home-new'}>
@@ -101,38 +158,29 @@ function CardBody({ item, zh, busy, onStartBlank }: { item: HomeStripItem; zh: b
       </div>
     );
   }
-  if (item.kind === 'sample') return <SampleScene zh={zh} />;
-  const media = latestProjectMedia(item.project);
-  if (media) return <HomeMedia media={media} className={'iris-home__media'} />;
+  const sample = item.kind === 'sample' || Boolean(item.project && isSampleProject(item.project));
+  const title = item.kind === 'sample' ? sampleCanvasTitle(zh ? 'zho' : 'en') : (item.project?.title || (zh ? '未命名工作流' : 'Untitled workflow'));
+  const count = graph?.nodes.filter(node => node.isVisible !== false && !node.parentId).length || 0;
   return (
-    <div className={'iris-home__placeholder'}>
-      <span className={'iris-home__placeholder-glyph'} aria-hidden={'true'}>{Array.from(item.project?.title || '·').filter(ch => ch.trim() && ch !== '·').slice(-2).join('') || '·'}</span>
-      <span className={'iris-home__placeholder-note'}>
-        {item.project?.nodes.length
-          ? (zh ? `${item.project.nodes.length} 个节点 · 还没有图片或视频输出` : `${item.project.nodes.length} nodes · no image or video output yet`)
-          : (zh ? '空画布' : 'Empty canvas')}
-      </span>
+    <div className={'iris-home__preview'} data-testid={item.kind === 'sample' ? 'home-sample-live-preview' : 'home-preview'}>
+      {graph && <HeroHaze graph={graph} />}
+      <CanvasMiniPreview
+        graph={graph || { nodes: [] }}
+        variant={'hero'}
+        label={zh ? `${title} 的画布预览，${count} 个节点` : `Canvas preview of ${title}, ${count} nodes`}
+        emptyLabel={{ title: zh ? '空画布' : 'Empty canvas', note: zh ? '打开后从一句话或一张图开始' : 'Open it and start from a sentence or an image' }}
+      />
+      {sample && <span className={'iris-home__badge'}>{zh ? '示例' : 'Sample'}</span>}
     </div>
   );
 }
 
-/** 示例的迷你画布（新手示例「用奶蛙做一个 LOGO」）：上传的照片 + Agent 出的三张 logo（用户给的原画，黑线白底，原样），按画布上的样子错落摆放；大预览与小格共用。 */
-function SampleScene({ zh, small = false }: { zh: boolean; small?: boolean }) {
-  const tiles = useMemo(() => [
-    { key: 'photo', kind: 'photo', src: sampleLogoAssetHref('photo.webp'), label: zh ? '上传的照片' : 'Photo' },
-    ...SAMPLE_LOGO_FACES.map(face => ({ key: face, kind: 'mark', src: sampleLogoAssetHref(sampleLogoMarkFile(face)), label: sampleLogoFaceLabel(face, zh ? 'zho' : 'en') })),
-  ], [zh]);
+function BackdropLayer({ item, leaving, language }: { item: HomeStripItem | undefined; leaving: boolean; language: string }) {
+  const graph = usePreviewGraph(item, language);
+  if (!graph || !latestProjectMedia({ nodes: graph.nodes as WorkflowNode[] })) return null;
   return (
-    <div className={'iris-home__sample' + (small ? ' is-small' : '')} data-testid={small ? undefined : 'home-sample-live-preview'}>
-      <span className={'iris-home__badge'}>{zh ? '示例' : 'Sample'}</span>
-      <span className={'iris-home__sample-nodes'} aria-hidden={'true'}>
-        {tiles.map((tile, index) => (
-          <span key={tile.key} className={'is-' + tile.kind} style={{ '--i': index } as CSSProperties}>
-            <img src={tile.src} alt={''} draggable={false} decoding={'async'} loading={'lazy'} />
-            {small ? null : <em>{tile.label}</em>}
-          </span>
-        ))}
-      </span>
+    <div className={'iris-home__backdrop-layer' + (leaving ? ' is-leaving' : '')} data-testid={leaving ? undefined : 'home-backdrop-layer'}>
+      <CanvasMiniPreview graph={graph} variant={'backdrop'} className={'iris-home__backdrop-media'} />
     </div>
   );
 }
@@ -197,7 +245,7 @@ function FolderTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripI
   const [hover, setHover] = useState(false);
   const open = hover && canvases.length > 1;
   const label = item.project?.title || (zh ? '未命名工作流' : 'Untitled workflow');
-  const media = latestProjectMedia(item.project);
+  const graph = usePreviewGraph(item, zh ? 'zho' : 'en');
   const shown = canvases.slice(-4);
   return (
     <span
@@ -222,7 +270,8 @@ function FolderTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripI
         data-testid={'home-folder'}
       >
         <span className={'iris-home__tile-thumb'} aria-hidden={'true'}>
-          {media ? <HomeMedia media={media} className={'iris-home__tile-media'} /> : <span className={'iris-home__tile-glyph'}>{Array.from(label).filter(ch => ch.trim() && ch !== '·').slice(-2).join('')}</span>}
+          <CanvasMiniPreview graph={graph || { nodes: [] }} variant={'tile'} />
+          {item.project && isSampleProject(item.project) ? <span className={'iris-home__badge is-tile'}>{zh ? '示例' : 'Sample'}</span> : null}
         </span>
         <span className={'iris-home__fan'} aria-hidden={'true'}>
           {open && shown.map((canvas, index) => <CanvasThumb key={canvas.id} canvas={canvas} index={index} count={shown.length} />)}
@@ -237,6 +286,7 @@ function FolderTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripI
 }
 
 function StripTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripItem; selected: boolean; zh: boolean; onSelect: () => void; onOpen: () => void }) {
+  const graph = usePreviewGraph(item, zh ? 'zho' : 'en');
   if (item.kind === 'project') return <FolderTile item={item} selected={selected} zh={zh} onSelect={onSelect} onOpen={onOpen} />;
   const label = item.kind === 'blank' ? (zh ? '现在：空白画布' : 'Now: blank canvas') : (zh ? '示例：' : 'Sample: ') + sampleCanvasTitle(zh ? 'zho' : 'en');
   const caption = item.kind === 'blank' ? (zh ? '新建' : 'New') : sampleCanvasTitle(zh ? 'zho' : 'en');
@@ -255,7 +305,9 @@ function StripTile({ item, selected, zh, onSelect, onOpen }: { item: HomeStripIt
         onDoubleClick={onOpen}
       >
         <span className={'iris-home__tile-thumb'} aria-hidden={'true'}>
-          {item.kind === 'blank' ? <Plus size={20} strokeWidth={1.75} /> : <SampleScene zh={zh} small />}
+          {item.kind === 'blank'
+            ? <Plus size={20} strokeWidth={1.75} />
+            : <><CanvasMiniPreview graph={graph || { nodes: [] }} variant={'tile'} /><span className={'iris-home__badge is-tile'}>{zh ? '示例' : 'Sample'}</span></>}
         </span>
         <span className={'iris-home__tile-label'}><span className={'iris-home__folder-name'}>{caption}</span></span>
       </button>
@@ -530,18 +582,10 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
           <BrailleLoader size={16} label={zh ? '正在打开' : 'Opening'} />
         </div>
       )}
-      {/* 背景（参考 Inspora wafer-page）：选中项目最新输出的全幅模糊副本，随选择交叉淡化；没有输出时就是 --app-bg。 */}
+      {/* 背景（2026-12-04）：选中项目画布小地图的全幅模糊副本（只有带缩略图的节点块），随选择交叉淡化；
+          画布里还没有图片 / 视频时就是 --app-bg。不再是一张放大的封面。 */}
       <div className={'iris-home__backdrop'} aria-hidden={'true'} data-testid={'home-backdrop'}>
-        {layers.map(layer => {
-          const item = items.find(entry => entry.key === layer.key);
-          const media = item?.kind === 'project' ? latestProjectMedia(item.project) : null;
-          if (!media) return null;
-          return (
-            <div key={layer.key} className={'iris-home__backdrop-layer' + (layer.leaving ? ' is-leaving' : '')} data-testid={layer.leaving ? undefined : 'home-backdrop-layer'}>
-              <HomeMedia media={media} className={'iris-home__backdrop-media'} />
-            </div>
-          );
-        })}
+        {layers.map(layer => <BackdropLayer key={layer.key} item={items.find(entry => entry.key === layer.key)} leaving={layer.leaving} language={language} />)}
       </div>
       {narrow && sidebarOpen && <button type={'button'} className={'iris-home__scrim'} aria-label={zh ? '收起侧栏' : 'Close sidebar'} onClick={() => setSidebarOpen(false)} />}
       <aside className={'iris-home__sidebar'} aria-label={zh ? '项目侧栏' : 'Project sidebar'} hidden={!sidebarOpen}>
@@ -600,6 +644,12 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
         <div className={'iris-home__center'}>
           <section className={'iris-home__focus'} aria-label={zh ? '当前作品' : 'Current work'}>
             <div className={'iris-home__card' + (selected?.kind === 'blank' ? ' is-new' : '')} data-kind={selected?.kind} data-testid={'home-card'}>
+              {selected && selected.kind !== 'blank' && (
+                // 点卡片 = 打开（TapNow：悬停卡片底边出现一颗按钮）。键盘可达，回车 / 空格打开；读屏念出要打开的作品。
+                <button type={'button'} className={'iris-home__card-open'} onClick={() => openSelected()} disabled={Boolean(busy)} aria-label={(zh ? '打开画布：' : 'Open canvas: ') + selectedTitle} data-testid={'home-card-open'}>
+                  <span className={'iris-home__card-hint'} aria-hidden={'true'}>{selected.kind === 'sample' ? (zh ? '打开示例' : 'Open sample') : (zh ? '打开画布' : 'Open canvas')}<ArrowRight size={13} /></span>
+                </button>
+              )}
               {layers.map(layer => {
                 const item = items.find(entry => entry.key === layer.key);
                 if (!item) return null;

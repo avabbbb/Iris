@@ -28,8 +28,8 @@ export interface MiniPreviewBox {
 
 /** 盒子比例跟卡片一致：首页大卡 16:9，「最近」小格 148×92。 */
 export const MINI_PREVIEW_BOX: Record<MiniPreviewVariant, MiniPreviewBox> = {
-  hero: { width: 640, height: 360, pad: 0.1, maxNodes: 160, maxThumbs: 24, text: true, maxScale: 1.25, radius: 8, grid: 20 },
-  tile: { width: 148, height: 92, pad: 0.12, maxNodes: 40, maxThumbs: 6, text: false, maxScale: 0.6, radius: 3, grid: 9 },
+  hero: { width: 640, height: 360, pad: 0.1, maxNodes: 160, maxThumbs: 60, text: true, maxScale: 1.25, radius: 8, grid: 20 },
+  tile: { width: 148, height: 92, pad: 0.12, maxNodes: 40, maxThumbs: 12, text: false, maxScale: 0.6, radius: 3, grid: 9 },
   backdrop: { width: 640, height: 360, pad: 0.02, maxNodes: 40, maxThumbs: 8, text: false, maxScale: 2, radius: 8, grid: 0 },
 };
 

@@ -23,29 +23,40 @@ describe('home hero backdrop (Inspora wafer-page)', () => {
   });
   afterEach(() => { useWorkflowStore.setState({ projects: [], activeProjectId: null }); localStorage.removeItem(HOME_SELECTION_STORAGE_KEY); });
 
-  it('puts a blurred copy of the selected project output behind the card, and nothing when there is no output', () => {
+  it('puts a blurred copy of the selected project mini-map behind the page (not one blown-up image), and nothing when there is no output', () => {
     act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
     const layer = screen.getByTestId('home-backdrop-layer');
-    expect(layer.querySelector('img.iris-home__backdrop-media')?.getAttribute('src')).toBe('blob:k-cover');
+    const mm = layer.querySelector('.iris-home__backdrop-media[data-testid="canvas-mini-preview"]');
+    expect(mm?.getAttribute('data-variant')).toBe('backdrop');
+    expect(mm?.querySelector('image')?.getAttribute('href')).toBe('blob:k-cover');
+    expect(layer.querySelector('img')).toBeNull();
     // → 到空项目：新层没有输出 → 没有活动的背景层（只剩 --app-bg），旧层淡出。
     act(() => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
     expect(screen.queryByTestId('home-backdrop-layer')).toBeNull();
     expect(screen.getByTestId('home-backdrop').querySelector('.is-leaving')).not.toBeNull();
   });
 
-  it('shows a project cover (logo) whole in the big card and the tiles — contained, sized by the card, never cropped', () => {
-    const cover = { id: 'n2', type: 'image' as const, title: '封面', position: { x: 0, y: 0 }, width: 10, height: 10, isVisible: true, isLocked: false, metadata: { storageKey: 'k-logo', projectCover: true } };
+  it('draws the selected project as a canvas mini-map in the big card and the tiles — no cropped cover; haze behind; click opens', () => {
+    const cover = { id: 'n2', type: 'image' as const, title: '封面', position: { x: 400, y: 0 }, width: 10, height: 10, isVisible: true, isLocked: false, metadata: { storageKey: 'k-logo', projectCover: true } };
     const [withOutput, empty] = useWorkflowStore.getState().projects;
-    useWorkflowStore.setState({ projects: [{ ...withOutput, nodes: [cover, ...withOutput.nodes] }, empty] });
-    act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={vi.fn()} />); });
-    const big = document.querySelector('.iris-home__card img.iris-home__media');
-    expect(big?.getAttribute('src')).toBe('blob:k-logo');
-    expect(big?.getAttribute('data-fit')).toBe('contain');
-    expect(document.querySelector('img.iris-home__tile-media')?.getAttribute('data-fit')).toBe('contain');
-    // 方图的固有高度不能撑高卡片里的 grid 行：contain 的封面是铺满容器的绝对框。
-    const css = readFileSync('styles/projectHome.css', 'utf8');
-    expect(css).toMatch(/\.iris-home__media\[data-fit='contain'\],[\s\S]*?\{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;/);
-    expect(css).toMatch(/\.iris-home__tile-media\[data-fit='contain'\]/);
+    useWorkflowStore.setState({ projects: [{ ...withOutput, nodes: [cover, ...withOutput.nodes], connections: [{ id: 'c', fromNodeId: 'n1', toNodeId: 'n2' }] }, empty] });
+    const onOpenProject = vi.fn();
+    act(() => { render(<ProjectHome language={'zho'} onOpenSettings={vi.fn()} onOpenProject={onOpenProject} />); });
+    const card = screen.getByTestId('home-card');
+    expect(card.querySelector('img.iris-home__media')).toBeNull();
+    const hero = card.querySelector('[data-variant="hero"]')!;
+    expect(hero.querySelectorAll('.iris-mm__node')).toHaveLength(2);
+    expect(hero.querySelectorAll('.iris-mm__edge')).toHaveLength(1);
+    expect(Array.from(hero.querySelectorAll('image')).map(img => img.getAttribute('href')).sort()).toEqual(['blob:k-cover', 'blob:k-logo']);
+    expect(card.querySelector('[data-testid="home-card-haze"] img')?.getAttribute('src')).toBe('blob:k-logo');
+    expect(document.querySelectorAll('.iris-home__tile-thumb [data-variant="tile"]').length).toBeGreaterThanOrEqual(2);
+    // 空项目的小格：安静的空态（虚线框），没有「短片 / 出图」之类的占位字。
+    const emptyTile = document.getElementById('home-tile-' + homeProjectKey('p2'))!;
+    expect(emptyTile.querySelector('[data-testid="canvas-mini-empty"]')).not.toBeNull();
+    expect(emptyTile.querySelector('.iris-home__tile-thumb')?.textContent).toBe('');
+    fireEvent.click(screen.getByTestId('home-card-open'));
+    expect(onOpenProject).toHaveBeenCalledWith('p1', undefined);
+    expect(screen.getByTestId('home-card-open').getAttribute('aria-label')).toBe('打开画布：有输出');
   });
 
   it('replaced the dot floor; blur, crossfade and fallbacks live in CSS tokens', () => {
@@ -53,6 +64,10 @@ describe('home hero backdrop (Inspora wafer-page)', () => {
     expect(readFileSync('components/home/ProjectHome.tsx', 'utf8')).not.toMatch(/HomeDotFloor/);
     const css = readFileSync('styles/projectHome.css', 'utf8');
     expect(css).toMatch(/\.iris-home__backdrop-media \{[^}]*filter: blur\(56px\)/);
+    expect(css).toMatch(/\.iris-home__haze-media \{[^}]*filter: blur\(36px\)/);
+    expect(css).toMatch(/prefers-reduced-transparency: reduce\)[^{]*\{\s*\.iris-home__haze \{ display: none; \}/);
+    // 小地图本身（节点、连线、点阵）不加模糊。
+    expect(css).not.toMatch(/\.iris-mm[^{]*\{[^}]*filter:/);
     expect(css).toMatch(/\.iris-home__backdrop::after \{[^}]*var\(--app-bg\) 92%/);
     expect(css).toMatch(/prefers-reduced-transparency: reduce\)[^{]*\{\s*\.iris-home__backdrop-layer \{ display: none; \}/);
     expect(css).toMatch(/\.iris-home__backdrop-layer,\s*\.iris-home__backdrop-layer\.is-leaving \{ animation: none; \}/);

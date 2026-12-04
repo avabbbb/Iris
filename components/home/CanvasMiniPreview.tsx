@@ -71,6 +71,10 @@ function MiniNode({ node, clipId, thumbs, variant }: { node: MiniPreviewNode; cl
         <text key={index} className={'iris-mm__text'} x={node.x + 6} y={node.y + 6 + MINI_TEXT_SIZE * (index + 1) * 1.3} fontSize={MINI_TEXT_SIZE}>{line}</text>
       ))}
       {node.type === 'text' && node.lines?.length ? <rect className={'iris-mm__text-rule'} x={node.x} y={node.y + node.r} width={1.5} height={Math.max(0, node.h - node.r * 2)} /> : null}
+      {node.type === 'video' && !node.media && variant === 'hero' && node.w >= 40 && node.h >= 30 ? (
+        // 还没有成片的视频节点：右上角一个小播放三角，读得出「这是视频」。
+        <path className={'iris-mm__glyph'} d={`M ${node.x + node.w - 18} ${node.y + 8} l 9 5.5 l -9 5.5 z`} />
+      ) : null}
       {/* 描边画在缩略图上面：hairline 圆角框，图不会盖住边。 */}
       <rect className={'iris-mm__frame'} x={node.x} y={node.y} width={node.w} height={node.h} rx={node.r} />
     </g>
@@ -125,17 +129,11 @@ export const CanvasMiniPreview = memo(function CanvasMiniPreview({ graph, varian
         </defs>
         {box.grid > 0 && <rect className={'iris-mm__grid'} width={plan.width} height={plan.height} fill={`url(#${uid}-grid)`} />}
         {plan.empty && !backdrop && (() => {
-          const w = plan.width * (variant === 'tile' ? 0.36 : 0.3);
+          const w = plan.width * (variant === 'tile' ? 0.36 : 0.44);
           const h = plan.height * (variant === 'tile' ? 0.4 : 0.34);
           return (
             <g className={'iris-mm__empty'} data-testid={'canvas-mini-empty'}>
               <rect className={'iris-mm__empty-frame'} x={(plan.width - w) / 2} y={(plan.height - h) / 2} width={w} height={h} rx={box.radius} />
-              {variant === 'hero' && emptyLabel && (
-                <>
-                  <text className={'iris-mm__empty-title'} x={plan.width / 2} y={plan.height / 2 - (emptyLabel.note ? 4 : -5)} textAnchor={'middle'} fontSize={14}>{emptyLabel.title}</text>
-                  {emptyLabel.note && <text className={'iris-mm__empty-note'} x={plan.width / 2} y={plan.height / 2 + 16} textAnchor={'middle'} fontSize={11}>{emptyLabel.note}</text>}
-                </>
-              )}
             </g>
           );
         })()}
@@ -154,6 +152,13 @@ export const CanvasMiniPreview = memo(function CanvasMiniPreview({ graph, varian
           {nodes.map(node => <MiniNode key={node.id} node={node} variant={variant} thumbs={inView} clipId={`${uid}-c-${node.id.replace(/[^a-zA-Z0-9_-]/g, '')}`} />)}
         </g>
       </svg>
+      {/* 空态文字是 HTML（不随 SVG 缩小）：390 宽下也是正常字号。 */}
+      {plan.empty && variant === 'hero' && emptyLabel && (
+        <span className={'iris-mm__empty-label'}>
+          <strong>{emptyLabel.title}</strong>
+          {emptyLabel.note && <span>{emptyLabel.note}</span>}
+        </span>
+      )}
     </div>
   );
 });

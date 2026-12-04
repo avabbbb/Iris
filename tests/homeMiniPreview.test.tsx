@@ -78,7 +78,8 @@ describe('canvas mini preview (Home project preview = TapNow-style mini-map)', (
   it('shows a quiet empty state for an empty canvas', () => {
     const { container, getByTestId } = render(<CanvasMiniPreview graph={{ nodes: [] }} emptyLabel={{ title: '空画布', note: '打开后从一句话开始' }} label={'空画布'} />);
     expect(getByTestId('canvas-mini-preview').getAttribute('data-empty')).toBe('true');
-    expect(getByTestId('canvas-mini-empty').textContent).toContain('空画布');
+    expect(getByTestId('canvas-mini-empty')).toBeTruthy();
+    expect(container.querySelector('.iris-mm__empty-label')?.textContent).toContain('空画布');
     expect(container.querySelectorAll('.iris-mm__node')).toHaveLength(0);
   });
 

@@ -42,8 +42,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: .7;
-  filter: blur(56px) saturate(1.15);
+  opacity: .6;
+  filter: blur(56px) brightness(.75) saturate(1.15);
   transform: scale(1.2);
 }
 .iris-home__backdrop-media.is-empty { display: none; }
@@ -486,63 +486,80 @@
 .iris-home__blank:hover { background: var(--craft-hover); color: var(--isl-ink); }
 .iris-home__blank:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 
-/* 示例：节点按画布位置错落（大小不一），左上角「示例」标签。 */
-.iris-home__sample {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(100% 90% at 30% 20%, #17191d 0%, var(--craft-content) 70%);
-}
+/* 「示例」标签：小地图左上角（大卡 / 小格），示例内容永远标「示例」。 */
 .iris-home__badge {
   position: absolute;
   top: 12px;
   left: 12px;
-  z-index: 1;
+  z-index: 2;
   padding: 2px 8px;
   border-radius: var(--craft-r-xs);
-  background: rgba(10, 10, 11, 0.6);
+  background: rgba(10, 10, 11, 0.72);
   color: var(--isl-ink-soft);
   font-size: var(--craft-t-meta);
   font-weight: 600;
 }
-.iris-home__sample-nodes { position: absolute; inset: 0; }
-.iris-home__sample-nodes span {
+.iris-home__badge.is-tile { top: 5px; left: 5px; padding: 0 5px; font-size: 10px; line-height: 16px; }
+
+/* 大卡里的小地图：点阵底 + 节点；后面一层「封面雾」（TapNow 同款：封面放大、重度模糊、压暗），节点永远清晰。 */
+.iris-home__preview { position: relative; width: 100%; height: 100%; overflow: hidden; background: #0b0c0e; }
+.iris-home__preview > .iris-mm { position: absolute; inset: 0; }
+.iris-home__haze { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.iris-home__haze-media {
   position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.42;
+  filter: blur(36px) brightness(0.55) saturate(1.15);
+  transform: scale(1.4);
+}
+.iris-home__haze-media.is-empty { display: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .iris-home__haze { display: none; }
+}
+
+/* 点卡片打开：整卡一个按钮（在小地图之上），悬停 / 键盘聚焦时底边出现「打开画布 →」。 */
+.iris-home__card-open {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
   display: flex;
   align-items: flex-end;
-  padding: 8px 10px;
-  overflow: hidden;
-  border-radius: var(--craft-r-md);
-  background: linear-gradient(160deg, #1d2024 0%, #15171a 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 18px 36px -22px rgba(0, 0, 0, 0.9);
-  color: var(--isl-ink-soft);
+  justify-content: center;
+  padding: 0 0 14px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.iris-home__card-open:focus { outline: none; }
+.iris-home__card-open:focus-visible { box-shadow: inset 0 0 0 2px var(--isl-mint), inset 0 0 0 4px rgba(10, 10, 11, 0.9); } /* 卡片 overflow: hidden，外圈会被裁掉：焦点环画在里面 */
+.iris-home__card-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--craft-r-sm);
+  background: rgba(12, 13, 16, 0.88);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 8px 20px -8px rgba(0, 0, 0, 0.8);
+  color: var(--isl-ink);
   font-size: var(--craft-t-small);
-  white-space: nowrap;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity var(--craft-d-2) var(--craft-ease-out), transform var(--craft-d-2) var(--craft-ease-out);
 }
-.iris-home__sample-nodes span.is-text { background: linear-gradient(160deg, #16211f 0%, #131716 100%); box-shadow: inset 2px 0 0 var(--isl-mint), inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
-/* 新手示例「用奶蛙做一个 LOGO」：照片铺满，logo 居中留白；名字压在底部渐变上（白字 ≥ 4.5:1）。 */
-.iris-home__sample-nodes span img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* logo = 用户给的原画（黑线白底），原样显示：不反相、不加滤镜（2026-12-04 用户）。 */
-.iris-home__sample-nodes span.is-mark { background: #fff; }
-.iris-home__sample-nodes span.is-mark img { inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.iris-home__sample-nodes span em {
-  position: relative;
-  margin: -8px -10px;
-  padding: 18px 10px 7px;
-  width: calc(100% + 20px);
-  font-style: normal;
-  color: #f2f2f2;
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.78));
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.iris-home__sample-nodes span:nth-child(1) { top: 16%; left: 7%; width: 24%; height: 30%; }
-.iris-home__sample-nodes span:nth-child(2) { top: 26%; left: 36%; width: 30%; height: 42%; }
-.iris-home__sample-nodes span:nth-child(3) { top: 12%; left: 71%; width: 22%; height: 34%; }
-.iris-home__sample-nodes span:nth-child(4) { top: 56%; left: 70%; width: 18%; height: 26%; }
-.iris-home__sample.is-small .iris-home__badge { top: 6px; left: 6px; padding: 1px 5px; font-size: 10px; }
-.iris-home__sample.is-small .iris-home__sample-nodes span:nth-child(1) { top: 34%; } /* clear of the 示例 badge */
-.iris-home__sample.is-small .iris-home__sample-nodes span { padding: 0; border-radius: var(--craft-r-xs); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+.iris-home__card-open:hover .iris-home__card-hint,
+.iris-home__card-open:focus-visible .iris-home__card-hint { opacity: 1; transform: none; }
+.iris-home__card-hint svg { color: var(--isl-mint); }
+@media (prefers-reduced-motion: reduce) { .iris-home__card-hint { transition: none; transform: none; } }
+
+/* 「最近」小格里的小地图铺满缩略框。 */
+.iris-home__tile-thumb > .iris-mm { position: absolute; inset: 0; }
+.iris-home__tile-thumb { background: #0b0c0e; }
 
 /* 标题与事实：一行，标题左、事实右，基线对齐；靠字号区分，不靠容器。 */
 .iris-home__caption {
@@ -925,10 +942,27 @@
 .iris-mm--tile .iris-mm__frame, .iris-mm--tile .iris-mm__stack { stroke-width: 0.6; }
 .iris-mm__node[data-type='text'] .iris-mm__box { fill: #121a19; }
 .iris-mm__text-rule { fill: var(--isl-mint, #3ad9c9); }
+.iris-mm__glyph { fill: rgba(236, 238, 242, 0.6); }
 .iris-mm__text { fill: rgba(236, 238, 242, 0.82); font-family: var(--isl-font); }
 .iris-mm__node[data-pending='true'] .iris-mm__frame { stroke-dasharray: 4 3; stroke: rgba(58, 217, 201, 0.6); }
 .iris-mm__video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .iris-mm__empty-frame { fill: rgba(255, 255, 255, 0.015); stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.25; stroke-dasharray: 5 4; }
 .iris-mm--tile .iris-mm__empty-frame { stroke-width: 0.7; stroke-dasharray: 3 2; }
-.iris-mm__empty-title { fill: rgba(236, 238, 242, 0.78); font-family: var(--isl-font); font-weight: 600; }
-.iris-mm__empty-note { fill: rgba(236, 238, 242, 0.55); font-family: var(--isl-font); }
+.iris-mm__empty-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 16px;
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-small);
+  text-align: center;
+  pointer-events: none;
+}
+.iris-mm__empty-label strong { color: var(--isl-ink); font-size: var(--craft-t-body, 14px); font-weight: 600; }
+/* 细节随显示尺寸减少（LOD）：大卡窄到看不清字时不画文字摘录（文字节点只留薄荷竖线）。 */
+.iris-mm--hero { container-type: inline-size; }
+@container (max-width: 520px) { .iris-mm__text { display: none; } }
