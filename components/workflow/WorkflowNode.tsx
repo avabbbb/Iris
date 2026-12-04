@@ -629,7 +629,7 @@ export function WorkflowNode({
           ? <><img src={media.url} alt={node.title} draggable={false} data-workflow-media-preview style={{ filter: buildCssFilter(node.metadata.filters) }} />{lassoActive && onLassoDone ? <WorkflowNodeLasso width={node.metadata.naturalWidth} height={node.metadata.naturalHeight} language={language} onDone={onLassoDone} /> : mediaActions}</>
           : node.metadata.sampleRole === 'naiwa-logo:logo' && !mediaError
             // 新手示例的结果节点在等奶蛙出图：不给「拖入 / 上传」，免得以为要自己放图。
-            ? <div className="workflow-node__empty" data-testid="sample-logo-pending"><ImageIcon size={30} /><span>{language === 'en' ? 'Sample · waiting for Naiwa' : '示例 · 等奶蛙出图'}</span></div>
+            ? <div className="workflow-node__empty is-pending" data-testid="sample-logo-pending"><ImageIcon size={30} /><span>{language === 'en' ? 'Sample · waiting for Naiwa' : '示例 · 等奶蛙出图'}</span></div>
           : <div className="workflow-node__empty"><ImageIcon size={30} /><span>{mediaError || (language === 'en' ? 'Drop an image here' : '拖入图片')}</span>{regrantAction || <button type="button" className="workflow-node__empty-cta" onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); mediaInput.current?.click(); }}><Upload size={12} />{language === 'en' ? 'Upload' : '上传'}</button>}<span className="workflow-node__empty-hint">{language === 'en' ? 'or describe it in the prompt bar' : '或在下方输入框描述生成'}</span>{mediaActions}</div>)}
         {node.type === 'video' && (hasMediaReference
           ? previewPlaceholder

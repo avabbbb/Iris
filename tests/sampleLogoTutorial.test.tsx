@@ -169,4 +169,13 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
     expect(workflow).toMatch(/isSampleLogoCanvas\(project\.nodes\)/);
     expect(workflow).toMatch(/const seed = buildSampleCanvasSeed\(language\)/); // 空画布「打开示例」与首页同一份示例
   });
+
+  it('the pending result node says 示例 · 等奶蛙出图 (no upload CTA), legibly at the tutorial’s 70% framing', () => {
+    const node = readFileSync(join(root, 'components/workflow/WorkflowNode.tsx'), 'utf8');
+    expect(node).toMatch(/sampleRole === 'naiwa-logo:logo'[\s\S]{0,200}workflow-node__empty is-pending[\s\S]{0,120}示例 · 等奶蛙出图/);
+    const css = readFileSync(join(root, 'styles/glass.css'), 'utf8');
+    expect(Number(css.match(/\.workflow-node__empty\.is-pending \{ font-size: (\d+)px/)?.[1])).toBeGreaterThanOrEqual(14);
+    // 进度胶囊在顶栏下方
+    expect(readFileSync(join(root, 'styles/naiwaSprite.css'), 'utf8')).toMatch(/\.nf-progress-pill \{[^}]*top: calc\(var\(--topbar-h, 48px\) \+ 8px\)/);
+  });
 });

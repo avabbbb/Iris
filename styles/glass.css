@@ -121,6 +121,8 @@
   transition: border-color .14s ease, background .14s ease, color .14s ease;
 }
 .workflow-node__empty > svg { width: 30px; height: 30px; stroke-width: 1.5; opacity: .75; }
+/* 新手示例等奶蛙出图：教程取景在 70% 左右，11px 会缩成看不清的小字。 */
+.workflow-node__empty.is-pending { font-size: 15px; color: var(--isl-ink-soft); }
 .workflow-node:hover .workflow-node__empty,
 .workflow-node.is-selected .workflow-node__empty {
   border-color: color-mix(in srgb, var(--isl-mint) 55%, transparent);
