@@ -1,0 +1,289 @@
+/* Hark 的玻璃与动效 · Iris 聊天（主聊天 + 画布 Agent 框共用，2026-12-04 用户 23:48：「要学就全学 Hark 那一套：毛玻璃、动效都学；
+   你把原来自己的薄荷绿也去掉了，不是更不醒目了吗」）。
+   量法与数值见 docs/reports/2026-12-04-hark-glass-motion/README.md（录屏 hark2：助手气泡 = 同一深炭底 70%，用户气泡 = 同一底 ≈27%，
+   卡片靠 1px 顶边高光 + 下方软阴影浮起，滚动顶缘内容变糊；放大 ≈400ms、推入前 200ms 走完大半，都是强减速 ease-out）。
+   Iris 是纯黑底，深色玻璃压在黑上看不出来，所以这里的玻璃是「比底更亮一点的半透明 + 模糊 + 顶边高光」，下面垫一层很暗的环境光。
+   薄荷 #3ad9c9 是 Iris 的身份色，只放在该被看见的地方：用户气泡（薄荷玻璃）、composer 聚焦环、发送、活卡进度边、选中。
+   规则：只有暗色；圆角矩形（圆只给头像 / 点）；不用虚线；AA；所有时长 / 缓动只从这里的 token 取；减弱动效 = 只剩透明度。 */
+
+/* ── token：动效（唯一的一处） ───────────────────────── */
+:root {
+  --chat-m-instant: 120ms;   /* 按压、填色、hover */
+  --chat-m-enter: 240ms;     /* 消息、卡片、浮层出现 */
+  --chat-m-morph: 320ms;     /* 活卡 → 收据、展开、composer 长高 */
+  --chat-m-overlay: 400ms;   /* 大动作：遮罩、共享元素 */
+  --chat-m-stagger: 40ms;    /* 同一批出现的东西逐个错开 */
+  --chat-m-caret: 1000ms;    /* 流式光标一呼一吸 */
+  --chat-m-typing: 1200ms;   /* 打字点一轮 */
+  --chat-m-progress: 1400ms; /* 活卡进度边走一趟 */
+  --chat-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --chat-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --chat-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --chat-rise: 6px;          /* 进入时的位移；减弱动效时为 0 */
+  --chat-scale-from: 0.97;   /* 用户气泡 / 浮层进入时的起始缩放；减弱动效时为 1 */
+  --chat-press-scale: 0.92;  /* 发送按下 */
+
+  /* ── token：玻璃 ── */
+  --chat-mint: var(--isl-mint, #3ad9c9);
+  --chat-glass-blur: blur(18px) saturate(150%);
+  --chat-glass-blur-strong: blur(28px) saturate(160%);
+  --chat-glass-assistant: rgba(255, 255, 255, 0.045);
+  --chat-glass-user: color-mix(in srgb, var(--chat-mint) 15%, rgba(255, 255, 255, 0.03));
+  --chat-glass-user-edge: color-mix(in srgb, var(--chat-mint) 26%, transparent);
+  --chat-glass-composer: rgba(30, 31, 36, 0.62);
+  --chat-glass-card: rgba(255, 255, 255, 0.05);
+  --chat-glass-float: rgba(26, 27, 32, 0.74);
+  --chat-glass-edge: rgba(255, 255, 255, 0.08);
+  --chat-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --chat-glass-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.85);
+  --chat-focus-ring: 0 0 0 1px color-mix(in srgb, var(--chat-mint) 58%, transparent), 0 0 0 4px color-mix(in srgb, var(--chat-mint) 12%, transparent);
+  --chat-ambient:
+    radial-gradient(70% 50% at 88% -6%, rgba(72, 92, 168, 0.2), transparent 70%),
+    radial-gradient(60% 46% at 6% 104%, color-mix(in srgb, var(--chat-mint) 11%, transparent), transparent 72%);
+}
+
+/* 减弱动效：不位移、不缩放、不变形，只剩 ≤120ms 的透明度。 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --chat-m-enter: 120ms;
+    --chat-m-morph: 0ms;
+    --chat-m-overlay: 120ms;
+    --chat-m-stagger: 0ms;
+    --chat-rise: 0px;
+    --chat-scale-from: 1;
+    --chat-press-scale: 1;
+  }
+}
+/* 不支持 backdrop-filter，或用户要「减少透明度 / 提高对比」：换成不透明底，边更清楚。 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --chat-glass-blur: none;
+    --chat-glass-blur-strong: none;
+    --chat-glass-composer: #1b1c20;
+    --chat-glass-float: #1b1c21;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --chat-glass-blur: none;
+    --chat-glass-blur-strong: none;
+    --chat-glass-assistant: #16171b;
+    --chat-glass-user: #12302d;
+    --chat-glass-composer: #1b1c20;
+    --chat-glass-card: #17181c;
+    --chat-glass-float: #1b1c21;
+    --chat-glass-edge: rgba(255, 255, 255, 0.2);
+    --chat-ambient: none;
+  }
+}
+
+/* ── 环境光：玻璃下面要有东西。很暗：右上一点靛蓝，左下一点薄荷，固定不随滚动。 ── */
+:root:root .iris-chat-page { background-color: var(--app-bg); background-image: var(--chat-ambient); }
+:root:root .agent-conversation:not(.agent-conversation--page) { background-image: var(--chat-ambient) !important; background-attachment: local; }
+
+/* ── 线程：顶缘像 Hark 一样让经过的内容淡出（遮罩，不在长列表上叠实时模糊）；底部内容从 composer 玻璃下面经过。 ── */
+.agent-conversation .agent-conversation__messages {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16px);
+}
+:root .agent-conversation .agent-conversation__messages > .workflow-agent__messages { padding-top: 16px; }
+.agent-conversation:not([data-empty]) .agent-conversation__viewport { margin-bottom: -20px; }
+:root .agent-conversation:not([data-empty]) .agent-conversation__messages > .workflow-agent__messages { padding-bottom: 32px; }
+.agent-conversation .agent-conversation__viewport ~ :is(.workflow-agent__composer, .flv-card, .agent-input-queue-tray, .agent-setup-card) { position: relative; z-index: 2; }
+
+/* ── 助手气泡：Hark 的 70% 档。长列表不做实时模糊（几十个 backdrop-filter 会卡），只是半透明 + 顶边高光。 ── */
+.workflow-agent__messages .workflow-agent__message--assistant:has(> .agent-md) {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--craft-r-lg, 20px);
+  padding: 10px 16px 12px;
+  background: var(--chat-glass-assistant);
+  box-shadow: var(--chat-glass-highlight), inset 0 0 0 1px rgba(255, 255, 255, 0.035);
+}
+:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant:has(> .agent-md) {
+  border-radius: var(--craft-r-lg, 20px);
+  padding: 12px 18px 14px;
+  background: var(--chat-glass-assistant);
+  box-shadow: var(--chat-glass-highlight), inset 0 0 0 1px rgba(255, 255, 255, 0.035);
+}
+
+.workflow-agent__messages .workflow-agent__message--assistant:has(> .agent-md) > .agent-md > :last-child { margin-bottom: 0; }
+
+/* ── 用户气泡：薄荷玻璃（Iris 的身份色回来），1px 薄荷内边 + 顶边高光；正文 --isl-ink，对比 ≥ 12:1。
+   不回到旧的 45% 薄荷描边 + 外发光；也不加左侧竖线。 ── */
+:root .workflow-agent__messages .workflow-agent__message--user > p {
+  border: 0;
+  color: var(--isl-ink);
+  background: var(--chat-glass-user);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--chat-mint) 22%, rgba(255, 255, 255, 0.06)), inset 0 0 0 1px var(--chat-glass-user-edge);
+}
+
+/* ── 消息进入：只有最后三个孩子在挂载时做（打开旧会话不会整页一起动）。 ── */
+.workflow-agent__messages > :nth-last-child(-n + 3) { animation: chat-enter var(--chat-m-enter) var(--chat-ease-out) both; }
+.workflow-agent__messages > .workflow-agent__message--user:nth-last-child(-n + 3) > p { transform-origin: 100% 100%; animation: chat-enter-user var(--chat-m-enter) var(--chat-ease-out) both; }
+.workflow-agent__messages > .workflow-agent__message--user:nth-last-child(-n + 3) { animation: none; }
+@keyframes chat-enter { from { opacity: 0; transform: translateY(var(--chat-rise)); } to { opacity: 1; transform: none; } }
+@keyframes chat-enter-user { from { opacity: 0; transform: translateY(var(--chat-rise)) scale(var(--chat-scale-from)); } to { opacity: 1; transform: none; } }
+@keyframes chat-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── 流式：新长出来的段落淡入，末尾一枚薄荷光标呼吸（不闪烁硬切）。 ── */
+.workflow-agent__message[data-streaming] .agent-md > * { animation: chat-fade var(--chat-m-enter) var(--chat-ease-out) both; }
+.workflow-agent__message[data-streaming] .agent-md > :last-child::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  border-radius: 1px;
+  vertical-align: -0.16em;
+  background: var(--chat-mint);
+  animation: chat-caret var(--chat-m-caret) var(--chat-ease-in-out) infinite;
+}
+@keyframes chat-caret { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+/* ── 打字指示：奶蛙旁三个点，当前那一点亮成薄荷；减弱动效时不跳，只呼吸。 ── */
+.workflow-agent__working .agent-orb-pill {
+  background: var(--chat-glass-card) !important;
+  box-shadow: var(--chat-glass-highlight), inset 0 0 0 1px var(--chat-glass-edge);
+}
+:root .workflow-agent__typing > i { animation: chat-typing var(--chat-m-typing) var(--chat-ease-in-out) infinite; }
+:root .workflow-agent__typing > i:nth-child(2) { animation-delay: calc(var(--chat-m-typing) / 7.5); }
+:root .workflow-agent__typing > i:nth-child(3) { animation-delay: calc(var(--chat-m-typing) / 3.75); }
+@keyframes chat-typing {
+  0%, 70%, 100% { opacity: 0.35; transform: none; background: var(--isl-ink-soft); }
+  35% { opacity: 1; transform: translateY(calc(var(--chat-rise) / -3)); background: var(--chat-mint); }
+}
+
+/* ── 工具活卡：真玻璃（同屏最多一张，可以实时模糊）+ 薄荷进度边。跑完原地收成收据（同一个元素，填充 / 阴影 / 内边距过渡）。 ── */
+:root .agent-steps[data-tone] {
+  transition:
+    background-color var(--chat-m-morph) var(--chat-ease-out),
+    box-shadow var(--chat-m-morph) var(--chat-ease-out),
+    border-color var(--chat-m-morph) var(--chat-ease-out),
+    padding var(--chat-m-morph) var(--chat-ease-out),
+    margin var(--chat-m-morph) var(--chat-ease-out);
+}
+:root .agent-steps[data-tone][data-live-card] {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--chat-mint) 18%, var(--chat-glass-edge));
+  background: var(--chat-glass-card);
+  box-shadow: var(--chat-glass-highlight), var(--chat-glass-shadow);
+  -webkit-backdrop-filter: var(--chat-glass-blur);
+  backdrop-filter: var(--chat-glass-blur);
+  animation: chat-enter var(--chat-m-enter) var(--chat-ease-out) both;
+}
+:root .agent-steps[data-tone][data-live-card]::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--chat-mint) 45%, color-mix(in srgb, var(--chat-mint) 60%, white) 50%, var(--chat-mint) 55%, transparent) 0 0 / 40% 100% no-repeat,
+    color-mix(in srgb, var(--chat-mint) 16%, transparent);
+  animation: chat-progress var(--chat-m-progress) var(--chat-ease-in-out) infinite;
+  pointer-events: none;
+}
+@keyframes chat-progress { from { background-position: -60% 0, 0 0; } to { background-position: 160% 0, 0 0; } }
+:root .agent-steps[data-tone][data-live-card] .agent-steps__now { color: var(--isl-ink); }
+:root .agent-steps[data-live-card] .agent-step[data-current] .agent-step__disc.is-hollow { border-color: var(--chat-mint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--chat-mint) 16%, transparent); }
+
+/* 刚跑完：收据从活卡的位置落定，细勾先亮成薄荷再回到安静的墨色。 */
+.agent-steps[data-just-done] > .agent-steps__receipt { animation: chat-done-settle var(--chat-m-morph) var(--chat-ease-out) both; }
+.agent-steps[data-just-done] .agent-steps__tick { animation: chat-done-tick calc(var(--chat-m-morph) * 3) var(--chat-ease-out) both; }
+@keyframes chat-done-settle { from { opacity: 0.4; transform: translateY(calc(var(--chat-rise) / -2)); } to { opacity: 1; transform: none; } }
+@keyframes chat-done-tick { 0% { opacity: 0; color: var(--chat-mint); transform: scale(var(--chat-scale-from)); } 30% { opacity: 1; color: var(--chat-mint); transform: none; } 100% { opacity: 1; color: var(--isl-ink-soft); } }
+
+/* ── 展开 / 收起：箭头转 90°，结果卡和步骤清单落下来（clip + 透明度），结果行逐个错开。 ── */
+:root .agent-steps__chev { transition: transform var(--chat-m-morph) var(--chat-ease-out); }
+.agent-steps__result,
+.agent-steps__list:not([hidden]) { animation: chat-expand var(--chat-m-morph) var(--chat-ease-out) both; }
+.agent-steps__result-row { animation: chat-enter var(--chat-m-enter) var(--chat-ease-out) both; }
+.agent-steps__result-row:nth-child(2) { animation-delay: var(--chat-m-stagger); }
+.agent-steps__result-row:nth-child(3) { animation-delay: calc(var(--chat-m-stagger) * 2); }
+.agent-steps__result-row:nth-child(n + 4) { animation-delay: calc(var(--chat-m-stagger) * 3); }
+@keyframes chat-expand {
+  from { opacity: 0; transform: translateY(calc(var(--chat-rise) / -1.5)); clip-path: inset(0 0 calc(100% - 24px) 0 round 14px); }
+  to { opacity: 1; transform: none; clip-path: inset(0 0 0 0 round 14px); }
+}
+:root .agent-steps[data-tone]:not([data-live-card]):not([data-folded]) .agent-steps__list,
+:root .agent-steps__result {
+  background: var(--chat-glass-card);
+  box-shadow: var(--chat-glass-highlight), inset 0 0 0 1px var(--chat-glass-edge);
+}
+
+/* ── 结果卡 / 代码卡 / 表格卡 / 审批卡 / 提问卡：同一种玻璃（半透明 + 顶边高光 + 软阴影），不实时模糊。 ── */
+:root .agent-md__code,
+:root .agent-md__table {
+  background: var(--chat-glass-card);
+  box-shadow: var(--chat-glass-highlight), inset 0 0 0 1px var(--chat-glass-edge), var(--chat-glass-shadow);
+}
+:root .flv-card.agent-confirm,
+:root .flv-card.agent-ask {
+  background: var(--chat-glass-float);
+  box-shadow: var(--chat-glass-highlight), var(--chat-glass-shadow);
+  -webkit-backdrop-filter: var(--chat-glass-blur);
+  backdrop-filter: var(--chat-glass-blur);
+  animation: chat-enter var(--chat-m-enter) var(--chat-ease-out) both;
+}
+
+/* ── composer：真玻璃画在 ::after 上（输入框本身不做 backdrop root，挂在里面的菜单才糊得到后面的消息）；
+   聚焦 = 薄荷 1px + 4px 淡环，不发光。 ── */
+:root:root .agent-conversation .workflow-agent__composer.agent-composer {
+  isolation: isolate;
+  border-color: var(--chat-glass-edge) !important;
+  background: transparent !important;
+  box-shadow: var(--chat-glass-highlight), var(--chat-glass-shadow) !important;
+  transition: box-shadow var(--chat-m-enter) var(--chat-ease-out), border-color var(--chat-m-enter) var(--chat-ease-out) !important;
+}
+:root:root .agent-conversation .workflow-agent__composer.agent-composer::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--chat-glass-composer);
+  -webkit-backdrop-filter: var(--chat-glass-blur-strong);
+  backdrop-filter: var(--chat-glass-blur-strong);
+  pointer-events: none;
+}
+:root:root .agent-conversation .workflow-agent__composer.agent-composer:focus-within,
+:root:root[data-theme] .agent-conversation .workflow-agent__composer.agent-composer:focus-within {
+  border-color: color-mix(in srgb, var(--chat-mint) 40%, var(--chat-glass-edge)) !important;
+  box-shadow: var(--chat-glass-highlight), var(--chat-focus-ring), var(--chat-glass-shadow) !important;
+}
+
+/* ── 发送：薄荷实底；有内容时「就位」一下，按下缩一点；停止键保持中性。 ── */
+:root:root .agent-conversation .agent-composer .agent-composer__send {
+  transition: transform var(--chat-m-instant) var(--chat-ease-out), background-color var(--chat-m-enter) var(--chat-ease-out), box-shadow var(--chat-m-enter) var(--chat-ease-out), color var(--chat-m-enter) var(--chat-ease-out);
+}
+:root:root .agent-conversation .agent-composer .agent-composer__send:not(:disabled):not(.agent-composer__send--stop) {
+  background: var(--chat-mint) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 16px -8px color-mix(in srgb, var(--chat-mint) 75%, transparent);
+  animation: chat-send-ready var(--chat-m-enter) var(--chat-ease-out) both;
+}
+:root:root .agent-conversation .agent-composer .agent-composer__send:active:not(:disabled) { transform: scale(var(--chat-press-scale)); }
+:root:root .agent-conversation .agent-composer .agent-composer__send:focus-visible { outline: none; box-shadow: var(--chat-focus-ring); }
+@keyframes chat-send-ready { from { opacity: 0.6; transform: scale(var(--chat-scale-from)); } to { opacity: 1; transform: none; } }
+
+/* ── 浮层（附件 / 模型 / Skill / 会话 / 「素材与连接」）：浮动玻璃，出现时从锚点方向长出来。 ── */
+:root:root:root .agent-conversation .agent-mode-menu,
+:root:root:root .agent-conversation .agent-session-menu,
+:root:root:root .agent-conversation .agent-attachment-menu,
+:root:root:root .agent-conversation .agent-header-menu,
+:root:root .iris-chat-page__aside.craft-float {
+  border-color: var(--chat-glass-edge) !important;
+  background: var(--chat-glass-float) !important;
+  box-shadow: var(--chat-glass-highlight), 0 2px 8px -2px rgba(0, 0, 0, 0.5), 0 24px 60px -18px rgba(0, 0, 0, 0.8) !important;
+  -webkit-backdrop-filter: var(--chat-glass-blur-strong) !important;
+  backdrop-filter: var(--chat-glass-blur-strong) !important;
+  animation: chat-pop var(--chat-m-enter) var(--chat-ease-out) both;
+}
+@keyframes chat-pop { from { opacity: 0; transform: translateY(var(--chat-rise)) scale(var(--chat-scale-from)); } to { opacity: 1; transform: none; } }
+
+/* ── 选中：会话 / 选项的选中态带一点薄荷，不只是灰。 ── */
+:root .flv-card.agent-ask .agent-ask__option[data-checked] { background: color-mix(in srgb, var(--chat-mint) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chat-mint) 30%, transparent); }
+:root .agent-conversation .agent-model-menu [aria-selected='true'],
+:root .agent-conversation .agent-model-menu [aria-checked='true'] { background: color-mix(in srgb, var(--chat-mint) 12%, transparent); }

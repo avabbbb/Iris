@@ -20,6 +20,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-04 | 聊天学全 Hark 的玻璃与动效 + 薄荷回到用户气泡 / 发送 / 聚焦 / 活卡（共用 `styles/chatGlassMotion.css`，动效 token 一处、减弱动效只剩透明度、玻璃不透明退路） | 本 commit（`feat(chat): Hark glass + motion…`） | [报告](reports/2026-12-04-hark-glass-motion/README.md) |
 | 2026-12-04 | Hark-quiet 聊天阶段报告（对照板 + 1440 前后截图 + 自查 + 未解决） | 本 commit（`docs(chat): Hark-quiet chat report…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | 线程 C8 + C6 + C9：8 / 24px 节奏、composer 聚焦用 `--craft-focus`、会话刻度只在悬停 / 聚焦时出现；文件夹树去虚线 | 本 commit（`feat(chat): 8 / 24px thread rhythm…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | 工具卡 T2 + T6 + T7 + T8：单色细勾、活卡无空行 / 停止 3s 后出现、展开 = 结果卡 +「查看步骤」、收据对齐正文 | 本 commit（`feat(chat): plain ticks, a tighter live card…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |

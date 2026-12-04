@@ -16,7 +16,9 @@ describe('shared Hark-quiet chat layer', () => {
 
   it('is scoped to the message list / conversation, not to .iris-chat-page', () => {
     expect(quiet).not.toMatch(/iris-chat-page/);
-    expect(quiet).toMatch(/\.workflow-agent__messages \.workflow-agent__message--user > p \{[^}]*border: 0;[^}]*background: color-mix\(in srgb, var\(--isl-ink\) 10%, var\(--isl-card\)\)/);
+    // 形状在这里；材质（薄荷玻璃）在 styles/chatGlassMotion.css——2026-12-04 用户推翻了「中性实底」，见 tests/chatGlassMotion.test.ts。
+    expect(quiet).toMatch(/\.workflow-agent__messages \.workflow-agent__message--user > p \{[^}]*border: 0;[^}]*border-radius:/);
+    expect(quiet).not.toMatch(/\.workflow-agent__message--user > p \{[^}]*background:/);
     expect(quiet).toMatch(/\.workflow-agent__message--error \{[^}]*border-left: 0;/);
     expect(quiet).toMatch(/\.agent-conversation \.agent-composer > \.agent-composer-context \{ display: none; \}/);
   });
@@ -46,7 +48,9 @@ describe('shared Hark-quiet chat layer', () => {
     expect(quiet).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.agent-conversation \.agent-turn-rail \{ transition: none; \}/);
   });
 
-  it('C6: the chat composer focus is the craft focus ring on a neutral hairline, no mint border', () => {
+  // C6 原来是「聚焦不用薄荷」；2026-12-04 用户要薄荷回来：页面文件仍只写中性的 --craft-focus，薄荷聚焦环（1px + 4px 淡环，不发光）
+  // 由共用的 styles/chatGlassMotion.css 统一加在两处 composer 上（tests/chatGlassMotion.test.ts 守着）。
+  it('C6: the page file keeps only the neutral craft focus; the mint ring comes from the shared glass layer', () => {
     const focus = page.match(/\.workflow-agent__composer\.agent-composer:focus-within \{([^}]*)\}/)?.[1] ?? '';
     expect(focus).toMatch(/var\(--craft-focus\)/);
     expect(focus).not.toMatch(/mint/);

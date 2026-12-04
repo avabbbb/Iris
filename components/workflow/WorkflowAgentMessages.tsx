@@ -16,6 +16,7 @@ import { AgentCompactionLiveCard, type AgentCompactionLive } from '../agent/Agen
 import { agentWorkingMeta, agentWorkingPhase, type AgentOrbState } from '../agent/agentWorkingPhase';
 import '../../styles/harkToolCards.css';
 import '../../styles/agentChatQuiet.css';
+import '../../styles/chatGlassMotion.css';
 
 export type { WorkflowAgentDisplayAttachment, WorkflowAgentDisplayMessage };
 
@@ -139,6 +140,8 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
             key={message.id}
             className={`workflow-agent__message workflow-agent__message--${message.role}`}
             data-message-id={message.id}
+            // 正在流式输出的那条助手消息：新段落淡入 + 末尾薄荷光标（styles/chatGlassMotion.css）。
+            data-streaming={running && message.role === 'assistant' && index === segments.length - 1 ? '' : undefined}
             {...(message.role === 'user' ? { 'data-turn-index': turn } : {})}
           >
             <span>{message.role === 'user' ? (en ? 'You' : '你') : message.role === 'assistant' ? 'Agent' : message.role === 'error' ? (en ? 'Error' : '错误') : (en ? 'System' : '系统')}</span>

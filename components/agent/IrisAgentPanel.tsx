@@ -78,6 +78,7 @@ import { matchesReference, nextHighlight } from './pickerNavigation';
 import { AgentAskCard } from './AgentAskCard';
 import '../../styles/agentComposer.css';
 import '../../styles/agentChatQuiet.css';
+import '../../styles/chatGlassMotion.css';
 import { parseAgentAskHtml, type AgentAskForm } from './agentAskForm';
 import { confirmGrantKey, confirmScopesFor, type AgentConfirmScope } from './agentConfirmCopy';
 import { displayUserTurnText, agentToolLabel, userAttachmentThumbs, withoutAttachmentLine } from './agentTurnText';

@@ -18,12 +18,12 @@
   border: 0;
 }
 
-/* ── 用户气泡：中性实底、无描边，大圆角 + 右下小尾角（同心：外 20 / 尾 6）。 ── */
+/* ── 用户气泡：无描边，大圆角 + 右下小尾角（同心：外 20 / 尾 6）。这里只管形状；材质是薄荷玻璃，在 styles/chatGlassMotion.css
+   （2026-12-04 用户 23:48 推翻了 eff21123 的「中性实底」：薄荷回来，用户气泡要醒目）。 ── */
 .workflow-agent__messages .workflow-agent__message--user > p {
   border: 0;
   border-radius: var(--craft-r-lg, 20px) var(--craft-r-lg, 20px) var(--craft-r-xs, 6px) var(--craft-r-lg, 20px);
   color: var(--isl-ink);
-  background: color-mix(in srgb, var(--isl-ink) 10%, var(--isl-card));
 }
 
 /* ── 助手 / 系统 / 错误：无底纯文字，没有彩色竖线。错误只靠标签和文字颜色区分。 ── */
