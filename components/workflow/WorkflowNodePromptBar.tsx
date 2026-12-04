@@ -289,6 +289,7 @@ export function WorkflowNodePromptBar({ node, nodes, connections = [], t, theme,
     rig3d: node.metadata.cameraRig,
   }, language);
   // 2026-12-04 用户反馈：做 logo 时不该看到「电影镜头 · 3D 视角」。机位只在视频模式、或这张图已经设过机位时出现（渐进披露）。
+  // 入口在选项行（模型 · 参数之后，与它们同款按钮），不再在输入框上方另起一条浮动 chip 条（f182b1d0 的 director strip）。
   const showCameraControl = !isLocalOperation && (generationMode === 'video' || (generationMode === 'image' && Boolean(cameraSummary)));
   const isDraftVideo = generationMode === 'video' && Boolean(config.draftMode);
   const hasDraftUpgrade = isDraftVideo && node.metadata.status === 'success' && Boolean(node.metadata.storageKey || node.metadata.href || node.metadata.artifactRef);
@@ -304,6 +305,53 @@ export function WorkflowNodePromptBar({ node, nodes, connections = [], t, theme,
     patchConfig({ draftMode: false, resolution: config.draftPreviousResolution || '1080p' });
   };
 
+  const renderOptionsExtra = (triggerClass: string) => (showCameraControl || generationMode === 'video') ? (
+    <>
+      {showCameraControl && (
+        <button
+          type="button"
+          className={`${triggerClass} shrink-0 workflow-node-prompt__option${cameraSummary ? ' is-active' : ''}`}
+          data-testid="wf-camera-control-trigger"
+          aria-haspopup="dialog"
+          aria-expanded={cameraOpen}
+          onClick={() => setCameraOpen(open => !open)}
+          title={language === 'en' ? 'Camera, lens & 3D angle' : '镜头：机身、镜头组合与 3D 视角'}
+        >
+          <Camera size={14} aria-hidden="true" />
+          {cameraSummary
+            ? <span className="min-w-0 max-w-[96px] truncate">{cameraSummary}</span>
+            : <span className="sr-only">{language === 'en' ? 'Camera' : '镜头'}</span>}
+        </button>
+      )}
+      {generationMode === 'video' && (
+        <button
+          type="button"
+          className={`${triggerClass} shrink-0 workflow-node-prompt__option${isDraftVideo ? ' is-active' : ''}`}
+          data-testid="wf-video-draft-toggle"
+          aria-pressed={isDraftVideo}
+          onClick={toggleDraftMode}
+          title={language === 'en' ? 'Draft Mode renders fast 480p preview before upgrading to HD' : '草稿模式先以 480p 快速低成本预演运镜，满意后再升级高清'}
+        >
+          <Zap size={14} aria-hidden="true" />
+          {isDraftVideo ? <span>480p</span> : null}
+          <span className="sr-only">{language === 'en' ? 'Draft mode' : '草稿模式'}</span>
+        </button>
+      )}
+      {hasDraftUpgrade && (
+        <button
+          type="button"
+          className={`${triggerClass} shrink-0 workflow-node-prompt__option is-active`}
+          data-testid="wf-video-draft-upgrade"
+          onClick={upgradeDraftToHd}
+          title={language === 'en' ? 'Switch resolution to HD (ready to run)' : '切换为高清分辨率，确认后运行高清成片'}
+        >
+          <Sparkles size={13} aria-hidden="true" />
+          <span>{language === 'en' ? `HD ${config.draftPreviousResolution || '1080p'}` : `升级高清 ${config.draftPreviousResolution || '1080p'}`}</span>
+        </button>
+      )}
+    </>
+  ) : null;
+
   return (
     <div data-workflow-overlay data-testid="workflow-node-prompt-bar" data-language={language} className="inline-prompt-bar workflow-node-prompt" style={{ ['--workflow-node-prompt-width' as string]: `${width}px` }} onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}>
       {operationCapability && <WorkflowOperationParameterPanel
@@ -312,48 +360,6 @@ export function WorkflowNodePromptBar({ node, nodes, connections = [], t, theme,
         onChange={operationParameters => patchConfig({ operationParameters })}
         language={language}
       />}
-      {(showCameraControl || generationMode === 'video') && !isLocalOperation && (
-        <div className="wf-prompt-director-strip" data-testid="wf-prompt-director-strip">
-          {showCameraControl && (
-            <button
-              type="button"
-              className={`wf-director-pill${cameraSummary ? ' is-active' : ''}`}
-              data-testid="wf-camera-control-trigger"
-              aria-expanded={cameraOpen}
-              onClick={() => setCameraOpen(open => !open)}
-              title={language === 'en' ? 'Cinema camera, lens & 3D multi-angle rig' : '电影机身、镜头组合与 3D 多角度机位'}
-            >
-              <Camera size={12} />
-              <span>{cameraSummary || (language === 'en' ? 'Cine Lens / 3D Angle' : '电影镜头 · 3D 视角')}</span>
-            </button>
-          )}
-          {generationMode === 'video' && (
-            <button
-              type="button"
-              className={`wf-director-pill${isDraftVideo ? ' is-draft' : ''}`}
-              data-testid="wf-video-draft-toggle"
-              aria-pressed={isDraftVideo}
-              onClick={toggleDraftMode}
-              title={language === 'en' ? 'Draft Mode renders fast 480p preview before upgrading to HD' : '草稿模式先以 480p 快速低成本预演运镜，满意后再升级高清'}
-            >
-              <Zap size={12} />
-              <span>{isDraftVideo ? (language === 'en' ? 'Draft 480p' : '草稿 480p') : (language === 'en' ? 'Draft Mode' : '草稿模式')}</span>
-            </button>
-          )}
-          {hasDraftUpgrade && (
-            <button
-              type="button"
-              className="wf-director-pill is-upgrade"
-              data-testid="wf-video-draft-upgrade"
-              onClick={upgradeDraftToHd}
-              title={language === 'en' ? 'Switch resolution to HD (ready to run)' : '切换为高清分辨率，确认后运行高清成片'}
-            >
-              <Sparkles size={12} />
-              <span>{language === 'en' ? `Upgrade to ${config.draftPreviousResolution || '1080p'}` : `升级为高清 (${config.draftPreviousResolution || '1080p'})`}</span>
-            </button>
-          )}
-        </div>
-      )}
       {cameraOpen && showCameraControl && (
         <div className="wf-camera-popover-anchor">
           <CameraControlPopover
@@ -433,6 +439,7 @@ export function WorkflowNodePromptBar({ node, nodes, connections = [], t, theme,
         runWithoutPrompt={Boolean(operationCapability && !operationCapability.promptRequired)}
         providerOptional={isLocalOperation}
         hideGenerationOptions={isLocalOperation}
+        renderOptionsExtra={renderOptionsExtra}
         promptSnapshotKey={'workflow-node:' + node.id}
         runLabel={operationCapability ? (language === 'en' ? 'Run' : '运行') : undefined}
         isLoading={node.metadata.status === 'loading'}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type SyntheticEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Check, Download, Images, Maximize2, Minimize2, Play, Star } from 'lucide-react';
+import { Download, Images, Maximize2, Minimize2, Play, Star } from 'lucide-react';
 import { FAN_SPRING, fanPose } from '../ui/ImageFan';
 import { saveMediaUrl } from '../../services/desktopNetwork';
 import { useWorkflowMediaUrl } from './media';
@@ -198,7 +198,6 @@ export function WorkflowAlternatesStack({ node, language = 'zho', expanded, onTo
         {expanded ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
         <span>{expanded ? (en ? 'Collapse' : '收起') : `${total}${unit}`}</span>
       </button>
-      {expanded && <span className="workflow-batch-cell__badge workflow-alt-stack__primary"><Check size={11} />{en ? 'Primary' : '首图'}</span>}
       <AnimatePresence>
         {expanded && alternates.map((alternate, index) => (
           <StackCell

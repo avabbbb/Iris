@@ -74,7 +74,8 @@ describe('WorkflowAlternatesStack', () => {
     render(<div><WorkflowAlternatesStack node={primary(4, ['image', 'video', 'image'])} expanded onToggleExpanded={onToggle} onPreview={onPreview} onPromote={onPromote} /></div>);
     const cells = screen.getAllByTestId('workflow-alternate-stack-cell');
     expect(cells.map(cell => [cell.style.left, cell.style.top])).toEqual([['332px', '0px'], ['0px', '212px'], ['332px', '212px']]);
-    expect(screen.getByText('首图')).toBeTruthy();
+    // 2026-12-04：展开后不再贴「✓ 首图」角标（首图用薄荷描边标出，见 workflow.css）。
+    expect(screen.queryByText('首图')).toBeNull();
     fireEvent.click(within(cells[1]).getByRole('button', { name: '把第 3 个结果（视频）设为首图' }));
     expect(onPromote).toHaveBeenCalledWith('alt2');
     expect(onPreview).not.toHaveBeenCalled();

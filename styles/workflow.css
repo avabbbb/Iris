@@ -1357,11 +1357,21 @@
 .workflow-alt-stack__fan { position:absolute; inset:0; z-index:-1; }
 .workflow-alt-stack__layer { overflow:hidden; border-color:var(--isl-border); border-radius:16px; background:var(--isl-surface-sunk); }
 .workflow-node:hover .workflow-alt-stack__layer,.workflow-node.is-selected .workflow-alt-stack__layer { border-color:var(--isl-mint); }
-/* 展开 / 收起按钮：原叠放的右上角“N 张”胶囊；让开节点自己的替换素材按钮（右上 8px、24px 宽）。 */
-.workflow-alt-stack__toggle { top:8px; right:40px; z-index:9; font-variant-numeric:tabular-nums; }
+/* 展开 / 收起按钮（2026-12-04）：图上唯一的浮层，贴右上角 8px；只在悬停 / 键盘聚焦 / 选中 / 已展开时出现（触屏常显）。
+   图上不再有 ⇄ 替换、「提示词」小标、类型标，所以右上角没有别的东西跟它抢位置。 */
+.workflow-alt-stack__toggle { top:8px; right:8px; z-index:9; font-variant-numeric:tabular-nums; opacity:0; transition:opacity var(--motion-fast,140ms) ease; }
+.workflow-node:hover .workflow-alt-stack__toggle,
+.workflow-node:focus-within .workflow-alt-stack__toggle,
+.workflow-node.is-selected .workflow-alt-stack__toggle,
+.workflow-alt-stack__toggle:focus-visible,
+.workflow-alt-stack__toggle.is-active { opacity:1; }
+@media (hover: none) { .workflow-alt-stack__toggle { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .workflow-alt-stack__toggle { transition:none; } }
 .workflow-alt-stack__toggle:focus-visible { outline:2px solid var(--isl-mint); outline-offset:2px; }
 .workflow-alt-stack__toggle.is-active { color: var(--isl-on-accent, #fff); background:var(--isl-mint); }
-.workflow-alt-stack__primary { z-index:9; pointer-events:none; }
+/* 展开后首图（节点本身）不再贴「✓ 首图」角标，改用薄荷色描边标出：边框 + 1px 外圈 = 2px 实线，和格子的灰描边一眼可分。 */
+.workflow-node:has(> .workflow-alt-stack[data-expanded='true']),
+.workflow-editor .workflow-node.is-selected:not(.is-context-card):not(.is-agent-session):has(> .workflow-alt-stack[data-expanded='true']) { border-color:var(--isl-mint); box-shadow:0 0 0 1px var(--isl-mint), var(--wf-node-shadow, none); }
 /* 展开时整摞（节点 + 格子）浮到其它节点之上；拖动中的节点（is-lifted, 30）仍最高。 */
 .workflow-node:has(> .workflow-alt-stack[data-expanded='true']) { z-index:29; }
 .workflow-alt-stack__cell { box-sizing:border-box; border-color:var(--isl-border); border-radius:16px; background:var(--isl-surface-sunk); cursor:grab; container-type:inline-size; container-name:wfaltcell; }
@@ -1865,14 +1875,9 @@
 .wf-ctx-divider { height: 1px; margin: 4px 8px; background: rgba(255, 255, 255, 0.07); }
 .workflow-context-menu .wf-ctx-section-label { padding: 6px 9px 4px; color: var(--text-muted, #8b8d94); font-size: var(--craft-t-meta, 11px); }
 
-/* 2026-12-04 · 用户反馈「图上标签太多、互相压住」：作品优先（Content First）。
-   - 替换素材：工具条「更多」里已有，图上不再常驻 ⇄。
-   - 「N张」：只在悬停 / 选中 / 键盘聚焦 / 已展开时出现，贴右上角，不再给 ⇄ 让位。
-   - 「提示词」：从图左下角挪进工具条图标（WorkflowNodeToolbar 'prompt-face'），见 workflowNodePromptFace.css。 */
-.workflow-node:not(:has(.workflow-node__empty)) .workflow-node__media-swap { display: none; }
-.workflow-alt-stack__toggle { right: 8px; opacity: 0; transition: opacity var(--motion-fast, 140ms) ease; }
-.workflow-node:hover .workflow-alt-stack__toggle,
-.workflow-node.is-selected .workflow-alt-stack__toggle,
-.workflow-alt-stack__toggle:focus-visible,
-.workflow-alt-stack__toggle.is-active { opacity: 1; }
-@media (hover: none) { .workflow-alt-stack__toggle { opacity: 1; } }
+/* 2026-12-04 · 用户反馈「图上标签太多、互相压住」：作品优先（Content First）。⇄ 替换、「提示词」小标、类型标、「✓ 首图」都已从 DOM 删掉，
+   「N张」的显隐规则在上面 .workflow-alt-stack__toggle 处。 */
+
+/* 2026-12-04 · 节点提示词框的参考图行：overflow-x:auto 会把 overflow-y 也变成 auto，角标（-6px）多出 1px 就冒出一条原生竖滚动条
+   （Windows 上是 ▲●▼ 小控件）。纵向裁掉、上下留 8px 给角标；横向只有真放不下时才出一条细的低调滚动条。 */
+.prompt-image-refs { overflow-y: hidden; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--isl-ink-ghost, #6b6e76) 45%, transparent) transparent; }

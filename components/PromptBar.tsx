@@ -128,6 +128,8 @@ export interface PromptBarProps {
     runWithoutPrompt?: boolean;
     providerOptional?: boolean;
     hideGenerationOptions?: boolean;
+    /** 选项行（模型 · 参数之后）的附加入口，例如节点的「镜头」；拿到与选项行同款的按钮 class，避免另起一条浮在输入框上方的 chip 条。 */
+    renderOptionsExtra?: (triggerClass: string) => React.ReactNode;
     /** 润色/翻译还原快照的宿主键（如节点 id）；给出后快照在 PromptBar 重挂载后保留。 */
     promptSnapshotKey?: string;
     runLabel?: string;
@@ -358,6 +360,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
     runWithoutPrompt = false,
     providerOptional = false,
     hideGenerationOptions = false,
+    renderOptionsExtra,
     promptSnapshotKey,
     runLabel,
     autoFocus = false,
@@ -937,7 +940,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                     })()}
                     {(imageReferenceChips?.length || 0) > 0 && (
                         <div
-                            className={`${compactMode ? 'mb-1.5' : 'mb-2'} flex items-center overflow-x-auto overflow-y-visible px-0.5 pt-1 pb-1 isl-scrollbar`}
+                            className={`${compactMode ? 'mb-1.5' : 'mb-2'} prompt-image-refs flex items-center overflow-x-auto overflow-y-hidden px-2 pt-2 pb-2`}
                             data-testid="prompt-image-refs"
                             data-layout={(imageReferenceChips?.length || 0) > 1 ? 'jimeng-stack' : 'single'}
                             onMouseEnter={() => setReferencesExpanded(true)}
@@ -1716,6 +1719,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                                     <span className="min-w-0 truncate">{paramSummary || ui('参数', 'Settings')}</span>
                                 </button>
                             )}
+                            {!hideGenerationOptions && renderOptionsExtra?.(triggerClass)}
 
                         </div>
                     </div>

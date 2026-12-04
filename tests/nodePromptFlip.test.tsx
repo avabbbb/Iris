@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorkflowNode } from '../components/workflow/constants';
 import { WorkflowNode } from '../components/workflow/WorkflowNode';
-import { PROMPT_FLIP_HALF_MS, workflowNodeHasPromptFace } from '../components/workflow/WorkflowNodePromptFace';
+import { PROMPT_FLIP_HALF_MS, WORKFLOW_FLIP_PROMPT_EVENT, workflowNodeHasPromptFace } from '../components/workflow/WorkflowNodePromptFace';
+
+// 2026-12-04：图上不再有「提示词」小标；入口是节点工具条「提示词」，它发 WORKFLOW_FLIP_PROMPT_EVENT（detail = nodeId）。
+const flipFromToolbar = (id = 'img-gen') => act(() => { window.dispatchEvent(new CustomEvent(WORKFLOW_FLIP_PROMPT_EVENT, { detail: id })); });
 
 const generated = createWorkflowNode('img-gen', 'image', { x: 0, y: 0 }, { href: 'data:image/png;base64,AA==', name: 'a.png', status: 'success', prompt: '橘白小猫，夜景，暖灯' });
 
@@ -35,11 +38,11 @@ describe('C2 · prompt flip card on generated nodes', () => {
     expect(workflowNodeHasPromptFace({ ...generated, type: 'text' }, true)).toBe(false);
   });
 
-  it('flips in place: 提示词 → back face with the prompt, edits write metadata.prompt, 回到图片 flips back', () => {
+  it('flips in place: toolbar 提示词 → back face with the prompt, edits write metadata.prompt, 回到图片 flips back', () => {
     vi.useFakeTimers();
     const onChangeMetadata = renderNode();
     expect(screen.queryByTestId('workflow-node-prompt-face')).toBeNull();
-    fireEvent.click(screen.getByTestId('workflow-node-flip-prompt'));
+    flipFromToolbar();
     const body = document.querySelector('.workflow-node__body')!;
     expect(body.getAttribute('data-flip')).toBe('out');
     act(() => { vi.advanceTimersByTime(PROMPT_FLIP_HALF_MS); });
@@ -59,19 +62,28 @@ describe('C2 · prompt flip card on generated nodes', () => {
     expect(body.getAttribute('data-flip')).toBeNull();
   });
 
-  it('Esc on the back face flips back; nodes without a prompt have no flip button', () => {
+  it('Esc on the back face flips back', () => {
     vi.useFakeTimers();
     renderNode();
-    fireEvent.click(screen.getByTestId('workflow-node-flip-prompt'));
+    flipFromToolbar();
     act(() => { vi.advanceTimersByTime(PROMPT_FLIP_HALF_MS * 2); });
     fireEvent.keyDown(screen.getByRole('textbox', { name: '提示词' }), { key: 'Escape' });
     act(() => { vi.advanceTimersByTime(PROMPT_FLIP_HALF_MS * 2); });
     expect(screen.queryByTestId('workflow-node-prompt-face')).toBeNull();
   });
 
-  it('no prompt → no flip button', () => {
-    renderNode({ ...generated, metadata: { ...generated.metadata, prompt: undefined } });
+  it('no 提示词 chip on the image surface (2026-12-04); a node without a prompt ignores the flip event', () => {
+    renderNode();
     expect(screen.queryByTestId('workflow-node-flip-prompt')).toBeNull();
+    expect(document.querySelector('.workflow-node__flip')).toBeNull();
+  });
+
+  it('a node without a prompt does not flip', () => {
+    vi.useFakeTimers();
+    renderNode({ ...generated, metadata: { ...generated.metadata, prompt: undefined } });
+    flipFromToolbar();
+    act(() => { vi.advanceTimersByTime(PROMPT_FLIP_HALF_MS * 2); });
+    expect(screen.queryByTestId('workflow-node-prompt-face')).toBeNull();
   });
 
   it('flip is a 320ms rotateY that reduced motion skips', () => {

@@ -5,20 +5,6 @@
 @keyframes wf-prompt-flip-out { from { transform: perspective(900px) rotateY(0); } to { transform: perspective(900px) rotateY(90deg); } }
 @keyframes wf-prompt-flip-in { from { transform: perspective(900px) rotateY(-90deg); } to { transform: perspective(900px) rotateY(0); } }
 
-.workflow-node__flip {
-  position: absolute; z-index: 9; left: 8px; bottom: 8px;
-  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px;
-  border: 0; border-radius: var(--craft-r-xs, 6px);
-  background: color-mix(in srgb, #1b1c21 86%, transparent);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  color: rgba(242, 243, 245, 0.92); font: inherit; font-size: var(--craft-t-meta, 11px); line-height: 1; cursor: pointer;
-  opacity: 0; transform: translateY(2px);
-  transition: opacity var(--craft-d-1, 120ms) var(--craft-ease-out, ease-out), transform var(--craft-d-1, 120ms) var(--craft-ease-out, ease-out), background var(--craft-d-1, 120ms);
-}
-.workflow-node:hover .workflow-node__flip, .workflow-node.is-selected .workflow-node__flip, .workflow-node__flip:focus-visible { opacity: 1; transform: none; }
-.workflow-node__flip:hover { background: color-mix(in srgb, #2a2c33 92%, transparent); }
-.workflow-node__flip:focus-visible { outline: 2px solid var(--isl-mint, #3ad9c9); outline-offset: 2px; }
-@media (hover: none) { .workflow-node__flip { opacity: 1; transform: none; } }
 
 .workflow-node__prompt-face {
   position: absolute; inset: 0;
@@ -47,8 +33,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .workflow-node__body[data-flip] { animation: none !important; }
-  .workflow-node__flip { transition: none; }
 }
 
-/* 2026-12-04：图上不再常驻「提示词」小标（和类型标重复，还压住作品）；入口在节点工具条的「提示词」图标。 */
-.workflow-node__flip { display: none; }
+/* 2026-12-04：正面左下角「提示词」小标已从 DOM 删除（入口在节点工具条「提示词」）。 */

@@ -3,7 +3,7 @@
 // 翻面是 320ms 的 rotateY（前半程转到 90° 时换面，后半程转回 0°；craft --craft-d-3），减弱动效直接换面。
 // 只给有媒体且有提示词的图片 / 视频节点（workflowNodeHasPromptFace）；数据只有 metadata.prompt 一份，不另存。
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Check, Copy, FileText, Image as ImageIcon, Video } from 'lucide-react';
+import { Check, Copy, Image as ImageIcon, Video } from 'lucide-react';
 import type { WorkflowNode as WorkflowNodeData } from './types';
 import '../../styles/workflowNodePromptFace.css';
 
@@ -38,26 +38,7 @@ export function usePromptFlip(enabled: boolean) {
   return { face: enabled ? face : 'media' as const, phase: enabled ? phase : null, flip };
 }
 
-/** 正面左下角的「提示词」小按钮（悬停 / 选中时出现；背面时变成「回到图片」在背面里）。 */
-export function WorkflowNodePromptFlipButton({ language, onFlip }: { language: 'en' | 'zho'; onFlip: () => void }) {
-  const en = language === 'en';
-  return (
-    <button
-      type="button"
-      className="workflow-node__flip"
-      data-workflow-overlay
-      data-testid="workflow-node-flip-prompt"
-      aria-label={en ? 'Show prompt' : '显示提示词'}
-      title={en ? 'Show prompt' : '显示提示词'}
-      onPointerDown={event => event.stopPropagation()}
-      onDoubleClick={event => event.stopPropagation()}
-      onClick={event => { event.stopPropagation(); onFlip(); }}
-    >
-      <FileText size={12} aria-hidden="true" />
-      <span>{en ? 'Prompt' : '提示词'}</span>
-    </button>
-  );
-}
+/* 2026-12-04：正面左下角的「提示词」小按钮已删除（压在作品上）；入口在节点工具条「提示词」（WORKFLOW_FLIP_PROMPT_EVENT）。 */
 
 export function WorkflowNodePromptFace({ node, language, onBack, onChangePrompt }: {
   node: Pick<WorkflowNodeData, 'id' | 'type' | 'metadata'>;

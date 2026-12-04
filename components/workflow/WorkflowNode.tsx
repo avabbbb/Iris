@@ -28,7 +28,7 @@ import type { WorkflowLayerPreview } from './layerPreview';
 import { WorkflowLayerCandidates } from './WorkflowLayerCandidates';
 import { WorkflowVideoTrimBar } from './WorkflowVideoTrimBar';
 import { NaiwaSprite } from '../brand/NaiwaSprite';
-import { usePromptFlip, workflowNodeHasPromptFace, WorkflowNodePromptFace, WorkflowNodePromptFlipButton, WORKFLOW_FLIP_PROMPT_EVENT } from './WorkflowNodePromptFace';
+import { usePromptFlip, workflowNodeHasPromptFace, WorkflowNodePromptFace, WORKFLOW_FLIP_PROMPT_EVENT } from './WorkflowNodePromptFace';
 import { useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
 
 function WorkflowPluginSurface({ plugin, pluginContext }: { plugin: WorkflowNodePluginDefinition; pluginContext: WorkflowNodePluginContext }) {
@@ -431,17 +431,20 @@ export function WorkflowNode({
     window.clearTimeout(videoLeaveTimer.current);
     videoLeaveTimer.current = window.setTimeout(() => onDeactivateMedia?.(), 520);
   };
+  // 2026-12-04：有图时不再放 ⇄ 替换按钮（工具条「替换」已有）；只有媒体丢失 / 读不出来的恢复壳里留着它，文件框供上传 / 替换共用。
   const mediaActions = isMedia && (
     <div className="workflow-node__media-actions" data-workflow-overlay onPointerDown={event => event.stopPropagation()}>
-      <button
-        type="button"
-        className="workflow-node__media-swap"
-        aria-label="替换素材"
-        title={(language === 'en' ? 'Replace media' : '替换素材')}
-        onClick={event => { event.stopPropagation(); mediaInput.current?.click(); }}
-      >
-        <ArrowLeftRight size={13} />
-      </button>
+      {!media.url && Boolean(mediaError) && (
+        <button
+          type="button"
+          className="workflow-node__media-swap"
+          aria-label="替换素材"
+          title={(language === 'en' ? 'Replace media' : '替换素材')}
+          onClick={event => { event.stopPropagation(); mediaInput.current?.click(); }}
+        >
+          <ArrowLeftRight size={13} />
+        </button>
+      )}
       <input ref={mediaInput} hidden type="file" accept={accept} onChange={event => { const file = event.target.files?.[0]; if (file) onReplaceMedia(file); event.currentTarget.value = ''; }} />
     </div>
   );
@@ -557,8 +560,7 @@ export function WorkflowNode({
           {isBatchPrimary ? <span><Check size={12} />{(language === 'en' ? 'Primary' : '主图')}</span> : onSetBatchPrimary && <button type="button" title={(language === 'en' ? 'Set as primary' : '设为主图')} onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onSetBatchPrimary(); }}><Star size={12} />{(language === 'en' ? 'Set as primary' : '设为主图')}</button>}
         </div>
       )}
-      {promptFlip.face === 'media' && !promptFlip.phase && workflowNodeHasPromptFace(node, Boolean(media.url || hasMediaReference)) && !lassoActive && !trimEditing && <WorkflowNodePromptFlipButton language={language} onFlip={() => promptFlip.flip('prompt')} />}
-      {!isContextCard && !plugin && node.type !== 'image' && node.type !== 'video' && <span className="workflow-node__type-badge" aria-hidden="true" data-testid="workflow-node-type-badge">{workflowNodeTypeBadge(node, language)}</span>}
+      {!isContextCard && !plugin && !isMedia && <span className="workflow-node__type-badge" aria-hidden="true" data-testid="workflow-node-type-badge">{workflowNodeTypeBadge(node, language)}</span>}
       {isContextCard ? null : (isEditingTitle || titleField) && onChangeTitle ? (
         <div className={'workflow-node__title is-editing' + (isEditingTitle ? '' : ' is-field')} data-workflow-overlay data-testid="workflow-node-title-field">
           <TitleIcon size={12} aria-hidden="true" />
