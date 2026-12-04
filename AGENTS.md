@@ -206,7 +206,7 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
 - 玻璃只给浮动 chrome（工具条、左右停靠面板外壳、菜单、弹窗外壳），不进节点主体、正文、trace、表格；必须有 `prefers-reduced-transparency` / `prefers-contrast` / 无 `backdrop-filter` 的实底回退。动效遵守 `prefers-reduced-motion`。
 - 弹性布局是硬要求：按组件自身宽度用 `@container` 逐级降级，被收起的功能保留入口。新 `className` 必须有对应 CSS。
 - 新 UI 必须挂到真实入口；mock-only 面板不算交付。持续任务显示真实状态，不能用动画掩盖失败或未知提交。
-- UI 验收：真实入口截宽 / 中 / 最小三档或关键态（亮暗或改动对比），并生成独立 **HTML 可视化验收页**（含 Before / After 对比截图、参考组件对照、交互 GIF 或 `.webm` / `.mp4` 录屏），push 前直接用浏览器打开给用户直观验收；达到里程碑级博客门槛时直接复用进 `docs/blog/`。设计或动效改动前先查参考（`zenless.tools`、`zzz-studio.app`、`TapNow`、Inspora、Awwwards、GSAP Showcase、Refero），在 [references.md](docs/design/references.md) 登记出处。
+- UI 验收：真实入口截宽 / 中 / 最小三档或关键态（亮暗或改动对比），并生成独立 **HTML 可视化验收页**（含 Before / After 对比截图、参考组件对照、交互 GIF 或 `.webm` / `.mp4` 录屏），push 前直接用浏览器打开给用户直观验收（阶段流程见 §11）；达到里程碑级博客门槛时直接复用进 `docs/blog/`。设计或动效改动前先查参考（`zenless.tools`、`zzz-studio.app`、`TapNow`、Inspora、Awwwards、GSAP Showcase、Refero），在 [references.md](docs/design/references.md) 登记出处。
 - **卡片即内容**（Canvas-first，规划中）：画布上的 Agent / Turn / 产物卡默认不显示徽标、模型名、时间戳、版本、来源列表、按钮行，只在选中 / 悬停时出现；嵌入对话固定尺寸，未选中时滚轮缩放画布、选中后才滚动消息。细则见 DESIGN.md「Canvas-first Agent（规划中）」。
 - 奶蛙是 Agent 唯一的形象：只头部 + 托腮的手，不改造型与关键帧。业务代码只用 `components/brand/NaiwaAgent.tsx`（状态 / 尺寸 / 身份色环）与画布在场层 `NaiwaPresenceLayer` + `stores/useNaiwaPresenceStore.ts`，不直接用 `NaiwaThinking`、不另做第二套 Agent 动画（DESIGN.md §16.5，预览 `#/naiwa`）。
 
@@ -223,6 +223,8 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
 | 工程与产品技术博客与可视化验收资产 | `docs/blog/<日期>-<主题>.md` + `docs/blog/assets/<日期>-<主题>/`（含 `preview.html`、Before / After 截图、GIF 或 `.webm`/`.mp4` 录屏，并在 `docs/blog/README.md` 与 `docs/index.md` 登记）：**仅当积累足够达到 Anthropic / OpenAI 工程博客水准时撰写**（不凑数水博客）；常规迭代只做 HTML 交互截图与 GIF/视频验收即可 |
 | 评测方法 | `eval/eval.md` 与 `eval/judge/rubrics/`，不另起方法文档 |
 | 支持等级 | `SUPPORT_MATRIX.md`（唯一能升级支持状态的地方） |
+| 项目进度（唯一追踪表） / 决定日志 | [docs/PROJECT.md](docs/PROJECT.md)（进行中 / 待用户决定 / 已完成 / 已知问题）；[docs/decisions.md](docs/decisions.md)（方向 / UX / 架构 / 成本决定，谁批准的）。见 §11 |
+| 阶段报告 / 操作录屏 | `docs/reports/<日期>-<主题>/`；`docs/media/`（Iris 自己的录屏 + README 索引）。见 §11 |
 | 历史 | `docs/archive/<日期>-<主题>/`，用 `git mv` 移入，在 [docs/archive/README.md](docs/archive/README.md) 写一行“是什么 / 为什么归档 / 被谁取代”，并修好所有入链（含代码注释） |
 
 - README 以中文为主（`README.zh-CN.md`），`README.md` 是同步的英文版，`README.en.md` 只是指向 `README.md` 的跳转页。README 区分“已实现”与“规划中”，严格跟随 Support Matrix，不复制内部端口细节或过时测试数字。
@@ -240,3 +242,26 @@ third_party/opencut/  Cut 编辑器 UX 来源说明（见 docs/adr/cut-editor.md
 ## 10. 提问与执行
 
 只在答案会实质改变产品范围、不可逆数据、费用或发布行为时提问，一次一个关键问题并给出建议。用户已要求直接执行时，常规编辑、验证与收尾不重复索要许可。报告真实验证结果，标明哪些没跑。
+
+## 11. 阶段 SOP 与项目管理（2026-12-04 用户）
+
+每个 UI / 功能阶段按下面走，目的是让用户始终掌控 Agent 在做什么。命令见 §4，UI 约定见 §7、DESIGN.md，文档位置见 §8，这里不重复。
+
+**开工前（项目管理）**
+
+1. **只做登记过的方向。** 只做 [docs/PROJECT.md](docs/PROJECT.md)「进行中」里有的事，或 [docs/decisions.md](docs/decisions.md) 里用户已批准的决定；不自己开新方向。
+2. **重要决定先给用户选。** 方向 / UX / 架构 / 成本类决定：先给 2–4 个真正不同的方案 + 可视化对比（截图、草图或 HTML 页）+ 推荐与理由，用户选定后在 decisions.md 记一条（日期、决定、考虑过的方案、谁决定的：用户 / Agent、链接），再动手。低风险细节（文案、间距、bug 修复）直接做，事后在报告里写明。
+
+**做的时候**
+
+3. **验证。** 先写守卫测试；`npx tsc --noEmit` 0 错误；跑相关 vitest；`npm run guard:portability`、`npm run guard:module-case`、`npm run docs:check` 全过。
+4. **推送。** `git fetch` + `git rebase origin/main`，直接推 `main`；轮询 CI / Security / IrisBench / Pages 直到全绿，红了就修。只动自己的文件，冲突就 rebase，不覆盖别人（包括用户）的改动。
+5. **真实证据。** 同一视口的 Before / After 截图（1440×900 + 390 宽）；交互录 mp4 放进 [docs/media/](docs/media/README.md) 并在其 README 表里加一行（内容、时长、分辨率、commit、用途）。不放第三方站点的录屏。
+6. **设计文档跟代码同步。** 改了行为就改 `docs/design/` 对应文件（规格如 [tutorial-spec.md](docs/design/tutorial-spec.md)），同一个 commit。
+7. **设计规则看 [DESIGN.md](docs/design/DESIGN.md)**：只有暗色、强调色薄荷 `#3ad9c9`、圆角矩形不是胶囊、对比度 AA、键盘可用、遵守减弱动效、示例内容标「示例」、logo 只用用户自己的奶蛙原画。
+
+**收尾**
+
+8. **阶段报告。** `docs/reports/<日期>-<主题>/`，米哈游式 Before / After：问题 / 改了什么 / 效果 / 未解决 / 下一步选项 + 推荐。例：[2026-12-04-logo-tutorial](docs/reports/2026-12-04-logo-tutorial/README.md)。
+9. **里程碑博客。** 里程碑推送后写 `docs/blog/<日期>-<主题>.md`，只写验证过的事实，推断要标「推断」。例：[2026-12-04-naiwa-logo-tutorial.md](docs/blog/2026-12-04-naiwa-logo-tutorial.md)。
+10. **更新 PROJECT.md。** 和工作同一个 commit：移到「已完成」（日期、commit、报告链接），新问题进「已知问题」，要用户拍板的进「待用户决定」；CHANGELOG `Unreleased` 加一行。阶段结束时给用户的就是：报告链接 + 已更新的 PROJECT.md。

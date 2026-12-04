@@ -118,6 +118,8 @@ The web app is fully static: project data lives in your browser. The old Go back
 
 ## Feature tour
 
+<p align="center"><img src="docs/media/tutorial-naiwa-logo.gif" width="640" alt="First-run sample: turn a Naiwa photo into a logo" /><br /><sub>First-run sample (scripted, no model calls). More clips: <a href="docs/media/README.md">docs/media</a>.</sub></p>
+
 <table width="100%">
   <tr>
     <td width="50%" valign="top"><img src="pic/readme/screenshots/canvas-drag-zoom.webp" alt="Drag and zoom on the canvas" /><br /><sub><b>Infinite canvas</b> — pan, zoom and drag nodes; connections follow.</sub></td>

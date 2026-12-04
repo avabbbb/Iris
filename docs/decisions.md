@@ -1,0 +1,15 @@
+# 决定日志
+
+方向 / UX / 架构 / 成本类决定都记在这里，**用户批准的条目在先，动手在后**（[AGENTS.md §11](../AGENTS.md#11-阶段-sop-与项目管理2026-12-04-用户)）。低风险细节不用记。新的在上面。大的架构决定另写 ADR（`docs/adr/`），这里留一行指过去。
+
+| 日期 | 决定 | 考虑过的方案 | 谁决定 | 链接 |
+| --- | --- | --- | --- | --- |
+| 2026-12-04 | 阶段 SOP + 项目管理：唯一追踪表 `docs/PROJECT.md`、本决定日志、录屏归档 `docs/media/`；Agent 不开未登记的新方向 | — | 用户 | [AGENTS.md §11](../AGENTS.md) |
+| 2026-12-04 | 新手示例改用「素材编辑」而不是新生成节点；节点工具条 LibTV 式 | 待做的 Agent 合入时补全 | 用户 | 待补 |
+| 2026-12-04 | 新手示例 LOGO 先做细节微调 1–7，并把教程规格写进 `docs/design/tutorial-spec.md` | 报告 §5：A 细节微调 / B 规格文档 / C 手机宽取景 / D 先不动；推荐 A + B | 用户批准（CHANGELOG 记「用户批准」） | [报告](reports/2026-12-04-logo-tutorial/README.md)、`a63e272f` |
+| 2026-12-04 | 新手示例从「三镜头产品短片」换成「用奶蛙做一个 LOGO」，用用户自己的照片与 logo 稿，脚本回放不调用模型 | 三镜头产品短片（旧）/ 奶蛙 LOGO | 用户 | `ffd2164f`、[博客](blog/2026-12-04-naiwa-logo-tutorial.md) |
+| 2026-12-04 | logo 只用用户自己的奶蛙原画，像素画不用于 logo | 像素 logo（`87ace5f0`）/ 原画 | 用户（09:29：像素 logo 不如原来的奶蛙） | `9fb65396`、DESIGN §16.4 / §16.5 |
+| 2026-12-02 | 代码库架构降熵、分层边界与自动化门禁 | 见 ADR | 见 ADR | [ADR](adr/anti-entropy-architecture-governance.md) |
+| 2026-12-01 | 强调色用 Iris 薄荷 `#3ad9c9`，撤回试用的青柠 `#c6f432` | 薄荷 / 青柠 | 用户 | [DESIGN.md](design/DESIGN.md) |
+| 2026-11-27 | 不内置模型映射：每个模型由用户或替用户的 Agent 声明能力与价格 | 内置 RunningHub 预设（旧规则）/ 用户声明 | 用户 | [AGENTS.md §6](../AGENTS.md) |
+| 2026-11-20 | Cut 视频编辑器引擎：Mediabunny + OpenCut classic UX | 见 ADR | 见 ADR | [ADR](adr/cut-editor.md) |

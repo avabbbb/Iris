@@ -1,0 +1,19 @@
+# Iris 操作录屏归档（docs/media）
+
+这里只放 **Iris 自己界面** 的录屏，给 README 和宣传片取素材用。不放 TapNow、MagicOS、zenless.tools 等第三方站点的参考录屏（那些留在项目笔记里，不进仓库）。
+
+规则（AGENTS.md「阶段 SOP」第 3 条）：每个 UI / 功能阶段的交互录屏放进这里，并在下表加一行。H.264 mp4、≤1080p、`+faststart`、单个 ≤ 约 8 MB；README 用的 GIF ≤ 3 MB。文件名 `<录制日期>-<主题>.mp4`。
+
+| 文件 | 内容 | 时长 | 分辨率 | 大小 | 录制时的 commit | 建议用途 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [2026-12-04-tutorial-naiwa-logo.mp4](2026-12-04-tutorial-naiwa-logo.mp4) | 新手示例「用奶蛙做一个 LOGO」全程：空白首页 → 第 1 步上传奶蛙照片 → 问 Agent「把奶蛙做成极简黑白 logo」→ 等你确认（示例 · 不调用模型、不花钱）→ 三张 logo 斜叠三选一 → 深色背景版 → 设为项目封面，回到首页看到封面 | 34.5 s | 1440×900 | 0.97 MB | `a63e272f` | README、宣传片（新手上手段落） |
+| [tutorial-naiwa-logo.gif](tutorial-naiwa-logo.gif) | 同上，1.5 倍速、640 宽、10 fps 循环 GIF | 23.0 s | 640×400 | 1.51 MB | `a63e272f` | README 内嵌（已用于 README.md「Feature tour」开头） |
+| [2026-12-03-canvas-interactions.mp4](2026-12-03-canvas-interactions.mp4) | TapNow 式画布交互复刻阶段的 Iris 录屏（示例 · 咖啡广告 30s）：首页入场 → 画布、图层栏与对话面板 → 选中节点后的节点工具条与提示词条 → 奶家人「等你确认」卡（逐段内容以录屏为准） | 99.3 s | 1280×800 | 1.48 MB | `76c824e6`（按录制时间推断：录于 2026-12-03 22:16 HKT，该 commit 22:12） | 宣传片（画布交互段落）；README 可截 5–10 s |
+| [2026-12-03-naiwa-q-sprites.mp4](2026-12-03-naiwa-q-sprites.mp4) | 奶家人大头 Q 版像素精灵：画布在场层多只奶家人同时工作，再逐个展示 stopped / idle / thinking / working / approval 等状态的环与脸 | 32.8 s | 1280×720 | 1.22 MB | `cc1243a7`（按录制时间推断：录于 16:25 HKT，该 commit 16:26） | 宣传片（Agent 形象段落） |
+| [2026-12-02-naiwa-states-transitions.mp4](2026-12-02-naiwa-states-transitions.mp4) | 奶蛙动画系统 `#/naiwa` 预览页：11 种状态轮播 + 画布在场层（节点上的奶蛙、排队、shimmer） | 31.6 s | 1440×900 | 0.89 MB | `e8fe1b07` 前后（按录制时间推断：录于 2026-12-02 11:21 HKT） | 宣传片、博客；与 `docs/blog/assets/2026-12-02-naiwa-anim-system/transitions.mp4` 是同一文件（同一 blob，不增加仓库体积） |
+
+合计约 6.1 MB（新增到 Git 的约 5.2 MB，状态轮播那段与博客资产重复、Git 只存一份）。
+
+宣传片成片另见 `pic/readme/vision/Iris_Promo_90s.mp4`、`pic/readme/vision/Iris_Foresight_100s.mp4`（动画片，部分内容是规划中，不是已上线功能）。
+
+说明：「录制时的 commit」标「推断」的，是按录屏文件时间对上最近的 commit，没有在录屏里逐帧核对版本号。

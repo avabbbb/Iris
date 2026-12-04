@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **阶段 SOP + 项目管理 + 操作录屏归档**（2026-12-04 用户）：AGENTS.md 新增 §11「阶段 SOP 与项目管理」（只做登记过的方向、重要决定先给方案与推荐、验证 / 推送 / 证据 / 报告 / 博客 / 设计文档同步）；新 `docs/PROJECT.md`（进行中 / 待用户决定 / 已完成 / 已知问题，按今天的真实状态填）与 `docs/decisions.md`（日期、决定、方案、谁决定）；新 `docs/media/`（4 段 Iris 录屏 + 1 个 README 用 GIF，合计约 6.1 MB，含索引表），README.md「Feature tour」开头嵌入新手示例 GIF。只加文档与媒体，不改代码。
 - **新手示例 LOGO 细节 1–7**（2026-12-04，用户批准）：① 取景离停靠的图层栏 / 对话面板至少 24px（`focusBounds` 的 `FOCUS_DOCK_GAP`；缩放被 70% 限住放不下时最新的结果贴右侧留白对齐），示例节点间距 140 → 100（`SAMPLE_LOGO_SPACING`），1440×900 下深色版离对话面板 3px → 31px；② 示例教程进行中对话面板不弹「添加 API Key」（引导卡隐藏，输入提示改「示例教程全程免费，跟着向导走就好」；你真的发了消息才照常提示）；③ 教程移的视图不弹「还原缩放」（host `focusBounds` 带 `quiet`）；④ 示例节点标题 16px、正文色（70% 时 7.7px → 11.2px），尺寸角标隐藏；⑤ 每一步标题都是「第 N 步 · …」（第 1 步 · 上传照片；「在做」归属所在步骤，确认后的出图是第 3 步）；⑥ 走完后焦点落在向导主按钮、关掉向导回到画布（不再跳到顶栏），向导按钮 2px 薄荷焦点环；⑦ 首页已有示例画布时不再并排放第二张同名「示例」入口（`isSampleProject`）。另：`focusBounds` 在减弱动效下直接到位。规格 `docs/design/tutorial-spec.md`（DESIGN §16.5 链接）。守卫 `tests/sampleLogoTutorial.test.tsx`、`tests/projectHome.test.tsx`。
 - **阶段报告 + 工程博客：logo 撤回与新手示例 LOGO**（2026-12-04）：`docs/reports/2026-12-04-logo-tutorial/`（问题 / 改动 / 效果 / 未解决 / 下一步，`76c824e6` 对 `7444ba41` 同脚本 1440×900 Before/After 截图）与 `docs/blog/2026-12-04-naiwa-logo-tutorial.md`（单一来源 + 哈希守卫、脚本教程复用 NaiFamily 引导、`focusBounds` 停靠面板 / 70–100% / `data-fit=contain` 修复、取舍与限制）。只加文档，不改代码。
 - **示例结果节点「示例 · 等奶蛙出图」看得清**（2026-12-04，重拍截图发现）：教程取景 70% 时 11px 缩成小字——等出图的结果节点（`.workflow-node__empty.is-pending`）15px、浅墨色。守卫 `tests/sampleLogoTutorial.test.tsx`（也守进度胶囊在顶栏下方）。

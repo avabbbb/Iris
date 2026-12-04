@@ -38,6 +38,8 @@
 
 ## 3. 指南与记录
 
+项目管理（内部）：[项目进度 PROJECT.md](PROJECT.md)（进行中 / 待用户决定 / 已完成 / 已知问题）· [决定日志 decisions.md](decisions.md) · [阶段报告 reports/](reports/2026-12-04-logo-tutorial/README.md) · [操作录屏 media/](media/README.md)；流程见 AGENTS.md §11。
+
 使用指南：
 - [快速开始](overview/quick-start.md) / [Getting Started](overview/quick-start.en.md)
 - [Windows 安装](overview/installation.zh-CN.md)
