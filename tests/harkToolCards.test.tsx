@@ -64,6 +64,49 @@ describe('Hark tool cards', () => {
     expect(screen.getByTestId('agent-reasoning')).toHaveTextContent('已思考 4s');
   });
 
+  it('T7: opening a receipt shows the result itself as a card; the step list sits behind 查看步骤 (aria-expanded)', () => {
+    const done = { ...tool('a', 'success', '读取画布'), detail: { content: [{ type: 'text', text: JSON.stringify({ nodes: [{ title: 'a' }], edges: [] }) }] } };
+    render(<AgentToolSteps tools={[done, tool('b', 'success', '写备注')]} running={false} />);
+    const receipt = screen.getByTestId('agent-steps-receipt');
+    // 「写备注」的摘要只是重复工具名，不算结果句：标题用上一步的结果。
+    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('读取了画布：1 个节点、0 条连线 · 2 步');
+    expect(screen.queryByTestId('agent-steps-result')).toBeNull();
+    fireEvent.click(receipt);
+    const card = screen.getByTestId('agent-steps-result');
+    expect(receipt).toHaveAttribute('aria-controls', card.id);
+    expect(card).toHaveTextContent('读取了画布：1 个节点、0 条连线');
+    const more = within(card).getByTestId('agent-steps-more');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(card.querySelector('.agent-steps__list')).toHaveAttribute('hidden');
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(card.querySelector('.agent-steps__list')).not.toHaveAttribute('hidden');
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.agent-steps__result \{ animation: none; \}/);
+    expect(css).not.toMatch(/agent-steps__result[^{]*\{[^}]*(height|max-height)[^}]*transition/);
+  });
+
+  it('T7: with no result to show, opening the receipt shows the steps directly', () => {
+    render(<AgentToolSteps tools={[tool('a', 'success', '写备注')]} running={false} />);
+    fireEvent.click(screen.getByTestId('agent-steps-receipt'));
+    expect(screen.queryByTestId('agent-steps-result')).toBeNull();
+    expect(document.querySelector('.agent-steps__list')).not.toHaveAttribute('hidden');
+  });
+
+  it('T6: no stop button in the first ~3s; the k / N toggle is the second line when the current step has no summary', () => {
+    const fresh = (id: string, status: WorkflowAgentDisplayMessage['status'], title: string) => ({ ...tool(id, status, title), startedAt: Date.now() });
+    render(<AgentToolSteps tools={[fresh('a', 'success', '读取画布'), fresh('b', 'pending', '写备注')]} running onStop={vi.fn()} />);
+    expect(screen.queryByTestId('agent-steps-stop')).toBeNull();
+    expect(document.querySelector('.agent-steps__status > [data-testid="agent-steps-toggle"]')).not.toBeNull();
+    expect(document.querySelector('.agent-steps__detail')).toBeNull();
+  });
+
+  it('T2: a finished step is a plain grey tick (no mint disc); the receipt has a tick, not a mint dot', () => {
+    render(<AgentToolSteps tools={[tool('a', 'success', '读取画布')]} running={false} />);
+    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__tick')).not.toBeNull();
+    expect(document.querySelector('.agent-step__disc.is-done')).not.toBeNull();
+    expect(css).toMatch(/\.agent-step__disc\.is-done \{[^}]*color: var\(--isl-ink-soft\);[^}]*background: transparent;/);
+  });
+
   it('one status at a time: no typing indicator while the live card is the last thing in the turn', () => {
     const { rerender } = render(<WorkflowAgentMessages messages={[{ id: 'u', role: 'user', text: '整理' }, tool('a', 'pending', '读取画布')]} running />);
     expect(screen.queryByTestId('agent-typing')).toBeNull();

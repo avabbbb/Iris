@@ -19,6 +19,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-04 | 工具卡 T2 + T6 + T7 + T8：单色细勾、活卡无空行 / 停止 3s 后出现、展开 = 结果卡 +「查看步骤」、收据对齐正文 | 本 commit（`feat(chat): plain ticks, a tighter live card…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | 工具收据写一句结果、去掉「执行完成」徽章、<1s 不显示用时与「已思考」（T4 + T1 + C5 + T3） | 本 commit（`feat(chat): tool receipts say the result…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | 画布 Agent 框 Hark-quiet（C3 + C4）：与主聊天共用 `styles/agentChatQuiet.css`，去掉薄荷气泡 / 竖线 / 名字标签 / 底栏 | 本 commit（`feat(chat): one Hark-quiet layer…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
 | 2026-12-04 | 聊天工具卡 T5：前几轮完成的工具不再在新一轮变回活卡（主聊天 + 画布框） | 本 commit（`fix(chat): only the active tool group is live…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |

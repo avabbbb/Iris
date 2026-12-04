@@ -77,7 +77,9 @@ describe('chat page · Hark layout', () => {
   it('finished multi-step turns fold into a one-line receipt (expand on demand)', () => {
     const steps = readFileSync(resolve(root, 'components/agent/AgentToolSteps.tsx'), 'utf8');
     expect(steps).toMatch(/data-testid="agent-steps-receipt" aria-expanded=\{open\}/);
-    expect(steps).toMatch(/hidden=\{folded\}/);
+    // 2026-12-04 T7：展开先看结果卡，步骤清单在「查看步骤」后面——收起时清单一定隐藏。
+    expect(steps).toMatch(/const listHidden = folded \|\| \(hasResultCard && !stepsOpen\);/);
+    expect(steps).toMatch(/hidden=\{listHidden\}/);
   });
 
   it('optical alignment: even-sided controls, the send glyph nudged to its visual centre, trimmed label boxes', () => {

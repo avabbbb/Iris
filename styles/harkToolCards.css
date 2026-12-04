@@ -170,3 +170,58 @@
   .workflow-agent__typing > i { animation: none; opacity: 0.7; }
   .agent-steps__toggle { transition: none; }
 }
+
+/* ── 2026-12-04 Hark 对比 T2 / T6 / T7 / T8 ─────────────────────────────── */
+/* T2：成功是一个单色细勾（次级墨色、无圆底）；薄荷只留给当前步 / 主按钮。失败仍是珊瑚圆底叉。 */
+.agent-step__disc.is-done { width: 16px; height: 16px; color: var(--isl-ink-soft); background: transparent; }
+.agent-steps__tick { flex: none; color: var(--isl-ink-soft); }
+.agent-steps__receipt .agent-steps__state { gap: 0; }
+
+/* T6：当前步还没有摘要时，「第 k / N 步」坐在标题下面当第二行，活卡不再空出一行；停止 ~3s 后才出现（AgentToolSteps.STOP_AFTER_MS）。 */
+.agent-steps__status > .agent-steps__toggle { margin: 0 0 0 -6px; }
+.agent-steps__live:not([data-detail]) .agent-steps__status { align-self: center; }
+
+/* T8：收据文字落在正文左缘上（光学对齐 §17.8）——按钮向左让出自己的内边距，悬停底色仍有呼吸。 */
+.agent-steps__receipt.agent-steps__head { margin-left: -4px; padding-inline: 4px var(--craft-s-2); gap: var(--craft-s-2); }
+
+/* T7：展开收据 = 结果本身成卡（content-raised），步骤清单与原始数据收进卡底的「查看步骤」。不做高度动画。 */
+.agent-steps__result {
+  display: grid;
+  gap: var(--craft-s-2);
+  margin-top: var(--craft-s-1);
+  border-radius: var(--craft-r-md);
+  padding: var(--craft-s-3);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
+  animation: hark-result-in var(--craft-d-2) var(--craft-ease-out) both;
+}
+.agent-steps__result-list { display: grid; gap: var(--craft-s-2); margin: 0; padding: 0; list-style: none; }
+.agent-steps__result-row { display: grid; gap: var(--craft-s-1); min-width: 0; }
+.agent-steps__result-row > p { margin: 0; color: var(--isl-ink); font-size: var(--craft-t-body); line-height: 1.55; overflow-wrap: anywhere; }
+.agent-steps__result-row[data-status='error'] > p, .agent-steps__result-row[data-status='denied'] > p { color: var(--isl-coral); }
+.agent-steps__result-thumbs { margin: 0; }
+.agent-steps__more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--craft-s-1);
+  width: max-content;
+  margin-left: -6px;
+  border: 0;
+  border-radius: var(--craft-r-xs);
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font: inherit;
+  font-size: var(--craft-t-meta);
+  cursor: pointer;
+  transition: background var(--craft-d-1) var(--craft-ease-out), color var(--craft-d-1) var(--craft-ease-out);
+}
+.agent-steps__more:hover { background: var(--craft-hover); color: var(--isl-ink); }
+.agent-steps__more:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.agent-steps__more[aria-expanded='true'] .agent-steps__chev { transform: rotate(90deg); }
+.agent-steps[data-tone]:not([data-live-card]):not([data-folded]) .agent-steps__result .agent-steps__list { margin-top: 0; padding: 0; background: transparent; box-shadow: none; }
+@keyframes hark-result-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .agent-steps__result { animation: none; }
+  .agent-steps__more, .agent-steps__more .agent-steps__chev { transition: none; }
+}
