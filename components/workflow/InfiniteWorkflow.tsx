@@ -3550,7 +3550,9 @@ export function InfiniteWorkflow({
   // Keep the floating prompt bar compact and tidy (460-640px) so it stops occluding neighbor nodes;
   // expanded mode still opens up to 960px when explicitly toggled.
   const overlayScreenWidth = overlayBounds ? (overlayBounds.right - overlayBounds.left) * project.viewport.k : 0;
-  const compactPromptWidth = Math.min(promptWorkflowWidth - 24, Math.max(460, Math.min(640, overlayScreenWidth * 1.45)));
+  // 视频节点的提示词条一行更挤（模型 · 文生视频 · 16:9 · 5s · 镜头 · 草稿）：460px 时参数按钮被裁成「16:9 · 7…」，最窄给 560px（TapNow 对照 v2）。
+  const promptMinWidth = selectedNodeData.length === 1 && selectedNodeData[0].type === 'video' ? 560 : 460;
+  const compactPromptWidth = Math.min(promptWorkflowWidth - 24, Math.max(promptMinWidth, Math.min(640, overlayScreenWidth * 1.45)));
   // 放大态（LibTV 式）：居中的大编辑框，宽 ≤960px（不比紧凑态窄），避开底部 dock。
   const promptWidth = promptExpanded ? Math.max(360, Math.min(promptWorkflowWidth - 32, 960)) : compactPromptWidth;
   const promptLeft = promptExpanded

@@ -108,3 +108,11 @@ describe('video-node ratio chip fits (2026-12-05 v2)', () => {
     expect(bar).not.toContain('<span className="min-w-0 truncate">{paramSummary');
   });
 });
+
+describe('video-node prompt bar is wide enough for its row (2026-12-05 v2)', () => {
+  const canvas = readFileSync('components/workflow/InfiniteWorkflow.tsx', 'utf8');
+  it('a single selected video node gets a 560px floor (model · 文生视频 · 16:9 · 5s · 镜头 · 草稿 measured 363px of row)', () => {
+    expect(canvas).toContain("const promptMinWidth = selectedNodeData.length === 1 && selectedNodeData[0].type === 'video' ? 560 : 460;");
+    expect(canvas).toContain('Math.max(promptMinWidth, Math.min(640, overlayScreenWidth * 1.45))');
+  });
+});
