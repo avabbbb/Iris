@@ -68,6 +68,7 @@ import { placePromptBar } from './promptBarPlacement';
 import { CanvasAnnotateOverlay, canvasAnnotationPrompt, circledNumber, type CanvasAnnotationSubmitPayload } from './CanvasAnnotateOverlay';
 import { NaiFamilyWorldOverlay } from './NaiFamilyWorldOverlay';
 import { NaiFamilyHudOverlay } from './NaiFamilyHudOverlay';
+import { fitViewportToBounds, readDockedInsets } from './canvasFit';
 import {
   NAIFAMILY_DRAG_MIME,
   useNaiFamilyChoreographyStore,
@@ -1712,13 +1713,7 @@ export function InfiniteWorkflow({
     const rect = rootRef.current?.getBoundingClientRect();
     if (!rect) return;
     // 停靠在画布上的图层栏 / 右侧抽屉盖住的部分不算可见区域：把内容放进两者之间（没有停靠面板时就是整块画布）。
-    const covered = (selector: string, side: 'left' | 'right') => {
-      const panel = document.querySelector(selector)?.getBoundingClientRect();
-      if (!panel || panel.width <= 0 || panel.bottom <= rect.top || panel.top >= rect.bottom) return 0;
-      return side === 'left' ? Math.max(0, Math.min(rect.width / 2, panel.right - rect.left)) : Math.max(0, Math.min(rect.width / 2, rect.right - panel.left));
-    };
-    const insetLeft = covered('.workflow-sidebar[data-docked]', 'left');
-    const insetRight = covered(".compact-right-panel[data-open='true'][data-docked='true']", 'right');
+    const { left: insetLeft, right: insetRight } = readDockedInsets(rect);
     const availableWidth = Math.max(360, rect.width - insetLeft - insetRight);
     const padding = 120;
     const fitK = Math.min(1.5, Math.max(0.12, Math.min((availableWidth - padding) / Math.max(1, maxX - minX), (rect.height - padding) / Math.max(1, maxY - minY))));
@@ -3196,13 +3191,14 @@ export function InfiniteWorkflow({
     const rect = rootRef.current?.getBoundingClientRect();
     const nodes = projectRef.current.nodes.filter(node => node.isVisible !== false);
     if (!rect || nodes.length === 0) return;
-    const availableWidth = Math.max(360, rect.width);
-    const minX = Math.min(...nodes.map(node => node.position.x));
-    const minY = Math.min(...nodes.map(node => node.position.y));
-    const maxX = Math.max(...nodes.map(node => node.position.x + node.width));
-    const maxY = Math.max(...nodes.map(node => node.position.y + node.height));
-    const k = Math.min(1.5, Math.max(0.12, Math.min((availableWidth - 160) / Math.max(1, maxX - minX), (rect.height - 160) / Math.max(1, maxY - minY))));
-    animateViewport({ x: availableWidth / 2 - ((minX + maxX) / 2) * k, y: rect.height / 2 - ((minY + maxY) / 2) * k, k });
+    // 与 focusBounds 同一份可见区：停靠的图层栏 / 对话抽屉盖住的部分不算（TapNow 的 F / 回到节点同理）。
+    const bounds = {
+      minX: Math.min(...nodes.map(node => node.position.x)),
+      minY: Math.min(...nodes.map(node => node.position.y)),
+      maxX: Math.max(...nodes.map(node => node.position.x + node.width)),
+      maxY: Math.max(...nodes.map(node => node.position.y + node.height)),
+    };
+    animateViewport(fitViewportToBounds(rect, readDockedInsets(rect), bounds));
   }, [animateViewport]);
 
   fitViewRef.current = fitView;
@@ -3826,6 +3822,7 @@ export function InfiniteWorkflow({
       ref={rootRef}
       tabIndex={-1}
       data-testid="workflow-editor"
+      data-floating-menu={createMenu || contextMenu ? 'open' : undefined}
       className={`workflow-editor workflow-editor--${tool} workflow-bg--${project.backgroundMode}`}
       style={project.backgroundMode === 'none' ? { backgroundImage: 'none' } : {
         backgroundSize: `${gridSize}px ${gridSize}px`,

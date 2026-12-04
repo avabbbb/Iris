@@ -17,11 +17,11 @@ describe('canvas craft', () => {
     expect(css).toMatch(/\.workflow-quick-toggle\.is-active \{[^}]*border-color: transparent;[^}]*background: var\(--craft-selected\);[^}]*box-shadow: none;/);
   });
 
-  it('resize handles only appear on hover / selection / focus; the node toolbar rises on a spring', () => {
+  it('resize handles only appear on hover / selection / focus; the node toolbar appears in 120ms (TapNow ≈66ms)', () => {
     const css = tail();
     expect(css).toMatch(/\.workflow-node \.workflow-resize \{[^}]*opacity: 0;/);
     expect(css).toMatch(/\.workflow-node\.is-selected \.workflow-resize,[^{]*\{ opacity: 1; transform: none; \}/);
-    expect(css).toMatch(/animation: craft-toolbar-rise var\(--spring-snappy-duration, 330ms\) var\(--spring-snappy/);
+    expect(css).toMatch(/animation: craft-toolbar-rise var\(--craft-d-1, 120ms\) var\(--craft-ease-out\) both/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*\.workflow-node-toolbar-glass\.workflow-node-toolbar-glass \{ animation: none; \}/);
   });
 

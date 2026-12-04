@@ -688,6 +688,9 @@
 @media (max-width:640px){.workflow-host-strip{left:14px;right:14px;transform:none;max-width:none;bottom:118px}}
 /* Empty canvas guide: one sentence, two starts, never blocks the surface. */
 .workflow-canvas-empty { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 5; display: grid; gap: 6px; justify-items: center; width: min(340px, calc(100% - 48px)); padding: 20px 24px 16px; text-align: center; border: 1px solid var(--wf-border); border-radius: 14px; background: color-mix(in srgb, var(--wf-panel) 94%, transparent); color: var(--wf-muted); font-size: 12px; line-height: 1.6; }
+/* 同一时刻只一个浮层（TapNow 逐帧 2026-12-05）：双击 / 右键菜单打开时，空画布引导卡与奶蛙引导气泡让开，不再三层叠在一起。 */
+.workflow-editor[data-floating-menu='open'] .workflow-canvas-empty, .workflow-editor[data-floating-menu='open'] .nf-guide-bubble { opacity: 0; pointer-events: none; transition: opacity 80ms var(--craft-ease-out, ease-out); }
+@media (prefers-reduced-motion: reduce) { .workflow-editor[data-floating-menu='open'] .workflow-canvas-empty, .workflow-editor[data-floating-menu='open'] .nf-guide-bubble { transition: none; } }
 .workflow-canvas-empty strong { color: var(--wf-text, var(--text-primary)); font-size: 15px; font-weight: 600; }
 .workflow-canvas-empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 .workflow-canvas-empty__actions button { flex: none; height: 32px; padding: 0 16px; border: 1px solid var(--wf-border); border-radius: 8px; background: transparent; color: var(--wf-text, var(--text-primary)); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
@@ -1721,11 +1724,12 @@
   padding: var(--craft-s-1) !important;
   background: var(--craft-float-bg);
   box-shadow: var(--craft-float-shadow);
-  /* spatial: the toolbar rises out of the node it belongs to → snappy spring (≈330ms), origin at its bottom edge */
+  /* TapNow 逐帧（2026-12-05）：选中后工具条 2 帧（≈66ms）就定格，原地出现、不上浮。Iris 取 120ms ease-out + 2px，
+     比 330ms 弹簧快约 3 倍——工具条是点一下就要用的东西，不该等它飞进来。原点在下沿（贴着节点）。 */
   transform-origin: 50% 100%;
-  animation: craft-toolbar-rise var(--spring-snappy-duration, 330ms) var(--spring-snappy, var(--craft-ease-out)) both;
+  animation: craft-toolbar-rise var(--craft-d-1, 120ms) var(--craft-ease-out) both;
 }
-@keyframes craft-toolbar-rise { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes craft-toolbar-rise { from { opacity: 0; transform: translateY(2px) scale(0.98); } to { opacity: 1; transform: none; } }
 .workflow-node-toolbar-glass.workflow-node-toolbar-glass button { border-radius: calc(var(--craft-r-md) - var(--craft-s-1)); }
 @media (prefers-reduced-motion: reduce) {
   .workflow-node .workflow-resize, .workflow-workspace .workflow-toolbar .isl-icon-btn, .workflow-quick-toggle { transition: none; }
@@ -1785,6 +1789,12 @@
    ⊕ 连接把手 = 深底 + 1px 浅环（悬停才转薄荷）；选中时标题变成「请输入标题」输入框。 */
 .workflow-editor .workflow-node { --tn-frame: rgba(236, 238, 242, 0.78); --tn-hover: rgba(236, 238, 242, 0.26); }
 .workflow-editor .workflow-node:not(.is-selected):not(.is-context-card):hover { box-shadow: 0 0 0 1px var(--tn-hover), var(--wf-node-shadow, none); }
+/* TapNow 逐帧（2026-12-05）：悬停描边 1 帧出现、选中细框同帧出现，没有薄荷外光圈。进 40ms，出 120ms；把手与工具条同拍（80ms）。 */
+.workflow-editor .workflow-node { transition: border-color var(--craft-d-1, 120ms) var(--craft-ease-out), box-shadow var(--craft-d-1, 120ms) var(--craft-ease-out); }
+.workflow-editor .workflow-node:hover, .workflow-editor .workflow-node.is-selected { transition-duration: 40ms; }
+.workflow-editor .workflow-node.is-selected { animation: none; }
+.workflow-editor .workflow-handle { transition: opacity 80ms var(--craft-ease-out), transform var(--craft-d-1, 120ms) var(--craft-ease-out), border-color var(--craft-d-1, 120ms) var(--craft-ease-out); }
+@media (prefers-reduced-motion: reduce) { .workflow-editor .workflow-node, .workflow-editor .workflow-handle { transition: none; } }
 .workflow-editor .workflow-node.is-selected:not(.is-context-card):not(.is-agent-session) {
   border-color: transparent;
   box-shadow: 0 0 0 1.5px var(--tn-frame), var(--wf-node-shadow, none);
@@ -1850,10 +1860,10 @@
 .workflow-empty-view button:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 @media (max-width: 760px) { .workflow-minimap-panel { display: none; } }
 
-/* 框选后的编组框（TapNow）：1px 浅色虚线、圆角 = 节点圆角 + 外扩；四角 6px 圆点，左右中点 10px 白色把手（可拖整组）。
+/* 框选后的编组框（TapNow 是虚线；Iris 规则「除拖拽外不用虚线」→ 1px 浅色实线发丝，2026-12-05）：圆角 = 节点圆角 + 外扩；四角 6px 圆点，左右中点 10px 白色把手（可拖整组）。
    框选拖动中的选择带：薄荷发丝线 + 极淡填充。 */
 .workflow-selection-box { border: 1px solid color-mix(in srgb, var(--isl-mint, #3ad9c9) 70%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--isl-mint, #3ad9c9) 6%, transparent); }
-.workflow-group-box { position: absolute; z-index: 60; box-sizing: border-box; border: 1px dashed rgba(236, 238, 242, 0.5); border-radius: 22px; pointer-events: none; animation: craft-fade-in var(--craft-d-2, 200ms) var(--craft-ease-out) both; }
+.workflow-group-box { position: absolute; z-index: 60; box-sizing: border-box; border: 1px solid rgba(236, 238, 242, 0.42); border-radius: 22px; pointer-events: none; animation: craft-fade-in var(--craft-d-1, 120ms) var(--craft-ease-out) both; }
 @keyframes craft-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .workflow-group-box__corner { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: rgba(236, 238, 242, 0.85); }
 .workflow-group-box__corner.is-tl { left: 3px; top: 3px; } .workflow-group-box__corner.is-tr { right: 3px; top: 3px; }
