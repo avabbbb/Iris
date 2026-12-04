@@ -568,7 +568,7 @@ describe('奶蛙接进产品（2026-12-03 第二次提交）', () => {
     expect(container.querySelector('.agent-steps__avatar .naiwa')?.getAttribute('data-state')).not.toBe('approval');
     rerender(<AgentToolSteps tools={tools} running language="zho" waiting="approval" />);
     expect(container.querySelector('.agent-steps__avatar .naiwa')?.getAttribute('data-state')).toBe('approval');
-    expect(src('components/workflow/WorkflowAgentMessages.tsx')).toMatch(/waiting=\{index === lastToolsIndex \? waiting : undefined\}/);
+    expect(src('components/workflow/WorkflowAgentMessages.tsx')).toMatch(/waiting=\{index === activeToolsIndex \? waiting : undefined\}/);
   });
 });
 
