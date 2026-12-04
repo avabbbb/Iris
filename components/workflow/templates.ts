@@ -230,11 +230,12 @@ export function sampleLogoAssetHref(file: string): string {
   const origin = typeof window !== 'undefined' && window.location?.href ? window.location.href : 'http://localhost/';
   return new URL(base + SAMPLE_LOGO_DIR + file, origin).href;
 }
-export const sampleLogoMarkFile = (face: SampleLogoFace, dark = false) => `mark-${face}${dark ? '-dark' : ''}.webp`;
+/** 用户给的三张奶蛙原画（黑线白底），原样使用：不反相、不出「深色版」。 */
+export const sampleLogoMarkFile = (face: SampleLogoFace) => `mark-${face}.webp`;
 export const sampleLogoFaceLabel = (face: SampleLogoFace, language: string) => SAMPLE_LOGO_FACE_LABEL[face][language === 'zho' ? 'zho' : 'eng'];
 /** 从节点当前媒体地址认出是哪一张（设为首图后按地址认）。 */
 export function sampleLogoFaceOf(href: string | undefined): SampleLogoFace | null {
-  const match = /mark-(neutral|thinking|laughing)(?:-dark)?\.webp/.exec(href || '');
+  const match = /mark-(neutral|thinking|laughing)\.webp/.exec(href || '');
   return match ? (match[1] as SampleLogoFace) : null;
 }
 

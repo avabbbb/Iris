@@ -2978,8 +2978,6 @@ export function InfiniteWorkflow({
 
   const naiFamilyOwnImageRef = useRef<HTMLInputElement>(null);
   const naiFamilyHostRef = useRef<ChoreographyHostCallbacks | null>(null);
-  const imageFilterApiRef = useRef({ preview: previewImageFilters, confirm: confirmImageTool });
-  imageFilterApiRef.current = { preview: previewImageFilters, confirm: confirmImageTool };
   naiFamilyHostRef.current = {
     language,
     getNodes: () => projectRef.current.nodes,
@@ -2994,16 +2992,6 @@ export function InfiniteWorkflow({
     pickOwnImageFile: () => { naiFamilyOwnImageRef.current?.click(); },
     setNotice: message => setNotice(message),
     collapseAlternates: nodeId => setExpandedAlternateStacks(current => { if (!current.has(nodeId)) return current; const next = new Set(current); next.delete(nodeId); return next; }),
-    // 教程脚本拿着的是某一次渲染的 host：经 ref 读最新的工具状态，计时器回调里也不会用到过期闭包。
-    imageFilters: {
-      open: nodeId => {
-        if (imageControls.isLocked()) return false;
-        openImageTool('filter', nodeId);
-        return true;
-      },
-      preview: filters => imageFilterApiRef.current.preview(filters),
-      confirm: filters => { void imageFilterApiRef.current.confirm({ kind: 'filter', filters }); },
-    },
   };
 
   const handleNaiFamilyAction = useCallback((actionId: string, entry?: DecisionQueueEntry) => {

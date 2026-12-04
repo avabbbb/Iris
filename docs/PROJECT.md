@@ -14,7 +14,6 @@
 | 手机宽（390）的新手示例取景 | 报告方案 C：重新算每一步取景 / 先不做 | 报告推荐：等桌面版定稿后再做 | [报告 §5](reports/2026-12-04-logo-tutorial/README.md) |
 | 仓库里误提交的临时产物 `tmp/*.png`、`tmp/smoke.mp4`（约 0.9 MB）要不要 `git rm` | 删除（历史里仍在）/ 保留 | 推荐删除 | [assets/INDEX.md](assets/INDEX.md) |
 | 大型宣传片 `pic/readme/vision/*.mp4`（约 55 MB）是否改放 GitHub Release Assets | 迁到 Release 并改 README 链接（历史里仍在）/ 保持 | 推荐迁移，下一次发版时做 | [assets/INDEX.md](assets/INDEX.md) |
-| 调色结果要不要「烘焙」进新图 / 导出带调色；反相时白底是否当透明 | 报告 §6：A 烘焙 / 导出带调色、B logo 专用深色底预设（白当透明）、C 再生成加花费确认、D 先不动 | 推荐 A | [报告 §6](reports/2026-12-04-edit-toolbar/README.md) |
 
 ## 已完成
 
@@ -28,7 +27,8 @@
 | 2026-12-04 | 「示例 · 等奶蛙出图」在 70% 取景下看得清 | `7444ba41` | 同上 |
 | 2026-12-04 | 阶段报告 + 工程博客：logo 撤回与新手示例 LOGO | `b7a6ab57` | 同上 |
 | 2026-12-04 | 新手示例 LOGO 细节 1–7（离停靠面板 24px、不弹 API Key / 还原缩放、16px 标题、「第 N 步」、完成后焦点、首页只一个示例） | `a63e272f` | [tutorial-spec.md](design/tutorial-spec.md) |
-| 2026-12-04 | 新手示例第 5 步改用自带「图片调色」（加反相）原地换深色底，不再多一张生成节点；图片 / 视频节点工具条改成 LibTV 式（常用动作带字 + 「更多」，不比节点宽）；录屏重录 | `83db2f9d` | [报告](reports/2026-12-04-edit-toolbar/README.md)、[tutorial-spec.md](design/tutorial-spec.md)、[录屏](media/2026-12-04-tutorial-naiwa-logo.mp4) |
+| 2026-12-04 | 新手示例第 5 步改用自带「图片调色」（加反相）原地换深色底，不再多一张生成节点；图片 / 视频节点工具条改成 LibTV 式（常用动作带字 + 「更多」，不比节点宽）；录屏重录（反相部分已被下一行撤回） | `83db2f9d` | [报告](reports/2026-12-04-edit-toolbar/README.md)、[tutorial-spec.md](design/tutorial-spec.md)、[录屏](media/2026-12-04-tutorial-naiwa-logo.mp4) |
+| 2026-12-04 | 新手示例 LOGO 去掉「换深色底 / 反相」步骤：回到 5 步，三张 logo、封面、图层缩略图、首页示例卡都用用户给的三张奶蛙原画（黑线白底）原样显示；旧版留下的 `metadata.filters` / 「深色背景版」节点 / 深色封面在加载时清掉（`migrateSampleLogoNodes`）；删 `mark-*-dark.webp`；「图片调色」里的反相滑杆保留（默认 0）；录屏重录 | 本 commit（`fix(tutorial): 新手示例 LOGO 去掉反相…`，见 git log） | [tutorial-spec.md](design/tutorial-spec.md)、[decisions.md](decisions.md)、[录屏](media/2026-12-04-tutorial-naiwa-logo.mp4) |
 
 ## 已知问题
 
@@ -37,7 +37,7 @@
 | 浏览器标签页里的 favicon 没有真实截图（无头浏览器不画标签栏） | [报告 §4](reports/2026-12-04-logo-tutorial/README.md) | 未验证 |
 | 原图缩到 16px 时托腮的手和脸挤在一起（只用 Lanczos 模拟过） | 同上 | 未验证 |
 | 新手示例只验了 1440×900，390 宽没截图 | 同上 | 2026-12-04 已补 390 宽截图（素材编辑那一步）；取景仍未专门为手机调 |
-| 反相把 logo 的白底变成纯黑方块（不是透明底）；「导出」与下载仍是原图（调色不烧进文件） | [报告 §5](reports/2026-12-04-edit-toolbar/README.md) | 未做 |
-| 节点窄于 120px 时工具条仍给 120px，会比节点宽；「再生成」直接调用模型、没有花费确认 | 同上 | 未做 |
+| 「图片调色」的结果不烧进文件：「导出」与下载仍是原图（用户 2026-12-04 14:47 选 D：先不做导出带调色 / 透明底预设） | [报告 §5](reports/2026-12-04-edit-toolbar/README.md) | 按用户决定暂不做 |
+| 节点窄于 120px 时工具条仍给 120px，会比节点宽；「再生成」直接调用模型、没有花费确认（用户 14:47 选 D：花费确认先不做） | 同上 | 按用户决定暂不做 |
 | 顶栏「项目 › 画布」两个标签都显示「示例 · 用奶蛙做一…」，看不出区别 | 报告 §4 细节候选第 8 条（`a63e272f` 只做了 1–7） | 未做 |
 | 选中节点的提示词条在四周都被挡住时退回压得最少的位置，画布不会自动平移 | CHANGELOG 2026-12-03「选中节点的提示词条不再压住上面的节点」（都压时取压得最少的） | 未做 |

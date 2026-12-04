@@ -3,8 +3,8 @@
 // 三个结果 = 一个首图节点 + metadata.alternates（WorkflowAlternatesStack 斜叠卡）。
 // 全程脚本回放：结果是用户自己的三张 logo（public/assets/samples/naiwa-logo/），不调用模型、不花钱，节点与文案都标「示例」。
 //
-// 步骤：0 上传照片 → 1 问 Agent →（奶蛙在想 / 在做）→ 2 等你确认 → 3 三选一 → 4 素材编辑：换成深色底（打开「调色」，反相 100%，原地改）
-// → 5 设为项目封面 / 导出 → 做好了。深色底不再是一张多出来的「生成」节点，而是 Iris 自带的素材编辑（图片调色）在选定的 logo 上原地改。
+// 步骤：0 上传照片 → 1 问 Agent →（奶蛙在想 / 在做）→ 2 等你确认 → 3 三选一 → 4 设为项目封面 / 导出 → 做好了。
+// 2026-12-04 用户：logo 一律用用户给的三张原画（黑线白底）原样显示——不反相、不加任何调色、不放「深色版」节点、不加别的编辑步骤。
 import { nanoid } from 'nanoid';
 import { saveMediaUrl } from '../../services/desktopNetwork';
 import { playNaiwaChime } from '../../services/naiwaSpriteAudio';
@@ -16,28 +16,21 @@ import {
   SAMPLE_LOGO_PROMPT,
   sampleLogoAssetHref,
   sampleLogoFaceLabel,
-  sampleLogoFaceOf,
   sampleLogoMarkFile,
   type SampleLogoFace,
 } from './templates';
 import type { WorkflowDocumentOperation, WorkflowMediaAlternate, WorkflowNode } from './types';
-import type { ImageFilters } from '../../types';
 import type { ChoreographyHostCallbacks } from './naiFamilyOnboardingChoreographer';
 
-export type SampleLogoStep = 'upload' | 'ask' | 'working' | 'approval' | 'pick' | 'edit' | 'editing' | 'finish' | 'done';
+export type SampleLogoStep = 'upload' | 'ask' | 'working' | 'approval' | 'pick' | 'finish' | 'done';
 /** 在场 Agent 的 id（只在这张示例画布上）。 */
 export const SAMPLE_LOGO_AGENT_ID = 'tutorial:naiwa-logo';
 /** 脚本回放的节拍：想 → 画 → 停下来等你确认；确认后再画一会儿出三张。 */
 export const SAMPLE_LOGO_TIMING = { think: 1600, work: 1800, finish: 900 } as const;
-/** 素材编辑这一步的节拍：调色面板打开 → 「反相」一格一格拉到 100% → 停一下让你看清 → 应用。 */
-export const SAMPLE_LOGO_EDIT_TIMING = { open: 600, step: 220, hold: 1400 } as const;
-/** 深色底 = 图片调色里的「反相」拉满（黑线白底 → 白线深底）。 */
-export const SAMPLE_LOGO_DARK_FILTERS: Partial<ImageFilters> = { invert: 100 };
-const INVERT_STEPS = [25, 50, 75, 100] as const;
 
-const STEP_INDEX: Record<SampleLogoStep, number> = { upload: 0, ask: 1, working: 1, approval: 2, pick: 3, edit: 4, editing: 4, finish: 5, done: 6 };
+const STEP_INDEX: Record<SampleLogoStep, number> = { upload: 0, ask: 1, working: 1, approval: 2, pick: 3, finish: 4, done: 5 };
 const stepIndex = (step: SampleLogoStep) => (step === 'working' && memory.approved ? STEP_INDEX.approval : STEP_INDEX[step]);
-const TOTAL_STEPS = 6;
+const TOTAL_STEPS = 5;
 /** 示例每一步移视图都限定在 70%–100%：节点不会缩到看不清，也不会放到糊。 */
 const SAMPLE_ZOOM = { min: 0.7, max: 1 } as const;
 /** 示例节点之间的横向间距（世界坐标）。照片 · logo 两张 280 宽 + 一个间距 = 660，70% 时 ≈462px，
@@ -48,7 +41,7 @@ export const SAMPLE_LOGO_SPACING = 100;
 function frame(left: number, right: number, node: Pick<WorkflowNode, 'position' | 'height'>) {
   return { x: left, y: node.position.y - 100, width: right - left, height: node.height + 340 };
 }
-/** 从照片到 logo 的位置——第 1–6 步同一个横向范围，镜头不来回跳。 */
+/** 从照片到 logo 的位置——第 1–5 步同一个横向范围，镜头不来回跳。 */
 function fullFrame(photo: Pick<WorkflowNode, 'position' | 'width' | 'height'>) {
   return frame(photo.position.x, photo.position.x + photo.width * 2 + SAMPLE_LOGO_SPACING, photo);
 }
@@ -118,7 +111,6 @@ function stages(zh: boolean, step: SampleLogoStep): ProgressStageItem[] {
     { id: 'ask', zho: '问 Agent', en: 'Ask' },
     { id: 'approve', zho: '确认', en: 'Approve' },
     { id: 'pick', zho: '三选一', en: 'Pick' },
-    { id: 'edit', zho: '换深色底', en: 'Dark ground' },
     { id: 'finish', zho: '封面 / 导出', en: 'Cover' },
   ];
   const current = stepIndex(step);
@@ -195,33 +187,14 @@ function showStep(host: ChoreographyHostCallbacks, step: SampleLogoStep) {
       primaryLabel: zh ? '就用这张' : 'Use this one',
       primaryActionId: 'sample-logo:next',
     });
-  } else if (step === 'edit') {
-    store.setGuide({
-      ...base,
-      actorState: 'present',
-      title: zh ? '第 5 步 · 素材编辑：换成深色底' : 'Step 5 · Edit in place: dark ground',
-      body: zh
-        ? 'Iris 自带素材编辑：选中图片，顶部工具条点「调色」。示例替你打开，把「反相」拉到 100%——就在这张 logo 上改，不生成新图、不花钱。'
-        : 'Iris has built-in asset editing: select an image, then “Adjust” in its toolbar. The sample opens it for you and pulls Invert to 100% — right on this logo, no new image, no cost.',
-      tabHint: 'Tab',
-      primaryLabel: zh ? '打开调色' : 'Open Adjust',
-      primaryActionId: 'sample-logo:next',
-    });
-  } else if (step === 'editing') {
-    store.setGuide({
-      ...base,
-      actorState: 'think',
-      title: zh ? '第 5 步 · 正在调色（示例）' : 'Step 5 · Adjusting (sample)',
-      body: zh ? '「反相」0 → 100%：黑线白底变成白线深底。原图还在，随时在「调色」里改回。' : 'Invert 0 → 100%: black on white becomes white on dark. The original stays; change it back any time in Adjust.',
-    });
   } else if (step === 'finish') {
     store.setGuide({
       ...base,
       actorState: 'present',
-      title: zh ? '第 6 步 · 设为项目封面 / 导出' : 'Step 6 · Cover or export',
+      title: zh ? '第 5 步 · 设为项目封面 / 导出' : 'Step 5 · Cover or export',
       body: zh
-        ? 'logo 已经原地换成深色底（白线，给深色界面用）。设为封面后，首页上这个项目就显示它；导出的是原图（黑线）。'
-        : 'The logo now has a dark ground, edited in place (white lines for dark screens). Make it the cover and Home shows it; Export saves the original (black lines).',
+        ? '就用你选的这张 logo，原样不改。设为封面后，首页上这个项目就显示它；导出的也是这张原图。'
+        : 'Your pick, exactly as drawn. Make it the cover and Home shows it; Export saves this same original.',
       tabHint: 'Tab',
       primaryLabel: zh ? '设为项目封面' : 'Set as project cover',
       primaryActionId: 'sample-logo:next',
@@ -256,7 +229,7 @@ export function armSampleLogoTutorial(host: ChoreographyHostCallbacks, projectId
   const logo = nodeByRole(nodes, 'naiwa-logo:logo');
   if (logo && logo.metadata.href) {
     memory.logoNodeId = logo.id;
-    showStep(host, nodes.some(node => node.metadata?.projectCover) ? 'done' : isDarkGround(logo) ? 'finish' : 'pick');
+    showStep(host, nodes.some(node => node.metadata?.projectCover) ? 'done' : 'pick');
     memory.initialVariant = logo.metadata.mediaVariantId || logo.id;
     return;
   }
@@ -265,11 +238,6 @@ export function armSampleLogoTutorial(host: ChoreographyHostCallbacks, projectId
   if (photo) later(350, () => host.focusBounds(fullFrame(photo), SAMPLE_ZOOM));
   if (photo) useNaiwaPresenceStore.getState().upsert({ id: SAMPLE_LOGO_AGENT_ID, canvasId: projectId, name: zhOf(host) ? '奶蛙' : 'Naiwa', tint: 'mint', character: 'naiwa', state: 'idle', target: { nodeId: photo.id } });
   showStep(host, 'upload');
-}
-
-/** 选定的 logo 已经在「调色」里反相成深色底了吗。 */
-export function isDarkGround(node: Pick<WorkflowNode, 'metadata'> | undefined): boolean {
-  return (node?.metadata.filters?.invert ?? 0) >= 100;
 }
 
 function markMedia(face: SampleLogoFace, zh: boolean) {
@@ -404,7 +372,7 @@ function deliverResults(host: ChoreographyHostCallbacks) {
   });
 }
 
-/** 选定了一张：斜叠卡收起，进入「素材编辑：换成深色底」。不再放一张多出来的深色版节点。 */
+/** 选定了一张：斜叠卡收起，进入「封面 / 导出」。不放别的节点、不做任何编辑——就是用户给的原画。 */
 function confirmPick(host: ChoreographyHostCallbacks) {
   const logo = host.getNodes().find(node => node.id === memory.logoNodeId);
   if (!logo) return;
@@ -412,36 +380,10 @@ function confirmPick(host: ChoreographyHostCallbacks) {
   host.selectNodes([]); // 向导不替你选中：选中会弹提示词条压住向导卡
   const photo = nodeByRole(host.getNodes(), 'naiwa-logo:photo');
   host.focusBounds(photo ? fullFrame(photo) : frame(logo.position.x, logo.position.x + logo.width, logo), SAMPLE_ZOOM);
-  showStep(host, isDarkGround(logo) ? 'finish' : 'edit');
+  showStep(host, 'finish');
 }
 
-/**
- * 素材编辑（脚本回放）：打开 Iris 自带的「图片调色」，把「反相」一格一格拉到 100%，停一下，应用——原地改这张 logo
- * （node.metadata.filters，非破坏、可撤销、$0）。别的图片工具正开着、或你中途把面板关了，就直接写同一组参数，结果一样。
- */
-function applyDarkGround(host: ChoreographyHostCallbacks) {
-  const logo = host.getNodes().find(node => node.id === memory.logoNodeId);
-  if (!logo) return;
-  const base = { ...(logo.metadata.filters || {}) };
-  const target = { ...base, ...SAMPLE_LOGO_DARK_FILTERS };
-  showStep(host, 'editing');
-  useNaiFamilyChoreographyStore.getState().setOnboarding({ busy: true });
-  const api = host.imageFilters;
-  const done = () => {
-    const now = host.getNodes().find(node => node.id === memory.logoNodeId);
-    if (now && !isDarkGround(now)) host.applyOps([{ type: 'update_node', id: now.id, metadata: { filters: target } }]);
-    host.selectNodes([]);
-    useNaiFamilyChoreographyStore.getState().setOnboarding({ busy: false });
-    showStep(host, 'finish');
-    playNaiwaChime('done');
-  };
-  if (!api || !api.open(logo.id)) { done(); return; }
-  const { open, step, hold } = SAMPLE_LOGO_EDIT_TIMING;
-  INVERT_STEPS.forEach((value, index) => later(open + index * step, () => api.preview({ ...base, invert: value })));
-  later(open + INVERT_STEPS.length * step + hold, () => { api.confirm(target); done(); });
-}
-
-/** 封面 = 选定的那张 logo（已经原地换成深色底；Iris 只有暗色，首页上白底大方块会很刺眼）。首页按它的调色参数显示。 */
+/** 封面 = 选定的那张 logo 原画（黑线白底，原样；首页整张显示、不裁切）。 */
 function setCover(host: ChoreographyHostCallbacks) {
   const zh = zhOf(host);
   const nodes = host.getNodes();
@@ -457,7 +399,7 @@ function setCover(host: ChoreographyHostCallbacks) {
   playNaiwaChime('done');
 }
 
-/** 导出当前选中的那张 logo（原图，黑线；深色底是调色参数，不烧进文件）。 */
+/** 导出当前选中的那张 logo（用户给的原图，黑线白底）。 */
 export function exportSampleLogo(host: ChoreographyHostCallbacks) {
   const logo = host.getNodes().find(node => node.id === memory.logoNodeId);
   const href = logo?.metadata.href;
@@ -473,7 +415,6 @@ export function advanceSampleLogoTutorial(host: ChoreographyHostCallbacks) {
     case 'ask': startWorking(host); return;
     case 'approval': onApproval(host, 'confirm'); return;
     case 'pick': confirmPick(host); return;
-    case 'edit': applyDarkGround(host); return;
     case 'finish': setCover(host); return;
     default: return;
   }

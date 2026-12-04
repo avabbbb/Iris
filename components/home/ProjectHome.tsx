@@ -116,11 +116,11 @@ function CardBody({ item, zh, busy, onStartBlank }: { item: HomeStripItem; zh: b
   );
 }
 
-/** 示例的迷你画布（新手示例「用奶蛙做一个 LOGO」）：上传的照片 + Agent 出的三张 logo（深色版），按画布上的样子错落摆放；大预览与小格共用。 */
+/** 示例的迷你画布（新手示例「用奶蛙做一个 LOGO」）：上传的照片 + Agent 出的三张 logo（用户给的原画，黑线白底，原样），按画布上的样子错落摆放；大预览与小格共用。 */
 function SampleScene({ zh, small = false }: { zh: boolean; small?: boolean }) {
   const tiles = useMemo(() => [
     { key: 'photo', kind: 'photo', src: sampleLogoAssetHref('photo.webp'), label: zh ? '上传的照片' : 'Photo' },
-    ...SAMPLE_LOGO_FACES.map(face => ({ key: face, kind: 'mark', src: sampleLogoAssetHref(sampleLogoMarkFile(face, true)), label: sampleLogoFaceLabel(face, zh ? 'zho' : 'en') })),
+    ...SAMPLE_LOGO_FACES.map(face => ({ key: face, kind: 'mark', src: sampleLogoAssetHref(sampleLogoMarkFile(face)), label: sampleLogoFaceLabel(face, zh ? 'zho' : 'en') })),
   ], [zh]);
   return (
     <div className={'iris-home__sample' + (small ? ' is-small' : '')} data-testid={small ? undefined : 'home-sample-live-preview'}>

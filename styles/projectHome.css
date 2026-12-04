@@ -522,8 +522,9 @@
 .iris-home__sample-nodes span.is-text { background: linear-gradient(160deg, #16211f 0%, #131716 100%); box-shadow: inset 2px 0 0 var(--isl-mint), inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
 /* 新手示例「用奶蛙做一个 LOGO」：照片铺满，logo 居中留白；名字压在底部渐变上（白字 ≥ 4.5:1）。 */
 .iris-home__sample-nodes span img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.iris-home__sample-nodes span.is-mark { background: #0f1113; }
-.iris-home__sample-nodes span.is-mark img { inset: 12%; width: 76%; height: 76%; object-fit: contain; }
+/* logo = 用户给的原画（黑线白底），原样显示：不反相、不加滤镜（2026-12-04 用户）。 */
+.iris-home__sample-nodes span.is-mark { background: #fff; }
+.iris-home__sample-nodes span.is-mark img { inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .iris-home__sample-nodes span em {
   position: relative;
   margin: -8px -10px;

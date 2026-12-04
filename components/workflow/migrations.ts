@@ -13,6 +13,45 @@ import type { WorkflowConnection, WorkflowNamedSnapshot, WorkflowNode, WorkflowP
 export const WORKFLOW_PERSISTENCE_VERSION = 6;
 export const WORKFLOW_BACKUP_KEY = 'iris:workflow:projects:backup';
 
+const SAMPLE_LOGO_ROLE = /^naiwa-logo:/;
+
+/**
+ * 新手示例「用奶蛙做一个 LOGO」回到用户给的原画（2026-12-04 用户：不要反相）。每次水合都跑、幂等：
+ * - 示例节点（及其斜叠备选）上的调色参数 metadata.filters 清掉——83db2f9d 那一版第 5 步把选定的 logo「反相」成了深色底；
+ * - 更早一版（a63e272f）放在旁边的「深色背景版」节点（sampleRole 'naiwa-logo:dark'）删掉，连线一起删；它若是项目封面，封面挪回选定的 logo 原画。
+ * 只动带 naiwa-logo:* sampleRole 的示例节点，用户自己的节点和调色一概不碰。
+ */
+export function migrateSampleLogoNodes(nodes: WorkflowNode[], connections: WorkflowConnection[]): { nodes: WorkflowNode[]; connections: WorkflowConnection[]; changed: boolean } {
+  const role = (node: WorkflowNode) => (typeof node.metadata?.sampleRole === 'string' ? node.metadata.sampleRole : '');
+  const dark = nodes.filter(node => role(node) === 'naiwa-logo:dark');
+  const hasFilters = (meta: unknown) => isRecord(meta) && 'filters' in meta;
+  const filtered = nodes.some(node => SAMPLE_LOGO_ROLE.test(role(node)) && (hasFilters(node.metadata) || (node.metadata.alternates || []).some(item => hasFilters(item.metadata))));
+  if (!dark.length && !filtered) return { nodes, connections, changed: false };
+  const darkIds = new Set(dark.map(node => node.id));
+  const coverWasDark = dark.some(node => node.metadata.projectCover);
+  const strip = <T extends Record<string, unknown>>(meta: T): T => {
+    if (!('filters' in meta)) return meta;
+    const { filters: _filters, ...rest } = meta;
+    return rest as T;
+  };
+  let logoCovered = false;
+  const next = nodes.filter(node => !darkIds.has(node.id)).map(node => {
+    if (!SAMPLE_LOGO_ROLE.test(role(node))) return node;
+    let metadata = strip(node.metadata as Record<string, unknown>) as WorkflowNode['metadata'];
+    if (metadata.alternates?.length) metadata = { ...metadata, alternates: metadata.alternates.map(item => (item.metadata && 'filters' in item.metadata ? { ...item, metadata: strip(item.metadata as Record<string, unknown>) as typeof item.metadata } : item)) };
+    if (coverWasDark && !logoCovered && role(node) === 'naiwa-logo:logo' && node.isVisible !== false) {
+      metadata = { ...metadata, projectCover: true };
+      logoCovered = true;
+    }
+    return metadata === node.metadata ? node : { ...node, metadata };
+  });
+  return {
+    nodes: next,
+    connections: connections.filter(connection => !darkIds.has(connection.fromNodeId) && !darkIds.has(connection.toNodeId)),
+    changed: true,
+  };
+}
+
 export interface PersistedWorkflowStateLike {
   projects: WorkflowProject[];
   activeProjectId: string | null;
@@ -107,7 +146,8 @@ function snapshotsOf(value: unknown): WorkflowNamedSnapshot[] {
       const connections = (Array.isArray(item.connections) ? item.connections : [])
         .map((connection, index) => connectionOf(connection, index, nodeIds))
         .filter((connection): connection is WorkflowConnection => Boolean(connection));
-      const noted = migrateNoteSemantics(nodes, connections);
+      const sample = migrateSampleLogoNodes(nodes, connections);
+      const noted = migrateNoteSemantics(sample.nodes, sample.connections);
       const migrated = migrateLegacyOperationNodes(noted.nodes, noted.connections);
       return [{
         id: item.id,
@@ -214,10 +254,12 @@ export function migrateWorkflowProject(value: unknown, now = new Date().toISOStr
   const parsedNodes = nodesOf(value.nodes);
   const nodeIds = new Set(parsedNodes.map(node => node.id));
   // parentId 指向不存在的子画布时退回顶层节点。
-  const nodes = parsedNodes.map(node => (node.parentId && !nodeIds.has(node.parentId) ? { ...node, parentId: undefined } : node));
-  const connections = (Array.isArray(value.connections) ? value.connections : [])
+  const repairedNodes = parsedNodes.map(node => (node.parentId && !nodeIds.has(node.parentId) ? { ...node, parentId: undefined } : node));
+  const parsedConnections = (Array.isArray(value.connections) ? value.connections : [])
     .map((connection, index) => connectionOf(connection, index, nodeIds))
     .filter((connection): connection is WorkflowConnection => Boolean(connection));
+  // 新手示例 LOGO：清掉旧版留下的反相 / 深色版（幂等），首页封面与图层缩略图回到用户给的原画。
+  const { nodes, connections } = migrateSampleLogoNodes(repairedNodes, parsedConnections);
   const selectedNodeIds = (Array.isArray(value.selectedNodeIds) ? value.selectedNodeIds : [])
     .filter((id): id is string => typeof id === 'string' && nodeIds.has(id));
   const draftVersion = positive(value.draftVersion, positive(value.revision, 1));
