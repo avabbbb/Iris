@@ -3,7 +3,7 @@
    时长 / 缓动只用 --chat-m-* / --chat-ease-*（减少动效时 --chat-rise = 0、时长缩短）。 */
 .chat-link-stack {
   --card-w: clamp(148px, 52%, 214px);
-  --card-h: calc(var(--card-w) * 0.86);
+  --card-h: calc(var(--card-w) * 0.9);
   --step-x: min(184px, calc((100% - var(--card-w)) / max(var(--n) - 1, 1)));
   --step-y: 64px;
   position: relative;

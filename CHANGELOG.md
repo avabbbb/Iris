@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Hark 复刻 v2 · 第 4 轮：用户气泡中性炭色、composer 静止只剩「+」与麦克风、链接卡更方**（2026-12-05，t=42s 取色）：用户气泡录屏取色 = 同一块炭色约 30% 压在壁纸上、没有青色，聊天整页改成 37% + 2% 薄荷（壁纸最亮段上近白字 ≥ 4.8:1）；composer 静止时只有「+」与麦克风，Skill / 模型 / 审批 / 发送在聚焦、有字或菜单打开时才出现（运行中的「停止」始终在）；链接卡高宽比 0.9。守卫 `tests/chatHarkReplicaV2Iter4.test.ts`。
 - **画布 Agent 面板步骤收据照 TapNow 写「完成了 N 个操作 · Ns」**（2026-12-05 v2，Tapnow2 1:16）：新 `components/agent/agentStepsVariant.ts`（`AgentStepsVariantContext` + `canvasStepsReceipt` + 整秒 `formatCanvasSeconds`），只有 `IrisAgentPanel` 的 drawer（画布）变体提供 `'canvas'`；失败 / 中断写在括号里，状态字只给读屏，结果句留在 title。主聊天页（page 变体，无 Provider）收据写法不变。守卫 `tests/agentStepsCanvasVariant.test.tsx`。
 - **视频节点比例按钮不再截成「16:9 · 7…」**（2026-12-05 v2）：提示词条上的参数按钮改放短标签 `paramChipLabel`（视频「比例 · 时长」、图片「比例 · 分辨率」，数量 >1 才加「×N」），按钮 `shrink-0` 不再被压缩，窄的时候让模型按钮先收（最窄 6.5rem）；完整摘要（含分辨率 / 画质 / 数量）仍在参数面板里。守卫并入 `tests/tapnowCanvasMotion.test.ts`。
 - **聊天里的链接叠成一摞卡（Hark 复刻 v2 第 3 轮）**（2026-12-05，Hark t=42s 两张斜叠卡）：助手回复里的 http(s) 链接（Markdown 链接与裸 url，去重、最多 3 张）在气泡下面叠成卡片——左张 -4°、右张 +4°、向右下错开压住一角，14px 圆角矩形、深炭玻璃、标题 + 「域名 · 网页」；悬停 / 键盘聚焦的那张摆正、抬起、置顶；窄屏错开距离按列宽收；减少动效无位移动画。演示对话加一条带链接的回复（链接全是 example.com / example.org，标「示例」）。`components/workflow/chatLinks.ts`、`ChatLinkStack.tsx`、`styles/chatLinkStack.css`；守卫 `tests/chatLinkStack.test.ts`。

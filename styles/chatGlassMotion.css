@@ -676,3 +676,13 @@
 :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant .agent-md a:hover { text-decoration-color: currentColor; }
 /* 线程顶上的第一条日期分隔不画发丝线（Hark 只在两段之间才有线）。 */
 :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__messages > .workflow-agent__divider:first-child { border-top-color: transparent; padding-top: 0; }
+
+/* ── Hark 复刻 v2 · 第 4 轮（2026-12-05）──────────────────────────────────────────────── */
+
+/* 用户气泡：录屏 t=42s 取色 = 同一块炭色约 30% 压在壁纸上（(89,97,127) 对壁纸 (113,129,171)），没有青色。
+   我们取 37% 不透明 + 2% 薄荷（壁纸最亮段上近白字仍 ≥ 4.8:1，AA）。只在聊天整页，画布 Agent 框不受影响。 */
+:root:root:root .iris-chat-page { --chat-glass-user: color-mix(in srgb, var(--chat-mint) 2%, rgba(22, 24, 30, 0.36)); }
+
+/* composer 静止时和 Hark 一样只剩「+」与麦克风：Skill / 模型 / 审批 / 发送在聚焦、有字或菜单打开时才出现（键盘 Tab 进输入框即出现）。 */
+:root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer:not(:focus-within, :has(textarea:not(:placeholder-shown)), :has([aria-expanded='true'])) :is(.agent-skill-control, .agent-model-control, .agent-approval-control, .agent-composer__send:not(.agent-composer__send--stop)) { display: none !important; }
+:root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer :is(.agent-skill-control, .agent-model-control, .agent-approval-control, .agent-composer__send) { animation: chat-fade var(--chat-m-instant) var(--chat-ease-out) both; }
