@@ -421,6 +421,10 @@ export interface WorkflowNodeMetadata {
   pinned?: boolean;
   /** 颜色标签：影视制作阶段或分组色标（6 色语义色板）。 */
   colorTag?: WorkflowNodeColorTag;
+  /** 项目封面：首页预览优先用这个节点的媒体（同一项目只有一个；缺省 = 最新输出）。 */
+  projectCover?: boolean;
+  /** 新手示例里的角色（只有示例画布上的节点带）：photo = 上传的照片，logo = Agent 的结果，dark = 深色背景版。 */
+  sampleRole?: 'naiwa-logo:photo' | 'naiwa-logo:logo' | 'naiwa-logo:dark';
 }
 
 /** 节点上的一份备选媒体（图片或视频，可混合）。id 稳定：来自旧的叠放兄弟节点 ID 或生成时分配。 */

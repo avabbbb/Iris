@@ -6,7 +6,7 @@ import { WorkflowTemplateModal } from './WorkflowTemplateModal';
 import { applyCameraFragmentToPrompt } from './cameraControl';
 import type { CameraControlValue } from './CameraControlPopover';
 import { BATCH_GRID_GAP, BATCH_STACK_SPRING, batchCellCloseTransition, batchCellOpenTransition, batchCellStackedPose } from './batchStackMotion';
-import { workflowFitOnOpen } from './templates';
+import { buildSampleCanvasSeed, workflowFitOnOpen } from './templates';
 import { pickVideoFile, promptUndecodableVideo } from '../../services/undecodableVideoPrompt';
 import { anchorApprovalPatch, deriveAnchorCodes } from '../../services/anchorApproval';
 import { deriveWorkflowLayerPreview } from './layerPreview';
@@ -74,6 +74,16 @@ import {
   type DecisionQueueEntry,
   type DraggingBuddyPayload,
 } from '../../stores/useNaiFamilyChoreographyStore';
+import {
+  advanceSampleLogoTutorial,
+  armSampleLogoTutorial,
+  dismissSampleLogoTutorial,
+  exportSampleLogo,
+  isSampleLogoCanvas,
+  noteSampleLogoNodes,
+  resetSampleLogoTutorial,
+  sampleLogoTutorialProjectId,
+} from './naiFamilySampleLogoTrack';
 import {
   advanceNaiFamilyZeroKeyStep,
   armInitialNaiFamilyGuide,
@@ -2747,30 +2757,20 @@ export function InfiniteWorkflow({
     applyOps([{ type: 'add_node', node: createWorkflowNode(nanoid(), type, { x, y }, metadata) }]);
   }, [applyOps, viewportCenter]);
 
-  // 标注为示例的画布：浏览与编辑不需要 Key，运行时走同一配置引导。
+  // 空画布上的「打开示例」：与首页示例同一份 buildSampleCanvasSeed（新手示例「用奶蛙做一个 LOGO」），放到视口中央；
+  // 示例照片一落地，画布的新手教程就接上（见下方 isSampleLogoCanvas）。
   const openSampleCanvas = useCallback(() => {
     const zh = language === 'zho';
     const center = viewportCenter();
-    const script = createWorkflowNode(nanoid(), 'text', { x: center.x - 640, y: center.y - 120 }, {
-      content: zh
-        ? '【示例】三镜头产品短片。浏览、编辑、连线都不需要 Key；运行镜头前需先在设置中配置自己的 AI 服务。'
-        : '[Sample] A three-shot product clip. Browsing, editing and connecting need no key; running a shot needs your own AI service in Settings.',
-    });
-    script.title = zh ? '示例 · 脚本' : 'Sample · Script';
-    const prompts = zh
-      ? ['产品全景，镜头缓慢推进，柔光', '产品特写，侧光扫过材质', '产品落幅，镜头拉远，留白放标题']
-      : ['Product wide shot, slow push-in, soft light', 'Product close-up, side light across the surface', 'End card, pull back, space for a title'];
-    const shots = prompts.map((prompt, index) => {
-      const node = createWorkflowNode(nanoid(), 'video', { x: center.x - 160 + index * 420, y: center.y - 120 }, { prompt });
-      node.title = zh ? '示例 · 镜头 ' + (index + 1) : 'Sample · Shot ' + (index + 1);
-      return node;
-    });
-    const ops: WorkflowDocumentOperation[] = [
-      { type: 'add_node', node: script },
-      ...shots.map(node => ({ type: 'add_node' as const, node })),
-    ];
+    const seed = buildSampleCanvasSeed(language);
+    const minX = Math.min(...seed.nodes.map(node => node.position.x));
+    const minY = Math.min(...seed.nodes.map(node => node.position.y));
+    const ops: WorkflowDocumentOperation[] = seed.nodes.map(node => ({
+      type: 'add_node' as const,
+      node: { ...node, position: { x: Math.round(center.x - 160 + node.position.x - minX), y: Math.round(center.y - 140 + node.position.y - minY) } },
+    }));
     if (applyOps(ops)) {
-      setNotice(zh ? '已打开示例画布：浏览和编辑不需要 Key，运行生成前需要先配置 AI 服务。' : 'Sample canvas opened. Browsing and editing need no key; running needs an AI service.');
+      setNotice(zh ? '已打开示例：用奶蛙做一个 LOGO。示例结果是预先做好的，不调用模型、不花钱。' : 'Sample opened: make a logo from Naiwa. Its results are pre-made; no model call, no cost.');
     }
   }, [applyOps, language, viewportCenter]);
 
@@ -2969,6 +2969,14 @@ export function InfiniteWorkflow({
       void advanceNaiFamilyZeroKeyStep(host);
       return;
     }
+    if (actionId === 'sample-logo:next') {
+      advanceSampleLogoTutorial(host);
+      return;
+    }
+    if (actionId === 'sample-logo:export') {
+      exportSampleLogo(host);
+      return;
+    }
     if (actionId === 'onboarding-pick-image') {
       host.pickOwnImageFile();
       return;
@@ -3068,6 +3076,15 @@ export function InfiniteWorkflow({
   useEffect(() => {
     const store = useNaiFamilyChoreographyStore.getState();
     store.setProjectScope(project.id);
+    // 新手示例「用奶蛙做一个 LOGO」：示例画布走自己的一条轨（同一套向导 / 进度 / 在场），不再盖零费示例的引导卡。
+    if (isSampleLogoCanvas(project.nodes)) {
+      if (naiFamilyHostRef.current) {
+        armSampleLogoTutorial(naiFamilyHostRef.current, project.id);
+        noteSampleLogoNodes(naiFamilyHostRef.current, project.nodes);
+      }
+      return;
+    }
+    if (sampleLogoTutorialProjectId()) resetSampleLogoTutorial();
     // 只在还没有作品的画布上出现：已有图片 / 视频的画布（包括带素材的示例）不再盖一张引导卡在作品上。
     const hasMedia = project.nodes.some(node => node.type === 'image' || node.type === 'video');
     const isFreshOrSample =
@@ -3080,13 +3097,21 @@ export function InfiniteWorkflow({
     }
   }, [project.id, project.nodes, project.title, language]);
 
+  // 向导被关掉（× 或「关闭」）时，示例轨收走在场的奶蛙和它的确认卡；离开画布时也收走。
+  useEffect(() => useNaiFamilyChoreographyStore.subscribe((state, previous) => {
+    if (previous.guide && !state.guide && state.onboardingTrack === 'sample-logo') dismissSampleLogoTutorial();
+  }), []);
+  useEffect(() => () => { if (sampleLogoTutorialProjectId() === project.id) resetSampleLogoTutorial(); }, [project.id]);
+
   useEffect(() => {
     const onTabOnboarding = (event: KeyboardEvent) => {
       if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) {
         return;
       }
       const state = useNaiFamilyChoreographyStore.getState();
-      if (!state.guide?.visible || state.onboardingStep >= 4 || state.onboardingBusy) return;
+      const sampleLogo = state.onboardingTrack === 'sample-logo';
+      if (!state.guide?.visible || state.onboardingBusy) return;
+      if (sampleLogo ? state.guide.primaryActionId !== 'sample-logo:next' : state.onboardingStep >= 4) return;
       const target = event.target as HTMLElement | null;
       if (target) {
         const tag = target.tagName;
@@ -3098,7 +3123,8 @@ export function InfiniteWorkflow({
       event.preventDefault();
       event.stopPropagation();
       if (naiFamilyHostRef.current) {
-        void advanceNaiFamilyZeroKeyStep(naiFamilyHostRef.current);
+        if (sampleLogo) advanceSampleLogoTutorial(naiFamilyHostRef.current);
+        else void advanceNaiFamilyZeroKeyStep(naiFamilyHostRef.current);
       }
     };
     window.addEventListener('keydown', onTabOnboarding, true);

@@ -568,6 +568,18 @@
   line-height: 1.5;
   color: var(--isl-ink-soft);
 }
+/* 示例里要发给 Agent 的那句话：像 composer 里已经打好的字（实底小圆角矩形，不是胶囊）。 */
+.nf-guide-bubble__quote {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: var(--isl-r-sm);
+  background: var(--isl-surface-2, rgba(255, 255, 255, 0.06));
+  box-shadow: inset 2px 0 0 var(--isl-mint);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--isl-ink);
+  overflow-wrap: anywhere;
+}
 .nf-guide-bubble__actions {
   display: flex;
   align-items: center;

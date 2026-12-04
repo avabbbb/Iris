@@ -14,6 +14,9 @@ import { openAgentSessionInDrawer } from './AgentSessionCardNode';
 import type { WorkflowNode } from './types';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
 
+/** 按 Tab 等于点它的向导动作：零费示例轨的下一步、LOGO 示例的下一步。 */
+const isTabAction = (id: string | undefined) => id === 'onboarding-next-step' || id === 'sample-logo:next';
+
 export interface NaiFamilyHudOverlayProps {
   projectId: string;
   nodes: readonly WorkflowNode[];
@@ -155,6 +158,11 @@ export function NaiFamilyHudOverlay({
             </button>
           </div>
           <p className="nf-guide-bubble__body">{guide.body}</p>
+          {guide.quote && (
+            <p className="nf-guide-bubble__quote" data-testid="naifamily-guide-quote">
+              <span aria-hidden="true">「</span>{guide.quote}<span aria-hidden="true">」</span>
+            </p>
+          )}
           <div className="nf-guide-bubble__actions">
             {guide.primaryLabel && guide.primaryActionId && (
               <button
@@ -165,7 +173,7 @@ export function NaiFamilyHudOverlay({
                 onClick={() => onAction(guide.primaryActionId!)}
               >
                 <span>{guide.primaryLabel}</span>
-                {guide.tabHint && guide.primaryActionId === 'onboarding-next-step' && (
+                {guide.tabHint && isTabAction(guide.primaryActionId) && (
                   <kbd className="nf-kbd">{guide.tabHint}</kbd>
                 )}
               </button>
@@ -179,7 +187,7 @@ export function NaiFamilyHudOverlay({
                 onClick={() => onAction(guide.secondaryActionId!)}
               >
                 <span>{guide.secondaryLabel}</span>
-                {guide.tabHint && guide.secondaryActionId === 'onboarding-next-step' && (
+                {guide.tabHint && isTabAction(guide.secondaryActionId) && (
                   <kbd className="nf-kbd">{guide.tabHint}</kbd>
                 )}
               </button>

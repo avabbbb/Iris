@@ -4,15 +4,17 @@ import { buildSampleCanvasSeed } from '../components/workflow/templates';
 import { WorkflowStartScreen } from '../components/workflow/WorkflowStartScreen';
 
 describe('sample canvas from the start screen', () => {
-  it('builds a labeled sample: one script note plus three independent shots', () => {
+  it('builds the labelled 「用奶蛙做一个 LOGO」 sample: one uploaded photo, no results yet (the tutorial places them)', () => {
     const seed = buildSampleCanvasSeed('zho');
-    const script = seed.nodes.find(node => node.type === 'text');
-    const shots = seed.nodes.filter(node => node.type === 'video');
-    expect(script?.title).toBe('示例 · 脚本');
-    expect(shots.map(node => node.title)).toEqual(['示例 · 镜头 1', '示例 · 镜头 2', '示例 · 镜头 3']);
-    expect(shots.every(node => typeof node.metadata.prompt === 'string' && node.metadata.prompt.length > 0)).toBe(true);
+    expect(seed.title).toBe('示例 · 用奶蛙做一个 LOGO');
+    expect(seed.nodes).toHaveLength(1);
+    const [photo] = seed.nodes;
+    expect(photo.type).toBe('image');
+    expect(photo.title).toBe('示例 · 上传的奶蛙照片');
+    expect(photo.metadata.sampleRole).toBe('naiwa-logo:photo');
+    expect(photo.metadata.href).toMatch(/^https?:\/\/.+\/assets\/samples\/naiwa-logo\/photo\.webp$/);
     expect(seed.connections).toEqual([]);
-    expect(new Set(shots.map(shot => shot.position.x)).size).toBe(3);
+    expect(buildSampleCanvasSeed('en').title).toBe('Sample · Make a logo from Naiwa');
   });
 
   it('offers the sample on the first screen, separate from a blank canvas', () => {

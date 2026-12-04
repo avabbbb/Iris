@@ -212,24 +212,50 @@ export function buildWorkflowTemplate(id: WorkflowTemplateId, prompt: string, la
   return { templateId: template.id, title, nodes, connections: template.id === 'storyboard-video' ? chain(nodes.slice(1)) : chain(nodes) };
 }
 
-// 示例画布：明确标注为示例，浏览和编辑不需要 Key；运行时仍走计划卡与配置引导。
+// 新手示例「用奶蛙做一个 LOGO」（2026-12-04）：素材是用户自己的奶蛙照片与三张 logo（public/assets/samples/naiwa-logo/）。
+// 画布上只有「上传的照片」；Agent 的三张结果是预先做好的示例产物，由新手教程脚本放上去（不调用模型、不花钱）。
+export type SampleLogoFace = 'neutral' | 'thinking' | 'laughing';
+export const SAMPLE_LOGO_FACES: readonly SampleLogoFace[] = ['neutral', 'thinking', 'laughing'];
+export const SAMPLE_LOGO_PROMPT = { zho: '把奶蛙做成极简黑白 logo', eng: 'Turn Naiwa into a minimal black-and-white logo' } as const;
+const SAMPLE_LOGO_DIR = 'assets/samples/naiwa-logo/';
+const SAMPLE_LOGO_FACE_LABEL: Record<SampleLogoFace, { zho: string; eng: string }> = {
+  neutral: { zho: '呆脸', eng: 'Deadpan' },
+  thinking: { zho: '托腮', eng: 'Thinking' },
+  laughing: { zho: '大笑', eng: 'Laughing' },
+};
+
+/** 示例素材的地址：绝对 URL（画布媒体只直接读 http(s) / blob / data）。 */
+export function sampleLogoAssetHref(file: string): string {
+  const base = (import.meta.env?.BASE_URL as string | undefined) || '/';
+  const origin = typeof window !== 'undefined' && window.location?.href ? window.location.href : 'http://localhost/';
+  return new URL(base + SAMPLE_LOGO_DIR + file, origin).href;
+}
+export const sampleLogoMarkFile = (face: SampleLogoFace, dark = false) => `mark-${face}${dark ? '-dark' : ''}.webp`;
+export const sampleLogoFaceLabel = (face: SampleLogoFace, language: string) => SAMPLE_LOGO_FACE_LABEL[face][language === 'zho' ? 'zho' : 'eng'];
+/** 从节点当前媒体地址认出是哪一张（设为首图后按地址认）。 */
+export function sampleLogoFaceOf(href: string | undefined): SampleLogoFace | null {
+  const match = /mark-(neutral|thinking|laughing)(?:-dark)?\.webp/.exec(href || '');
+  return match ? (match[1] as SampleLogoFace) : null;
+}
+
+// 示例画布：明确标注为示例，浏览和编辑不需要 Key；教程里的「生成」是预先做好的示例结果。
 export function buildSampleCanvasSeed(language: string): Omit<WorkflowTemplateSeed, 'templateId'> {
   const zh = language === 'zho';
-  const script = place('text', null, zh ? '示例 · 脚本' : 'Sample · Script', {
-    content: zh
-      ? '【示例】三镜头产品短片。浏览、编辑、连线都不需要 Key；运行镜头前需先在设置中配置自己的 AI 服务。'
-      : '[Sample] A three-shot product clip. Browsing, editing and connecting need no key; running a shot needs your own AI service in Settings.',
-  });
-  const prompts = zh
-    ? ['产品全景，镜头缓慢推进，柔光', '产品特写，侧光扫过材质', '产品落幅，镜头拉远，留白放标题']
-    : ['Product wide shot, slow push-in, soft light', 'Product close-up, side light across the surface', 'End card, pull back, space for a title'];
-  const shots: WorkflowNode[] = [];
-  prompts.forEach((prompt, index) => {
-    const shot = place('video', shots.at(-1) || script, (zh ? '示例 · 镜头 ' : 'Sample · Shot ') + (index + 1), { prompt, config: { mode: 'video', aspectRatio: '16:9', durationSec: 5 } });
-    shots.push(shot);
-  });
-  const connections: WorkflowConnection[] = [];
-  return { title: zh ? '示例 · 三镜头产品短片' : 'Sample · Three-shot product clip', nodes: [script, ...shots], connections };
+  const photo = {
+    ...createWorkflowNode(nanoid(), 'image', { ...ORIGIN }, {
+      href: sampleLogoAssetHref('photo.webp'),
+      name: zh ? '示例 · 奶蛙照片.webp' : 'Sample · Naiwa photo.webp',
+      mimeType: 'image/webp',
+      naturalWidth: 768,
+      naturalHeight: 768,
+      status: 'success',
+      sampleRole: 'naiwa-logo:photo',
+    }),
+    title: zh ? '示例 · 上传的奶蛙照片' : 'Sample · Uploaded Naiwa photo',
+    width: 280,
+    height: 280,
+  };
+  return { title: zh ? '示例 · 用奶蛙做一个 LOGO' : 'Sample · Make a logo from Naiwa', nodes: [photo], connections: [] };
 }
 
 // 由模板或示例新建、尚未适配视图的画布 id；画布首次测量到尺寸时适配一次后移除。

@@ -68,15 +68,13 @@ describe('demo start paths', () => {
     render(<Harness initial={makeProject()} />);
     fireEvent.click(screen.getByTestId('workflow-open-sample'));
 
-    await waitFor(() => expect(projectState().nodes).toHaveLength(4));
+    await waitFor(() => expect(projectState().nodes).toHaveLength(1));
     const { nodes, connections } = projectState();
-    const script = nodes.find(node => node.type === 'text')!;
-    const shots = nodes.filter(node => node.type === 'video');
-    expect(script.title).toBe('示例 · 脚本');
-    expect(shots.map(node => node.title)).toEqual(['示例 · 镜头 1', '示例 · 镜头 2', '示例 · 镜头 3']);
-    expect(shots.every(node => typeof node.metadata.prompt === 'string' && node.metadata.prompt.length > 0)).toBe(true);
+    expect(nodes[0].type).toBe('image');
+    expect(nodes[0].title).toBe('示例 · 上传的奶蛙照片');
+    expect(nodes[0].metadata.sampleRole).toBe('naiwa-logo:photo');
     expect(connections).toHaveLength(0);
-    expect(screen.getByRole('status')).toHaveTextContent('浏览和编辑不需要 Key');
+    expect(screen.getAllByRole('status').some(node => /不调用模型、不花钱/.test(node.textContent || ''))).toBe(true);
   });
 
   it('guides to setup instead of running when no AI service is configured', () => {

@@ -8,7 +8,7 @@ import { useStudioHubStore } from '../../stores/useStudioHubStore';
 import { useWorkflowMediaUrl } from '../workflow/media';
 import { createSampleCanvasProject, sampleCanvasTitle } from '../workflow/sampleProject';
 import { useWorkflowStore } from '../workflow/store';
-import { buildSampleCanvasSeed } from '../workflow/templates';
+import { SAMPLE_LOGO_FACES, SAMPLE_LOGO_PROMPT, sampleLogoAssetHref, sampleLogoFaceLabel, sampleLogoMarkFile } from '../workflow/templates';
 import { timelineRelativeTime } from '../workflow/timeline';
 import type { WorkflowProject } from '../workflow/types';
 import { canvasLabel } from '../workflow/projectCanvases';
@@ -36,8 +36,8 @@ import { PixelScatter, useFlyingMenu } from './FlyingMenu';
 import { HomePixelHorizon } from './HomePixelHorizon';
 import { BrailleLoader } from '../ui/BrailleLoader';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
-import '../../styles/projectHome.css';
 import { brandLogoImg } from '../../utils/brandLogo';
+import '../../styles/projectHome.css';
 
 export const HOME_CROSSFADE_MS = 420;
 
@@ -105,16 +105,20 @@ function CardBody({ item, zh, busy, onStartBlank }: { item: HomeStripItem; zh: b
   );
 }
 
-/** 示例的迷你画布：示例节点按画布上的位置错落摆放（不是一排等宽卡），大预览与小格共用。 */
+/** 示例的迷你画布（新手示例「用奶蛙做一个 LOGO」）：上传的照片 + Agent 出的三张 logo（深色版），按画布上的样子错落摆放；大预览与小格共用。 */
 function SampleScene({ zh, small = false }: { zh: boolean; small?: boolean }) {
-  const seed = useMemo(() => buildSampleCanvasSeed(zh ? 'zho' : 'en'), [zh]);
+  const tiles = useMemo(() => [
+    { key: 'photo', kind: 'photo', src: sampleLogoAssetHref('photo.webp'), label: zh ? '上传的照片' : 'Photo' },
+    ...SAMPLE_LOGO_FACES.map(face => ({ key: face, kind: 'mark', src: sampleLogoAssetHref(sampleLogoMarkFile(face, true)), label: sampleLogoFaceLabel(face, zh ? 'zho' : 'en') })),
+  ], [zh]);
   return (
     <div className={'iris-home__sample' + (small ? ' is-small' : '')} data-testid={small ? undefined : 'home-sample-live-preview'}>
       <span className={'iris-home__badge'}>{zh ? '示例' : 'Sample'}</span>
       <span className={'iris-home__sample-nodes'} aria-hidden={'true'}>
-        {seed.nodes.slice(0, 4).map((node, index) => (
-          <span key={node.id} className={node.type === 'text' ? 'is-text' : 'is-shot'} style={{ '--i': index } as CSSProperties}>
-            {small ? null : node.title.replace(/^示例 · |^Sample · /, '')}
+        {tiles.map((tile, index) => (
+          <span key={tile.key} className={'is-' + tile.kind} style={{ '--i': index } as CSSProperties}>
+            <img src={tile.src} alt={''} draggable={false} decoding={'async'} loading={'lazy'} />
+            {small ? null : <em>{tile.label}</em>}
           </span>
         ))}
       </span>
@@ -383,13 +387,10 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
     return sortProjectsByRecent(projects).filter(project => !q || (project.title || '').toLowerCase().includes(q));
   }, [projects, query]);
 
-  // 输入框预填：项目 = 最近一条提示词，示例 = 第一个镜头的提示词，「+」= 空。预填只是建议：用户没改过就不发送。
+  // 输入框预填：项目 = 最近一条提示词，示例 = 示例里问 Agent 的那句，「+」= 空。预填只是建议：用户没改过就不发送。
   const prefill = useMemo(() => {
     if (selected?.kind === 'project') return latestProjectPrompt(selected.project);
-    if (selected?.kind === 'sample') {
-      const seed = buildSampleCanvasSeed(language);
-      return String(seed.nodes.find(node => node.type === 'video')?.metadata.prompt || '');
-    }
+    if (selected?.kind === 'sample') return language === 'zho' ? SAMPLE_LOGO_PROMPT.zho : SAMPLE_LOGO_PROMPT.eng;
     return '';
   }, [language, selected]);
   const [prompt, setPrompt] = useState(prefill);

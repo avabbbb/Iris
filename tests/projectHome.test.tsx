@@ -71,7 +71,7 @@ describe('project home (logo → home)', () => {
   it('shows one strip with recent projects, a + tile and a labelled sample, and opens the selection', () => {
     const onOpenProject = renderHome();
     const options = screen.getAllByRole('option');
-    expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['新项目（1 张画布）', '旧项目（1 张画布）', '现在：空白画布', '示例：示例 · 三镜头产品短片']);
+    expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['新项目（1 张画布）', '旧项目（1 张画布）', '现在：空白画布', '示例：示例 · 用奶蛙做一个 LOGO']);
     expect(screen.getByRole('heading', { name: '新项目' })).toBeTruthy();
     expect(screen.getByTestId('home-primary').textContent).toBe('接着做 →');
     // 预填的提示词只是建议：没改过就只打开，不发给 Agent。
@@ -102,10 +102,10 @@ describe('project home (logo → home)', () => {
     fireEvent.click(screen.getByTestId('home-primary'));
     expect(pick).toHaveBeenCalledOnce();
     expect(onOpenProject).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('option', { name: '示例：示例 · 三镜头产品短片' }));
+    fireEvent.click(screen.getByRole('option', { name: '示例：示例 · 用奶蛙做一个 LOGO' }));
     fireEvent.click(screen.getByTestId('home-primary'));
     const created = useWorkflowStore.getState().projects[0];
-    expect(created.title).toBe('示例 · 三镜头产品短片');
+    expect(created.title).toBe('示例 · 用奶蛙做一个 LOGO');
     expect(created.nodes.every(node => node.title.startsWith('示例'))).toBe(true);
     expect(onOpenProject).toHaveBeenLastCalledWith(created.id, undefined);
   });

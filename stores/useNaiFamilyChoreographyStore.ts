@@ -90,6 +90,8 @@ export interface ContextualGuideState {
   primaryActionId?: string;
   secondaryLabel?: string;
   secondaryActionId?: string;
+  /** 示例里要发给 Agent 的那句话（引号里显示，像 composer 里打好的字）。 */
+  quote?: string;
 }
 
 export interface DraggingBuddyPayload {
@@ -111,7 +113,7 @@ export interface NaiFamilyChoreographyState {
   queueOpen: boolean;
   queueIndex: number;
   guide: ContextualGuideState | null;
-  onboardingTrack: 'idle' | 'zero-key' | 'own-asset';
+  onboardingTrack: 'idle' | 'zero-key' | 'own-asset' | 'sample-logo';
   onboardingStep: 0 | 1 | 2 | 3 | 4;
   onboardingBusy: boolean;
   onboardingDismissed: boolean;
@@ -134,7 +136,7 @@ export interface NaiFamilyChoreographyState {
   nextQueueItem: () => void;
   setGuide: (guide: ContextualGuideState | null) => void;
   setOnboarding: (patch: {
-    track?: 'idle' | 'zero-key' | 'own-asset';
+    track?: 'idle' | 'zero-key' | 'own-asset' | 'sample-logo';
     step?: 0 | 1 | 2 | 3 | 4;
     busy?: boolean;
     dismissed?: boolean;

@@ -1,0 +1,418 @@
+// 新手示例「用奶蛙做一个 LOGO」（2026-12-04）——奶家人新手教程的第三条轨（与零费示例轨、自有素材轨同一套机器）：
+// 向导卡 + 顶部进度胶囊（useNaiFamilyChoreographyStore）、奶蛙在场 + 「等你确认」卡（useNaiwaPresenceStore）、
+// 三个结果 = 一个首图节点 + metadata.alternates（WorkflowAlternatesStack 斜叠卡）。
+// 全程脚本回放：结果是用户自己的三张 logo（public/assets/samples/naiwa-logo/），不调用模型、不花钱，节点与文案都标「示例」。
+//
+// 步骤：0 上传照片 → 1 问 Agent →（奶蛙在想 / 在做）→ 2 等你确认 → 3 三选一 → 4 设为项目封面 / 导出 → 5 做好了。
+import { nanoid } from 'nanoid';
+import { saveMediaUrl } from '../../services/desktopNetwork';
+import { playNaiwaChime } from '../../services/naiwaSpriteAudio';
+import { useNaiFamilyChoreographyStore, type ProgressStageItem } from '../../stores/useNaiFamilyChoreographyStore';
+import { useNaiwaPresenceStore, type NaiwaApprovalAction } from '../../stores/useNaiwaPresenceStore';
+import { createWorkflowNode } from './constants';
+import {
+  SAMPLE_LOGO_FACES,
+  SAMPLE_LOGO_PROMPT,
+  sampleLogoAssetHref,
+  sampleLogoFaceLabel,
+  sampleLogoFaceOf,
+  sampleLogoMarkFile,
+  type SampleLogoFace,
+} from './templates';
+import type { WorkflowDocumentOperation, WorkflowMediaAlternate, WorkflowNode } from './types';
+import type { ChoreographyHostCallbacks } from './naiFamilyOnboardingChoreographer';
+
+export type SampleLogoStep = 'upload' | 'ask' | 'working' | 'approval' | 'pick' | 'finish' | 'done';
+/** 在场 Agent 的 id（只在这张示例画布上）。 */
+export const SAMPLE_LOGO_AGENT_ID = 'tutorial:naiwa-logo';
+/** 脚本回放的节拍：想 → 画 → 停下来等你确认；确认后再画一会儿出三张。 */
+export const SAMPLE_LOGO_TIMING = { think: 1600, work: 1800, finish: 900 } as const;
+
+const STEP_INDEX: Record<SampleLogoStep, number> = { upload: 0, ask: 1, working: 1, approval: 2, pick: 3, finish: 4, done: 5 };
+const TOTAL_STEPS = 5;
+
+const memory = {
+  projectId: '' as string,
+  step: 'upload' as SampleLogoStep,
+  logoNodeId: '' as string,
+  darkNodeId: '' as string,
+  initialVariant: '' as string,
+  timers: [] as Array<ReturnType<typeof setTimeout>>,
+  unregister: null as null | (() => void),
+};
+
+const zhOf = (host: Pick<ChoreographyHostCallbacks, 'language'>) => host.language === 'zho';
+const nodeByRole = (nodes: readonly WorkflowNode[], role: NonNullable<WorkflowNode['metadata']['sampleRole']>) => nodes.find(node => node.metadata?.sampleRole === role && node.isVisible !== false);
+
+/** 这张画布是不是「用奶蛙做 LOGO」示例（有示例照片节点）。 */
+export function isSampleLogoCanvas(nodes: readonly WorkflowNode[]): boolean {
+  return Boolean(nodeByRole(nodes, 'naiwa-logo:photo'));
+}
+
+export function sampleLogoTutorialStep(): SampleLogoStep {
+  return memory.step;
+}
+
+function clearTimers() {
+  memory.timers.forEach(clearTimeout);
+  memory.timers = [];
+}
+
+function later(ms: number, run: () => void) {
+  memory.timers.push(setTimeout(run, ms));
+}
+
+/** 离开示例画布 / 关掉教程：收走计时器、在场的奶蛙和它的确认处理函数。 */
+export function resetSampleLogoTutorial() {
+  clearTimers();
+  memory.unregister?.();
+  memory.unregister = null;
+  useNaiwaPresenceStore.getState().remove(SAMPLE_LOGO_AGENT_ID);
+  memory.projectId = '';
+  memory.step = 'upload';
+  memory.logoNodeId = '';
+  memory.darkNodeId = '';
+  memory.initialVariant = '';
+}
+
+/** 向导被关掉：停下脚本、收走奶蛙（画布上已经放好的示例节点留着），这张画布不再重新布置。 */
+export function dismissSampleLogoTutorial() {
+  clearTimers();
+  memory.unregister?.();
+  memory.unregister = null;
+  useNaiwaPresenceStore.getState().remove(SAMPLE_LOGO_AGENT_ID);
+  memory.step = 'done';
+  useNaiFamilyChoreographyStore.getState().setProgressStages([]);
+  useNaiFamilyChoreographyStore.getState().setOnboarding({ busy: false });
+}
+
+/** 正在哪张画布上布置示例（空 = 没有）。 */
+export const sampleLogoTutorialProjectId = () => memory.projectId;
+
+function stages(zh: boolean, step: SampleLogoStep): ProgressStageItem[] {
+  const order: Array<{ id: string; zho: string; en: string; at: SampleLogoStep[] }> = [
+    { id: 'upload', zho: '上传照片', en: 'Photo', at: ['upload'] },
+    { id: 'ask', zho: '问 Agent', en: 'Ask', at: ['ask', 'working'] },
+    { id: 'approve', zho: '确认', en: 'Approve', at: ['approval'] },
+    { id: 'pick', zho: '三选一', en: 'Pick', at: ['pick'] },
+    { id: 'finish', zho: '封面 / 导出', en: 'Cover', at: ['finish'] },
+  ];
+  const current = STEP_INDEX[step];
+  return order.map((item, index) => ({
+    id: item.id,
+    label: zh ? item.zho : item.en,
+    color: '#3ad9c9',
+    count: 0,
+    status: step === 'done' || index < current ? 'done' : item.at.includes(step) ? 'active' : 'pending',
+  }));
+}
+
+function showStep(host: ChoreographyHostCallbacks, step: SampleLogoStep) {
+  const zh = zhOf(host);
+  memory.step = step;
+  const store = useNaiFamilyChoreographyStore.getState();
+  store.setProgressStages(stages(zh, step));
+  const base = { visible: true, step: STEP_INDEX[step], totalSteps: TOTAL_STEPS, actorCharacter: 'naiwa' as const };
+  const prompt = zh ? SAMPLE_LOGO_PROMPT.zho : SAMPLE_LOGO_PROMPT.eng;
+  if (step === 'upload') {
+    store.setGuide({
+      ...base,
+      actorState: 'idle',
+      title: zh ? '示例：用奶蛙做一个 LOGO' : 'Sample: make a logo from Naiwa',
+      body: zh
+        ? '第 1 步 · 上传照片。示例照片已经在画布上了（你也可以拖入自己的）。下一步，把它交给 Agent。'
+        : 'Step 1 · Upload a photo. The sample photo is already on the canvas (you can drop your own). Next, hand it to the Agent.',
+      tabHint: 'Tab',
+      primaryLabel: zh ? '下一步：问 Agent' : 'Next: ask the Agent',
+      primaryActionId: 'sample-logo:next',
+    });
+  } else if (step === 'ask') {
+    store.setGuide({
+      ...base,
+      actorState: 'present',
+      title: zh ? '第 2 步 · 问 Agent' : 'Step 2 · Ask the Agent',
+      body: zh ? '选中照片，跟 Agent 说一句要做什么：' : 'With the photo selected, tell the Agent what to make:',
+      quote: prompt,
+      tabHint: 'Tab',
+      primaryLabel: zh ? '发送' : 'Send',
+      primaryActionId: 'sample-logo:next',
+    });
+  } else if (step === 'working') {
+    store.setGuide({
+      ...base,
+      actorState: 'think',
+      title: zh ? '奶蛙在做（示例）' : 'Naiwa is on it (sample)',
+      body: zh ? '它先看照片、找轮廓，再画 logo。示例不调用模型、不花钱。' : 'It studies the photo, finds the outline, then draws. The sample calls no model and costs nothing.',
+      quote: prompt,
+    });
+  } else if (step === 'approval') {
+    store.setGuide({
+      ...base,
+      actorState: 'wait',
+      title: zh ? '第 3 步 · 等你确认' : 'Step 3 · Your OK',
+      body: zh ? '动手出图之前，Agent 会停下来问你。点节点旁的「确认」，或按 Tab。' : 'Before it makes images the Agent stops and asks. Press Confirm beside the node, or Tab.',
+      tabHint: 'Tab',
+      primaryLabel: zh ? '确认' : 'Confirm',
+      primaryActionId: 'sample-logo:next',
+    });
+  } else if (step === 'pick') {
+    store.setGuide({
+      ...base,
+      actorState: 'present',
+      title: zh ? '第 4 步 · 三个方案，选一个' : 'Step 4 · Three marks, pick one',
+      body: zh
+        ? '三张叠在一起：悬停散开，点右上角「3 张」展开，在喜欢的那张上点「设为首图」。也可以直接用当前这张。'
+        : 'They are stacked: hover to fan out, open “3” at the top right, and press “Make primary” on the one you like. Or keep the current one.',
+      tabHint: 'Tab',
+      primaryLabel: zh ? '就用这张' : 'Use this one',
+      primaryActionId: 'sample-logo:next',
+    });
+  } else if (step === 'finish') {
+    store.setGuide({
+      ...base,
+      actorState: 'present',
+      title: zh ? '第 5 步 · 设为项目封面 / 导出' : 'Step 5 · Cover or export',
+      body: zh
+        ? '旁边多了一张深色背景版（白色线条）。设为封面后，首页上这个项目就显示这个 logo。'
+        : 'A dark-ground version (white lines) sits beside it. Make it the cover and Home shows this logo for the project.',
+      tabHint: 'Tab',
+      primaryLabel: zh ? '设为项目封面' : 'Set as project cover',
+      primaryActionId: 'sample-logo:next',
+      secondaryLabel: zh ? '导出' : 'Export',
+      secondaryActionId: 'sample-logo:export',
+    });
+  } else {
+    store.setGuide({
+      ...base,
+      actorState: 'done',
+      title: zh ? '做好了：你的第一个 logo（示例）' : 'Done: your first logo (sample)',
+      body: zh ? '回首页能看到这个封面。拖入你自己的照片，就能用同样的方式做。' : 'Home now shows it as the cover. Drop in your own photo to do the same for real.',
+      primaryLabel: zh ? '导入我的照片' : 'Import my photo',
+      primaryActionId: 'onboarding-pick-image',
+      secondaryLabel: zh ? '关闭' : 'Close',
+      secondaryActionId: 'dismiss-guide',
+    });
+  }
+}
+
+/**
+ * 打开示例画布时调用：每次打开从第 1 步开始（已经走完的画布——logo 结果已在——直接停在最后一步）。
+ * 同一张画布重复调用不重复布置。
+ */
+export function armSampleLogoTutorial(host: ChoreographyHostCallbacks, projectId: string) {
+  if (memory.projectId === projectId) return;
+  resetSampleLogoTutorial();
+  memory.projectId = projectId;
+  const store = useNaiFamilyChoreographyStore.getState();
+  store.setOnboarding({ track: 'sample-logo', step: 0, busy: false });
+  const nodes = host.getNodes();
+  const logo = nodeByRole(nodes, 'naiwa-logo:logo');
+  if (logo && logo.metadata.href) {
+    memory.logoNodeId = logo.id;
+    memory.darkNodeId = nodeByRole(nodes, 'naiwa-logo:dark')?.id || '';
+    showStep(host, logo.metadata.projectCover ? 'done' : memory.darkNodeId ? 'finish' : 'pick');
+    memory.initialVariant = logo.metadata.mediaVariantId || logo.id;
+    return;
+  }
+  const photo = nodeByRole(nodes, 'naiwa-logo:photo');
+  if (photo) useNaiwaPresenceStore.getState().upsert({ id: SAMPLE_LOGO_AGENT_ID, canvasId: projectId, name: zhOf(host) ? '奶蛙' : 'Naiwa', tint: 'mint', character: 'naiwa', state: 'idle', target: { nodeId: photo.id } });
+  showStep(host, 'upload');
+}
+
+function markMedia(face: SampleLogoFace, zh: boolean, dark = false) {
+  return {
+    href: sampleLogoAssetHref(sampleLogoMarkFile(face, dark)),
+    name: `${zh ? '示例 · 奶蛙 logo · ' : 'Sample · Naiwa logo · '}${sampleLogoFaceLabel(face, zh ? 'zho' : 'en')}${dark ? (zh ? '（深色版）' : ' (dark)') : ''}.webp`,
+    mimeType: 'image/webp',
+    naturalWidth: 768,
+    naturalHeight: 768,
+  };
+}
+
+function startWorking(host: ChoreographyHostCallbacks) {
+  const zh = zhOf(host);
+  const presence = useNaiwaPresenceStore.getState();
+  const photo = nodeByRole(host.getNodes(), 'naiwa-logo:photo');
+  if (!photo) return;
+  const prompt = zh ? SAMPLE_LOGO_PROMPT.zho : SAMPLE_LOGO_PROMPT.eng;
+  showStep(host, 'working');
+  useNaiFamilyChoreographyStore.getState().setOnboarding({ busy: true });
+  playNaiwaChime('ack');
+  presence.upsert({
+    id: SAMPLE_LOGO_AGENT_ID,
+    canvasId: memory.projectId,
+    name: zh ? '奶蛙' : 'Naiwa',
+    tint: 'mint',
+    character: 'naiwa',
+    state: 'thinking',
+    target: { nodeId: photo.id },
+    caption: zh ? '奶蛙在看这张照片…（示例）' : 'Naiwa is looking at the photo… (sample)',
+    thought: zh ? ['找轮廓', '去掉颜色', '留下眼睛'] : ['outline', 'drop colour', 'keep the eyes'],
+  });
+  later(SAMPLE_LOGO_TIMING.think, () => {
+    // 结果节点先空着出现（奶蛙站上去画：空白节点上是微光骨架），确认后才填进三张。
+    const logo: WorkflowNode = {
+      ...createWorkflowNode(nanoid(), 'image', { x: photo.position.x + photo.width + 140, y: photo.position.y }, {
+        prompt,
+        status: 'idle',
+        sampleRole: 'naiwa-logo:logo',
+      }),
+      title: zh ? '示例 · 奶蛙 logo' : 'Sample · Naiwa logo',
+      width: photo.width,
+      height: photo.height,
+    };
+    const ops: WorkflowDocumentOperation[] = [
+      { type: 'add_node', node: logo },
+      { type: 'connect_nodes', fromNodeId: photo.id, toNodeId: logo.id },
+    ];
+    if (!host.applyOps(ops)) return;
+    memory.logoNodeId = logo.id;
+    host.focusBounds({ x: photo.position.x - 60, y: photo.position.y - 80, width: photo.width * 2 + 260, height: photo.height + 200 });
+    const live = useNaiwaPresenceStore.getState();
+    live.patch(SAMPLE_LOGO_AGENT_ID, { caption: zh ? '奶蛙正在画 logo…（示例）' : 'Naiwa is drawing… (sample)', thought: zh ? ['极简', '黑白', '一笔一笔'] : ['minimal', 'black & white'] });
+    live.moveTo(SAMPLE_LOGO_AGENT_ID, { nodeId: logo.id }, 'working');
+    later(SAMPLE_LOGO_TIMING.work, () => askApproval(host));
+  });
+}
+
+function askApproval(host: ChoreographyHostCallbacks) {
+  const zh = zhOf(host);
+  const presence = useNaiwaPresenceStore.getState();
+  presence.patch(SAMPLE_LOGO_AGENT_ID, {
+    state: 'approval',
+    caption: undefined,
+    thought: undefined,
+    approval: {
+      title: zh ? '出 3 个 logo 方案？' : 'Make 3 logo marks?',
+      detail: zh ? '示例 · 结果是预先做好的，不调用模型、不花钱' : 'Sample · results are pre-made; no model call, no cost',
+      confirmLabel: zh ? '确认' : 'Confirm',
+    },
+  });
+  memory.unregister?.();
+  memory.unregister = presence.registerApproval(SAMPLE_LOGO_AGENT_ID, action => onApproval(host, action));
+  useNaiFamilyChoreographyStore.getState().setOnboarding({ busy: false });
+  showStep(host, 'approval');
+  playNaiwaChime('waiting');
+}
+
+function onApproval(host: ChoreographyHostCallbacks, action: NaiwaApprovalAction): boolean {
+  if (memory.step !== 'approval') return false;
+  const zh = zhOf(host);
+  if (action === 'confirm') { deliverResults(host); return true; }
+  if (action === 'revise') {
+    host.setNotice(zh ? '示例的要求是固定的；在你自己的画布里，「改一下」会把要求打开给你改。' : 'The sample request is fixed; on your own canvas “Revise” opens the request for editing.');
+    return true;
+  }
+  host.setNotice(zh ? '好的，先不出图。想继续时点「确认」或按 Tab。' : 'OK, holding off. Press Confirm or Tab to continue.');
+  return true;
+}
+
+function deliverResults(host: ChoreographyHostCallbacks) {
+  const zh = zhOf(host);
+  memory.unregister?.();
+  memory.unregister = null;
+  const presence = useNaiwaPresenceStore.getState();
+  presence.patch(SAMPLE_LOGO_AGENT_ID, { state: 'working', approval: undefined, caption: zh ? '奶蛙在出 3 个方案…（示例）' : 'Naiwa is making 3 marks… (sample)' });
+  showStep(host, 'working');
+  useNaiFamilyChoreographyStore.getState().setOnboarding({ busy: true });
+  later(SAMPLE_LOGO_TIMING.finish, () => {
+    const logo = host.getNodes().find(node => node.id === memory.logoNodeId);
+    if (!logo) return;
+    const batchId = `sample-logo-${nanoid(6)}`;
+    const [first, ...rest] = SAMPLE_LOGO_FACES;
+    const alternates: WorkflowMediaAlternate[] = rest.map((face, index) => ({
+      id: `${logo.id}-${face}`,
+      type: 'image',
+      title: `${zh ? '示例 · 奶蛙 logo · ' : 'Sample · Naiwa logo · '}${sampleLogoFaceLabel(face, host.language)}`,
+      width: logo.width,
+      height: logo.height,
+      batchId,
+      batchIndex: index + 1,
+      metadata: { ...markMedia(face, zh), prompt: logo.metadata.prompt, status: 'success' },
+    }));
+    const ok = host.applyOps([{
+      type: 'update_node',
+      id: logo.id,
+      metadata: { ...markMedia(first, zh), status: 'success', mediaVariantId: `${logo.id}-${first}`, alternates },
+    }]);
+    if (!ok) return;
+    memory.initialVariant = `${logo.id}-${first}`;
+    const live = useNaiwaPresenceStore.getState();
+    live.patch(SAMPLE_LOGO_AGENT_ID, { state: 'done', caption: zh ? '好了 3 个（示例）' : '3 ready (sample)' });
+    later(2400, () => useNaiwaPresenceStore.getState().remove(SAMPLE_LOGO_AGENT_ID));
+    host.selectNodes([logo.id]);
+    useNaiFamilyChoreographyStore.getState().setOnboarding({ busy: false });
+    showStep(host, 'pick');
+    playNaiwaChime('done');
+  });
+}
+
+/** 选定了一张：旁边放一张深色背景版（白色线条，同一张 logo），进入「封面 / 导出」。 */
+function confirmPick(host: ChoreographyHostCallbacks) {
+  const zh = zhOf(host);
+  const logo = host.getNodes().find(node => node.id === memory.logoNodeId);
+  if (!logo) return;
+  const face = sampleLogoFaceOf(logo.metadata.href) || 'neutral';
+  const existing = memory.darkNodeId ? host.getNodes().find(node => node.id === memory.darkNodeId) : undefined;
+  if (existing) {
+    host.applyOps([{ type: 'update_node', id: existing.id, metadata: markMedia(face, zh, true) }]);
+  } else {
+    const dark: WorkflowNode = {
+      ...createWorkflowNode(nanoid(), 'image', { x: logo.position.x + logo.width + 140, y: logo.position.y }, { ...markMedia(face, zh, true), status: 'success', sampleRole: 'naiwa-logo:dark' }),
+      title: zh ? '示例 · 深色背景版' : 'Sample · Dark-ground version',
+      width: logo.width,
+      height: logo.height,
+    };
+    if (!host.applyOps([{ type: 'add_node', node: dark }, { type: 'connect_nodes', fromNodeId: logo.id, toNodeId: dark.id }])) return;
+    memory.darkNodeId = dark.id;
+    host.focusBounds({ x: logo.position.x - 60, y: logo.position.y - 80, width: logo.width * 2 + 260, height: logo.height + 200 });
+  }
+  showStep(host, 'finish');
+}
+
+function setCover(host: ChoreographyHostCallbacks) {
+  const zh = zhOf(host);
+  const nodes = host.getNodes();
+  const ops: WorkflowDocumentOperation[] = nodes
+    .filter(node => node.metadata?.projectCover && node.id !== memory.logoNodeId)
+    .map(node => ({ type: 'update_node' as const, id: node.id, metadata: { projectCover: false } }));
+  ops.push({ type: 'update_node', id: memory.logoNodeId, metadata: { projectCover: true } });
+  if (!host.applyOps(ops)) return;
+  host.setNotice(zh ? '已设为项目封面（示例）' : 'Set as the project cover (sample)');
+  showStep(host, 'done');
+  playNaiwaChime('done');
+}
+
+/** 导出当前选中的那张 logo（原图，黑线白底）；深色版在它自己的节点上下载。 */
+export function exportSampleLogo(host: ChoreographyHostCallbacks) {
+  const logo = host.getNodes().find(node => node.id === memory.logoNodeId);
+  const href = logo?.metadata.href;
+  if (!logo || !href) return;
+  void saveMediaUrl(href, logo.metadata.name || logo.title || logo.id).catch(error => console.warn('[Sample logo] Export failed.', error));
+}
+
+/** 向导主按钮 / Tab：按当前步骤往前走一步。在做的时候（busy）不响应。 */
+export function advanceSampleLogoTutorial(host: ChoreographyHostCallbacks) {
+  if (useNaiFamilyChoreographyStore.getState().onboardingBusy) return;
+  switch (memory.step) {
+    case 'upload': {
+      const photo = nodeByRole(host.getNodes(), 'naiwa-logo:photo');
+      if (photo) host.selectNodes([photo.id]);
+      showStep(host, 'ask');
+      return;
+    }
+    case 'ask': startWorking(host); return;
+    case 'approval': onApproval(host, 'confirm'); return;
+    case 'pick': confirmPick(host); return;
+    case 'finish': setCover(host); return;
+    default: return;
+  }
+}
+
+/** 画布节点变了（WorkflowAlternatesStack 里点了「设为首图」）：在三选一这步就当作选定了。 */
+export function noteSampleLogoNodes(host: ChoreographyHostCallbacks, nodes: readonly WorkflowNode[]) {
+  if (memory.step !== 'pick' || !memory.logoNodeId || !memory.initialVariant) return;
+  const logo = nodes.find(node => node.id === memory.logoNodeId);
+  const variant = logo ? logo.metadata.mediaVariantId || logo.id : '';
+  if (variant && variant !== memory.initialVariant) confirmPick(host);
+}

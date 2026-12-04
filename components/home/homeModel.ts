@@ -107,13 +107,16 @@ function hasMedia(node: WorkflowNode) {
 }
 
 /**
- * 项目的「最新输出」：最后一个有媒体、未失败、未在导入 / 生成中的图片或视频节点（节点按落盘顺序追加）。
+ * 项目的「最新输出」：设为封面的那个节点；否则最后一个有媒体、未失败、未在导入 / 生成中的图片或视频节点（节点按落盘顺序追加）。
  * 没有就返回 null，首页显示安静的占位。
  */
 export function latestProjectMedia(project: Pick<WorkflowProject, 'nodes'> | null | undefined): HomeProjectMedia | null {
   const nodes = project?.nodes || [];
-  for (let index = nodes.length - 1; index >= 0; index -= 1) {
-    const node = nodes[index];
+  // 「设为项目封面」的节点优先（新手示例最后一步就是这个）；没有就用最新输出。
+  const cover = nodes.findIndex(node => node.metadata?.projectCover && (node.type === 'image' || node.type === 'video') && hasMedia(node) && node.metadata.status !== 'error');
+  const order = [...nodes.keys(), ...(cover >= 0 ? [cover] : [])]; // 从后往前看：封面排在最后 = 最先看
+  for (let at = order.length - 1; at >= 0; at -= 1) {
+    const node = nodes[order[at]];
     if (node.type !== 'image' && node.type !== 'video') continue;
     const meta = node.metadata || {};
     if (meta.status === 'error' || meta.status === 'loading' || meta.uploading) continue;
