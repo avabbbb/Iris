@@ -132,7 +132,7 @@ npm run iris:cli -- status --json                  # 查看连接状态
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="pic/readme/screenshots/layers.png" alt="图层面板" /><br /><sub><b>图层、素材、本地文件夹</b>——每个节点都列在画布旁，可重新排序。</sub></td>
-    <td width="50%" valign="top"><img src="pic/readme/screenshots/dark.png" alt="暗色主题" /><br /><sub><b>亮色与暗色</b>——同一份 Workflow 的暗色主题。</sub></td>
+    <td width="50%" valign="top"><img src="pic/readme/screenshots/dark.png" alt="暗色主题" /><br /><sub><b>暗色主题</b>——同一份 Workflow 的暗色主题（2026-12-01 起 Iris 只有暗色）。</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="pic/readme/screenshots/agent-context.png" alt="Agent 抽屉与节点上下文" /><br /><sub><b>画布旁的 Agent</b>——把选中的节点加入上下文，再交代任务。</sub></td>

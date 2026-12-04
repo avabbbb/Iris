@@ -2,7 +2,7 @@
 
 这里只放 **Iris 自己界面** 的录屏，给 README 和宣传片取素材用。不放 TapNow、MagicOS、zenless.tools 等第三方站点的参考录屏（那些留在项目笔记里，不进仓库）。
 
-规则（AGENTS.md「阶段 SOP」第 3 条）：每个 UI / 功能阶段的交互录屏放进这里，并在下表加一行。H.264 mp4、≤1080p、`+faststart`、单个 ≤ 约 8 MB；README 用的 GIF ≤ 3 MB。文件名 `<录制日期>-<主题>.mp4`。
+规则（[AGENTS.md](../../AGENTS.md) §4 Dreaming、[project-rules §11](../dev/project-rules.md) 第 5 条；跨目录总索引见 [assets/INDEX.md](../assets/INDEX.md)）：每个 UI / 功能阶段的交互录屏放进这里，并在下表加一行。H.264 mp4、≤1080p、`+faststart`、单个 ≤ 约 8 MB；README 用的 GIF ≤ 3 MB。文件名 `<录制日期>-<主题>.mp4`。
 
 | 文件 | 内容 | 时长 | 分辨率 | 大小 | 录制时的 commit | 建议用途 |
 | --- | --- | --- | --- | --- | --- | --- |

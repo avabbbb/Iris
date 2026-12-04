@@ -13,6 +13,6 @@ When operating Iris from outside the app, prefer:
 - `workflow.apply`;
 - `workflow.node.run`.
 
-The visible Browser Workflow remains the current authority for these stable operations. The top-level surfaces are Canvas | Cut | Agent. The Agent page is connection/control only; the built-in Assistant drawer stays beside Canvas. Iris is the product name (renamed from Flovart on 2026-11-20); the second surface is Cut (formerly Reverse, briefly named Iris).
+The visible Browser Workflow remains the current authority for these stable operations. Since 2026-12-01 the top-level surfaces are Chat | Canvas | Connections (聊天 | 画布 | 连接): Chat is the same built-in Assistant drawer conversation shown full-page, Connections is connection/control only, and Cut has no entry (its code is kept, not mounted). Iris is the product name (renamed from Flovart on 2026-11-20). Collaboration principles are in [SOUL.md](../SOUL.md); Iris-specific rules in [docs/dev/project-rules.md](../docs/dev/project-rules.md).
 
 Do not bypass Iris by writing React/Zustand state, browser storage, Runtime databases or Provider private APIs directly. Use the same idempotency/revision rules documented by the canonical Skill.

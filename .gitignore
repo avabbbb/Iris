@@ -115,3 +115,12 @@ eval/judge/results/
 
 # AIGC eval store (sqlite / JSONL), generated fixtures and the HTML dashboard.
 eval/aigc/results/
+
+# Dreaming (AGENTS.md §4): temporary test / recording output stays out of Git.
+# Curated copies go to docs/media/, docs/reports/, docs/blog/assets/ and are listed in docs/assets/INDEX.md.
+test-results/
+playwright-report/
+blob-report/
+*.raw.mp4
+*.raw.webm
+*.mov

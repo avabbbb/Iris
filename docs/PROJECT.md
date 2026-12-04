@@ -1,31 +1,34 @@
 # Iris 项目进度（唯一追踪表）
 
-给用户看「Agent 现在在做什么、等我拍板什么、做完了什么、还有什么坏的」。规则见 [AGENTS.md §11](../AGENTS.md#11-阶段-sop-与项目管理2026-12-04-用户)：每个 Agent 在**同一个 commit** 里更新本文件；不做「进行中」以外、[decisions.md](decisions.md) 没批准的新方向。对外进度页是 `docs/content/docs/progress/`，本文件是内部追踪表。时间为 HKT。
+给用户看「Agent 现在在做什么、等我拍板什么、做完了什么、还有什么坏的」。规则见 [AGENTS.md](../AGENTS.md) 与 [project-rules §11](dev/project-rules.md#11-阶段-sop-与项目管理2026-12-04-用户)：每个 Agent 在**同一个 commit** 里更新本文件；不做「进行中」以外、[decisions.md](decisions.md) 没批准的新方向。对外进度页是 `docs/content/docs/progress/`，本文件是内部追踪表。时间为 HKT。
 
 ## 进行中
 
 | 事情 | 谁提的 | 状态 | 链接 |
 | --- | --- | --- | --- |
-| 操作录屏归档进 `docs/media/` + 阶段 SOP / 项目管理写进 AGENTS.md（本表与 decisions.md） | 用户 2026-12-04 | 本 commit | [docs/media/README.md](media/README.md)、[AGENTS.md §11](../AGENTS.md) |
 
 ## 待用户决定
 
 | 事情 | 选项 | 推荐 | 链接 |
 | --- | --- | --- | --- |
 | 手机宽（390）的新手示例取景 | 报告方案 C：重新算每一步取景 / 先不做 | 报告推荐：等桌面版定稿后再做 | [报告 §5](reports/2026-12-04-logo-tutorial/README.md) |
+| 仓库里误提交的临时产物 `tmp/*.png`、`tmp/smoke.mp4`（约 0.9 MB）要不要 `git rm` | 删除（历史里仍在）/ 保留 | 推荐删除 | [assets/INDEX.md](assets/INDEX.md) |
+| 大型宣传片 `pic/readme/vision/*.mp4`（约 55 MB）是否改放 GitHub Release Assets | 迁到 Release 并改 README 链接（历史里仍在）/ 保持 | 推荐迁移，下一次发版时做 | [assets/INDEX.md](assets/INDEX.md) |
 | 调色结果要不要「烘焙」进新图 / 导出带调色；反相时白底是否当透明 | 报告 §6：A 烘焙 / 导出带调色、B logo 专用深色底预设（白当透明）、C 再生成加花费确认、D 先不动 | 推荐 A | [报告 §6](reports/2026-12-04-edit-toolbar/README.md) |
 
 ## 已完成
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-04 | SOUL.md + SOD 版 AGENTS.md（项目细则原样移到 `docs/dev/project-rules.md`，章节号不变）；Dreaming 入口 `docs/MEMORY.md`、素材索引 `docs/assets/INDEX.md` | 本 commit（`docs: SOUL.md + SOD AGENTS.md…`，见 git log） | [AGENTS.md](../AGENTS.md)、[MEMORY.md](MEMORY.md)、[assets/INDEX.md](assets/INDEX.md) |
+| 2026-12-04 | 操作录屏归档进 `docs/media/` + 阶段 SOP / 项目管理（本表与 decisions.md） | `e06d0fdc` | [docs/media/README.md](media/README.md)、[project-rules §11](dev/project-rules.md) |
 | 2026-12-04 | logo 改回用户自己的奶蛙原画（撤回 `87ace5f0` 的像素 logo；58 个文件哈希守卫） | `9fb65396` | [报告](reports/2026-12-04-logo-tutorial/README.md)、[博客](blog/2026-12-04-naiwa-logo-tutorial.md) |
 | 2026-12-04 | 新手示例改成「用奶蛙做一个 LOGO」 | `ffd2164f` | 同上 |
 | 2026-12-04 | 新手示例跟进：70–100% 取景避开停靠面板、向导不替你选中节点、首页封面整张显示 | `ed8f2be6` | 同上 |
 | 2026-12-04 | 「示例 · 等奶蛙出图」在 70% 取景下看得清 | `7444ba41` | 同上 |
 | 2026-12-04 | 阶段报告 + 工程博客：logo 撤回与新手示例 LOGO | `b7a6ab57` | 同上 |
 | 2026-12-04 | 新手示例 LOGO 细节 1–7（离停靠面板 24px、不弹 API Key / 还原缩放、16px 标题、「第 N 步」、完成后焦点、首页只一个示例） | `a63e272f` | [tutorial-spec.md](design/tutorial-spec.md) |
-| 2026-12-04 | 新手示例第 5 步改用自带「图片调色」（加反相）原地换深色底，不再多一张生成节点；图片 / 视频节点工具条改成 LibTV 式（常用动作带字 + 「更多」，不比节点宽）；录屏重录 | 本 commit（`feat(canvas): 素材编辑…`，见 git log） | [报告](reports/2026-12-04-edit-toolbar/README.md)、[tutorial-spec.md](design/tutorial-spec.md)、[录屏](media/2026-12-04-tutorial-naiwa-logo.mp4) |
+| 2026-12-04 | 新手示例第 5 步改用自带「图片调色」（加反相）原地换深色底，不再多一张生成节点；图片 / 视频节点工具条改成 LibTV 式（常用动作带字 + 「更多」，不比节点宽）；录屏重录 | `83db2f9d` | [报告](reports/2026-12-04-edit-toolbar/README.md)、[tutorial-spec.md](design/tutorial-spec.md)、[录屏](media/2026-12-04-tutorial-naiwa-logo.mp4) |
 
 ## 已知问题
 

@@ -1,10 +1,10 @@
 # Iris 文档地图
 
-四类：**current truth**（当前产品与系统的唯一依据）→ **提案 / 计划**（未接受或进行中）→ **指南与记录**（使用、进度、质量记录）→ **归档**（只读历史）。支持等级只看 [SUPPORT_MATRIX](../SUPPORT_MATRIX.md)；AI / 自动化开发约束见 [AGENTS.md](../AGENTS.md)。
+四类：**current truth**（当前产品与系统的唯一依据）→ **提案 / 计划**（未接受或进行中）→ **指南与记录**（使用、进度、质量记录）→ **归档**（只读历史）。支持等级只看 [SUPPORT_MATRIX](../SUPPORT_MATRIX.md)；AI / 自动化开发约束见 [SOUL.md](../SOUL.md)、[AGENTS.md](../AGENTS.md)（SOD 流程）与 [dev/project-rules.md](dev/project-rules.md)（Iris 细则）；项目认知入口 [MEMORY.md](MEMORY.md)。
 
 产品地图：**Iris** 是 Web-first、Local-enhanced 的开源无限画布创作工作台与 Personal Creative Agent（2026-11-20 由 Flovart 更名）。顶栏三个入口 **聊天｜画布｜连接**（Chat · Canvas · Connections，2026-12-01 起）：聊天是 Canvas 右侧 Assistant Drawer 里同一个内置 Agent 对话的整页视图（同一会话，聊天与画布共享数据）；画布是无限画布、生成节点与 Workflow；连接是 Runtime / Provider / 专业宿主连接（Iris Connect）/ One Workspace / 外部 Harness / Skill 的连接与状态中心。Cut（浏览器剪辑器与故事版）已无入口，代码保留未挂载。详见 [00](design/00-overview.md) §3。
 
-## 1. Current truth（`docs/design/`，上限 12 份，见 AGENTS.md §9）
+## 1. Current truth（`docs/design/`，上限 12 份，见 [project-rules §8](dev/project-rules.md)）
 
 | 文档 | 内容 |
 | --- | --- |
@@ -38,7 +38,7 @@
 
 ## 3. 指南与记录
 
-项目管理（内部）：[项目进度 PROJECT.md](PROJECT.md)（进行中 / 待用户决定 / 已完成 / 已知问题）· [决定日志 decisions.md](decisions.md) · [阶段报告 reports/](reports/2026-12-04-logo-tutorial/README.md) · [操作录屏 media/](media/README.md)；流程见 AGENTS.md §11。
+项目管理（内部）：[项目进度 PROJECT.md](PROJECT.md)（进行中 / 待用户决定 / 已完成 / 已知问题）· [决定日志 decisions.md](decisions.md) · [阶段报告 reports/](reports/2026-12-04-logo-tutorial/README.md) · [操作录屏 media/](media/README.md) · [素材索引 assets/INDEX.md](assets/INDEX.md)；流程见 [AGENTS.md](../AGENTS.md) §1–§5 与 [project-rules §11](dev/project-rules.md)。
 
 使用指南：
 - [快速开始](overview/quick-start.md) / [Getting Started](overview/quick-start.en.md)

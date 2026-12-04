@@ -1,6 +1,6 @@
 # 归档索引 · Archive index
 
-> 只读历史。这里的文档只解释“当时为什么”，不定义今天的产品、架构或支持等级——当前口径只看 [docs/index.md](../index.md) 列出的 current truth、[SUPPORT_MATRIX](../../SUPPORT_MATRIX.md) 与代码。归档文件里的 “Flovart”“Iris tab / 个人 Agent”“逆向 / Reverse”“Table” 都是旧名或旧方案（2026-11-20 起产品名为 Iris，顶栏为 Canvas｜Cut｜Agent）。
+> 只读历史。这里的文档只解释“当时为什么”，不定义今天的产品、架构或支持等级——当前口径只看 [docs/index.md](../index.md) 列出的 current truth、[SUPPORT_MATRIX](../../SUPPORT_MATRIX.md) 与代码。归档文件里的 “Flovart”“Iris tab / 个人 Agent”“逆向 / Reverse”“Table” 都是旧名或旧方案（2026-11-20 起产品名为 Iris；顶栏 2026-11-20 起为 Canvas｜Cut｜Agent，2026-12-01 起为 聊天｜画布｜连接）。
 >
 > Read-only history. Nothing here overrides the current docs listed in [docs/index.md](../index.md), the [Support Matrix](../../SUPPORT_MATRIX.md) or the code.
 

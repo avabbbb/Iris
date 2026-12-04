@@ -135,7 +135,7 @@ The web app is fully static: project data lives in your browser. The old Go back
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="pic/readme/screenshots/layers.png" alt="Layers panel" /><br /><sub><b>Layers, assets, local folders</b> — every node listed and reorderable beside the canvas.</sub></td>
-    <td width="50%" valign="top"><img src="pic/readme/screenshots/dark.png" alt="Dark theme" /><br /><sub><b>Light and dark</b> — the same Workflow in the dark theme.</sub></td>
+    <td width="50%" valign="top"><img src="pic/readme/screenshots/dark.png" alt="Dark theme" /><br /><sub><b>Dark theme</b> — the same Workflow in the dark theme (Iris is dark-only since 2026-12-01).</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="pic/readme/screenshots/agent-context.png" alt="Agent drawer with node context" /><br /><sub><b>Agent beside the canvas</b> — add selected nodes to context and brief the assistant.</sub></td>
