@@ -185,3 +185,33 @@
   .naiwa-presence__trail { display: none; }
 }
 @keyframes naiwa-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 奶蛙悬停迷你卡（TapNow 逐帧 2026-12-05）：TapNow 悬停小人后 1 帧（≈66ms）出卡、离开 1–2 帧消失；卡锚在小人上方 8px。
+   Iris：进 80ms ease-out（2px 上浮），出 60ms；floating 材质、12px 圆角矩形（不是胶囊）；减弱动效不动。 */
+.naiwa-peek { position: absolute; z-index: 3; pointer-events: auto; }
+.naiwa-peek__hit { position: absolute; inset: 0; padding: 0; border: 0; border-radius: var(--craft-r-xs, 6px); background: transparent; cursor: pointer; }
+.naiwa-peek__hit:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.naiwa-peek__card {
+  position: absolute; left: 50%; bottom: calc(100% + 8px); transform-origin: 50% 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: center;
+  width: max-content; max-width: 260px; min-width: 160px; padding: 8px 8px 8px 10px;
+  border: 1px solid var(--craft-float-stroke); border-radius: var(--craft-r-sm, 12px);
+  background: var(--craft-float-bg, #1b1c21); box-shadow: var(--craft-float-shadow);
+  -webkit-backdrop-filter: var(--craft-blur); backdrop-filter: var(--craft-blur);
+  color: #f2f3f5; font-size: 12px; line-height: 1.4;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translate(-50%, 2px) scale(var(--s, 1));
+  transition: opacity 60ms var(--craft-ease-exit, ease-in), transform 60ms var(--craft-ease-exit, ease-in), visibility 0s linear 60ms;
+}
+.naiwa-peek[data-open] .naiwa-peek__card {
+  opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0) scale(var(--s, 1));
+  transition: opacity 80ms var(--craft-ease-out), transform 80ms var(--craft-ease-out), visibility 0s;
+}
+.naiwa-peek__title { grid-column: 1; min-width: 0; overflow: hidden; color: rgba(242, 243, 245, 0.62); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.naiwa-peek__line { grid-column: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.naiwa-peek__open { grid-column: 2; grid-row: 1 / span 2; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--craft-float-stroke); border-radius: var(--craft-r-xs, 6px); background: transparent; color: rgba(242, 243, 245, 0.7); cursor: pointer; }
+.naiwa-peek__open:hover { color: var(--isl-mint, #3ad9c9); }
+/* 卡片打开时身旁那行 caption 让给卡片（TapNow：同一时刻只有一张卡）。 */
+.naiwa-presence:has(.naiwa-peek[data-open]) .naiwa-presence__caption { opacity: 0; }
+.naiwa-peek__open:hover { background: var(--craft-hover, rgba(255, 255, 255, 0.05)); }
+@media (prefers-reduced-motion: reduce) { .naiwa-peek__card, .naiwa-peek[data-open] .naiwa-peek__card { transition: none; } }

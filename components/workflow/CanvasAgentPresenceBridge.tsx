@@ -5,7 +5,7 @@
 // 不绕过预算门）；改一下 → 在 Drawer 里打开这个会话。不计时、不编造进度；做完的停 2.4s 笑脸后离场。
 import { useEffect, useMemo } from 'react';
 import { canvasLiveBelongsTo, decideCanvasAgentApproval, useCanvasAgentStore, type CanvasAgentLive } from '../../stores/useCanvasAgentStore';
-import { useNaiwaPresenceStore, type NaiwaApprovalAction, type NaiwaPresenceAgent } from '../../stores/useNaiwaPresenceStore';
+import { useNaiwaPresenceStore, type NaiwaApprovalAction, type NaiwaPresenceAgent, type NaiwaPresencePeek } from '../../stores/useNaiwaPresenceStore';
 import { naiwaCanvasMember } from '../brand/naiwaTeamModel';
 import type { NaiwaState } from '../brand/naiwaAgentModel';
 import { isAgentSessionNode } from './agentSessionCard';
@@ -37,6 +37,14 @@ export function canvasPresenceState(live: CanvasAgentLive): NaiwaState | null {
   }
 }
 
+/** 奶蛙悬停迷你卡（TapNow 逐帧 2026-12-05）：会话标题 + 最近一句（流式回复最后一行 → 这一轮的问题）；不编造。 */
+export function canvasPresencePeek(title: string | undefined, live: CanvasAgentLive, zh: boolean): NaiwaPresencePeek {
+  const lines = (live.preview || '').split('\n').map(line => line.trim()).filter(Boolean);
+  const line = (lines[lines.length - 1] || live.prompt || '').replace(/\s+/g, ' ').trim();
+  const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+  return { title: clip((title || '').trim() || (zh ? 'Agent 会话' : 'Agent session'), 28), ...(line ? { line: clip(line, 60) } : {}) };
+}
+
 /** 一张会话卡的在场：站在确认落到的节点上，否则站在本轮最新的产物上，否则站在会话卡自己上。卡片不在这张画布上 → null。 */
 export function canvasAgentPresenceFrom(input: { projectId: string; cardId: string; live: CanvasAgentLive; nodes: readonly WorkflowNode[]; language: 'en' | 'zho' }): NaiwaPresenceAgent | null {
   const { projectId, cardId, live, nodes, language } = input;
@@ -59,6 +67,7 @@ export function canvasAgentPresenceFrom(input: { projectId: string; cardId: stri
     ...member,
     state,
     target: { nodeId: targetId },
+    peek: canvasPresencePeek(card.title, live, zh),
     ...(state === 'working' || state === 'thinking' ? { thought: shortThought(live.tool) } : {}),
     ...(approval ? {
       approval: {
@@ -115,6 +124,7 @@ export function CanvasAgentPresenceBridge({ projectId, nodes, language = 'zho' }
       const linger = lingerMs(agent.state);
       if (linger !== null) timers.push(setTimeout(() => useNaiwaPresenceStore.getState().remove(agent.id), Math.max(0, linger - (Date.now() - updatedAt))));
       if (agent.approval) unregister.push(store.registerApproval(agent.id, action => decideCanvasPresenceApproval({ projectId, cardId, action })));
+      unregister.push(store.registerOpen(agent.id, () => openAgentSessionInDrawer(projectId, cardId)));
     }
     return () => { timers.forEach(clearTimeout); unregister.forEach(off => off()); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

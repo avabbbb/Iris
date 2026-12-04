@@ -55,7 +55,11 @@ export interface NaiwaPresenceAgent {
   handoffFrom?: string;
   /** 在等你（approval / asking）时节点上挂的确认卡；按钮调 approvalHandlers[id]。 */
   approval?: NaiwaPresenceApproval;
+  /** 悬停 / 聚焦奶蛙时的会话迷你卡（TapNow 逐帧 2026-12-05）：会话标题 + 最近一句；点「打开」调 openHandlers[id]。 */
+  peek?: NaiwaPresencePeek;
 }
+
+export interface NaiwaPresencePeek { title: string; line?: string }
 
 interface NaiwaPresenceStore {
   agents: Record<string, NaiwaPresenceAgent>;
@@ -71,6 +75,9 @@ interface NaiwaPresenceStore {
   approvalHandlers: Record<string, NaiwaApprovalHandler>;
   /** 登记一个 Agent 的确认处理函数；返回注销函数（只注销自己登记的那一个）。 */
   registerApproval: (id: string, handler: NaiwaApprovalHandler) => () => void;
+  /** 迷你卡「打开」的处理函数（按 Agent id），与 approvalHandlers 同一种登记方式。 */
+  openHandlers: Record<string, () => void>;
+  registerOpen: (id: string, handler: () => void) => () => void;
 }
 
 /** 与 styles/naiwa.css 的 --naiwa-flight-ms、moving 精灵条、craft --craft-d-4 一致。 */
@@ -115,6 +122,15 @@ export const useNaiwaPresenceStore = create<NaiwaPresenceStore>((set, get) => ({
   clear: canvasId => set(state => ({
     agents: canvasId ? Object.fromEntries(Object.entries(state.agents).filter(([, agent]) => agent.canvasId && agent.canvasId !== canvasId)) : {},
   })),
+  openHandlers: {},
+  registerOpen: (id, handler) => {
+    set(state => ({ openHandlers: { ...state.openHandlers, [id]: handler } }));
+    return () => set(state => {
+      if (state.openHandlers[id] !== handler) return state;
+      const { [id]: _gone, ...rest } = state.openHandlers;
+      return { openHandlers: rest };
+    });
+  },
   approvalHandlers: {},
   registerApproval: (id, handler) => {
     set(state => ({ approvalHandlers: { ...state.approvalHandlers, [id]: handler } }));

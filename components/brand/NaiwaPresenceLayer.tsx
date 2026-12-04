@@ -5,6 +5,7 @@
 // 数据只来自 useNaiwaPresenceStore；这里不计时、不编造进度。减弱动效：不升起、不移动、不扫光、描边静止。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { Maximize2 } from 'lucide-react';
 import { runNaiwaApproval, useNaiwaPresenceStore, type NaiwaApprovalAction, type NaiwaPresenceAgent } from '../../stores/useNaiwaPresenceStore';
 import { NaiwaAgent, useNaiwaState } from './NaiwaAgent';
 import { NAIWA_SIZE_PX, naiwaTintVar, type NaiwaState } from './naiwaAgentModel';
@@ -265,8 +266,30 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language }:
           ) : caption ? <span className={'naiwa-presence__caption'} data-shimmer={state === 'working' || state === 'thinking' ? '' : undefined}>{caption}</span> : null}
         </div>
       </div>
+      {agent.peek && slot === 0 && !showCard && <NaiwaPeek agent={agent} left={bodyLeft} top={bodyTop} px={px} scale={scale} language={language} />}
       {showCard && slot === 0 && <NaiwaApprovalCard agent={agent} anchor={approvalCardAnchor(rect, px, scale, bodyTop)} scale={scale} language={language} onCollapse={() => setCollapsed(true)} />}
       <span className={'naiwa-presence__sr'} role={'status'} aria-live={'polite'}>{caption ? `${agent.name}：${caption}` : ''}</span>
+    </div>
+  );
+}
+
+/** 悬停 / 聚焦奶蛙 → 会话迷你卡（TapNow 逐帧 2026-12-05：进 1 帧、出更快，锚在小人上方）。
+ *  命中区 = 奶蛙身体大小的透明按钮（键盘可聚焦，Enter 打开会话）；卡片 = 会话标题 + 最近一句 + 「打开」。只读，不改节点。 */
+function NaiwaPeek({ agent, left, top, px, scale, language }: { agent: NaiwaPresenceAgent; left: number; top: number; px: number; scale: number; language: 'en' | 'zho' }) {
+  const [open, setOpen] = useState(false);
+  const peek = agent.peek!;
+  const openSession = () => { useNaiwaPresenceStore.getState().openHandlers[agent.id]?.(); setOpen(false); };
+  const label = language === 'en' ? 'Open session' : '打开会话';
+  return (
+    <div className={'naiwa-peek'} data-open={open ? '' : undefined} style={{ left, top, width: px, height: px, '--s': String(scale) } as CSSProperties}
+      onPointerEnter={() => setOpen(true)} onPointerLeave={() => setOpen(false)}>
+      <button type={'button'} className={'naiwa-peek__hit'} data-workflow-overlay aria-label={`${agent.name} · ${peek.title} · ${label}`}
+        onPointerDown={event => event.stopPropagation()} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onClick={openSession} data-testid={'naiwa-peek-hit'} />
+      <div className={'naiwa-peek__card'} role={'tooltip'} aria-hidden={open ? undefined : 'true'} data-testid={'naiwa-peek-card'}>
+        <span className={'naiwa-peek__title'}>{peek.title}</span>
+        {peek.line && <span className={'naiwa-peek__line'}>{peek.line}</span>}
+        <button type={'button'} className={'naiwa-peek__open'} data-workflow-overlay tabIndex={-1} aria-label={label} title={label} onPointerDown={event => event.stopPropagation()} onClick={openSession}><Maximize2 size={13} strokeWidth={1.75} aria-hidden={'true'} /></button>
+      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **悬停奶蛙出会话迷你卡**（2026-12-05，TapNow 逐帧：悬停小人 1 帧出卡、离开更快）：画布会话卡投影的奶蛙带 `peek`（会话标题 + 流式回复最后一行 / 这一轮的问题，不编造）；悬停或键盘聚焦奶蛙 80ms 出卡、60ms 收，身旁 caption 让位；卡上 ⤢ / 点奶蛙 → `openAgentSessionInDrawer`（store 新增 `registerOpen`，与确认卡同一种登记方式）。守卫 `tests/naiwaPresencePeek.test.tsx`。
 - **空图片 / 视频节点与上传层不再用虚线**（2026-12-05，TapNow 对照 #15 + 节点角标收尾）：空节点内框改 1px 实线发丝、悬停中性描边，只有拖文件进来时才是薄荷虚线；上传玻璃层同样实线。守卫并入 `tests/tapnowCanvasMotion.test.ts`。
 - **画布手感照 TapNow 逐帧调（Phase 1）**（2026-12-05，用户给两段 TapNow 录屏「完全复刻他做得好的部分」）：F / 回到节点 / 小地图重置改用与 `focusBounds` 同一份可见区（新 `components/workflow/canvasFit.ts`，停靠的图层栏 / 对话抽屉盖住的部分不算，节点不再躲到抽屉后面）；节点工具条 330ms 弹簧 → 120ms ease-out 2px（TapNow 2 帧≈66ms）；悬停 / 选中细框 40ms 进、去掉选中薄荷闪光；把手 80ms；框选编组框虚线 → 实线发丝（Iris 规则）；双击 / 右键菜单打开时空画布引导卡与奶蛙引导气泡让开。守卫 `tests/tapnowCanvasMotion.test.ts`。
 - **Hark 玻璃与动效报告**（2026-12-05）：`docs/reports/2026-12-04-hark-glass-motion/`——材质对照板（Hark | Iris `512a0a5a` | 之后，编号 1–5）、动效对照视频（发送 / 工具运行 → 完成 / 展开，10s）、录屏量出的材质与动效表、滚动实测（气泡全加实时模糊会掉到约 7fps，所以只给少数表面真模糊）、自查与缺口。
