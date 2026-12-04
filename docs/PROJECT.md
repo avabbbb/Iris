@@ -20,6 +20,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-05 | Hark 玻璃与动效报告（对照板 + 动效视频 + 材质 / 动效表 + 滚动实测 + 缺口） | 本 commit（`docs(chat): Hark glass + motion report…`） | [报告](reports/2026-12-04-hark-glass-motion/README.md) |
 | 2026-12-04 | 图片节点图上只剩「N张 / 收起」（删「首图」角标 → 薄荷描边、⇆ 替换、类型标、「提示词」小标）；节点提示词框去掉参考图行的原生竖滚动条（▲●▼），镜头 / 草稿从浮条挪进选项行 | 本 commit（`fix(canvas): one overlay on the art…`） | [报告](reports/2026-12-04-node-overlays-promptbar/README.md) |
 | 2026-12-04 | 聊天学全 Hark 的玻璃与动效 + 薄荷回到用户气泡 / 发送 / 聚焦 / 活卡（共用 `styles/chatGlassMotion.css`，动效 token 一处、减弱动效只剩透明度、玻璃不透明退路） | 本 commit（`feat(chat): Hark glass + motion…`） | [报告](reports/2026-12-04-hark-glass-motion/README.md) |
 | 2026-12-04 | Hark-quiet 聊天阶段报告（对照板 + 1440 前后截图 + 自查 + 未解决） | 本 commit（`docs(chat): Hark-quiet chat report…`） | [报告](reports/2026-12-04-hark-quiet-chat/README.md) |
