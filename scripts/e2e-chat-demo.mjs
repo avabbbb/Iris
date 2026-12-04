@@ -13,6 +13,13 @@ export const CHAT_DEMO = [
     reasoning: '只改第 3 个镜头的画面描述，时长不变。',
     text: '已改：第 3 个镜头（11–18s）现在是**雨天街角**——主角收伞推门，玻璃上挂着雨珠，店里暖光透出来。其余 4 个镜头保持原样。',
   },
+  {
+    // 2026-12-05 Hark 复刻第 3 轮：带链接的回复，气泡下面叠两张链接卡。链接全是 example.com / example.org（示例，不指向第三方）。
+    prompt: '有没有雨天街景的参考？给我两个链接。',
+    match: '雨天街景的参考',
+    reasoning: '给两个示例参考链接，说明各自用途。',
+    text: '有两份可以先看（示例）：[示例 · 雨夜街角参考](https://example.com/rainy-street) 偏写实，玻璃水珠和霓虹反光都有；[示例 · 分镜节奏手册](https://example.org/storyboard-pacing) 讲 7 秒镜头怎么切。',
+  },
 ];
 
 /** 按用户消息挑演示回复；不匹配返回 undefined。 */

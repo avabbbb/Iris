@@ -1,0 +1,60 @@
+/* Hark 复刻 v2 · 第 3 轮：链接卡叠放（Hark 录屏 t=42s：两张约 210×180 的深炭卡，左张 -4°、右张 +4°，右张往右下错开、压住左张一角）。
+   我们保留圆角矩形（14px，不做胶囊）；悬停 / 聚焦的那张摆正、抬 4px、置顶；窄屏错开距离按列宽收。
+   时长 / 缓动只用 --chat-m-* / --chat-ease-*（减少动效时 --chat-rise = 0、时长缩短）。 */
+.chat-link-stack {
+  --card-w: clamp(148px, 52%, 214px);
+  --card-h: calc(var(--card-w) * 0.86);
+  --step-x: min(184px, calc((100% - var(--card-w)) / max(var(--n) - 1, 1)));
+  --step-y: 64px;
+  position: relative;
+  width: 100%;
+  max-width: var(--chat-bubble-max, 100%);
+  height: calc(var(--card-h) + (var(--n) - 1) * var(--step-y) + 12px);
+  margin: 0;
+  padding: 6px 0 0;
+  list-style: none;
+}
+.chat-link-stack__item {
+  position: absolute;
+  top: calc(6px + var(--i) * var(--step-y));
+  left: calc(var(--i) * var(--step-x));
+  z-index: calc(1 + var(--i));
+  width: var(--card-w);
+  height: var(--card-h);
+  transform: rotate(calc(-4deg + var(--i) * 8deg / max(var(--n) - 1, 1)));
+  transition: transform var(--chat-m-enter) var(--chat-ease-out);
+}
+.chat-link-stack[data-count='1'] .chat-link-stack__item { transform: rotate(-2deg); }
+.chat-link-stack__item:is(:hover, :focus-within) { z-index: 9; transform: translateY(calc(-1 * var(--chat-rise, 6px) * 0.67)) rotate(0deg); }
+.chat-link-card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  width: 100%;
+  height: 100%;
+  gap: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 10px 14px 12px;
+  background: var(--chat-glass-assistant, rgba(26, 26, 27, 0.7));
+  box-shadow: 0 14px 30px -16px rgba(6, 8, 18, 0.75);
+  color: var(--chat-bubble-ink, #f4f4fa);
+  text-decoration: none;
+  transition: background-color var(--chat-m-instant) var(--chat-ease-out), box-shadow var(--chat-m-instant) var(--chat-ease-out);
+}
+.chat-link-card:hover { background: rgba(30, 31, 36, 0.86); }
+.chat-link-card:focus-visible { outline: none; box-shadow: var(--chat-focus-ring), 0 14px 30px -16px rgba(6, 8, 18, 0.75); }
+.chat-link-card__preview {
+  margin: 0 -4px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.045);
+}
+.chat-link-card__title,
+.chat-link-card__host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-link-card__title { font-size: 13px; font-weight: 600; line-height: 18px; }
+.chat-link-card__host { color: rgba(236, 238, 246, 0.78); font-size: 12px; line-height: 16px; }
+@media (prefers-reduced-motion: reduce) {
+  .chat-link-stack__item, .chat-link-card { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .chat-link-card { background: #1c1d22; }
+}

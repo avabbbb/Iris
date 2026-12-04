@@ -1,6 +1,7 @@
 import { ImageFan } from '../ui/ImageFan';
 import { Copy, GitBranch, Pin, Quote } from 'lucide-react';
 import { AgentMarkdown } from './AgentMarkdown';
+import { ChatLinkStack } from './ChatLinkStack';
 import { AgentWorkingOrb } from '../agent/AgentWorkingOrb';
 import type { NaiwaState } from '../brand/naiwaAgentModel';
 import { AgentToolSteps } from '../agent/AgentToolSteps';
@@ -183,10 +184,14 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
             )}
           </div>
         ))(segment.message);
+        // 助手回复里的链接：气泡下面一摞卡片（Hark t=42s），作为兄弟节点排在气泡之后，不进气泡。
+        const links = segment.kind === 'message' && segment.message.role === 'assistant' && segment.message.text
+          ? [<ChatLinkStack key={'links-' + segment.message.id} text={segment.message.text} language={language} />]
+          : [];
         const divider = dividers.get(index);
         const lead = divider ? [<div key={'divider-' + index + '-' + divider.dateTime} className="workflow-agent__divider" data-kind={divider.kind} role="separator" aria-label={divider.label}><time dateTime={divider.dateTime}>{divider.label}</time></div>] : [];
         // 附加内容用按轮次的稳定 key 平铺在消息之后：本轮新增片段时它只是挪位，不会让消息或卡片重新挂载。
-        return footer ? [...lead, body, <Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [...lead, body];
+        return footer ? [...lead, body, ...links, <Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [...lead, body, ...links];
       })}
       {compaction ? <AgentCompactionLiveCard live={compaction} language={language} /> : null}
       {/* Hark：同一时刻只有一个状态——本轮最后是工具活卡时，活卡就是状态；否则是奶蛙 + 打字点。 */}

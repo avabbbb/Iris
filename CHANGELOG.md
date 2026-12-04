@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **聊天里的链接叠成一摞卡（Hark 复刻 v2 第 3 轮）**（2026-12-05，Hark t=42s 两张斜叠卡）：助手回复里的 http(s) 链接（Markdown 链接与裸 url，去重、最多 3 张）在气泡下面叠成卡片——左张 -4°、右张 +4°、向右下错开压住一角，14px 圆角矩形、深炭玻璃、标题 + 「域名 · 网页」；悬停 / 键盘聚焦的那张摆正、抬起、置顶；窄屏错开距离按列宽收；减少动效无位移动画。演示对话加一条带链接的回复（链接全是 example.com / example.org，标「示例」）。`components/workflow/chatLinks.ts`、`ChatLinkStack.tsx`、`styles/chatLinkStack.css`；守卫 `tests/chatLinkStack.test.ts`。
 - **Hark 复刻 v2 · 第 3 轮：切换条居中在聊天列上方、会话头与「已思考」静止不出现、回到最新、字重**（2026-12-05，t=63s / t=42s 并排）：「聊天 / 画布 / 连接」平移半个左栏宽（展开 128px / 收起 28px，≤767px 不挪），中心对齐线程；会话头一行改成悬停 / 键盘聚焦才浮出的玻璃条，不占位；「已思考」折进气泡的悬停元信息（左上角，和右上角的消息操作对称），只有思考的那条高度 0、停在下一条收据上才浮出，思考中 / 展开时照常；回到最新 = 36px 深炭玻璃圆角方块、淡入上浮；气泡字 500 + 灰度抗锯齿；气泡里的链接改成安静灰蓝 + 淡下划线（不再是强调色）；第一条日期分隔不画线。守卫 `tests/chatHarkReplicaV2Iter3.test.ts`。
 - **画布 Agent 面板用户气泡去边**（2026-12-05 v2，照 TapNow）：画布面板里用户消息 `box-shadow: none` + `border: 0`，共享层的顶边薄荷高光与 1px 内描边不再出现，只剩中性灰底；只改 `styles/canvasAgentPanelTapnow.css`，主聊天页不变。守卫 `tests/canvasAgentPanelTapnow.test.ts`。
 - **画布 Agent 面板 · TapNow 问答卡 + 灰色步骤行 + 纯文字助手**（2026-12-05 v2，Tapnow2 0:20 / 1:16 逐帧，mock LLM 截图对照）：`AgentAskCard` 把选项拆成「方案 / — / 说明」三段 span（文字内容不变，读屏与测试照旧）；画布面板里问答卡不画卡头图标行（只留给读屏）、标题变灰色小标签、选项 = 加粗方案 + 灰色说明的纯文字行（字母键不画但键盘仍可选，选中 = 6% 白底，选中方案字变薄荷）、「跳过」纯文字 + 28px 小主按钮；步骤行整行 12px 灰、失败不再标红；助手正文去气泡边贴左。主聊天页不变。mock LLM 新增 `ask` 计划。守卫并入 `tests/canvasAgentPanelTapnow.test.ts`。
