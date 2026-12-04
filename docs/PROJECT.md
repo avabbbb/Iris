@@ -6,6 +6,7 @@
 
 | 事情 | 谁提的 | 状态 | 链接 |
 | --- | --- | --- | --- |
+| 2026-12-05 | 视频节点比例按钮放短标签「16:9 · 7s」、不再被截断 | 本 commit（`fix(canvas): video-node ratio chip fits…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | 画布 Agent 面板用户气泡去边（只改面板层，主聊天页不变） | 本 commit（`fix(canvas): user bubble in the canvas Agent panel has no edge…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | 画布 Agent 面板：TapNow 问答卡（加粗方案 + 灰说明、无卡头、小主按钮）、灰色步骤行、纯文字助手；mock LLM `ask` 计划 | 本 commit（`feat(canvas): TapNow question card…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 画布照 TapNow 逐帧复刻：P1 画布手感 → P2 Agent↔画布 → P3 多 Agent → P4 画布 Agent 面板（首页由另一个 agent 负责） | 用户 2026-12-05 00:16 | 已推：手感、单浮层、零虚线、奶蛙迷你卡、面板 TapNow 层；未完成见报告 | [报告](reports/2026-12-05-tapnow-canvas/README.md) |

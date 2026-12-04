@@ -157,6 +157,13 @@ export function createPromptBarGenerationPolicy(input: {
     input.generationMode === 'video' && activeCapabilities.durations.length > 0 ? (input.videoDurationSec === -1 ? '无限时' : input.videoDurationSec + 's') : undefined,
     String(input.batchCount) + (videoLikeMode ? '个' : '张'),
   ].filter(Boolean).join(' · ');
+  // 提示词条上的参数按钮只放短的「比例 · 时长」（视频）/「比例 · 分辨率」（图片），数量 >1 时加「×N」：完整摘要放 title / 读屏。
+  // 之前整串「16:9 · 720P · 7s · 1个」在窄视频节点上被截成「16:9 · 7…」（TapNow 对照 v2）。
+  const paramChipLabel = !activeCapabilities ? '' : [
+    activeCapabilities.aspectRatios.length > 0 && input.activeRatio ? (input.preserveReferenceAspectRatio ? '原比例' : input.activeRatio === 'adaptive' ? '自适应' : input.activeRatio) : undefined,
+    input.generationMode === 'video' && activeCapabilities.durations.length > 0 ? (input.videoDurationSec === -1 ? '无限时' : input.videoDurationSec + 's') : videoLikeMode ? undefined : effectiveResolution,
+    input.batchCount > 1 ? '×' + String(input.batchCount) : undefined,
+  ].filter(Boolean).join(' · ');
   const isSeedanceVideoModel = videoLikeMode && !!input.selectedVideoModel && modelRefModelId(input.selectedVideoModel).toLowerCase().includes('seedance') || activeProductModel?.id.includes('seedance') === true;
   const isSeedanceFastModel = isSeedanceVideoModel && modelRefModelId(input.selectedVideoModel).toLowerCase().includes('fast');
   const routedVideoModes = activeProductModel?.capability === 'video' ? getResolvableVideoModes(activeProductModel.id, input.userApiKeys) : [];
@@ -204,7 +211,7 @@ export function createPromptBarGenerationPolicy(input: {
   return {
     videoLikeMode, activeModel, activeProductModel, activeSubmode, activeRoute, activeRouteContext, activeCapabilities, dynamicParameters,
     productModels, productModelGroups, modelCapabilityFilters, filteredProductModelGroups, displayedModelGroup,
-    paramSummary, effectiveResolution, isSeedanceVideoModel, isSeedanceFastModel, routedVideoModes, routedImageModes, activeKey,
+    paramSummary, paramChipLabel, effectiveResolution, isSeedanceVideoModel, isSeedanceFastModel, routedVideoModes, routedImageModes, activeKey,
     estimatedCostLabel, mentionedReferences, mentionedImageCount, effectiveReferenceLimits, referenceCompatibilityIssue,
     videoInputRequirement, paramDisabledReason, usesGenericCapabilities: !activeProductModel && !!activeCapabilities,
     currentModelOptions: input.generationMode === 'text' ? input.textModelOptions : videoLikeMode ? input.videoModelOptions : input.imageModelOptions,

@@ -95,3 +95,16 @@ describe('TapNow leftovers #16 (2026-12-05 v2)', () => {
     expect(css).toMatch(/\.workflow-node-prompt__library-button \{ top: 10px; right: 44px; width: 28px; height: 28px; border-color: transparent; background: transparent; \}/);
   });
 });
+
+describe('video-node ratio chip fits (2026-12-05 v2)', () => {
+  const bar = readFileSync('components/PromptBar.tsx', 'utf8');
+  const policy = readFileSync('services/promptBarPolicy.ts', 'utf8');
+  it('the chip shows a short 「比例 · 时长」 label and never shrinks into 「16:9 · 7…」', () => {
+    expect(policy).toContain('const paramChipLabel = ');
+    expect(policy).toContain("input.batchCount > 1 ? '×' + String(input.batchCount) : undefined");
+    expect(bar).toContain("<span className=\"prompt-param-chip__label\">{paramChipLabel || ui('参数', 'Settings')}</span>");
+    expect(bar).toContain("className={triggerClass + ' shrink-0 whitespace-nowrap'");
+    expect(bar).not.toContain("' min-w-[6rem] shrink'");
+    expect(bar).not.toContain('<span className="min-w-0 truncate">{paramSummary');
+  });
+});

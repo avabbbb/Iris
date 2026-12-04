@@ -511,7 +511,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
     const {
         videoLikeMode, activeModel, activeProductModel, activeSubmode, activeRoute, activeRouteContext,
         activeCapabilities, dynamicParameters, productModels, productModelGroups, modelCapabilityFilters, filteredProductModelGroups, displayedModelGroup,
-        paramSummary, effectiveResolution, isSeedanceVideoModel, isSeedanceFastModel, routedVideoModes, routedImageModes, activeKey,
+        paramSummary, paramChipLabel, effectiveResolution, isSeedanceVideoModel, isSeedanceFastModel, routedVideoModes, routedImageModes, activeKey,
         estimatedCostLabel, mentionedReferences, mentionedImageCount, effectiveReferenceLimits, videoInputRequirement,
         paramDisabledReason, currentModelOptions,
     } = policy;
@@ -1715,9 +1715,9 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                             )}
 
                             {!hideGenerationOptions && generationMode !== 'text' && (
-                                <button type="button" aria-haspopup="dialog" aria-expanded={expandedPanel === 'parameters'} onClick={event => togglePanel('parameters', event.currentTarget)} className={triggerClass + ' min-w-[6rem] shrink' + (expandedPanel === 'parameters' ? ' ' + activeTriggerClass : '')} title={ui('生成参数', 'Generation settings')}>
+                                <button type="button" aria-haspopup="dialog" aria-expanded={expandedPanel === 'parameters'} onClick={event => togglePanel('parameters', event.currentTarget)} className={triggerClass + ' shrink-0 whitespace-nowrap' + (expandedPanel === 'parameters' ? ' ' + activeTriggerClass : '')} title={ui('生成参数', 'Generation settings')} data-summary={paramSummary || undefined}>
                                     <svg aria-hidden="true" className="shrink-0" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
-                                    <span className="min-w-0 truncate">{paramSummary || ui('参数', 'Settings')}</span>
+                                    <span className="prompt-param-chip__label">{paramChipLabel || ui('参数', 'Settings')}</span>
                                 </button>
                             )}
                             {!hideGenerationOptions && renderOptionsExtra?.(triggerClass)}
