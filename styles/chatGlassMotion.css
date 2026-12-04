@@ -303,8 +303,7 @@
 :root {
   /* 壁纸：t=63s 视口从上到下逐 100 原生 px 取样（右侧空白处），按视口高度比例落点。 */
   --chat-wallpaper:
-    radial-gradient(120% 60% at 50% 0%, rgba(14, 24, 52, 0.55), transparent 70%),
-    linear-gradient(180deg, #1a2a4e 0%, #1c2e54 3%, #233668 15%, #344583 26%, #495a94 38%, #6474a2 50%, #7a86ac 61%, #858da8 73%, #9493a1 85%, #9d989d 100%);
+    linear-gradient(180deg, #1b2b55 0%, #1c2e57 3%, #233668 15%, #344583 26%, #495a94 38%, #6474a2 50%, #7a86ac 61%, #858da8 73%, #9493a1 85%, #9d989d 100%);
   --chat-wallpaper-fallback: #2c3d77;
   --chat-column: 520px;        /* composer 672 原生 px = 521 CSS px；整列居中 */
   --chat-tab-track: rgba(26, 26, 27, 0.62);
@@ -461,6 +460,7 @@
   max-width: var(--chat-bubble-max);
   border-radius: var(--chat-bubble-radius);
   padding: var(--chat-bubble-pad);
+  box-shadow: none;   /* Hark 的用户气泡没有边；薄荷只留在底色里 */
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -534,10 +534,11 @@
 
 /* composer：Hark 是一条浮在壁纸上的 48px 玻璃条（66% 中性灰 + 强模糊 + 一圈暗边）；我们保留圆角矩形和整排工具。 */
 :root:root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__composer.agent-composer {
-  min-height: 48px;
+  min-height: 46px;
   margin-bottom: 20px;
   border: 1px solid rgba(10, 10, 14, 0.28) !important;
   border-radius: 16px !important;
+  background: transparent !important;
   padding: 6px 6px 6px 8px !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px -18px rgba(10, 12, 24, 0.7) !important;
 }

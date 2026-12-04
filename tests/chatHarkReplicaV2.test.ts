@@ -14,7 +14,9 @@ const pageToken = (name: string) => pageBlock.match(new RegExp(`--${name}:\\s*([
 
 describe('Hark replica v2 · chat page', () => {
   it('the thread sits on Hark’s blue → lavender wallpaper, only in the chat view, with a solid fallback', () => {
-    expect(token('chat-wallpaper')).toMatch(/linear-gradient\(180deg, #1a2a4e 0%.*#9d989d 100%\)/s);
+    expect(token('chat-wallpaper')).toMatch(/linear-gradient\(180deg, #1b2b55 0%.*#9d989d 100%\)/s);
+    // 第 2 轮：Hark 顶部没有暗色径向压角，壁纸只是一条竖向渐变
+    expect(token('chat-wallpaper')).not.toMatch(/radial-gradient/);
     expect(token('chat-wallpaper-fallback')).toMatch(/^#[0-9a-f]{6}$/);
     expect(css).toMatch(/\.app-shell:has\(\.studio-layout\[data-view='chat'\]\) \{[^}]*background-color: var\(--chat-wallpaper-fallback\);[^}]*background-image: var\(--chat-wallpaper\);/);
     // more contrast → a darker plain wallpaper
@@ -63,6 +65,17 @@ describe('Hark replica v2 · chat page', () => {
     for (const m of v2.matchAll(/(?:animation|transition):([^;]+);/g)) {
       expect(m[1], m[1]).not.toMatch(/(?<![-\w])\d+m?s\b|cubic-bezier|(?<![-\w])ease\b/);
     }
+  });
+});
+
+describe('Hark replica v2 · iteration 2', () => {
+  it('composer is a transparent glass bar (fill ≈ (76,74,79) comes from the wallpaper through the blur, not a paint)', () => {
+    const block = css.match(/\.iris-chat-page \.agent-conversation--page \.workflow-agent__composer\.agent-composer \{([^}]*)\}/)?.[1] ?? '';
+    expect(block).toMatch(/background: transparent !important;/);
+    expect(block).toMatch(/border-radius: 16px !important;/);
+  });
+  it('user bubble has no mint edge — mint stays only in the fill', () => {
+    expect(css).toMatch(/box-shadow: none;\s*\n?\s*-webkit-backdrop-filter: none;/);
   });
 });
 
