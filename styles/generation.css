@@ -3,13 +3,13 @@
   50% { opacity: 1; }
 }
 
-/* Claude 风格简笔画生成态：近乎透明的底 + 1px 虚线边框 + 一条细线扫动 */
+/* 上传中：近乎透明的底 + 1px 实线发丝 + 一条细线扫动（2026-12-05 起不用虚线，Iris 规则） */
 .flv-generation-glass {
   position: absolute;
   inset: 0;
   z-index: 6;
   overflow: hidden;
-  border: 1px dashed color-mix(in srgb, var(--wf-text, #6c64b0) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wf-text, #6c64b0) 28%, transparent);
   border-radius: inherit;
   background: color-mix(in srgb, var(--wf-panel, #ffffff) 82%, transparent);
   pointer-events: none;

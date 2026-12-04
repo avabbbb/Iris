@@ -56,3 +56,19 @@ describe('TapNow feel (frame-counted)', () => {
     expect(css).toMatch(/\.workflow-editor\[data-floating-menu='open'\] \.workflow-canvas-empty, \.workflow-editor\[data-floating-menu='open'\] \.nf-guide-bubble \{ opacity: 0; pointer-events: none;/);
   });
 });
+
+describe('no dashed outside drag (2026-12-05 leftovers)', () => {
+  const glass = readFileSync('styles/glass.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const gen = readFileSync('styles/generation.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  it('empty image / video node: solid hairline at rest, dashed + mint only while a file is dragged over', () => {
+    const rest = glass.match(/\.workflow-node__empty \{[^}]*\}/)?.[0] ?? '';
+    expect(rest).toContain('border: 1px solid');
+    expect(rest).not.toContain('dashed');
+    expect(glass).toMatch(/\.workflow-node\.is-drop-target \.workflow-node__empty \{[^}]*border-style: dashed;/);
+  });
+  it('upload glass is a solid hairline', () => {
+    const rule = gen.match(/\.flv-generation-glass \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('1px solid');
+    expect(rule).not.toContain('dashed');
+  });
+});
