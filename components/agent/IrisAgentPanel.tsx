@@ -2313,7 +2313,7 @@ const userApiKeysRef = useRef(userApiKeys);
         <AgentTurnTimeline rootRef={messagesRef} turns={conversationTurns} language={uiLanguage} onJump={() => { stickToBottom.current = false; }} />
         <AgentScrollToLatest visible={awayFromBottom && hasMessages} language={uiLanguage} onClick={scrollToLatest} />
         </div>
-        {setupBlocker && !hideKeyPrompt && !showEmptyState && (
+        {setupBlocker && !hideKeyPrompt && (!showEmptyState) && (
           <div role="alert" data-testid="agent-setup-card" className="agent-setup-card agent-card-on-shell mx-3 mb-2 rounded-2xl px-3.5 py-3">
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: 'var(--isl-ink-soft)' }}>{localizedAgentSetupMessage(setupBlocker, undefined, language)}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
