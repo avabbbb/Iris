@@ -121,7 +121,7 @@ describe('奶蛙动画系统 · 状态表', () => {
     expect(NAIWA_STRIPS.approval.frames[0].eyes).toBe('angry');
     expect(NAIWA_STRIPS.asking.frames[0].eyes).toBe('confused');
     // TapNow 的行为：想 = 歪身子 + 灰色像素思考云；干活 = 手边一支画笔在棋盘格上涂；飞 = 白色点线轨迹；等你确认的 caption 带名字。
-    expect(css('naiwa.css')).toMatch(/\.naiwa\[data-state='thinking'\] \.naiq__view \{[^}]*animation: naiwa-tilt/);
+    expect(css('naiwa.css')).toMatch(/\.naiwa-face\[data-expression='thinking'\] \.naiwa-face__body \{[^}]*animation: naiwa-tip/);
     expect(NAIWA_STRIPS.working.frames.every(frame => frame.overlay === 'brush1' || frame.overlay === 'brush2')).toBe(true);
     expect(css('naiwaPresence.css')).toMatch(/\.naiwa-presence__trail line \{ stroke: var\(--isl-ink/);
     expect(naiwaCaption('approval', 'Skye')).toBe('Skye 等你确认');
@@ -165,7 +165,8 @@ describe('奶蛙动画系统 · 一个渲染件', () => {
     expect(el.dataset.cue).toBe('!');
     expect(el.dataset.tint).toBe('sky');
     expect(el.getAttribute('aria-hidden')).toBe('true');
-    expect(container.querySelector('.naiq')).not.toBeNull();
+    expect(container.querySelector('.naiwa-face')).not.toBeNull();
+    expect(el.style.getPropertyValue('--naiwa-eye')).toContain('sky');
     expect(el.dataset.character).toBe('dan'); // sky → 奶蛋：身份 = 家人 + 身份色
     rerender(<NaiwaAgent state={'working'} size={'guide'} progress={0.4} label={'正在读取画布'} />);
     expect(getByRole('img').getAttribute('aria-label')).toContain('正在读取画布');
@@ -174,11 +175,11 @@ describe('奶蛙动画系统 · 一个渲染件', () => {
     for (const state of NAIWA_STATES) for (const size of Object.keys(NAIWA_SIZE_PX) as Array<keyof typeof NAIWA_SIZE_PX>) {
       rerender(<NaiwaAgent state={state} size={size} tint={'violet'} ringless />);
       const naiwa = container.querySelector('.naiwa') as HTMLElement;
-      expect(naiwa.querySelector('circle, ellipse, [class*="ring"], [class*="badge"], [data-ring], [data-badge]'), `${state} ${size}`).toBeNull();
+      expect(naiwa.querySelector('[class*="ring"], [class*="badge"], [data-ring], [data-badge]'), `${state} ${size}`).toBeNull();
       expect(naiwa.hasAttribute('data-ring'), `${state} ${size}`).toBe(false);
-      // 唯一的图形是像素精灵条：只有 path / use / g / defs / svg。
+      // 唯一的图形是奶蛙的脸（NaiwaFace，2026-12-05）：圆脸、眼圈、嘴，没有外环和徽标。
       const tags = new Set([...naiwa.querySelectorAll('svg *')].map(node => node.tagName.toLowerCase()));
-      for (const tag of tags) expect(['defs', 'g', 'path', 'use'], `${state} ${size} ${tag}`).toContain(tag);
+      for (const tag of tags) expect(['g', 'path', 'circle', 'ellipse'], `${state} ${size} ${tag}`).toContain(tag);
     }
     // 侧栏列表头像（listMark）是唯一的例外，照 TapNow 侧栏：等你 = 虚线环 + ?；在做 = 实线弧；做完 / 空闲 = 灰、没有环。
     rerender(<NaiwaAgent state={'approval'} size={'avatar'} listMark />);
@@ -426,23 +427,15 @@ describe('奶家人像素精灵（大头 Q 版，2026-12-03）', () => {
     }
   });
 
-  it('renders crisp: integer cell scale, crispEdges, one <defs> entry per distinct frame; landing plays after moving', () => {
-    vi.useFakeTimers();
-    const { container, rerender } = render(<NaiwaAgent state={'moving'} size={'body'} />);
-    const strip = container.querySelector('.naiq__strip') as SVGElement;
-    expect(strip.getAttribute('shape-rendering')).toBe('crispEdges');
-    expect(Number(strip.getAttribute('height'))).toBe((16 + 10) * 2);
-    expect(container.querySelectorAll('.naiq__strip defs > g').length).toBeLessThanOrEqual(NAIWA_STRIPS.moving.frames.length);
-    expect(container.querySelectorAll('.naiq__strip use')).toHaveLength(NAIWA_STRIPS.moving.frames.length);
-    rerender(<NaiwaAgent state={'working'} size={'body'} />);
-    expect(container.querySelector('.naiq')?.hasAttribute('data-landing')).toBe(true);
-    act(() => { vi.advanceTimersByTime(NAIWA_LAND_MS); });
-    expect(container.querySelector('.naiq')?.hasAttribute('data-landing')).toBe(false);
-    expect(naiwaPixelFit(26)).toEqual({ lod: 'full', scale: 1 });
-    expect(naiwaPixelFit(34)).toEqual({ lod: 'full', scale: 2 });
-    expect(naiwaPixelFit(12)).toEqual({ lod: 'micro', scale: 1 });
-    const pixel = render(<NaiwaPixel character={'mao'} state={'idle'} lod={'micro'} scale={2} />);
-    expect(pixel.container.querySelector('.naiq')?.getAttribute('data-character')).toBe('mao');
+  it('the face is the user logo redrawn: one expression per state, no raster, reduced motion stops it (2026-12-05)', () => {
+    const want: Record<string, string> = { idle: 'neutral', thinking: 'thinking', working: 'working', moving: 'working', listening: 'listening', asking: 'asking', approval: 'asking', done: 'happy', error: 'error', queued: 'sleepy' };
+    for (const [state, expr] of Object.entries(want)) {
+      const { container, unmount } = render(<NaiwaAgent state={state as never} size={'body'} />);
+      expect(container.querySelector('.naiwa-face')?.getAttribute('data-expression'), state).toBe(expr);
+      unmount();
+    }
+    expect(source('components/brand/NaiwaFace.tsx')).not.toMatch(/\.(webp|png|jpe?g|gif)['"]/);
+    expect(css('naiwa.css')).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.naiwa-face \*, \.naiwa-face \{ animation: none !important; \}/);
   });
 
   it('flight is a spring with anticipation and overshoot; the presence body uses it; pixel art ships no raster image', () => {
@@ -460,7 +453,7 @@ describe('奶家人像素精灵（大头 Q 版，2026-12-03）', () => {
 
   it('NaiFamily sprites default to the same pixel family (clay stays selectable)', () => {
     const { container } = render(<NaiwaSprite character={'egg'} state={'gen'} size={32} forceVisible />);
-    expect(container.querySelector('[data-skin="pixel"] .naiq')?.getAttribute('data-character')).toBe('dan');
+    expect(container.querySelector('[data-skin="pixel"] .naiwa-face')).not.toBeNull();
     expect(source('stores/useNaiwaSpriteStore.ts')).toMatch(/skin: 'pixel',/);
   });
 });
@@ -474,9 +467,9 @@ describe('奶家人团队（多 Agent，照 TapNow Super Agent 组织图）', ()
   it('the leader wears a crown on the dome; the crown moves with the body', () => {
     const { container } = render(<NaiwaAgent state={'idle'} size={'body'} leader />);
     expect(container.querySelector('.naiwa')?.hasAttribute('data-leader')).toBe(true);
-    expect(container.querySelector('.naiq')?.hasAttribute('data-crown')).toBe(true);
+    expect(container.querySelector('.naiwa-face__crown')).not.toBeNull();
     const plain = render(<NaiwaAgent state={'idle'} size={'body'} />);
-    expect(plain.container.querySelector('.naiq')?.hasAttribute('data-crown')).toBe(false);
+    expect(plain.container.querySelector('.naiwa-face__crown')).toBeNull();
   });
 
   it('org chart: crowned 奶蛙 on top, solid curves to each member, dashed lines where a member feeds the next; compact row uses list marks', () => {

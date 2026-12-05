@@ -85,11 +85,11 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
     const pixelNaiwa = screen.getByTestId('naiwa-sprite');
     expect(pixelNaiwa).toHaveAttribute('data-skin', 'pixel');
     // 像素皮肤 = 奶蛙动画系统同一套奶家人像素精灵（16 格，crispEdges）。
-    expect(pixelNaiwa.querySelector('.naiq')).toHaveAttribute('data-character', 'naiwa');
-    expect(pixelNaiwa.querySelector('.naiq__strip')).toHaveAttribute('shape-rendering', 'crispEdges');
+    // 2026-12-05：默认皮肤 = 照用户 logo 重画的矢量奶蛙（NaiwaFace）。
+    expect(pixelNaiwa.querySelector('.naiwa-face')).toHaveAttribute('data-expression', 'thinking');
 
     rerender(<NaiwaSprite character="egg" state="write" tone="mint" />);
-    expect(screen.getByTestId('naiwa-sprite').querySelector('.naiq')).toHaveAttribute('data-character', 'dan');
+    expect(screen.getByTestId('naiwa-sprite').querySelector('.naiwa-face')).not.toBeNull();
 
     act(() => { useNaiwaSpriteStore.getState().setEnabled(false); });
     rerender(<NaiwaSprite action="peek" tone="amber" />);

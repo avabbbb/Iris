@@ -56,7 +56,7 @@
 .naiwa__face { transition: opacity var(--craft-d-3, 320ms) var(--craft-ease-out, ease-out), filter var(--craft-d-3, 320ms) var(--craft-ease-out, ease-out); }
 
 /* 想（TapNow 的 thinking）：身子往右上那朵思考云歪 12°，停一会儿再站直；以脚为轴。整格像素一起转，不加模糊。 */
-.naiwa[data-state='thinking'] .naiq__view { transform-origin: 50% 85%; animation: naiwa-tilt 3.6s var(--craft-ease-out, ease-out) infinite; }
+/* 想的歪头现在由 .naiwa-face 自己做（naiwa-tip）。 */
 @keyframes naiwa-tilt { 0%, 38% { transform: rotate(0deg); } 48%, 86% { transform: rotate(12deg); } 96%, 100% { transform: rotate(0deg); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -64,4 +64,42 @@
   .naiq__strip[data-animated] { animation: none !important; transform: translateX(calc(var(--naiq-rest) * var(--naiq-fw) * -1)); }
   .naiwa__face { transition-duration: 120ms; }
   .naiwa[data-state='thinking'] .naiq__view { animation: none; }
+}
+
+/* ── 奶蛙的脸（NaiwaFace，2026-12-05 起取代像素精灵）：照用户的 logo 矢量重画，表情 + 小动作，全部 transform / opacity。 ── */
+.naiwa-face { display: block; overflow: visible; }
+.naiwa-face__body, .naiwa-face__pupils-move, .naiwa-face__eyes, .naiwa-face__hand { transform-box: fill-box; transform-origin: 50% 50%; }
+.naiwa-face__body { transform-origin: 50% 100%; }
+/* 空闲：每 4.2s 眨一下眼。 */
+.naiwa-face[data-expression='neutral'] .naiwa-face__pupils-move { animation: naiwa-blink 4.2s ease-in-out infinite; }
+@keyframes naiwa-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+/* 想：托着腮，眼珠往右上看一会儿，头微微歪。 */
+.naiwa-face[data-expression='thinking'] .naiwa-face__pupils-move { animation: naiwa-ponder 3.6s ease-in-out infinite; }
+.naiwa-face[data-expression='thinking'] .naiwa-face__body { animation: naiwa-tip 3.6s ease-in-out infinite; }
+.naiwa-face[data-expression='thinking'] .naiwa-face__hand { animation: naiwa-tap 1.8s ease-in-out infinite; }
+@keyframes naiwa-ponder { 0%, 30% { transform: translate(0, 0); } 45%, 85% { transform: translate(3px, -3px); } 100% { transform: translate(0, 0); } }
+@keyframes naiwa-tip { 0%, 30% { transform: rotate(0deg); } 45%, 85% { transform: rotate(6deg); } 100% { transform: rotate(0deg); } }
+@keyframes naiwa-tap { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+/* 干活：眼珠左右扫，身子轻轻点头。 */
+.naiwa-face[data-expression='working'] .naiwa-face__pupils-move { animation: naiwa-scan 1.4s ease-in-out infinite; }
+.naiwa-face[data-expression='working'] .naiwa-face__body { animation: naiwa-nod 0.7s ease-in-out infinite; }
+@keyframes naiwa-scan { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+@keyframes naiwa-nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+/* 听：一下一下地凑近。 */
+.naiwa-face[data-expression='listening'] .naiwa-face__body { animation: naiwa-lean 1.2s ease-in-out infinite; }
+@keyframes naiwa-lean { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+/* 等你：歪头看着你。 */
+.naiwa-face[data-expression='asking'] .naiwa-face__body { animation: naiwa-cock 2.4s ease-in-out infinite; }
+@keyframes naiwa-cock { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(-3deg); } }
+/* 做完：大笑，弹一下。 */
+.naiwa-face[data-expression='happy'] .naiwa-face__body { animation: naiwa-hop 0.6s cubic-bezier(.3, 1.6, .5, 1) 2; }
+@keyframes naiwa-hop { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-4px) scale(1.05, .97); } }
+/* 出错：抖两下。 */
+.naiwa-face[data-expression='error'] .naiwa-face__body { animation: naiwa-shake 0.4s ease-in-out 2; }
+@keyframes naiwa-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+/* 排队：犯困，慢慢呼吸。 */
+.naiwa-face[data-expression='sleepy'] .naiwa-face__body { animation: naiwa-doze 3s ease-in-out infinite; }
+@keyframes naiwa-doze { 0%, 100% { transform: scale(1); } 50% { transform: scale(.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .naiwa-face *, .naiwa-face { animation: none !important; }
 }

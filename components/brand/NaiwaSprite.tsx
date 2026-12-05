@@ -12,7 +12,7 @@ import {
   type NaiwaSpriteTone,
 } from '../../stores/useNaiwaSpriteStore';
 import type { NaiwaCharacter, NaiwaState } from '../../types/naiwa';
-import { NaiwaPixel, naiwaPixelFit } from './NaiwaPixel';
+import { NaiwaFace } from './NaiwaFace';
 import '../../styles/naiwaSprite.css';
 
 export type { NaiFamilyCharacter, NaiFamilyState, NaiwaSpriteAction, NaiwaSpriteTone };
@@ -125,10 +125,9 @@ function PixelNaiFamilySvg({
   state: NaiFamilyState;
   size: number;
 }) {
-  const fit = naiwaPixelFit(size);
   return (
     <span className="naiwa-sprite__pixel" style={{ width: size, height: size }}>
-      <NaiwaPixel character={NAI_FAMILY_TO_CHARACTER[character]} state={NAI_FAMILY_TO_NAIWA_STATE[state]} lod={fit.lod} scale={fit.scale} box={size} bubble={false} />
+      <NaiwaFace state={NAI_FAMILY_TO_NAIWA_STATE[state]} box={size} />
     </span>
   );
 }
