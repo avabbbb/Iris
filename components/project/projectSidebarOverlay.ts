@@ -19,3 +19,27 @@ export const useProjectSidebarOverlay = create<ProjectSidebarOverlayState>(set =
   show: options => set({ open: true, search: Boolean(options?.search) }),
   hide: () => set({ open: false, search: false }),
 }));
+
+/**
+ * 聊天视图常驻侧栏的开合（2026-12-05 用户：收起就整个不见，不留 48px 图标栏；开关在顶栏 Home 旁边，像 Hark）。
+ * 宽屏：wideCollapsed，记在 localStorage；窄屏：narrowOpen，抽屉形态，不记。
+ */
+export const PROJECT_SIDEBAR_STORAGE_KEY = 'iris.projectSidebar.collapsed.v1';
+function readCollapsed(): boolean {
+  try { return localStorage.getItem(PROJECT_SIDEBAR_STORAGE_KEY) === 'true'; } catch { return false; }
+}
+interface ProjectSidebarDockState {
+  wideCollapsed: boolean;
+  narrowOpen: boolean;
+  setWideCollapsed: (next: boolean) => void;
+  setNarrowOpen: (next: boolean) => void;
+}
+export const useProjectSidebarDock = create<ProjectSidebarDockState>(set => ({
+  wideCollapsed: readCollapsed(),
+  narrowOpen: false,
+  setWideCollapsed: next => {
+    set({ wideCollapsed: next });
+    try { localStorage.setItem(PROJECT_SIDEBAR_STORAGE_KEY, String(next)); } catch { /* storage may be unavailable */ }
+  },
+  setNarrowOpen: next => set({ narrowOpen: next }),
+}));

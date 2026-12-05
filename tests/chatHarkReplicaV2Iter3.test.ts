@@ -13,11 +13,12 @@ describe('Hark replica v2 · iteration 3', () => {
     expect(iter3).toMatch(/\.studio-top-menu__modes \{ transition: translate var\(--chat-m-morph\) var\(--chat-ease-out\); \}/);
   });
 
-  it('the session header row takes no space and only shows on hover / keyboard focus', () => {
+  it('the session header row is always visible: no hover-only reveal, no glass box (2026-12-05 user decision)', () => {
     const block = iter3.match(/\.agent-conversation--page > \.agent-conversation__header \{([^}]*)\}/)?.[1] ?? '';
-    expect(block).toMatch(/position: absolute;/);
-    expect(block).toMatch(/opacity: 0;/);
-    expect(iter3).toMatch(/\.agent-conversation__header:is\(:hover, :focus-within\) \{ opacity: 1; \}/);
+    expect(block).not.toMatch(/position: absolute;/);
+    expect(block).not.toMatch(/opacity: 0;/);
+    expect(block).toMatch(/background: transparent/);
+    expect(iter3).not.toMatch(/\.agent-conversation__header:is\(:hover, :focus-within\) \{ opacity: 1; \}/);
   });
 
   it('「已思考」 folds into the bubble hover meta (not while thinking or expanded, not on touch)', () => {

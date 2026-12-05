@@ -47,8 +47,9 @@
   background: var(--flv-scrim);
 }
 
-/* 侧栏展开时，顶栏左侧的 logo / 项目名由侧栏头部承担，避免同一列出现两个 logo。 */
-.app-shell:has(.project-sidebar[data-collapsed='false']) .studio-top-menu__leading { visibility: hidden; }
+/* 左上角永远是顶栏的 Home + 项目名（2026-12-05，像 Hark）：常驻侧栏不再带自己的 logo 头，也不藏顶栏。
+   只有画布视图的浮层侧栏自带头部，那时浮层盖住的顶栏左侧才让位。 */
+.app-shell:has(.project-sidebar[data-overlay='true'][data-collapsed='false']) .studio-top-menu__leading { visibility: hidden; }
 
 .project-sidebar__head {
   display: flex;

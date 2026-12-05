@@ -360,11 +360,12 @@
 }
 /* 壁纸上不留裸的小字（Hark 的小字在亮段只有 2:1）：空状态的建议行也是暗玻璃小条。 */
 :root:root:root .iris-chat-page .agent-conversation--page .agent-empty__row {
-  background: var(--chat-label-chip);
+  /* 起手式是一行可点的字，不是一排小框（2026-12-05 用户：框太多）；悬停才有一层浅底。 */
+  background: transparent;
   color: rgba(236, 238, 246, 0.86);
   transition: background-color var(--chat-m-instant) var(--chat-ease-out), color var(--chat-m-instant) var(--chat-ease-out);
 }
-:root:root:root .iris-chat-page .agent-conversation--page .agent-empty__row:hover { background: rgba(16, 18, 26, 0.68); color: var(--chat-bubble-ink); }
+:root:root:root .iris-chat-page .agent-conversation--page .agent-empty__row:hover { background: rgba(255, 255, 255, 0.08); color: var(--chat-bubble-ink); }
 :root:root:root .iris-chat-page .agent-conversation--page .agent-empty__sub { color: rgba(236, 238, 246, 0.88); }
 
 /* 顶部切换：Hark 是深炭玻璃轨道 + 一枚近白的选中段（我们保留圆角矩形，不做胶囊）。悬停 = 字变亮，120ms。 */
@@ -401,16 +402,16 @@
   backdrop-filter: var(--chat-glass-blur-strong);
   border-color: rgba(255, 255, 255, 0.06) !important;
 }
+/* 「未接 AI 服务 · 素材与连接」：一行字，不是浮着的胶囊框；悬停字变亮。 */
 :root:root .iris-chat-page .iris-chat-page__dock-toggle {
-  border-radius: 10px;
-  padding: 6px 10px;
-  background: var(--chat-label-chip);
-  -webkit-backdrop-filter: var(--chat-glass-blur);
-  backdrop-filter: var(--chat-glass-blur);
-  color: var(--chat-bubble-ink);
-  transition: background-color var(--chat-m-instant) var(--chat-ease-out);
+  border-radius: 8px;
+  padding: 4px 6px;
+  background: transparent;
+  box-shadow: none;
+  color: rgba(236, 238, 246, 0.78);
+  transition: color var(--chat-m-instant) var(--chat-ease-out);
 }
-:root:root .iris-chat-page .iris-chat-page__dock-toggle:hover { background: rgba(16, 18, 26, 0.68); }
+:root:root .iris-chat-page .iris-chat-page__dock-toggle:hover { background: transparent; color: var(--chat-bubble-ink); }
 
 /* 居中的窄列：Hark 520px。375px 时贴边留 12px。 */
 :root:root:root .iris-chat-page .agent-conversation.agent-conversation--page { max-width: min(calc(var(--chat-column) + 24px), 100%); }
@@ -574,23 +575,16 @@
 }
 :root:root .app-shell:has(.studio-layout[data-view='chat']) .studio-top-menu__modes { transition: translate var(--chat-m-morph) var(--chat-ease-out); }
 
-/* 会话头一行（奶蛙菜单 · 标题 · 复制 · 新对话）：Hark 没有这一行。静止时不占位也不显示，指针移到列顶或键盘 Tab 进来时浮出一条玻璃条。 */
+/* 会话头一行（奶蛙菜单 · 标题 · 复制 · 新对话）：一直显示，不靠悬停才出现（2026-12-05 用户：鼠标不移上去就看不到 = 没人知道它在）。
+   纯文字一行，不套玻璃框；贴在列顶，不盖住线程。 */
 :root:root:root .iris-chat-page .agent-conversation.agent-conversation--page { position: relative; }
 :root:root:root .iris-chat-page .agent-conversation--page > .agent-conversation__header {
-  position: absolute;
-  z-index: 5;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: relative;
   border-bottom: 0 !important;
-  border-radius: 12px;
-  background: var(--chat-glass-float);
-  -webkit-backdrop-filter: var(--chat-glass-blur);
-  backdrop-filter: var(--chat-glass-blur);
-  opacity: 0;
-  transition: opacity var(--chat-m-instant) var(--chat-ease-out);
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 1;
 }
-:root:root:root .iris-chat-page .agent-conversation--page > .agent-conversation__header:is(:hover, :focus-within) { opacity: 1; }
 
 /* 「已思考」：Hark 气泡里没有这一行。收起时折进气泡的悬停元信息——和右上角的消息操作对称，浮在左上角；
    思考中（data-live）与用户展开（data-open）时照常在气泡里。触屏没有悬停，保持原样。 */

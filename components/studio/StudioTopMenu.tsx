@@ -1,4 +1,4 @@
-import { Languages, Settings, User, Download, RefreshCw, Loader2, Plus, Trash2, Pencil, Check, X, ChevronDown, Search } from 'lucide-react';
+import { Languages, Settings, User, Download, RefreshCw, Loader2, Plus, Trash2, Pencil, Check, X, ChevronDown, Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
@@ -13,6 +13,8 @@ import '../../styles/projectCanvasBar.css';
 import { canvasSwitchOriginFromEvent, type CanvasSwitchOrigin } from './canvasSwitchTransition';
 import { useListboxKeyboard, useMenuKeyboard } from '../../hooks/useListboxKeyboard';
 import { brandLogoImg } from '../../utils/brandLogo';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useProjectSidebarDock } from '../project/projectSidebarOverlay';
 
 export interface StudioMenuStatus {
   tone: 'ready' | 'warning';
@@ -75,6 +77,14 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
   // The real view switch (Canvas vs Table) lives here in the single top bar —
   // not on a second row. Read it straight from the workspace store.
   const canvasView = useWorkspaceStore(s => s.canvasView);
+  // 聊天视图：Home 旁边一枚侧栏开关（像 Hark 左上角），侧栏收起时整个不见，靠它再打开。
+  const sidebarNarrow = useMediaQuery('(max-width: 1023px)');
+  const sidebarWideCollapsed = useProjectSidebarDock(s => s.wideCollapsed);
+  const sidebarNarrowOpen = useProjectSidebarDock(s => s.narrowOpen);
+  const setSidebarWideCollapsed = useProjectSidebarDock(s => s.setWideCollapsed);
+  const setSidebarNarrowOpen = useProjectSidebarDock(s => s.setNarrowOpen);
+  const sidebarOpen = sidebarNarrow ? sidebarNarrowOpen : !sidebarWideCollapsed;
+  const toggleSidebar = () => (sidebarNarrow ? setSidebarNarrowOpen(!sidebarNarrowOpen) : setSidebarWideCollapsed(!sidebarWideCollapsed));
   const setCanvasView = useWorkspaceStore(s => s.setCanvasView);
   const settingsLabel = isChinese ? '设置' : 'Settings';
   const { user, isLoggedIn } = useAuth();
@@ -210,6 +220,19 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
           <img {...brandLogoImg(28)} className='h-7 w-7 rounded-lg' />
           <span className='hidden text-sm font-black tracking-[-0.03em] sm:inline' style={{ color: 'var(--isl-ink)' }}>Iris</span>
         </button>
+        )}
+        {canvasView === 'chat' && (
+          <button
+            type='button'
+            className='studio-top-menu__sidebar-toggle'
+            aria-label={sidebarOpen ? (isChinese ? '收起侧栏' : 'Collapse sidebar') : (isChinese ? '展开侧栏' : 'Expand sidebar')}
+            title={sidebarOpen ? (isChinese ? '收起侧栏' : 'Collapse sidebar') : (isChinese ? '展开侧栏' : 'Expand sidebar')}
+            aria-expanded={sidebarOpen}
+            data-testid='chat-sidebar-toggle'
+            onClick={toggleSidebar}
+          >
+            {sidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+          </button>
         )}
         <span className='hidden h-4 w-px sm:block' style={{ background: 'var(--isl-border)' }} />
         {canManageProjects ? (

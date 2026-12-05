@@ -20,15 +20,11 @@ import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
 import { useWorkflowStore } from '../workflow/store';
 import type { WorkflowProject } from '../workflow/types';
 import { timelineRelativeTime } from '../workflow/timeline';
-import { useProjectSidebarOverlay } from './projectSidebarOverlay';
+import { useProjectSidebarDock, useProjectSidebarOverlay } from './projectSidebarOverlay';
 import '../../styles/projectSidebar.css';
 import { brandLogoImg } from '../../utils/brandLogo';
 
-export const PROJECT_SIDEBAR_STORAGE_KEY = 'iris.projectSidebar.collapsed.v1';
-
-function readCollapsed(): boolean {
-  try { return localStorage.getItem(PROJECT_SIDEBAR_STORAGE_KEY) === 'true'; } catch { return false; }
-}
+export { PROJECT_SIDEBAR_STORAGE_KEY } from './projectSidebarOverlay';
 
 /**
  * 项目内左侧栏（TapNow 式，Iris 皮肤；画布与聊天视图显示）：logo 返回首页 + 项目名 + 收起；
@@ -49,14 +45,15 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
   const overlaySearch = useProjectSidebarOverlay(state => state.search);
   // 浮层与窄屏抽屉同一种形态：覆盖在内容上、下面一层遮罩，收起即关闭。
   const narrow = narrowQuery || overlay;
-  const [wideCollapsed, setWideCollapsed] = useState(readCollapsed);
-  const [narrowOpen, setNarrowOpen] = useState(overlay);
+  const wideCollapsed = useProjectSidebarDock(state => state.wideCollapsed);
+  const narrowOpen = useProjectSidebarDock(state => state.narrowOpen);
+  const setWideCollapsed = useProjectSidebarDock(state => state.setWideCollapsed);
+  const setNarrowOpen = useProjectSidebarDock(state => state.setNarrowOpen);
   const collapsed = overlay ? false : narrow ? !narrowOpen : wideCollapsed;
   const setCollapsed = (next: boolean) => {
     if (overlay) { if (next) hideOverlay(); return; }
     if (narrow) { setNarrowOpen(!next); return; }
     setWideCollapsed(next);
-    try { localStorage.setItem(PROJECT_SIDEBAR_STORAGE_KEY, String(next)); } catch { /* storage may be unavailable */ }
   };
 
   const projects = useWorkflowStore(state => state.projects);
@@ -171,11 +168,14 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
 
   const userLabel = isLoggedIn ? (user?.username || (zh ? '已登录' : 'Signed in')) : (zh ? '登录' : 'Sign in');
 
+  // 聊天视图（非浮层）收起 = 整个不见（不留图标栏）；开关和 Home 在顶栏左上角（StudioTopMenu）。
+  if (!overlay && collapsed) return null;
+
   return (
     <>
       {narrow && !collapsed && <button type={'button'} className={'project-sidebar__scrim'} aria-label={zh ? '收起侧栏' : 'Collapse sidebar'} onClick={() => setCollapsed(true)} />}
       <aside className={'project-sidebar'} data-overlay={overlay ? 'true' : undefined} data-collapsed={collapsed ? 'true' : 'false'} data-narrow={narrow ? 'true' : 'false'} aria-label={zh ? '项目侧栏' : 'Project sidebar'} data-testid={'project-sidebar'}>
-        <div className={'project-sidebar__head'}>
+        {overlay && <div className={'project-sidebar__head'}>
           <button type={'button'} className={'project-sidebar__logo'} aria-label={zh ? '返回首页' : 'Back to home'} title={zh ? '返回首页' : 'Back to home'} onClick={() => navigate('/home')}>
             <img {...brandLogoImg(26)} />
           </button>
@@ -183,7 +183,7 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
           <button type={'button'} className={'project-sidebar__icon'} aria-label={collapsed ? (zh ? '展开侧栏' : 'Expand sidebar') : (zh ? '收起侧栏' : 'Collapse sidebar')} title={collapsed ? (zh ? '展开侧栏' : 'Expand sidebar') : (zh ? '收起侧栏' : 'Collapse sidebar')} onClick={() => setCollapsed(!collapsed)}>
             {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
           </button>
-        </div>
+        </div>}
 
         <nav className={'project-sidebar__nav'}>
           <button type={'button'} className={'project-sidebar__item'} onClick={newConversation} disabled={!directory.handlers} title={zh ? '新对话' : 'New chat'}><SquarePen size={14} /><span>{zh ? '新对话' : 'New chat'}</span></button>

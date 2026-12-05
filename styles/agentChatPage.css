@@ -657,3 +657,18 @@
   /* 窄屏 composer 换成两行（输入在上、工具在下），状态跟着上移。 */
   .iris-chat-page__dock { bottom: calc(var(--space-3, 12px) + 14px + 100px); }
 }
+
+/* 空会话里的「先接一个 AI 服务」：副标题那一行本身就是入口，纯文字 + 下划线，不套框。 */
+.agent-empty__setup {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  cursor: pointer;
+}
+.agent-empty__setup:hover { text-decoration-color: currentColor; }
+.agent-empty__setup:focus-visible { outline: none; box-shadow: var(--craft-focus); border-radius: 4px; }

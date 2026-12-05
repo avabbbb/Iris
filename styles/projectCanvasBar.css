@@ -54,10 +54,8 @@
 }
 .project-canvas-bar__tab-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-canvas-bar__tab:hover { background: var(--isl-surface-2); color: var(--isl-ink); }
+/* 选中 = 字变亮、加粗，不套框、不画薄荷下划线、不加阴影（2026-12-05 用户：框太多，AI 味）。 */
 .project-canvas-bar__tab[aria-selected='true'] {
-  border-color: var(--isl-border);
-  background: var(--isl-card);
-  box-shadow: inset 0 -2px 0 var(--isl-mint), var(--isl-shadow-sm);
   color: var(--isl-ink);
   font-weight: 600;
 }

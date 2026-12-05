@@ -37,8 +37,10 @@ const MODE_ICON: Record<AgentCreationMode, typeof Sparkles> = { all: Sparkles, i
  * 多 Agent 时（画布上有活动中的 Agent 会话卡，team 非空）标志换成团队图（NaiwaTeam，照 TapNow Super Agent 空状态）：
  * 戴王冠的领队奶蛙 → 任务条 → 正在干活 / 等你的家人，状态全部来自真实会话；否则是一只安静的奶蛙。
  */
-export function AgentEmptyState({ language, onAction, onStoryText, team }: {
+export function AgentEmptyState({ language, onAction, onStoryText, team, onSetup }: {
   language: Lang;
+  /** 还没接 AI 服务时：说明下一步写在副标题里（一行字，点了去设置），起手式照样能点、只把提示词填进输入框。 */
+  onSetup?: () => void;
   onAction: (action: Exclude<AgentQuickAction, 'adapt'>) => void;
   onStoryText: (text: string) => void;
   team?: { leader: NaiwaTeamMember; members: NaiwaTeamMember[] };
@@ -58,7 +60,9 @@ export function AgentEmptyState({ language, onAction, onStoryText, team }: {
           ? <div className="agent-empty__team" data-testid="agent-empty-team"><NaiwaTeam leader={team.leader} members={team.members} language={language} task={ui(language, `画布上 ${team.members.length} 位家人在帮忙`, `${team.members.length} helper${team.members.length === 1 ? '' : 's'} on the canvas`)} /></div>
           : <NaiwaAgent state="idle" size="guide" className="agent-empty__naiwa" language={language} />}
         <h2>{ui(language, '今天想做点什么？', 'What shall we make today?')}</h2>
-        <p className="agent-empty__sub">{ui(language, '描述画面、贴一张图，或让 Iris 先读一读画布。', 'Describe a shot, drop an image, or let Iris read the canvas first.')}</p>
+        {onSetup
+          ? <button type="button" className="agent-empty__sub agent-empty__setup" data-testid="agent-empty-setup" onClick={onSetup}>{ui(language, '先接一个 AI 服务：点这里加 API Key，之后就能生成。', 'Connect an AI service first: click here to add an API key.')}</button>
+          : <p className="agent-empty__sub">{ui(language, '描述画面、贴一张图，或让 Iris 先读一读画布。', 'Describe a shot, drop an image, or let Iris read the canvas first.')}</p>}
       </div>
       <div className="agent-empty__actions">
         {rows.map(row => {

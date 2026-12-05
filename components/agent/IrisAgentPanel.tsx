@@ -2148,6 +2148,8 @@ const userApiKeysRef = useRef(userApiKeys);
   // 新手示例「用奶蛙做一个 LOGO」全程脚本回放、不花钱：教程还在走、你也还没发过消息时，不弹「添加 API Key」。
   const sampleTutorialRunning = useNaiFamilyChoreographyStore(state => state.onboardingTrack === 'sample-logo' && Boolean(state.guide?.visible));
   const hideKeyPrompt = sampleTutorialRunning && setupBlocker === 'credential' && conversationEmpty && isSampleLogoCanvas(project.nodes);
+  // 空会话的引导（今天想做点什么 + 起手式）：聊天整页即使还没接 AI 服务也照样显示，不留一页空白（2026-12-05 用户）。
+  const showEmptyState = conversationEmpty && (!setupGate || variant === 'page');
   // 复制与渲染用同一份可见消息：设置引导卡里的重复错误不导出。
   const transcriptMessages = setupGate ? messages.filter(message => message.id !== 'agent-text-config') : messages;
   const uiLanguage: 'en' | 'zho' = language === 'zho' ? 'zho' : 'en';
@@ -2187,7 +2189,7 @@ const userApiKeysRef = useRef(userApiKeys);
     </>;
   };
   return (
-    <div ref={rootRef} className={`workflow-agent is-embedded agent-conversation${variant === 'page' ? ' agent-conversation--page' : ''}`} data-variant={variant} data-empty={conversationEmpty && !setupGate ? '' : undefined}>
+    <div ref={rootRef} className={`workflow-agent is-embedded agent-conversation${variant === 'page' ? ' agent-conversation--page' : ''}`} data-variant={variant} data-empty={showEmptyState ? '' : undefined}>
       <header className="workflow-agent__utility agent-conversation__header">
         {headerLeading}
         <button
@@ -2311,7 +2313,7 @@ const userApiKeysRef = useRef(userApiKeys);
         <AgentTurnTimeline rootRef={messagesRef} turns={conversationTurns} language={uiLanguage} onJump={() => { stickToBottom.current = false; }} />
         <AgentScrollToLatest visible={awayFromBottom && hasMessages} language={uiLanguage} onClick={scrollToLatest} />
         </div>
-        {setupBlocker && !hideKeyPrompt && (
+        {setupBlocker && !hideKeyPrompt && !showEmptyState && (
           <div role="alert" data-testid="agent-setup-card" className="agent-setup-card agent-card-on-shell mx-3 mb-2 rounded-2xl px-3.5 py-3">
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: 'var(--isl-ink-soft)' }}>{localizedAgentSetupMessage(setupBlocker, undefined, language)}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
@@ -2319,8 +2321,9 @@ const userApiKeysRef = useRef(userApiKeys);
             </div>
           </div>
         )}
-        {!setupGate && conversationEmpty && <AgentEmptyState
+        {showEmptyState && <AgentEmptyState
           language={language}
+          onSetup={setupGate && !hideKeyPrompt ? onOpenSettings : undefined}
           team={emptyTeam}
           onAction={runQuickAction}
           onStoryText={text => { setPrompt(`${language === 'zho' ? '请把以下故事改编为分镜脚本：' : 'Adapt the following story into a shot-by-shot script:'}\n${text}`); setCreationMode('storyboard'); focusComposer(); }}

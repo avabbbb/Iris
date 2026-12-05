@@ -57,3 +57,23 @@
 @media (prefers-reduced-motion: reduce) {
   .studio-top-menu__modes { scroll-behavior: auto; }
 }
+
+/* 聊天视图左上角：Home 旁的侧栏开关，裸图标，不套框；悬停只给一层浅底。 */
+.studio-top-menu__sidebar-toggle {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--isl-r-sm, 8px);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.studio-top-menu__sidebar-toggle:hover { background: var(--isl-surface-2); color: var(--isl-ink); }
+.studio-top-menu__sidebar-toggle:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+.app-shell:has(.studio-layout[data-view='chat']) .studio-top-menu__sidebar-toggle { color: rgba(236, 238, 246, 0.82); }
+.app-shell:has(.studio-layout[data-view='chat']) .studio-top-menu__sidebar-toggle:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
