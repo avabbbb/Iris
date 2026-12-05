@@ -55,8 +55,8 @@ export interface NaiwaPresenceAgent {
   handoffFrom?: string;
   /** 在等你（approval / asking）时节点上挂的确认卡；按钮调 approvalHandlers[id]。 */
   approval?: NaiwaPresenceApproval;
-  /** 子 Agent 牵着谁（领队 id）：在场期间从领队身上到自己身上一根身份色细线，飞行时跟着身体一起伸长（多 Agent 派活，2026-12-05 v2）。 */
-  tetherTo?: string;
+  /** 子 Agent 属于哪位领队（领队 id，多 Agent 派活，2026-12-05 v2）：收回时按它找家人；飞行 / 离场时不出字、不画轨迹。不画任何连线。 */
+  familyOf?: string;
   /** 从领队脚边生出来（scale .6→1 + 淡入 160ms），而不是从节点后升起。 */
   spawned?: boolean;
   /** 正在回到领队身上、马上离场：缩回 .6 + 淡出 120ms。 */

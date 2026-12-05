@@ -66,7 +66,7 @@ describe('naiwa peek card', () => {
     expect(stopper).toHaveBeenCalledTimes(1);
   });
 
-  it('drag (TapNow 1:16–1:18): past 4px the 奶蛙 leaves its node with a tether back to it; the click after a drag does not open the session', () => {
+  it('drag (TapNow 1:16–1:18): past 4px the 奶蛙 leaves its node and follows the pointer — no tether line is drawn; the click after a drag does not open the session', () => {
     const opener = vi.fn();
     useNaiwaPresenceStore.getState().upsert({ id: 'card:d', name: '奶蛙', tint: 'mint', state: 'working', target: { nodeId: 'img-hero' }, peek: { title: '示例 · 海报' } });
     useNaiwaPresenceStore.getState().registerOpen('card:d', opener);
@@ -74,9 +74,11 @@ describe('naiwa peek card', () => {
     const hit = view.getByTestId('naiwa-peek-hit');
     fireEvent.pointerDown(hit, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(hit, { pointerId: 1, clientX: 102, clientY: 101 });
-    expect(view.queryByTestId('naiwa-presence-tether')).toBeNull();
+    expect(view.container.querySelector('.naiwa-presence__body')!.hasAttribute('data-drag')).toBe(false);
     fireEvent.pointerMove(hit, { pointerId: 1, clientX: 40, clientY: 160 });
-    expect(view.getByTestId('naiwa-presence-tether')).toBeTruthy();
+    expect(view.container.querySelector('.naiwa-presence__body')!.getAttribute('data-drag')).toBe('drag');
+    expect(view.queryByTestId('naiwa-presence-tether')).toBeNull();
+    expect(view.container.querySelector('.naiwa-presence__tether, svg line')).toBeNull();
     expect(hit.parentElement!.hasAttribute('data-dragging')).toBe(true);
     fireEvent.pointerUp(hit, { pointerId: 1, clientX: 40, clientY: 160 });
     fireEvent.click(hit);
@@ -85,11 +87,11 @@ describe('naiwa peek card', () => {
     expect(opener).toHaveBeenCalledTimes(1);
   });
 
-  it('tether is dotted only because it is a drag; halo keeps it visible on light art; follow 90ms / hold 600ms / return 320ms', () => {
+  it('drag draws no tether (user 2026-12-05: 「不用那个线吧」) — no tether CSS or markup left; follow 90ms / hold 600ms / return 320ms', () => {
     const css = readFileSync('styles/naiwaPresence.css', 'utf8');
     const src = readFileSync('components/brand/NaiwaPresenceLayer.tsx', 'utf8');
-    expect(css).toMatch(/\.naiwa-presence__tether line \{[^}]*stroke-dasharray: 1 4;/);
-    expect(css).toMatch(/\.naiwa-presence__tether line\.naiwa-presence__tether-halo \{[^}]*stroke-dasharray: none;/);
+    expect(css).not.toMatch(/naiwa-presence__tether|--tether-w/);
+    expect(src).not.toMatch(/naiwa-presence__tether|naiwa-presence-tether|--tether-w/);
     expect(src).toContain('export const NAIWA_DRAG_FOLLOW_MS = 90;');
     expect(src).toContain('export const NAIWA_DRAG_HOLD_MS = 600;');
     expect(src).toContain('export const NAIWA_DRAG_RETURN_MS = 320;');

@@ -1,8 +1,8 @@
 // 多 Agent 派活（2026-12-05 v2，TapNow 录屏没有多 Agent 的参考帧，按它单个小人的动作语言推出来）：
-// 戴王冠的领队奶蛙想一下 → 一位位家人从它脚边生出来（160ms，scale .6→1）→ 白色点线交接 → 牵着一根身份色细线飞到各自的节点（520ms 弹簧）→
-// 同时干活（蛇形描边 / 骨架微光，各画各的）→ 干完飞回领队身上（520ms）→ 缩回离场（120ms），细线跟着收。
+// 戴王冠的领队奶蛙想一下 → 一位位家人从它脚边生出来（160ms，scale .6→1）→ 白色点线交接 → 飞到各自的节点（520ms 弹簧，不牵线：用户 2026-12-05「不用那个线吧」）→
+// 同时干活（蛇形描边 / 骨架微光，各画各的）→ 干完飞回领队身上（520ms）→ 缩回离场（120ms）。
 // 只写 useNaiwaPresenceStore（显示层），不碰节点、不编造进度；谁来驱动由调用方决定（/naiwa 预览页、教程脚本、将来的真实子 Agent）。
-// 减弱动效：时间线照走（状态仍然对），但飞行 / 生出 / 缩回 / 细线伸长都由 CSS 关掉，只剩透明度。
+// 减弱动效：时间线照走（状态仍然对），但飞行 / 生出 / 缩回都由 CSS 关掉，只剩透明度。
 import { NAIWA_MOVE_MS, useNaiwaPresenceStore, type NaiwaPresenceAgent } from '../../stores/useNaiwaPresenceStore';
 
 export interface NaiwaFamilyJob {
@@ -48,7 +48,7 @@ export function dispatchNaiwaFamily(leaderId: string, jobs: readonly NaiwaFamily
       const live = useNaiwaPresenceStore.getState();
       const lead = live.agents[leaderId];
       if (!lead) return;
-      live.upsert({ id: job.id, canvasId: lead.canvasId, name: job.name, tint: job.tint, character: job.character, state: 'idle', target: lead.target, tetherTo: leaderId, spawned: true, leaving: false, thought: job.thought });
+      live.upsert({ id: job.id, canvasId: lead.canvasId, name: job.name, tint: job.tint, character: job.character, state: 'idle', target: lead.target, familyOf: leaderId, spawned: true, leaving: false, thought: job.thought });
       live.handoff(leaderId, job.id);
     });
     later(leaderId, at + NAIWA_SPAWN_MS + NAIWA_DISPATCH_HANDOFF_MS, () => {
@@ -60,12 +60,12 @@ export function dispatchNaiwaFamily(leaderId: string, jobs: readonly NaiwaFamily
   return done;
 }
 
-/** 收回：牵在领队身上的家人一位位飞回领队身上，缩回离场。返回全部离场的时间（ms）。 */
+/** 收回：领队派出去的家人一位位飞回领队身上，缩回离场。返回全部离场的时间（ms）。 */
 export function recallNaiwaFamily(leaderId: string): number {
   const store = useNaiwaPresenceStore.getState();
   const leader = store.agents[leaderId];
   if (!leader) return 0;
-  const family = Object.values(store.agents).filter(agent => agent.tetherTo === leaderId);
+  const family = Object.values(store.agents).filter(agent => agent.familyOf === leaderId);
   family.forEach((agent, index) => {
     const at = index * (NAIWA_DISPATCH_STAGGER_MS / 2);
     later(leaderId, at, () => {

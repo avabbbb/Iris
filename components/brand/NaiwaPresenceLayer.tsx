@@ -205,17 +205,17 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language, z
   useEffect(() => { setCollapsed(false); }, [approvalKey]);
   const showCard = waiting && !collapsed;
   // 同一节点排队的（slot > 0）只露身子，不出 caption / 思考气泡（防重叠）；卡片打开时 caption 让给卡片头。
-  // 牵在领队身上的家人飞行 / 离场时不出字（线已经说明了「谁派去的、去哪」，字会压在领队的 caption 上）。
-  const quietFamily = Boolean(agent.tetherTo) && (state === 'moving' || Boolean(agent.leaving));
+  // 领队派出去的家人飞行 / 离场时不出字（字会压在领队的 caption 上）。
+  const quietFamily = Boolean(agent.familyOf) && (state === 'moving' || Boolean(agent.leaving));
   const caption = slot > 0 || showCard || quietFamily ? '' : agent.caption ?? naiwaCaption(state, agent.name, language);
   // 换句的计时不因中途飞行 / 放置而重来；只在 thinking / working 时显示。
   const rotating = useThought(agent.thought);
   const thought = THOUGHT_STATES.has(state) && slot === 0 ? rotating : { text: '', index: 0 };
   const isPoint = rect.width === 0 && rect.height === 0;
   const { left: bodyLeft, top: bodyTop } = bodyAt(rect, slot, px, scale);
-  // 牵在领队身上的家人不画飞行点线轨迹：牵线已经画出了从哪来（两根线叠在一起太乱，v2 第 2 轮对照）。瞳孔方向仍按飞行方向算。
+  // 领队派出去的家人不画任何线，只是飞（用户 2026-12-05：「不用那个线吧」）。瞳孔方向仍按飞行方向算。
   const flightFrom = state === 'moving' && from ? bodyAt(from, 0, px, scale) : null;
-  const trailFrom = agent.tetherTo ? null : flightFrom;
+  const trailFrom = agent.familyOf ? null : flightFrom;
   // 瞳孔跟着目标走：飞的时候看飞去的方向，到了之后看它正在处理的节点中心（身体在右上角，所以多半是往左下看）。
   const look: NaiwaLook = flightFrom
     ? naiwaLookFrom(bodyLeft - flightFrom.left, bodyTop - flightFrom.top)
@@ -259,12 +259,6 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language, z
           <i data-corner={'tl'} /><i data-corner={'tr'} /><i data-corner={'bl'} /><i data-corner={'br'} />
         </div>
       )}
-      {drag.phase !== 'idle' && (drag.phase !== 'hold') && (
-        <svg className={'naiwa-presence__tether'} data-phase={drag.phase} width={1} height={1} aria-hidden={'true'} data-testid={'naiwa-presence-tether'} style={{ '--tether-w': `${1.25 * scale}px` } as CSSProperties}>
-          <line className={'naiwa-presence__tether-halo'} x1={bodyLeft + px / 2} y1={bodyTop + px * 0.86} x2={bodyLeft + px / 2 + drag.offset.x} y2={bodyTop + px / 2 + drag.offset.y} />
-          <line x1={bodyLeft + px / 2} y1={bodyTop + px * 0.86} x2={bodyLeft + px / 2 + drag.offset.x} y2={bodyTop + px / 2 + drag.offset.y} />
-        </svg>
-      )}
       <div className={'naiwa-presence__body'} data-drag={drag.phase === 'idle' ? undefined : drag.phase} style={{ left: bodyLeft, top: bodyTop, '--s': String(scale), translate: `${drag.offset.x}px ${drag.offset.y}px` } as CSSProperties}>
         <div className={'naiwa-presence__rise'}>
           <span className={'naiwa-presence__float'}>
@@ -285,8 +279,8 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language, z
   );
 }
 
-/** 拖奶蛙（TapNow V1 1:16–1:18 逐帧）：按住小人能拖离它的节点，身后一条细点线（tether）连回节点上的原位；
- *  小人不是 1:1 贴着指针，而是 ≈90ms 的跟随（TapNow 快拖时小人落后指针约 1/10 秒）；松手先停 ≈600ms，再 320ms 弹回原位、点线跟着收回。
+/** 拖奶蛙（TapNow V1 1:16–1:18 逐帧）：按住小人能拖离它的节点；不画连回原位的线（用户 2026-12-05：「不用那个线吧」）。
+ *  小人不是 1:1 贴着指针，而是 ≈90ms 的跟随（TapNow 快拖时小人落后指针约 1/10 秒）；松手先停 ≈600ms，再 320ms 弹回原位。
  *  减弱动效：跟手 1:1、松手直接回原位，不弹。只是装饰：不改节点、不改会话。 */
 export const NAIWA_DRAG_FOLLOW_MS = 90;
 export const NAIWA_DRAG_HOLD_MS = 600;
@@ -423,21 +417,8 @@ export function NaiwaPresenceLayer({ nodes, zoom, canvasId, language = 'zho' }: 
     const source = item.agent.handoffFrom ? byAgent.get(item.agent.handoffFrom) : undefined;
     return source ? [{ id: item.agent.id, from: source.at, to: item.at }] : [];
   });
-  // 多 Agent 派活：牵在领队身上的家人，从领队身上到自己身上一根身份色细线（path 的 d 用与身体同一条飞行曲线过渡，飞的时候线跟着伸）。
-  const tethers = placed.flatMap(item => {
-    const lead = item.agent.tetherTo ? byAgent.get(item.agent.tetherTo) : undefined;
-    return lead ? [{ id: item.agent.id, tint: item.agent.tint, leaving: Boolean(item.agent.leaving), from: lead.at, to: item.at }] : [];
-  });
   return (
     <div className={'naiwa-presence-layer'} data-testid={'naiwa-presence-layer'}>
-      {tethers.length > 0 && (
-        <svg className={'naiwa-presence__family'} width={1} height={1} aria-hidden={'true'} style={{ '--family-w': `${1.25 * scale}px` } as CSSProperties}>
-          {tethers.map(line => {
-            const d = `M ${line.from.left + px / 2} ${line.from.top + px * 0.6} L ${line.to.left + px / 2} ${line.to.top + px * 0.6}`;
-            return <path key={line.id} d={d} data-testid={'naiwa-presence-family-tether'} data-to={line.id} data-leaving={line.leaving ? '' : undefined} style={{ d: `path('${d}')`, '--naiwa-tint': naiwaTintVar(line.tint) } as CSSProperties} />;
-          })}
-        </svg>
-      )}
       {handoffs.length > 0 && (
         <svg className={'naiwa-presence__handoff'} width={1} height={1} aria-hidden={'true'} style={{ '--trail-w': `${2 * scale}px` } as CSSProperties}>
           {handoffs.map(line => (

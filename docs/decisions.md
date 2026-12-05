@@ -4,6 +4,7 @@
 
 | 日期 | 决定 | 考虑过的方案 | 谁决定 | 链接 |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | 奶蛙不画连线：拖奶蛙去掉连回原位的点线 tether，多 Agent 派活去掉身份色牵线（家人只是飞，飞行时也不补画点线轨迹）；拖拽手感（4px 起拖 / 90ms 跟随 / 600ms 停 / 320ms 弹回）保留。推翻同日「牵线用身份色实线、tether 用点线」那条 | 保留 tether / 只去拖拽线、留派活牵线 / 全部去掉 | 用户（2026-12-05：「不用那个线吧」） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | 用户气泡去掉青色（推翻 v2「用户低档 + 薄荷 13%」）：Hark 录屏取色是纯炭色，并排时青色最显眼；只留 2% 薄荷。composer 工具静止隐藏、聚焦即出（Hark 静止只有 + 和麦克风） | 保留 13% 薄荷 / 照录屏中性炭 / 2% 折中 | Agent（用户授权全自主，标准 = 并排 1:1） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | 步骤收据的 TapNow 写法用 React Context（`AgentStepsVariantContext`，由 IrisAgentPanel 按 `variant` 提供）而不是一路透传 prop：不动 WorkflowAgentMessages（主聊天页共享层，另一个 agent 在改）；秒数取整、失败写括号、整行灰 | 透传 `stepsVariant` prop 经 WorkflowAgentMessages（否决：碰共享层）/ 只用 CSS 改字（否决：文字在 DOM 里，CSS 改不了） | Agent（用户授权全自主） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | 参数按钮只显示「比例 · 时长 / 分辨率」短标签、不收缩；分辨率 / 画质 / 数量留在参数面板 | 继续整串摘要 + 加宽（否决：窄节点仍会截）/ 两行显示（否决：提示词条变高） | Agent（用户授权全自主） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |

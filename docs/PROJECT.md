@@ -26,6 +26,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-05 | 去掉奶蛙的连线（用户「不用那个线吧」）：拖奶蛙不画 tether（拖拽、跟随、停、弹回不变），多 Agent 派活不画身份色牵线，家人只是飞；删掉对应代码与 CSS，守卫改成断言无线 | 本 commit（`fix(canvas): drop the 奶蛙 tether lines…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | Hark 复刻 v2 主聊天报告 + 博客 + 录屏（7 条之前 / 之后对照、状态板、三种宽度补拍、迭代轮数、未完成清单；只改文档） | 本 commit（`docs(chat): Hark replica v2 report…`） | [报告](reports/2026-12-05-hark-replica-v2/README.md) · [博客](blog/2026-12-05-hark-chat-replica.md) |
 | 2026-12-05 | TapNow 画布 v2 报告 + 博客 + 两段录屏（9 张对照板、迭代轮数、未完成清单；只改文档） | 本 commit（`docs(canvas): TapNow canvas v2 report…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) · [博客](blog/2026-12-05-tapnow-canvas-v2.md) |
 | 2026-12-05 | Hark 复刻 v2 第 4 轮：用户气泡中性炭色（取色 30% → 37% 过 AA）、composer 静止只剩 + / 麦克风、链接卡 0.9 | 本 commit（`feat(chat): Hark replica v2 iteration 4…`） | [报告](reports/2026-12-05-hark-replica-v2/README.md) |

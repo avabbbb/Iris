@@ -130,7 +130,7 @@ const MINI_NODES: NaiwaPresenceNode[] = [
 const MINI_LABEL: Record<string, string> = { 'n-script': '② 剧本', 'n-a': '角色 · 阿蓁', 'n-b': '角色 · 老周', 'n-c': '角色 · 团子', 'n-video': '③ 开场镜头', 'n-music': '④ 配乐' };
 
 /** 多 Agent 派活（naiwaFamilyDispatch.ts，2026-12-05 v2）：戴王冠的领队奶蛙先想一下，再把活一件件交给家人——
- *  家人从它脚边生出来、白色点线交接、牵着身份色细线飞到各自的节点同时干活，干完飞回领队身上缩回离场。返回下一步的等待时间。 */
+ *  家人从它脚边生出来、白色点线交接、飞到各自的节点（不牵线）同时干活，干完飞回领队身上缩回离场。返回下一步的等待时间。 */
 const FAMILY_JOBS: NaiwaFamilyJob[] = [
   { id: 'b', name: '奶蛋', tint: 'sky', nodeId: 'n-a', thought: '画阿蓁' },
   { id: 'd', name: '奶猫', tint: 'peach', nodeId: 'n-b', thought: '画老周' },
