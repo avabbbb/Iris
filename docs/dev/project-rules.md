@@ -49,7 +49,7 @@ Agent 节点三态：收起的结论卡 / 原地展开的对话 / 聚焦（Workb
 
 - 网页版是纯静态站（https://iris.avabbbb.com），部署在 Cloudflare；BYOK，模型请求经 `worker/index.ts` 的无状态 `/api/llm-proxy/*`；业务数据在 IndexedDB（localforage）。没有服务端数据库。
 - HTML / JS 代码动画（目标）在沙箱 iframe 里运行：`srcdoc` 或 Blob URL、`sandbox="allow-scripts"`（不加 `allow-same-origin`），通过 `window.seekToFrame(f)` 协议逐帧定位；导出在浏览器内用 WebCodecs / mediabunny / ffmpeg.wasm。
-- 画布引擎：当前是 **DOM + CSS transform**（`InfiniteWorkflow.tsx` 的 `.workflow-world`）。`konva` / `react-konva` 虽在 `package.json` 里，但源码没有引用；不要假设画布是 Konva，换引擎需单独决定。
+- 画布引擎：当前是 **DOM + CSS transform**（`InfiniteWorkflow.tsx` 的 `.workflow-world`）。不是 Konva（未使用的 `konva` / `react-konva` 依赖已于 2026-12-06 移除）；换引擎需单独决定。
 - Tauri / 本地 Runtime（`src-tauri/`、`agent/`、Resolve、Hypit CLI、本地 Claude Code / Codex）是可选伴随件；依赖缺失时返回 `CAPABILITY_UNAVAILABLE`，网页功能不受影响。
 
 ### 1.5 路线图（设计目标）
