@@ -1,7 +1,7 @@
-// 奶蛙 Agent 的脸（2026-12-05 用户：像素版太怪、太丑，照我的 logo 多做几个动作）。
-// 照用户自己画的「托腮奶蛙」logo（public/favicon.png）与示例里的三张表情（呆脸 / 托腮 / 大笑）矢量重画：
-// 暖黄圆脸 + 深色描边、两只鼓出来的绿眼圈 + 黑眼珠、一字嘴。每个 Agent 状态是一个表情 + 一个小动作（CSS，styles/naiwa.css），
-// 不是逐帧像素。身份色（并行的家人）只换眼圈颜色；默认奶蛙是 logo 原色的鼠尾草绿。
+// 奶蛙 Agent 的脸（2026-12-05 用户：基于我原来的画风，不要重画，在原来的人设上做成动态的）。
+// 直接用用户的原画 logo（public/favicon.png）：脚本把原图拆成三层——脸（眼珠抠掉、眼圈补回原来的绿）、左眼珠、右眼珠，
+// 都是原图像素，没有重画一笔（public/assets/naiwa/，128px 平滑缩小）。动态 = 这几层原图的位移 / 缩放 / 旋转（styles/naiwa.css）：
+// 眼珠看、眨、扫，头歪、点、跳、抖。每个 Agent 状态一个动作，减弱动效时停在原图。
 import type { NaiwaState } from '../../types/naiwa';
 
 export type NaiwaExpression = 'neutral' | 'thinking' | 'working' | 'listening' | 'asking' | 'happy' | 'error' | 'sleepy';
@@ -22,8 +22,12 @@ export function naiwaExpression(state: NaiwaState): NaiwaExpression {
   }
 }
 
-const INK = '#1f1f1f';
-const SKIN = '#f6d77c';
+const base = import.meta.env.BASE_URL;
+export const NAIWA_FACE_LAYERS = {
+  face: `${base}assets/naiwa/naiwa-face.png`,
+  pupilLeft: `${base}assets/naiwa/naiwa-pupil-l.png`,
+  pupilRight: `${base}assets/naiwa/naiwa-pupil-r.png`,
+} as const;
 
 export function NaiwaFace({ state, box, look = [0, 0], crown = false, className = '' }: {
   state: NaiwaState;
@@ -34,9 +38,8 @@ export function NaiwaFace({ state, box, look = [0, 0], crown = false, className 
   className?: string;
 }) {
   const expr = naiwaExpression(state);
-  const lx = (look?.[0] ?? 0) * 3;
-  const ly = (look?.[1] ?? 0) * 3;
-  const eyeOpen = expr !== 'happy';
+  const lx = (look?.[0] ?? 0) * 2.5;
+  const ly = (look?.[1] ?? 0) * 2.5;
   return (
     <svg
       className={`naiwa-face ${className}`.trim()}
@@ -48,57 +51,15 @@ export function NaiwaFace({ state, box, look = [0, 0], crown = false, className 
       focusable={'false'}
     >
       <g className={'naiwa-face__body'}>
-        <circle cx={50} cy={54} r={36} fill={SKIN} stroke={INK} strokeWidth={3.5} />
+        <image href={NAIWA_FACE_LAYERS.face} width={100} height={100} />
+        <g transform={`translate(${lx} ${ly})`}>
+          <g className={'naiwa-face__pupils'}>
+            <image className={'naiwa-face__pupil naiwa-face__pupil--l'} href={NAIWA_FACE_LAYERS.pupilLeft} width={100} height={100} />
+            <image className={'naiwa-face__pupil naiwa-face__pupil--r'} href={NAIWA_FACE_LAYERS.pupilRight} width={100} height={100} />
+          </g>
+        </g>
         {crown && (
-          <path className={'naiwa-face__crown'} d={'M36 21 l-2 -15 l9 7 l7 -10 l7 10 l9 -7 l-2 15 z'} fill={'#f2c94c'} stroke={INK} strokeWidth={2.5} strokeLinejoin={'round'} />
-        )}
-        {eyeOpen ? (
-          <g className={'naiwa-face__eyes'}>
-            <circle cx={27} cy={42} r={14} fill={'var(--naiwa-eye, #b7cc85)'} stroke={INK} strokeWidth={3.5} />
-            <circle cx={73} cy={42} r={14} fill={'var(--naiwa-eye, #b7cc85)'} stroke={INK} strokeWidth={3.5} />
-            <g className={'naiwa-face__pupils'} transform={`translate(${lx} ${ly})`}>
-              <g className={'naiwa-face__pupils-move'}>
-                <circle cx={27} cy={42} r={expr === 'error' ? 3.5 : 8.5} fill={INK} />
-                <circle cx={73} cy={42} r={expr === 'error' ? 3.5 : 8.5} fill={INK} />
-              </g>
-            </g>
-            {expr === 'sleepy' && (
-              <g fill={SKIN} stroke={INK} strokeWidth={3.5}>
-                <path d={'M13 42 a14 14 0 0 1 28 0 z'} />
-                <path d={'M59 42 a14 14 0 0 1 28 0 z'} />
-              </g>
-            )}
-          </g>
-        ) : (
-          <g fill={'none'} stroke={INK} strokeWidth={4.5} strokeLinecap={'round'}>
-            <path d={'M18 42 q9 -10 18 0'} />
-            <path d={'M64 42 q9 -10 18 0'} />
-          </g>
-        )}
-        {expr === 'happy' ? (
-          <g>
-            <path d={'M30 60 h40 q-2 22 -20 22 q-18 0 -20 -22 z'} fill={INK} />
-            <path d={'M39 76 q11 -7 22 0 q-11 6 -22 0 z'} fill={'#f19a8e'} />
-          </g>
-        ) : expr === 'listening' ? (
-          <ellipse cx={50} cy={68} rx={5} ry={6} fill={INK} />
-        ) : expr === 'error' ? (
-          <path d={'M38 70 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4'} fill={'none'} stroke={INK} strokeWidth={3.5} strokeLinecap={'round'} strokeLinejoin={'round'} />
-        ) : expr === 'asking' ? (
-          <path d={'M42 69 q8 -4 16 0'} fill={'none'} stroke={INK} strokeWidth={4} strokeLinecap={'round'} />
-        ) : (
-          <path className={'naiwa-face__mouth'} d={'M41 66 h18'} stroke={INK} strokeWidth={4} strokeLinecap={'round'} />
-        )}
-        {expr === 'thinking' && (
-          // 托腮的手：照 logo 右下那只指着下巴的手。
-          <path
-            className={'naiwa-face__hand'}
-            d={'M30 92 c-7 -3 -9 -12 -4 -17 l-3 -9 c-1 -4 4 -6 6 -2 l5 7 c7 -5 15 -8 25 -10 c5 -1 7 5 2 7 l-12 5 c4 1 5 6 1 7 c3 2 2 7 -2 7 c1 4 -3 7 -8 7 c-4 3 -7 4 -10 4 z'}
-            fill={SKIN}
-            stroke={INK}
-            strokeWidth={3}
-            strokeLinejoin={'round'}
-          />
+          <path className={'naiwa-face__crown'} d={'M40 9 l-2 -8 l7 4 l5 -6 l5 6 l7 -4 l-2 8 z'} fill={'#f2c94c'} stroke={'#1f1f1f'} strokeWidth={2} strokeLinejoin={'round'} />
         )}
       </g>
     </svg>

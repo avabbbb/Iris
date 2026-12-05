@@ -179,7 +179,7 @@ describe('奶蛙动画系统 · 一个渲染件', () => {
       expect(naiwa.hasAttribute('data-ring'), `${state} ${size}`).toBe(false);
       // 唯一的图形是奶蛙的脸（NaiwaFace，2026-12-05）：圆脸、眼圈、嘴，没有外环和徽标。
       const tags = new Set([...naiwa.querySelectorAll('svg *')].map(node => node.tagName.toLowerCase()));
-      for (const tag of tags) expect(['g', 'path', 'circle', 'ellipse'], `${state} ${size} ${tag}`).toContain(tag);
+      for (const tag of tags) expect(['g', 'image', 'path'], `${state} ${size} ${tag}`).toContain(tag);
     }
     // 侧栏列表头像（listMark）是唯一的例外，照 TapNow 侧栏：等你 = 虚线环 + ?；在做 = 实线弧；做完 / 空闲 = 灰、没有环。
     rerender(<NaiwaAgent state={'approval'} size={'avatar'} listMark />);
@@ -427,14 +427,16 @@ describe('奶家人像素精灵（大头 Q 版，2026-12-03）', () => {
     }
   });
 
-  it('the face is the user logo redrawn: one expression per state, no raster, reduced motion stops it (2026-12-05)', () => {
+  it('the face is the user logo itself, animated: one expression per state, no raster, reduced motion stops it (2026-12-05)', () => {
     const want: Record<string, string> = { idle: 'neutral', thinking: 'thinking', working: 'working', moving: 'working', listening: 'listening', asking: 'asking', approval: 'asking', done: 'happy', error: 'error', queued: 'sleepy' };
     for (const [state, expr] of Object.entries(want)) {
       const { container, unmount } = render(<NaiwaAgent state={state as never} size={'body'} />);
       expect(container.querySelector('.naiwa-face')?.getAttribute('data-expression'), state).toBe(expr);
       unmount();
     }
-    expect(source('components/brand/NaiwaFace.tsx')).not.toMatch(/\.(webp|png|jpe?g|gif)['"]/);
+    // 不重画：脸 = 用户原画拆的三层（脸 / 左眼珠 / 右眼珠），没有手画的形状。
+    expect(source('components/brand/NaiwaFace.tsx')).toMatch(/assets\/naiwa\/naiwa-face\.png/);
+    expect(source('components/brand/NaiwaFace.tsx')).not.toMatch(/<circle|<ellipse/);
     expect(css('naiwa.css')).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.naiwa-face \*, \.naiwa-face \{ animation: none !important; \}/);
   });
 

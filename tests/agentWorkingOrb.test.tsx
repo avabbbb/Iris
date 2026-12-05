@@ -10,12 +10,12 @@ describe('AgentWorkingOrb (奶蛙思考)', () => {
     expect(pill.dataset.state).toBe('breathing');
     expect(pill.textContent).toContain('正在思考…');
     expect(pill.textContent).toContain('4s');
-    // 2026-12-05：脸是照用户 logo 重画的矢量奶蛙（NaiwaFace），thinking = 托腮表情。
+    // 2026-12-05：脸是照用户 logo 重画的原画奶蛙（NaiwaFace，原图拆层做动态），thinking = 眼珠往右上看。
     const face = container.querySelector('.naiwa-face');
     expect(face).not.toBeNull();
     expect(face?.getAttribute('aria-hidden')).toBe('true');
     expect(face?.getAttribute('data-expression')).toBe('thinking');
-    expect(container.querySelector('.naiwa-face__hand')).not.toBeNull();
+    expect(container.querySelector('.naiwa-face image')?.getAttribute('href')).toContain('assets/naiwa/naiwa-face.png');
   });
 
   it('every instance renders its own face', () => {

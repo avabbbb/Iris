@@ -6,7 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
-| 2026-12-05 | [Agent 的脸就该是 logo 那张脸：奶蛙从像素精灵换回用户原画](2026-12-05-naiwa-logo-face.md) | `NaiwaFace` 矢量重画托腮奶蛙，8 个状态 = 表情 + 小动作（托腮想、大笑、歪头等你、抖一下出错）；报告 [docs/reports/2026-12-05-naiwa-logo-face](../reports/2026-12-05-naiwa-logo-face/README.md) |
+| 2026-12-05 | [Agent 的脸就该是 logo 那张脸：用原画拆层做动态](2026-12-05-naiwa-logo-face.md) | 不重画：原图拆成脸 + 两只眼珠三层，8 个状态 = 这几层的位移 / 缩放 / 旋转；报告 [docs/reports/2026-12-05-naiwa-logo-face](../reports/2026-12-05-naiwa-logo-face/README.md) |
 | 2026-12-05 | [能找到，才算存在：聊天页去掉「悬停才出现」和多余的框](2026-12-05-chat-home-deframe.md) | 左上角固定 Home + 侧栏开关（收起整个不见）、会话头常驻、空会话没接服务也有引导、画布标签 / 起手式 / 状态胶囊去框；报告 [docs/reports/2026-12-05-chat-home-deframe](../reports/2026-12-05-chat-home-deframe/README.md) |
 | 2026-12-05 | [照着录屏取色，然后为了 AA 故意偏一点：主聊天 Hark 复刻 v2 复盘](2026-12-05-hark-chat-replica.md) | 录屏取色（用户气泡炭色 ≈30% 无青色 → 37% + 2% 薄荷过 AA、composer 颜色来自壁纸）；会话头 / 已思考 / composer 按钮静止不出现；±4° 链接卡斜叠；有意不同（圆角 18、小字暗底）与没量到的动效；报告 [docs/reports/2026-12-05-hark-replica-v2](../reports/2026-12-05-hark-replica-v2/README.md) |
 | 2026-12-05 | [晚的那一帧不在挂载，在 opacity 0：画布手感 v2 复盘](2026-12-05-tapnow-canvas-v2.md) | 工具条选中帧半出 80ms、悬停只描边、把手 0ms / 离边 22px；奶蛙可拖 + tether、迷你卡两行、多 Agent 派活（TapNow 无参考，自行设计）；画布面板问答卡 / 「完成了 N 个操作 · Ns」；报告 [docs/reports/2026-12-05-tapnow-canvas-v2](../reports/2026-12-05-tapnow-canvas-v2/README.md) |
