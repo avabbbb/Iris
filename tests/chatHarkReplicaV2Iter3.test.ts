@@ -1,5 +1,5 @@
 // 守卫（2026-12-05 Hark 复刻 v2 第 3 轮，t=63s 线程 / t=42s 气泡并排对照）：顶部切换居中在聊天列上方；会话头一行与「已思考」
-// 静止时不出现（悬停 / 键盘聚焦才浮出）；回到最新 = 深炭玻璃圆角方块；气泡字 500 + 灰度抗锯齿；气泡里的链接不是强调色。
+// 静止时不出现（悬停 / 键盘聚焦才浮出）；回到最新的形状见 chatJumpLatestHark.test.ts；气泡字 500 + 灰度抗锯齿；气泡里的链接不是强调色。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -30,10 +30,8 @@ describe('Hark replica v2 · iteration 3', () => {
     expect(hover).toMatch(/:is\(:focus-within, :has\(\+ :hover\)\) > \.agent-reasoning \{ opacity: 1; \}/);
   });
 
-  it('jump-to-latest: charcoal glass rounded rectangle with a token-timed entrance', () => {
+  it('jump-to-latest keeps its token-timed entrance and focus ring (shape moved to the bare ∨ in chatJumpLatestHark.test.ts)', () => {
     const btn = iter3.match(/\.agent-scroll-latest__btn \{([^}]*)\}/)?.[1] ?? '';
-    expect(btn).toMatch(/border-radius: 12px;/);
-    expect(btn).toMatch(/background: var\(--chat-tab-track\);/);
     expect(btn).toMatch(/animation: chat-latest-in var\(--chat-m-enter\) var\(--chat-ease-out\) both;/);
     expect(iter3).toMatch(/@keyframes chat-latest-in \{ from \{ opacity: 0; transform: translateY\(var\(--chat-rise\)\); \} \}/);
     expect(iter3).toMatch(/\.agent-scroll-latest__btn:focus-visible \{ outline: none; box-shadow: var\(--chat-focus-ring\); \}/);
@@ -47,8 +45,9 @@ describe('Hark replica v2 · iteration 3', () => {
     expect(link).not.toMatch(/mint|3ad9c9/);
   });
 
-  it('new rules use motion tokens only; no pills, no lime', () => {
+  // 2026-12-06 用户解除「不做胶囊」（「可以做胶囊」）：参考里是胶囊 / 圆的地方用 999px，这里只再守 motion token 与不出现青柠。
+  it('new rules use motion tokens only; no lime', () => {
     for (const m of iter3.matchAll(/(?:animation|transition):([^;]+);/g)) expect(m[1]).not.toMatch(/(?<![-\w])\d+m?s\b|cubic-bezier|(?<![-\w])ease\b/);
-    expect(iter3).not.toMatch(/999px|9999px|lime|c6f432/i);
+    expect(iter3).not.toMatch(/lime|c6f432/i);
   });
 });

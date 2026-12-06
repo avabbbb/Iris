@@ -57,7 +57,8 @@ describe('Hark replica v2 · chat page', () => {
     expect(parseFloat(track.match(/border-radius: (\d+)px/)?.[1] ?? '99')).toBeLessThan(20);
     const active = css.match(/\.studio-top-menu__mode\[aria-selected='true'\] \{([^}]*)\}/)?.[1] ?? '';
     expect(active).toMatch(/background: var\(--chat-tab-active\)/);
-    expect(css).not.toMatch(/999px|9999px|lime|dashed/i);
+    // 2026-12-06 起胶囊允许（参考用的地方），这里只守切换条本身仍是 < 20px 圆角（审计 H04 另行处理）、不出现青柠 / 虚线。
+    expect(css).not.toMatch(/lime|dashed/i);
   });
 
   it('every new transition / animation uses the motion tokens', () => {

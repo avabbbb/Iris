@@ -631,23 +631,30 @@
   :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant:not(:has(> .agent-md)):is(:focus-within, :has(+ :hover)) > .agent-reasoning { opacity: 1; }
 }
 
-/* 回到最新：离底超过 1/3 屏时，composer 上方居中浮出一枚深炭玻璃小方块（圆角矩形，36px），淡入 + 6px 上浮。 */
-:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest { bottom: 12px; }
+/* 回到最新（Hark hark2 1:06）：离底超过 1/3 屏时，composer 上方 8px 浮出一个裸 ∨——细线浅弧、40px 圆形淡玻璃底（几乎透明，无边、无投影），淡入 + 6px 上浮。
+   它下面那条带（composer 之上 ≈56px）把线程遮罩成透明，所以 ∨ 永远落在空白壁纸上，不压任何消息字。 */
+:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest { bottom: 28px; }
 :root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest__btn {
-  width: 36px;
-  height: 36px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 12px;
-  background: var(--chat-tab-track);
-  color: var(--chat-bubble-ink);
-  -webkit-backdrop-filter: var(--chat-glass-blur);
-  backdrop-filter: var(--chat-glass-blur);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -14px rgba(6, 8, 18, 0.8);
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(246, 247, 252, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: none;
   animation: chat-latest-in var(--chat-m-enter) var(--chat-ease-out) both;
   transition: background-color var(--chat-m-instant) var(--chat-ease-out);
 }
-:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest__btn:hover { background: rgba(16, 18, 26, 0.86); }
+:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest__btn svg { width: 24px; height: 24px; }
+:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest__btn:hover { background: rgba(255, 255, 255, 0.13); }
 :root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest__btn:focus-visible { outline: none; box-shadow: var(--chat-focus-ring); }
+:root:root:root .iris-chat-page .agent-conversation--page .agent-scroll-latest__btn[data-tip]::after { display: none; }
+:root:root:root .iris-chat-page .agent-conversation--page .agent-conversation__viewport:has(> .agent-scroll-latest) > .agent-conversation__messages {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 104px), transparent calc(100% - 76px));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 104px), transparent calc(100% - 76px));
+}
 @keyframes chat-latest-in { from { opacity: 0; transform: translateY(var(--chat-rise)); } }
 
 /* 字重与渲染：Hark 的气泡字比我们重一档、灰度抗锯齿。正文 500、加粗 700；只在聊天整页。 */

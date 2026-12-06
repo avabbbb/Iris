@@ -67,9 +67,10 @@ describe('chat glass + motion layer', () => {
     expect(block(/\[data-live-card\]::after \{([^}]*)\}/)).toMatch(/var\(--chat-mint\)/);
   });
 
-  it('crafted, not loud: no 45% mint border, no lime, no dashed, no pills', () => {
+  // 2026-12-06：用户解除「不做胶囊」——参考（Hark / TapNow）是胶囊或圆的地方可以 999px（如回到最新的圆底），这里不再禁。
+  it('crafted, not loud: no 45% mint border, no lime, no dashed', () => {
     expect(css).not.toMatch(/mint\) 45%, transparent/);
-    expect(css).not.toMatch(/lime|#a3e635|#84cc16|dashed|999px|9999px/i);
+    expect(css).not.toMatch(/lime|#a3e635|#84cc16|dashed/i);
     expect(css).not.toMatch(/border-left:\s*[1-9]/);
   });
 
