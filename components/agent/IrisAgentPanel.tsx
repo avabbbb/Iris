@@ -2491,7 +2491,7 @@ const userApiKeysRef = useRef(userApiKeys);
               quickOps.push({
                 id: 'cut',
                 label: language === 'zho' ? '剪辑拆镜' : 'Cut & split',
-                text: language === 'zho' ? '请对引用视频执行拆镜抽帧并规划时间线精剪方案（iris_video_shot_breakdown / iris_cut_edit）。' : 'Break down shots and plan a rough cut for the referenced video.',
+                text: language === 'zho' ? '请对引用视频执行拆镜抽帧并规划时间线精剪方案（iris_video_shot_breakdown / iris_video_tool）。' : 'Break down shots and plan a rough cut for the referenced video.',
               });
               quickOps.push({
                 id: 'voiceover',

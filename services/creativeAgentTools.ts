@@ -120,7 +120,6 @@ export const CREATIVE_WORKBENCH_TOOL_NAMES = [
 
 export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作、剪辑配音、渐进式发现、沙箱批处理与宿主桥接工具（免费本地算力，不触发付费生成）
 - iris_voiceover（配音音色查询与旁白节点编排）：list_voices 只读列出可用 MiniMax / OpenAI TTS 配音音色（可按 provider / gender / query 过滤）；create_voiceover_node 在画布上新建已配置台词、音色与语速的 audio 配音节点并连线源镜头/脚本（不静默扣费，真正合成走付费确认；后续可用 iris_audio_tool 做裁剪、变速、变调与人声分离）。
-- iris_cut_*（时间线剪辑与字幕能力）：支持读取时间线（iris_cut_get_timeline）、片段剪辑（iris_cut_edit）、字幕编排与导出 SRT（iris_cut_subtitles）、导入素材（iris_cut_import）与成片导出（iris_cut_export），与画布共享同一套素材上下文。
 - iris_tool_search（按需工具与工艺能力卡检索）：按任务意图检索 4 层工具目录（atomic/composite/skill/app）、使用示例（ToolUseExample）与模型工艺能力卡（原地保真、首尾帧、全能参考、白模深度控制、10-bit 兼容等），渐进式加载不膨胀系统提示词。
 - iris_skill_search（按需 Skill 检索）：检索内置/本地已安装 Skill 与垂直工作流包，返回精简匹配与 iris_skill_read 建议，再按需加载完整 SKILL.md。
 - iris_ts_sandbox（高速零 eval TypeScript 沙箱与程序化批处理）：基于 TypedArray 零拷贝缓冲池，在 1 次调用内完成百项媒体兼容批量审计（batch_media_compat_audit）、交付前强制 Self-QA 门禁（pre_delivery_qa_gate，拦截黑场/蒙版外漂移/10-bit 异常）、字幕 SRT 编译（storyboard_to_srt）与资产去重规划（batch_asset_dedup_plan）。严禁任意 JS eval 或 Shell。

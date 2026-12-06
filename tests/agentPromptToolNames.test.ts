@@ -3,8 +3,8 @@
 // Invariant: every iris_* tool the built-in Agent's static prompt text tells the
 // model to call is actually registered for it. A prompt that names a tool the
 // runtime never mounts makes the model call a tool that does not exist.
-// Mirrors the tool set browserAgentRuntime.ts builds (includeCutTools: true,
-// ask + media view + web search) plus the two kernel builtins.
+// Mirrors the tool set browserAgentRuntime.ts builds (no Cut tools since
+// 2026-12-06; ask + media view + web search) plus the two kernel builtins.
 
 import { describe, expect, it } from 'vitest';
 
@@ -19,7 +19,6 @@ function runtimeToolNames(): Set<string> {
     projectId: 'p',
     confirm: async () => true,
     activeChangeSetId: '',
-    includeCutTools: true,
     ask: async () => ({}) as never,
     getNodes: () => [],
     webSearch: {} as never,
@@ -47,6 +46,12 @@ describe('built-in Agent prompt only names tools that exist', () => {
 
   it('CREATIVE_WORKBENCH_TOOL_DOCS', () => {
     expect(unregisteredPromptToolNames(CREATIVE_WORKBENCH_TOOL_DOCS, registered)).toEqual([]);
+  });
+
+  it('the production tool set no longer mounts iris_cut_* and no prompt text names them', () => {
+    expect([...registered].filter(name => name.startsWith('iris_cut_'))).toEqual([]);
+    expect(BROWSER_DEFAULT_SYSTEM_PROMPT).not.toMatch(/iris_cut_/);
+    expect(CREATIVE_WORKBENCH_TOOL_DOCS).not.toMatch(/iris_cut_/);
   });
 
   it('catches a made-up tool name and an empty family wildcard', () => {

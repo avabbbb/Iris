@@ -192,7 +192,6 @@ export class BrowserAgentRuntime {
         confirm: deps.confirm,
         ask: deps.ask,
         activeChangeSetId: '',
-        includeCutTools: true,
         getNodes: deps.getNodes,
         // 委派回合进行时强制套用无人值守的受限上下文，不跟随面板模式（只沿用用户的按工具策略）。
         getApproval: () => (policyState.override
