@@ -223,6 +223,9 @@ export const translations = {
         required: 'required',
         choose: 'Choose…',
         keys: 'Letters pick · ↑↓ move · Enter continues · Esc cancels',
+        submit: 'Submit',
+        otherHint: 'Other: write your own idea',
+        keysDigits: 'Number keys pick · ↑↓ move · Enter submits · Esc cancels',
     },
     agentConfirm: {
         label: 'Needs your approval',
@@ -952,6 +955,9 @@ export const translations = {
         required: '必填',
         choose: '请选择…',
         keys: '字母键选择 · ↑↓ 移动 · Enter 继续 · Esc 取消',
+        submit: '提交',
+        otherHint: '其他：直接写你的想法',
+        keysDigits: '数字键选择 · ↑↓ 移动 · Enter 提交 · Esc 取消',
     },
     agentConfirm: {
         label: '需要你确认',

@@ -26,6 +26,9 @@ interface AgentAskCardProps {
   language: 'zho' | 'en';
   onSubmit: (data: Record<string, unknown>) => void;
   onCancel: () => void;
+  /** 'canvas' = 画布 Agent 面板（Agent 工具运行照 TapNow，DESIGN §17）：选项前画 1–N 灰色数字键（数字键可选）、无卡头标题、
+   *  末页主按钮写「提交」、「其他」行写「其他：直接写你的想法」。默认 'chat'（主聊天页，字母键帽，不变）。 */
+  variant?: 'chat' | 'canvas';
 }
 
 type Values = Record<string, string | string[]>;
@@ -49,15 +52,23 @@ export function askFieldAnswered(field: AgentAskField, values: Values, other: Re
 }
 
 const letterOf = (index: number) => String.fromCharCode(65 + index);
+/** 选项键：主聊天页 A/B/C，画布面板 1/2/3（TapNow）。 */
+const keyOf = (index: number, variant: 'chat' | 'canvas') => variant === 'canvas' ? String(index + 1) : letterOf(index);
+/** 按下的键对应第几行：数字 1–9 两种卡都认；字母只在主聊天页（画布面板画的是数字，不让看不见的字母键抢输入）。 */
+export function askKeyIndex(key: string, variant: 'chat' | 'canvas' = 'chat'): number {
+  if (/^[1-9]$/.test(key)) return Number(key) - 1;
+  if (variant === 'chat' && /^[a-z]$/i.test(key)) return key.toUpperCase().charCodeAt(0) - 65;
+  return -1;
+}
 const isChoice = (field: AgentAskField): field is Extract<AgentAskField, { kind: 'radio' | 'checkbox' }> => field.kind === 'radio' || field.kind === 'checkbox';
 
 /**
  * 提问卡（iris_ask）。版式参照 Inspora 1-37「AI Agent Approval Cards」@Kevin 的 Questions 卡（登记见 docs/design/references.md）：
  * 一页一题，「^ n/N v」翻页；选项行带 A/B/C 字母键帽，最后一行「其他…」是输入框；选中的键帽反色，悬停高光跟随指针。
- * 键盘：字母选择（多选为勾 / 取消），↑/↓ 移动，Enter 继续，Esc 取消。尾部「跳过」与「继续 ⏎」（没有答案时变暗）。
+ * 键盘：字母（画布面板是数字 1–N，两种卡都认数字）选择（多选为勾 / 取消），↑/↓ 移动，Enter 继续，Esc 取消。尾部「跳过」与「继续 ⏎」（没有答案时变暗）。
  * 表单契约不变：与 omp ask 相同的受控字段，答案仍由 collectAgentAskAnswers 收集。
  */
-export function AgentAskCard({ form, language, onSubmit, onCancel }: AgentAskCardProps) {
+export function AgentAskCard({ form, language, onSubmit, onCancel, variant = 'chat' }: AgentAskCardProps) {
   const copy = translations[language].agentAsk;
   const reduce = useReducedMotion();
   const [values, setValues] = useState<Values>(() => initialValues(form));
@@ -175,7 +186,7 @@ export function AgentAskCard({ form, language, onSubmit, onCancel }: AgentAskCar
       return;
     }
     if (typing || event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
-    const index = event.key.toUpperCase().charCodeAt(0) - 65;
+    const index = askKeyIndex(event.key, variant);
     if (index < 0 || index >= rowCount) return;
     event.preventDefault();
     if (index === choice.options.length) focusRow(index);
@@ -217,7 +228,7 @@ export function AgentAskCard({ form, language, onSubmit, onCancel }: AgentAskCar
               onFocus={() => setActive(index)}
               onClick={() => pick(index)}
             >
-              <kbd className="agent-ask__key" aria-hidden="true">{letterOf(index)}</kbd>
+              <kbd className="agent-ask__key" aria-hidden="true">{keyOf(index, variant)}</kbd>
               <AskOptionText label={option.label} />
             </button>
           );
@@ -229,12 +240,12 @@ export function AgentAskCard({ form, language, onSubmit, onCancel }: AgentAskCar
           onPointerMove={trackPointer}
           onPointerEnter={() => setActive(item.options.length)}
         >
-          <kbd className="agent-ask__key" aria-hidden="true">{letterOf(item.options.length)}</kbd>
+          <kbd className="agent-ask__key" aria-hidden="true">{keyOf(item.options.length, variant)}</kbd>
           <input
             ref={node => { rowRefs.current[item.options.length] = node; }}
             type="text"
             value={otherText}
-            placeholder={copy.other}
+            placeholder={variant === 'canvas' ? copy.otherHint : copy.other}
             aria-label={copy.otherAria}
             tabIndex={active === item.options.length ? 0 : -1}
             onFocus={() => setActive(item.options.length)}
@@ -308,10 +319,12 @@ export function AgentAskCard({ form, language, onSubmit, onCancel }: AgentAskCar
       aria-label={copy.aria}
       tabIndex={-1}
       data-testid="agent-ask"
-      aria-description={copy.keys}
+      data-variant={variant}
+      aria-description={variant === 'canvas' ? copy.keysDigits : copy.keys}
       onKeyDown={onKeyDown}
     >
       <AgentCardHead icon={<CircleHelp />} accent="ask" label={copy.label} onClose={onCancel} closeLabel={copy.cancel} />
+      {/* 画布面板照 TapNow 不画卡头标题（问题本身就是标题）：canvasAgentPanelTapnow.css 把它收成读屏可读的隐藏文字。 */}
       {title && <h3 className="flv-card__heading agent-ask__title">{title}</h3>}
       {context.length > 0 && (
         <div className="flv-card__summary agent-ask__context">
@@ -341,7 +354,7 @@ export function AgentAskCard({ form, language, onSubmit, onCancel }: AgentAskCar
         ) : undefined}
       >
         <AgentCardButton className="agent-ask__skip" onClick={skip}>{copy.skip}</AgentCardButton>
-        <AgentCardButton variant="primary" enterHint className="agent-ask__submit" disabled={!answered} onClick={proceed}>{copy.proceed}</AgentCardButton>
+        <AgentCardButton variant="primary" enterHint className="agent-ask__submit" disabled={!answered} onClick={proceed}>{variant === 'canvas' && last ? copy.submit : copy.proceed}</AgentCardButton>
       </AgentCardFoot>
     </section>
   );

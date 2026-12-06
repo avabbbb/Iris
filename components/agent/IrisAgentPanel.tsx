@@ -2373,6 +2373,7 @@ const userApiKeysRef = useRef(userApiKeys);
           key={pendingAsk.id}
           form={pendingAsk.form}
           language={language === 'zho' ? 'zho' : 'en'}
+          variant={variant === 'page' ? 'chat' : 'canvas'}
           onSubmit={data => settleAsk(pendingAsk, { ok: true, data })}
           onCancel={() => settleAsk(pendingAsk, { ok: false, cancelled: true })}
         />}

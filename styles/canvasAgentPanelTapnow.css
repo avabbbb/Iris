@@ -56,7 +56,6 @@
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option[data-active],
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option[data-checked] { background: rgba(255, 255, 255, 0.06); }
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option:focus-visible { outline: none; box-shadow: var(--craft-focus); }
-.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__key { display: none; }
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option-label { color: #f2f3f5; font-weight: 600; }
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option-sep { font-size: 0; }
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option-desc { margin-left: 8px; color: rgba(242, 243, 245, 0.55); }
@@ -77,3 +76,44 @@
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps:not([data-tone='active']) .agent-steps__state > i { background: rgba(242, 243, 245, 0.35); }
 /* 步骤收据写「完成了 N 个操作 · Ns」（AgentToolSteps 的 canvas 变体，只有画布面板提供）：中点与秒数同一种灰。 */
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps__sep { color: rgba(242, 243, 245, 0.4); }
+
+/* ── 复刻审计 C08（2026-12-06，Tapnow2 0:09 问答卡取色 / 量尺寸；Agent 工具运行照 TapNow，DESIGN §17）──────────────
+   1. 不画卡头：「先确认用途」这类标题收成读屏可读的隐藏文字，问题本身就是标题（13px 粗）。
+   2. 选项前 1–N 灰色方块数字键（18px，#2d2d2d 底、#808080 数字、4px 圆角）；数字键可选（AgentAskCard variant='canvas'）。
+   3. 主按钮 = 灰色胶囊「提交」：#777 底、#262626 常规字重（TapNow 帧取色）、28px 高、999px（用户 2026-12-06 解除「不做胶囊」）；不再是薄荷「继续」。
+   4. 提问时不再在上面挂一张「向你提问 · 请在下方表单里回答」活卡（AgentToolSteps 给它 data-asking）。 */
+/* 卡底：TapNow 是不透明 #1c1c1c + 1px #252525 边；右侧面板的环境玻璃（ambientGlass.css，!important）在这里让位。 */
+:root .compact-right-panel .workflow-agent.agent-conversation:not(.agent-conversation--page) .flv-card.agent-ask,
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .flv-card.agent-ask {
+  border: 1px solid #252525 !important;
+  background: #1c1c1c !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__title {
+  position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__page { margin-top: 0; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__question { font-size: 13px; line-height: 20px; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option { gap: 10px; min-height: 30px; padding: 4px 6px; font-size: 12px; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__key {
+  display: inline-grid; place-items: center; flex: none;
+  width: 18px; height: 18px; min-width: 18px; padding: 0;
+  border: 0; border-radius: 4px; box-shadow: none;
+  background: #2d2d2d; color: #808080;
+  font: 500 11px/1 var(--font-ui, inherit);
+}
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option[data-checked] .agent-ask__key,
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__other:focus-within .agent-ask__key { background: #4a4a4a; color: #f2f3f5; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__option-desc { color: #8a8a8a; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__other > input::placeholder { color: #8a8a8a; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__skip { color: #9a9a9a; font-weight: 400; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__submit {
+  height: 28px; min-height: 28px; padding: 0 14px;
+  border: 0; border-radius: 999px; box-shadow: none;
+  background: #777; color: #262626; font-weight: 400;
+}
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__submit:not(:disabled):hover { background: #8a8a8a; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__submit:disabled { opacity: 1; background: #777; color: #262626; cursor: default; }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-steps[data-live-card][data-asking] { display: none; }

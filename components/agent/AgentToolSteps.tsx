@@ -131,7 +131,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
     </ol>
   );
   return (
-    <section className="agent-steps" data-variant={variant === 'canvas' ? 'canvas' : undefined} data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={running ? '' : undefined} data-just-done={justDone && !running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}>
+    <section className="agent-steps" data-variant={variant === 'canvas' ? 'canvas' : undefined} data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={running ? '' : undefined} data-asking={live && focus?.toolName === 'iris_ask' && (focus.status || 'pending') === 'pending' ? '' : undefined} data-just-done={justDone && !running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}>
       {foldable ? (
         <button type="button" className="agent-steps__head agent-steps__receipt" data-testid="agent-steps-receipt" aria-expanded={open} aria-controls={hasResultCard ? resultId : listId} onClick={() => setOpen(value => !value)}>
           {/* 完成是默认情况：屏幕上只留一个单色细勾，「已完成」给读屏；失败 / 未完成照常写出来（T2 / T4）。 */}
