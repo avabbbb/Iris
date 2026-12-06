@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **奶蛙会话迷你卡字色 / 字号照 TapNow（复刻审计 C07，7 → 9）**（2026-12-06，TapNow V1 86.0s 并排 3 轮）：标题改成不透明浅灰蓝 `#a9b4d6`（原来是身份色混白、78% 透明），最近一句与标题同号 13px（原来 14px，大一号），正文保持 500（试过 600 比 TapNow 重）；卡底改 TapNow 的中性炭 `#1c1c1d`（原 floating 底偏蓝）。结构、图标、位置不变。守卫 `tests/naiwaPeekCardTapnowType.test.ts`。
 - **聊天「回到最新」改成 Hark 的裸 ∨（复刻审计 H07，3 → 8）**（2026-12-06，hark2 1:06 并排 4 轮）：36px 深炭圆角方块 → 40px 圆形淡玻璃底（白 5.5%、无边无投影、`999px`）+ 一只「海鸥」∨（两段弧、端头翘平、2.4 描边，替代 lucide ChevronDown），浮在 composer 上方 8px；它出现时线程底部那条带被遮罩成透明，所以 ∨ 永远落在空白处、不再压住最后一条消息的字。聊天整页才有，画布 Agent 面板不变。守卫 `tests/chatJumpLatestHark.test.ts`；旧守卫里「不做胶囊」放开（用户「可以做胶囊」）。
 - **胶囊解禁 + 参考分工写进设计文档**（2026-12-06，用户「可以做胶囊」并改方向）：DESIGN §10 / §17 与 `styles/craft.css` 头注改为「默认圆角矩形；参考原作是胶囊 / 圆的地方用 999px」；§17 加参考分工表——Agent 工具运行照 TapNow、画布与节点照 LibTV、Agent 返回的素材与媒体照 Hark、多 Agent 小人样式与交互照 TapNow 但保留奶蛙原画。守卫 `tests/themeZzzDocs.test.ts` 改守新句子。
 - **画布去掉奶蛙的连线**（2026-12-05，用户「不用那个线吧」）：拖奶蛙不再画连回节点的点线 tether（连同暗色衬底），拖拽本身不变——过 4px 才离开节点、≈90ms 跟随、松手停 600ms、320ms 弹回；多 Agent 派活的身份色牵线也去掉，家人只是飞（`tetherTo` 改名 `familyOf`，只用于收回时找家人、飞行时不出字 / 不画轨迹）。删掉 `.naiwa-presence__tether*`、`.naiwa-presence__family*` 的 CSS 与渲染。守卫 `tests/naiwaPresencePeek.test.tsx`、`tests/naiwaFamilyDispatch.test.tsx` 改成断言不画任何连线。

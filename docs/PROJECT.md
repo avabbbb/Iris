@@ -26,6 +26,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-06 | 复刻审计 C07：奶蛙会话迷你卡标题 #a9b4d6、正文与标题同号 13px、卡底中性炭（7 → 9；Agent 工具运行照 TapNow） | 本 commit（`fix(canvas-agent): session peek card type matches TapNow…`） | 项目笔记 `replica-audit/c07-session-card.png` |
 | 2026-12-06 | 复刻审计 H07：聊天「回到最新」= Hark 裸 ∨ + 40px 圆形淡玻璃底，浮在 composer 上方、遮罩让它不压消息字（3 → 8） | 本 commit（`feat(chat): jump-to-latest is Hark's bare ∨…`） | 项目笔记 `replica-audit/h07-jump-latest.png` |
 | 2026-12-06 | 胶囊解禁 + 参考分工（Agent 工具运行 TapNow · 画布与节点 LibTV · 返回素材与媒体 Hark · 多 Agent 小人交互 TapNow、造型奶蛙）写进 DESIGN §10 / §17、craft.css | 本 commit（`docs(design): pills allowed where the reference uses them…`） | [DESIGN §17](design/DESIGN.md)、[决定日志](decisions.md) |
 | 2026-12-05 | 去掉奶蛙的连线（用户「不用那个线吧」）：拖奶蛙不画 tether（拖拽、跟随、停、弹回不变），多 Agent 派活不画身份色牵线，家人只是飞；删掉对应代码与 CSS，守卫改成断言无线 | 本 commit（`fix(canvas): drop the 奶蛙 tether lines…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
