@@ -20,7 +20,8 @@ describe('docs · dark-only ZZZ theme', () => {
     expect(design).toMatch(/## 17\. Craft 语言/);
     for (const tok of ['--craft-r-xs/sm/md/lg/xl', '--craft-content', '--craft-d-1…4', 'tests/visualCraft.test.ts']) expect(design, tok).toContain(tok);
     expect(design).toMatch(/内层圆角 = 外层圆角 − 内边距/);
-    expect(design).toMatch(/圆角矩形，不是胶囊/);
+    expect(design).toMatch(/默认圆角矩形；\*\*胶囊（`999px`）只在参考原作用胶囊 \/ 圆的地方用\*\*/);
+    expect(design).not.toMatch(/圆角矩形，不是胶囊/);
     expect(design).not.toMatch(/styles\/zzz\.css/);
     expect(design).not.toMatch(/\| App 底 \| `#f5f5f7` \| `#131210`/);
   });

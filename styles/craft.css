@@ -1,6 +1,8 @@
 /* Craft language (DESIGN.md §17, 2026-12-03). Replaces the ZZZ detail vocabulary (cut corners, skew, hard offset
    shadows, halftone, one mechanical easing) with: concentric radii, three material layers, a 4-pt rhythm and
-   purposeful motion. Dark only; accent mint #3ad9c9; rounded RECTANGLES (circles only for avatars / dots).
+   purposeful motion. Dark only; accent mint #3ad9c9; rounded RECTANGLES by default; since 2026-12-06
+   (user: 「可以做胶囊」) pills / circles (999px) are allowed wherever the reference we replicate uses them — Hark for chat
+   and returned media, TapNow for agent tool runs and the 奶蛙 family's motion, LibTV for canvas and nodes (DESIGN §17).
    Tokens here are read by component styles; this file adds no per-component overrides except the shared primitives. */
 
 :root {
@@ -10,6 +12,7 @@
   --craft-r-md: 14px;  /* toolbars, popovers, node cards */
   --craft-r-lg: 20px;  /* composer, floating panels, hero cards */
   --craft-r-xl: 28px;  /* the work sheet (canvas / chat stage) */
+  /* Pills are not a step on this ladder: write 999px only where the reference frame is a pill / circle (DESIGN §17). */
 
   /* ── Rhythm: 4-pt spacing ── */
   --craft-s-1: 4px;
