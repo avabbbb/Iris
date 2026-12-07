@@ -5,7 +5,7 @@ import '../../styles/agentDrawerSections.css';
 import { AgentActivityPanel } from './AgentActivityPanel';
 import { AgentHostPicker } from './AgentHostPicker';
 import { AgentHeaderLeadingContext } from './agentHeaderSlot';
-import { DrawerChromeCollapse, DrawerChromeTabs } from '../studio/drawerChrome';
+import { DrawerChromeCollapse, DrawerChromeGrip, DrawerChromeMode, DrawerChromeTabs } from '../studio/drawerChrome';
 import { brandLogoImg } from '../../utils/brandLogo';
 
 export type AgentDrawerSection = 'chat' | 'connect' | 'status' | 'log';
@@ -95,6 +95,8 @@ export function AgentDrawerSections({ projectTitle, language = 'zho', chatHasHea
           {leading}
           <strong className="agent-drawer-header__title">{zh ? current.zho : current.en}</strong>
           <DrawerChromeTabs />
+          <DrawerChromeGrip />
+          <DrawerChromeMode />
           <DrawerChromeCollapse />
         </header>
       )}

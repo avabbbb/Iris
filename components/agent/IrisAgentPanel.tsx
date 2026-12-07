@@ -72,7 +72,7 @@ import { copyToClipboard, transcriptMarkdown } from './agentTranscript';
 import { resolveSearchCredential } from '../../services/agentWebSearch';
 import { readApprovalMode, readUserToolPolicy, resolveToolApproval, sessionGrantKey, toolApprovalFor, writeApprovalMode, writeUserToolPolicy, type ApprovalContext, type ApprovalMode, type ToolPolicy } from '../../services/agentToolPolicy';
 import { AgentHeaderLeadingContext } from './agentHeaderSlot';
-import { DrawerChromeCollapse, DrawerChromeTabs } from '../studio/drawerChrome';
+import { DrawerChromeCollapse, DrawerChromeGrip, DrawerChromeMode, DrawerChromeTabs } from '../studio/drawerChrome';
 import { AgentConfirmCard } from './AgentConfirmCard';
 import { ReferencePreview } from './AgentReferencePreview';
 import { matchesReference, nextHighlight } from './pickerNavigation';
@@ -2249,6 +2249,8 @@ const userApiKeysRef = useRef(userApiKeys);
             onClick={() => void copyConversation()}
           ><Copy size={15} /></button>
           <button type="button" className="agent-new-chat-btn is-icon" aria-label={t('agentPanel.newChat')} title={t('agentPanel.newChat')} onClick={() => void handleNewConversation()}><Plus size={15} /></button>
+          <DrawerChromeGrip />
+          <DrawerChromeMode />
           <DrawerChromeCollapse />
         </span>
       </header>

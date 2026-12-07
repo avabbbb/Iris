@@ -534,7 +534,7 @@ body,
 }
 
 @container app-shell (width <= 1023px) {
-  .compact-right-panel[data-open='true'][data-docked='false'] {
+  .compact-right-panel[data-open='true'][data-docked='false']:not([data-floating='true']) {
     top: 8px !important;
     right: 8px !important;
     bottom: 8px !important;
@@ -547,8 +547,8 @@ body,
 }
 
 @container app-shell (width <= 760px) {
-  .compact-right-panel[data-open='true'][data-docked='false'],
-  .compact-right-panel--flush[data-open='true'][data-docked='false'] {
+  .compact-right-panel[data-open='true'][data-docked='false']:not([data-floating='true']),
+  .compact-right-panel--flush[data-open='true'][data-docked='false']:not([data-floating='true']) {
     top: 0 !important;
     right: 0 !important;
     bottom: 0 !important;

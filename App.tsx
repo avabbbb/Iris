@@ -30,6 +30,7 @@ import { AgentConnectionsPage, AgentDrawerEmptyState } from './components/agent/
 import { resolveBrowserAgentTextRoute } from './services/browserAgentKernel';
 import { AgentChatPageSidebar } from './components/agent/AgentChatPageSidebar';
 import { useMediaQuery } from './hooks/useMediaQuery';
+import { FLOATING_MIN_VIEWPORT, useAgentPanelMode } from './components/studio/agentPanelMode';
 import { useWorkspaceStore } from './stores/useWorkspaceStore';
 import { flushWorkflowPersistence, useWorkflowStore } from './components/workflow/store';
 import { consumeWorkflowAgentDrawerRequest, subscribeWorkflowAgentDrawer } from './components/workflow/agentDrawerRequest';
@@ -99,6 +100,9 @@ const App: React.FC = () => {
     // Global right drawer: single Assistant surface beside Canvas and Reverse —
     // docked (reflow) on desktop, overlay on medium viewports.
     const mediumViewport = useMediaQuery('(max-width: 1023px)');
+    // 画布 Agent 面板的摆法（Notion AI 式「停靠 ↔ 悬浮」，记在 localStorage）；窄于 768px 不提供悬浮，回到原来的面板 / 抽屉。
+    const [agentPanelMode, setAgentPanelMode] = useAgentPanelMode();
+    const floatingAllowed = !useMediaQuery(`(max-width: ${FLOATING_MIN_VIEWPORT - 1}px)`);
     const [desktopRightOpen, setDesktopRightOpen] = useState(() => {
         // MagicOS-style three-column workspace on desktop: right Agent chatbox docks open by default;
         // if the user explicitly collapses it, respect their persisted choice.
@@ -739,7 +743,7 @@ const App: React.FC = () => {
         <div
             className="studio-layout relative flex h-full min-h-0 min-w-0"
             data-drawer-open={canvasView === 'spatial' && rightOpen ? 'true' : 'false'}
-            data-drawer-docked={!mediumViewport ? 'true' : 'false'}
+            data-drawer-docked={!mediumViewport && !(floatingAllowed && agentPanelMode === 'floating') ? 'true' : 'false'}
             data-view={canvasView}
         >
             {/* 项目内左侧栏（TapNow 式）：只在聊天视图常驻。画布视图不再渲染它（含 48px 图标栏，2026-12-01 用户决定），
@@ -813,6 +817,9 @@ const App: React.FC = () => {
                 onWidthChange={setRightWidth}
                 flush
                 docked={!mediumViewport || canvasView === 'chat'}
+                floating={canvasView === 'spatial' && floatingAllowed && agentPanelMode === 'floating'}
+                onModeChange={canvasView === 'spatial' && floatingAllowed ? setAgentPanelMode : undefined}
+                zh={language === 'zho'}
                 inlineChromeTabs={['agent']}
                 activeTab={rightTab}
                 onTabChange={tab => setRightTab(tab as 'agent' | 'hosts')}

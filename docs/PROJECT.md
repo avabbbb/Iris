@@ -26,6 +26,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-07 | 画布 Agent 面板侧栏 / 悬浮双模式（学 Notion AI），可拖动、记住位置，窄屏回退侧栏 | 本 commit（`feat(canvas-agent): docked / floating…`） | notes bg-panel 对比板（私有） |
 | 2026-12-07 | 画布底照 TapNow：`--canvas-bg #0e0e0e` + 中性灰网格点 `--canvas-dot`，小地图节点 40%（≥3:1） | 本 commit（`feat(canvas): TapNow dark-grey ground…`） | 项目笔记 `bg-panel/board-bg.png` |
 | 2026-12-07 | 修 CI / Pages：裸 999px 改走 `--isl-r-capsule`（参考胶囊白名单）与 `--isl-r-round`，外观不变 | 本 commit（`fix(theme): reference pills go through --isl-r-capsule…`） | `tests/themeAppleGlass.test.ts` |
 | 2026-12-06 | 复刻审计 C08：画布 Agent 问答卡去卡头、1–N 数字键（可键盘选）、灰色胶囊「提交」、提问时隐藏「向你提问」活卡（4 → 8；Agent 工具运行照 TapNow） | 本 commit（`feat(canvas-agent): TapNow question card…`） | 项目笔记 `replica-audit/c08-agent-panel.png` |

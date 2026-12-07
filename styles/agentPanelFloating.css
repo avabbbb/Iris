@@ -1,0 +1,53 @@
+/* 画布 Agent 面板 · 悬浮模式（照 Notion AI 的 Floating，2026-12-07 用户「又有悬浮又有原来的两个版本，学 notion ai」）。
+   同一个 aside（components/studio/StudioRightDrawer.tsx）加 data-floating：position: fixed，锚右下角，400px 宽，
+   不占画布的 flex 列（画布不变窄，fitView 也不扣它）。头部右侧一颗「画中画」图标切换停靠 ↔ 悬浮，悬浮时多一个移动把手。
+   窄于 768px 不提供悬浮（App 不传 floating），回到原来的面板 / 抽屉。 */
+
+.drawer-chrome-mode,
+.drawer-chrome-grip { flex: 0 0 auto; width: 28px; height: 28px; }
+.drawer-chrome-grip { cursor: grab; }
+.drawer-chrome-grip:active { cursor: grabbing; }
+
+.compact-right-panel[data-open='true'][data-floating='true'] {
+  z-index: 90;
+  margin: 0 !important;
+  max-width: calc(100vw - 32px);
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: var(--isl-r-lg, 16px) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+  animation: agent-panel-float-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: 100% 100%;
+}
+/* 悬浮在画布节点上面：底比停靠时更实，免得节点透出来抢字（停靠时是 78% 玻璃）。 */
+.compact-right-panel[data-open='true'][data-floating='true']::before {
+  background: color-mix(in srgb, var(--isl-card) 94%, transparent);
+}
+.compact-right-panel[data-floating='true'] .agent-conversation__header,
+.compact-right-panel[data-floating='true'] .agent-drawer-header { cursor: grab; }
+.compact-right-panel[data-floating='true'][data-dragging='true'],
+.compact-right-panel[data-floating='true'][data-dragging='true'] * { cursor: grabbing !important; }
+.compact-right-panel[data-floating='true'][data-dragging='true'] { transition: none !important; }
+
+/* 窗口压到画布底部工具条时，工具条往左让开（StudioRightDrawer 写 --agent-float-shift；独立的 translate，不碰工具条自己的 transform 居中）。 */
+.workflow-workspace .workflow-toolbar { translate: var(--agent-float-shift, 0px) 0; transition: translate 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* 环境玻璃（ambientGlass.css）给面板壳的是半透明 rgba(36,36,42,.5)；悬浮压在节点上时把底垫实，字不被节点抢。同等以上的选择器权重。 */
+:root aside.compact-right-panel.compact-right-panel.compact-right-panel[data-open='true'][data-floating='true'] {
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+}
+:root aside.compact-right-panel.compact-right-panel.compact-right-panel[data-open='true'][data-floating='true']::before {
+  background:
+    radial-gradient(120% 45% at 15% 0%, var(--amb-p1, transparent), transparent 70%),
+    rgba(22, 22, 24, 0.96);
+}
+
+@keyframes agent-panel-float-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compact-right-panel[data-open='true'][data-floating='true'] { animation: none; }
+  .workflow-workspace .workflow-toolbar { transition: none; }
+}

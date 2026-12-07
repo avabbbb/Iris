@@ -4,6 +4,7 @@
 
 | 日期 | 决定 | 考虑过的方案 | 谁决定 | 链接 |
 | --- | --- | --- | --- | --- |
+| 2026-12-07 | 画布 Agent 面板同时保留侧栏与悬浮两种模式，用户可切换（学 Notion AI） | 只侧栏 / 只悬浮 / 两者可切 | 用户（09:09「又有悬浮又有原来的两个版本，学notion ai」） | 本 commit、`components/studio/agentPanelMode.ts` |
 | 2026-12-07 | 画布底用 TapNow 浏览器截图的 `#0e0e0e`（不用录屏帧的 `#0c0c0c`：视频量化偏暗），只改画布 token `--canvas-bg` / `--canvas-dot`，页面底 `--app-bg #0a0a0b` 与网格间距 24px 不动 | 整站改底 / 只改画布；`#0c0c0c` / `#0e0e0e` | 用户（09:09「深灰可以，跟 tapnow 一样吧」）；取值 Agent 实测 | `tests/canvasGroundTapnow.test.ts` |
 | 2026-12-07 | 「参考里用胶囊就可以用胶囊」落到代码：新 token `--isl-r-capsule`（999px）+ 测试白名单，而不是放开「裸 999px」禁令；真圆仍走 `--isl-r-round` | 放开裸 999px / 白名单 token / 挪进 ROUND_OK | Agent（用户 2026-12-06 已允许胶囊，CI 守卫未跟上） | `tests/themeAppleGlass.test.ts` |
 | 2026-12-06 | 画布问答卡用数字键（TapNow）而主聊天页保留字母键帽：同一个 `AgentAskCard` 加 `variant`，由 IrisAgentPanel 按页面 / 画布传入；数字两种卡都认，字母只在主聊天页认（画布卡上没画字母，不让它抢键）。活卡在提问时隐藏而不是删掉（读屏 / 计时仍在 DOM 外的问答卡里体现） | 全站改数字 / 按 variant 分 / 只改 CSS 画数字（否决：键盘仍是字母，对不上） | Agent（审计 C08 要求「1–4 数字键可键盘选」） | `tests/canvasAskCardTapnow.test.tsx` |

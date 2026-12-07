@@ -1,6 +1,8 @@
 import { History, MessageSquare, PanelRightClose, SlidersHorizontal } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
-import { DrawerChromeContext, type StudioDrawerTab } from './drawerChrome';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { DrawerChromeContext, type DrawerChrome, type StudioDrawerTab } from './drawerChrome';
+import '../../styles/agentPanelFloating.css';
+import { clampFloatingOffset, FLOATING_MARGIN, FLOATING_WIDTH, resolveToolbarClash, floatingHeight, nudgeFloatingOffset, readFloatingOffset, saveFloatingOffset, type AgentPanelMode, type FloatingOffset } from './agentPanelMode';
 
 export type { StudioDrawerTab };
 
@@ -38,6 +40,14 @@ export interface StudioRightDrawerProps {
   pageAsideStatus?: string;
   /** 指示点的语气：on = 引擎就绪（薄荷），warn = 还没接上 AI 服务，idle = 未知。 */
   pageAsideTone?: 'on' | 'warn' | 'idle';
+  /**
+   * 悬浮模式（照 Notion AI 的 Floating）：同一个 aside、同一棵子树（对话不重挂载），只是换成右下角 400px 窗口，
+   * position: fixed，不占画布的 flex 列，可拖动 / 方向键移动，位置记在 localStorage。见 ./agentPanelMode.ts。
+   */
+  floating?: boolean;
+  /** 给了才在子级顶栏画「停靠 ↔ 悬浮」切换钮（整页聊天、窄屏不给）。 */
+  onModeChange?: (mode: AgentPanelMode) => void;
+  zh?: boolean;
   children: React.ReactNode;
 }
 
@@ -83,8 +93,114 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
   pageAsideLabel = '素材与连接',
   pageAsideStatus,
   pageAsideTone = 'idle',
+  floating = false,
+  onModeChange,
+  zh = true,
   children,
 }) => {
+  const isFloating = floating && !page;
+  const [offset, setOffset] = useState<FloatingOffset>(() => readFloatingOffset());
+  const [viewport, setViewport] = useState(() => ({ width: typeof window === 'undefined' ? 1440 : window.innerWidth, height: typeof window === 'undefined' ? 900 : window.innerHeight }));
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef({ x: 0, y: 0, right: 0, bottom: 0 });
+  useEffect(() => {
+    if (!isFloating) return;
+    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [isFloating]);
+  const topInset = typeof document === 'undefined' ? 48 : (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-h')) || 48);
+  // 底部状态栏（StudioNavigationFrame 的 25px 一条）不让窗口压住。
+  const bottomInset = typeof document === 'undefined' ? 0 : (document.querySelector<HTMLElement>('.studio-navigation-frame__status')?.offsetHeight ?? 0);
+  const floatSize = { width: Math.min(FLOATING_WIDTH, viewport.width - 32), height: floatingHeight(viewport.height, topInset, bottomInset) };
+  const placed = clampFloatingOffset(offset, floatSize, viewport, topInset, bottomInset);
+  // 窄屏时工具条让不开，窗口抬到工具条上面并相应变矮（只影响摆放，不改记住的位置）。
+  const [lift, setLift] = useState(0);
+  const shown = { right: placed.right, bottom: Math.max(placed.bottom, lift) };
+  const placedRef = useRef(placed);
+  placedRef.current = placed;
+  const shownHeight = Math.max(240, Math.min(floatSize.height, viewport.height - topInset - FLOATING_MARGIN - shown.bottom));
+  const commitOffset = useCallback((next: FloatingOffset) => {
+    const clamped = clampFloatingOffset(next, floatSize, viewport, topInset, bottomInset);
+    setOffset(clamped);
+    saveFloatingOffset(clamped);
+  }, [floatSize.height, floatSize.width, topInset, bottomInset, viewport]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!dragging) return;
+    const move = (event: PointerEvent) => {
+      const d = dragRef.current;
+      const next = clampFloatingOffset({ right: d.right - (event.clientX - d.x), bottom: d.bottom - (event.clientY - d.y) }, floatSize, viewport, topInset, bottomInset);
+      // 拖动时直接写 DOM，松手再 commit（同宽度拖拽）
+      const aside = asideRef.current;
+      placedRef.current = next;
+      if (aside) { aside.style.right = `${next.right}px`; aside.style.bottom = `${Math.max(next.bottom, 0)}px`; avoidToolbar(); }
+    };
+    const stop = () => {
+      setDragging(false);
+      const aside = asideRef.current;
+      if (aside) commitOffset({ right: parseFloat(aside.style.right) || placed.right, bottom: parseFloat(aside.style.bottom) || placed.bottom });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+  }, [dragging]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 悬浮窗口压到画布底部工具条时，工具条往左让开（--agent-float-shift → styles/agentPanelFloating.css 的 translate）。
+  const avoidToolbar = useCallback(() => {
+    const toolbars = Array.from(document.querySelectorAll<HTMLElement>('.workflow-workspace .workflow-toolbar'));
+    const aside = asideRef.current;
+    let needLift = 0;
+    for (const bar of toolbars) {
+      if (!isFloating || !open || !aside) { bar.style.removeProperty('--agent-float-shift'); continue; }
+      const current = parseFloat(bar.style.getPropertyValue('--agent-float-shift')) || 0;
+      const r = bar.getBoundingClientRect();
+      if (!r.width) continue;
+      const host = bar.offsetParent?.getBoundingClientRect();
+      const natural = { left: r.left - current, right: r.right - current, top: r.top, bottom: r.bottom };
+      // 按记住的位置（不含抬升）判断，抬升本身不会让判断来回跳。
+      const a = aside.getBoundingClientRect();
+      const vw = window.innerWidth; const vh = window.innerHeight;
+      const panel = { left: vw - placedRef.current.right - a.width, right: vw - placedRef.current.right, top: vh - placedRef.current.bottom - floatSize.height, bottom: vh - placedRef.current.bottom };
+      const { shift, lift: need } = resolveToolbarClash(natural, panel, (host?.left ?? 0) + 8, vh);
+      if (shift) bar.style.setProperty('--agent-float-shift', `${shift}px`); else bar.style.removeProperty('--agent-float-shift');
+      needLift = Math.max(needLift, need);
+    }
+    setLift(prev => (prev === needLift ? prev : needLift));
+  }, [isFloating, open, floatSize.height]);
+  useEffect(() => {
+    avoidToolbar();
+    if (!isFloating || !open) return;
+    const frame = window.requestAnimationFrame(avoidToolbar);
+    return () => window.cancelAnimationFrame(frame);
+  });
+  useEffect(() => () => {
+    document.querySelectorAll<HTMLElement>('.workflow-workspace .workflow-toolbar').forEach(bar => bar.style.removeProperty('--agent-float-shift'));
+  }, []);
+  const startDrag = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    dragRef.current = { x: event.clientX, y: event.clientY, right: placed.right, bottom: placed.bottom };
+    setDragging(true);
+    event.preventDefault();
+  };
+  const onGripKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const next = nudgeFloatingOffset(placed, event.key, event.shiftKey);
+    if (!next) return;
+    event.preventDefault();
+    commitOffset(next);
+  };
+  /** 悬浮时拖顶栏的空白处也能移动（按钮、菜单、输入框除外）。 */
+  const onHeaderPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (!isFloating) return;
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('.agent-conversation__header, .agent-drawer-header')) return;
+    if (target.closest('button, a, input, textarea, select, [role="menu"], [contenteditable="true"]')) return;
+    startDrag(event);
+  };
   const [asideOpen, setAsideOpen] = useState(false);
   const asidePanelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -139,7 +255,13 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
   }, [docked, flush, maxWidth, minWidth, onOpenChange, onWidthChange, outerGap, resizing]);
 
   const chromeInline = Boolean(inlineChromeTabs?.includes(activeTab));
-  const chrome = chromeInline && !page ? { tabs, activeTab, onTabChange, onCollapse: () => onOpenChange(false) } : null;
+  const chrome: DrawerChrome | null = chromeInline && !page ? {
+    tabs, activeTab, onTabChange, onCollapse: () => onOpenChange(false), zh,
+    mode: isFloating ? 'floating' : 'docked',
+    onModeChange,
+    onGripPointerDown: isFloating ? startDrag : undefined,
+    onGripKeyDown: isFloating ? onGripKeyDown : undefined,
+  } : null;
   const safeWidth = Math.min(maxWidth, Math.max(minWidth, Number.isFinite(width) ? width : minWidth));
   const drawerStyle: React.CSSProperties = {
     ['--drawer-width' as string]: `${safeWidth}px`,
@@ -151,7 +273,16 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
     // owns the binary visibility state.
     display: open ? undefined : 'none',
     pointerEvents: open ? 'auto' : 'none',
-    ...(docked
+    ...(isFloating
+      ? {
+        position: 'fixed',
+        right: shown.right,
+        bottom: shown.bottom,
+        width: floatSize.width,
+        height: shownHeight,
+        ['--drawer-width' as string]: `${floatSize.width}px`,
+      }
+      : docked
       ? {
         position: 'relative',
         alignSelf: 'stretch',
@@ -171,13 +302,17 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
         ref={asideRef}
         className={page
           ? 'iris-chat-page theme-aware relative flex min-h-0 min-w-0 flex-1'
-          : `isl-panel compact-right-panel theme-aware ${docked ? 'relative' : 'absolute'} z-[78] flex min-h-0 flex-col overflow-hidden ${resizing ? 'is-resizing select-none' : 'transition-[transform,opacity] duration-200'} ${flush ? 'compact-right-panel--flush' : ''}`}
+          : `isl-panel compact-right-panel theme-aware ${isFloating ? 'fixed' : docked ? 'relative' : 'absolute'} z-[78] flex min-h-0 flex-col overflow-hidden ${resizing || dragging ? 'is-resizing select-none' : 'transition-[transform,opacity] duration-200'} ${flush ? 'compact-right-panel--flush' : ''}`}
         data-open={open ? 'true' : 'false'}
         data-page={page ? 'true' : undefined}
-        data-docked={docked ? 'true' : 'false'}
+        data-docked={docked && !isFloating ? 'true' : 'false'}
+        data-floating={isFloating ? 'true' : undefined}
+        data-dragging={dragging ? 'true' : undefined}
+        aria-label={isFloating ? (zh ? 'Agent 悬浮窗口' : 'Agent floating window') : undefined}
+        onPointerDown={onHeaderPointerDown}
         style={page ? { display: open ? undefined : 'none' } : drawerStyle}
       >
-        {!page && <div
+        {!page && !isFloating && <div
           role="separator"
           aria-orientation="vertical"
           className="absolute inset-y-0 left-0 z-[85] w-2 -translate-x-1/2 cursor-ew-resize"

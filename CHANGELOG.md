@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **画布 Agent 面板可切「侧栏 / 悬浮」两种模式，学 Notion AI**（2026-12-07，用户「又有悬浮又有原来的两个版本」）：面板头新增切换按钮（侧栏时画中画图标、悬浮时侧栏图标，`aria-pressed`）；悬浮窗 400×≤640 默认右下角，不挤窄画布、fitView 忽略它，可拖动表头或用方向键移动（Shift 64px），位置与模式存 localStorage（`iris-agent-panel-mode` / `iris-agent-panel-pos`）；挡住底部工具栏时工具栏左移或窗口上抬；<768px 与非画布视图回退原侧栏/抽屉。复用 `StudioRightDrawer` + `IrisAgentPanel`，切换不重挂载；减少动效时关闭弹出动画。守卫 `tests/agentPanelFloating.test.tsx`。
 - **画布底改成 TapNow 的深灰 `#0e0e0e`**（2026-12-07，用户「深灰可以，跟 tapnow 一样吧」；TapNow 浏览器截图取平底色，52 张录屏帧为 `#0c0c0c` 系视频量化）：新 token `--canvas-bg: #0e0e0e`（原 `#0a0a0b`，偏蓝的近黑）只给画布工作区，页面底 `--app-bg` 不动；网格点改中性灰 `--canvas-dot`（落在底上 ≈`#262626`，TapNow 峰值 `#252525`；原来是偏蓝的 `#232427`）。新底上对比：节点标题 8.6:1、连线 4.9:1；小地图节点 34% → 40%（2.86 → 3.44:1，过 3:1）。守卫 `tests/canvasGroundTapnow.test.ts`。
 - **修 CI：胶囊圆角走 token**（2026-12-07）：`6c14cb5f` 的 CI 与 Pages 部署挂在 `tests/themeAppleGlass.test.ts`「样式里不许写裸 999px」——问答卡灰色「提交」胶囊改用新 token `--isl-r-capsule`（只给参考里本来就是胶囊的控件，测试里白名单），「回到最新」圆盘改用 `--isl-r-round`。外观不变。守卫同文件新增「`--isl-r-capsule` 只给白名单」。
 - **画布 Agent 问答卡照 TapNow（复刻审计 C08，4 → 8）**（2026-12-06，Tapnow2 0:09 取色量尺寸并排 4 轮）：不画「先确认用途」卡头（标题留给读屏），问题就是标题（13px 粗）；选项前 1–N 灰色方块数字键（18px、`#2d2d2d` 底、`#808080` 字），**数字键可选**（`AgentAskCard` 新 `variant='canvas'`，`askKeyIndex`；画布卡不再认看不见的字母键）；「其他」行写「其他：直接写你的想法」；末页主按钮是灰色胶囊「提交」（`#777` 底、深色常规字、999px），不再是薄荷「继续」；卡底不透明 `#1c1c1c` + 1px `#252525` 边（右侧面板环境玻璃在这里让位）；提问时上面那张「向你提问 · 请在下方表单里回答」活卡不再出现（`AgentToolSteps` 给它 `data-asking`）。主聊天页照旧（字母键帽 +「继续」）。守卫 `tests/canvasAskCardTapnow.test.tsx`。
