@@ -5,6 +5,7 @@ import { ChatLinkStack } from './ChatLinkStack';
 import { AgentWorkingOrb } from '../agent/AgentWorkingOrb';
 import type { NaiwaState } from '../brand/naiwaAgentModel';
 import { AgentToolSteps } from '../agent/AgentToolSteps';
+import { AgentCanvasResultCard } from '../agent/AgentCanvasResultCard';
 import type { WorkflowAgentDisplayAttachment, WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
 import { AgentMediaTiles, AgentMentionPill, findReferenceNode } from '../agent/AgentMediaTiles';
 import { splitMentions, stripReferenceLine, type AgentMessageReference } from '../agent/agentMessageRefs';
@@ -187,7 +188,10 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
         // 助手回复里的链接：气泡下面一摞卡片（Hark t=42s），作为兄弟节点排在气泡之后，不进气泡。
         const links = segment.kind === 'message' && segment.message.role === 'assistant' && segment.message.text
           ? [<ChatLinkStack key={'links-' + segment.message.id} text={segment.message.text} language={language} />]
-          : [];
+          : segment.kind === 'tools' && index !== activeToolsIndex
+            // 这段工具改了画布 / 出了图：收据下面一行「✓ 已放到画布」+ 节点卡（差距报告 A5）。活卡还在跑时不出。
+            ? [<AgentCanvasResultCard key={'canvas-result-' + segment.key} tools={segment.tools} nodes={nodes} language={language} onOpen={onOpenReference} />]
+            : [];
         const divider = dividers.get(index);
         const lead = divider ? [<div key={'divider-' + index + '-' + divider.dateTime} className="workflow-agent__divider" data-kind={divider.kind} role="separator" aria-label={divider.label}><time dateTime={divider.dateTime}>{divider.label}</time></div>] : [];
         // 附加内容用按轮次的稳定 key 平铺在消息之后：本轮新增片段时它只是挪位，不会让消息或卡片重新挂载。

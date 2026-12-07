@@ -7,6 +7,8 @@ import { AgentConfirmCard } from './AgentConfirmCard';
 import { AgentAskCard } from './AgentAskCard';
 import { AgentWorkingOrb } from './AgentWorkingOrb';
 import { AgentMarkdown } from '../workflow/AgentMarkdown';
+import { WorkflowAgentMessages } from '../workflow/WorkflowAgentMessages';
+import type { WorkflowNode } from '../workflow/types';
 import { ImageFan } from '../ui/ImageFan';
 import type { WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
 import type { AgentAskForm } from './agentAskForm';
@@ -47,6 +49,17 @@ const photos = [
   { id: 'p1', src: swatch('#3b2a1e', '#a8743f', '示例 · 清晨厨房'), alt: '示例 · 清晨厨房' },
   { id: 'p2', src: swatch('#1d2a33', '#5f7f8f', '示例 · 雨天街角'), alt: '示例 · 雨天街角' },
   { id: 'p3', src: swatch('#2b1f18', '#c9a27a', '示例 · 拉花'), alt: '示例 · 拉花' },
+];
+
+// 画布结果回到对话：示例节点 + 示例工具结果（iris_generate 新建 2 个生成节点、iris_workflow_apply 改了 1 个）。
+const sampleNodes = photos.map((photo, index) => ({ id: 'n' + (index + 1), type: 'image', title: photo.alt, x: 0, y: 0, width: 240, height: 160, metadata: { href: photo.src } })) as unknown as WorkflowNode[];
+const toolResult = (details: Record<string, unknown>) => ({ content: [{ type: 'text', text: '示例 · 已完成' }], details });
+const canvasThread: WorkflowAgentDisplayMessage[] = [
+  { id: 'u1', role: 'user', text: '示例 · 出两版清晨厨房和拉花，再把雨天街角挪到右边。' },
+  { ...tool('g1', 'success', '生成', 'iris_generate', '{"type":"image"}', undefined, 0, 900), args: { type: 'image' }, detail: toolResult({ nodeId: 'n1' }) },
+  { ...tool('g2', 'success', '生成', 'iris_generate', '{"type":"image"}', undefined, 950, 1800), args: { type: 'image' }, detail: toolResult({ nodeId: 'n3' }) },
+  { ...tool('ap', 'success', '修改画布', 'iris_workflow_apply', undefined, undefined, 1850, 2100), args: { operations: [{ op: 'move_nodes' }] }, detail: toolResult({ applied: true, affectedNodeIds: ['n2'] }) },
+  { id: 'a1', role: 'assistant', text: '示例 · 两版都放到画布上了，雨天街角挪到了右边。' },
 ];
 
 const askForm: AgentAskForm = {
@@ -91,6 +104,9 @@ export default function ChatCardsGallery() {
         </Section>
         <Section id="result" title="结果：表格卡 + 代码卡">
           <div className="workflow-agent__messages"><div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text={codeAndTable} language="zho" /></div></div>
+        </Section>
+        <Section id="canvas-result" title="画布结果：回到对话（点卡片在画布上定位）">
+          <WorkflowAgentMessages messages={canvasThread} nodes={sampleNodes} language="zho" onOpenReference={() => undefined} />
         </Section>
         <Section id="photos" title="附件：正文之后，照片叠放">
           <div className="workflow-agent__messages"><div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text="示例 · 三张参考已放进画布。" language="zho" /><ImageFan className="workflow-agent__message-fan" items={photos} /></div></div>

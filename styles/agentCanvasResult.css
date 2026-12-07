@@ -1,0 +1,13 @@
+/* 画布结果回到对话（2026-12-08，差距报告 A5 / B4）：Hark「✓ Built your …」一行 + 节点缩略图卡。没有外框。 */
+.agent-canvas-result { display: grid; gap: var(--craft-s-1, 6px); margin: var(--craft-s-1, 6px) 0 var(--craft-s-2, 10px); }
+.agent-canvas-result__head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--isl-ink, #f2f3f5);
+  font-size: var(--craft-t-small, 13px);
+  font-weight: 600;
+  line-height: 18px;
+}
+.agent-canvas-result__head svg { flex: none; color: var(--isl-mint); }

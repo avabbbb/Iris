@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **画布结果回到对话**（2026-12-08，超级 Agent 差距报告 A5 / B4 / P0）：一段工具调用结束后，若它新建或改动了画布节点（只认工具结果 `details` 里的 `nodeId` / `createdNodeIds` / `affectedNodeIds` 等，跳过只读工具、失败与已删节点），收据下面追加一行「✓ 已放到画布 · N 个节点」+ `AgentMediaTiles` 节点卡，点卡片在画布上定位（新 `components/agent/agentCanvasResult.ts` / `AgentCanvasResultCard.tsx`）；`#/cards` 加示例。
 - **Agent 形象只用原画奶蛙**（2026-12-08，超级 Agent 差距报告 B5 / P0）：`useNaiwaSpriteStore` 皮肤只剩 `face`（旧 pixel / clay / hand 存值迁移），`NaiwaSprite` 不再渲染 3D 黏土图；「我的偏好」删掉皮肤选择卡，换成「奶蛙 1 号 / 2 号」身份色细环 + 名字预览；画布上两个以上 Agent 同时在场时挂身份色细环、名字常驻（新 `styles/naiwaTeam.css`）。
 - **聊天页壁纸只做深色**（2026-12-08，超级 Agent 差距报告 B7 / P0）：`--chat-wallpaper` 从藏青往下不再变成浅灰紫 `#9d989d`，改为 `#1b2b55 → #0e1324` 全程深色；守卫测试要求每个色标相对亮度 < 0.05。
 - **撤回画布外框改动：恢复底部浮动工具条与原缩放 / 小地图控件**（2026-12-08 01:05，用户「谁叫你换的？」——要的是图片 / 视频节点上方的小工具条，不是外框）：revert 2e2ddf73（左侧竖条 + 左下缩放胶囊 + 图层栏默认收起）与 35d6a6d4 的竖条部分，删 `styles/canvasLibtvFrame.css` 及其守卫；共享 token（e88b01da）、悬停反馈（78d335f0）、设置中性灰（a0ca9ef3）、Agent 侧栏 / 悬浮切换保留（悬浮窗仍避开底部工具条）。下面两条「画布外框照 LibTV」「修 CI：左侧竖条…」已作废。
