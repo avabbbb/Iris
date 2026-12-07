@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AgentAskCard } from '../components/agent/AgentAskCard';
 import { AgentConfirmCard } from '../components/agent/AgentConfirmCard';
+import { confirmPrimaryCostLabel } from '../components/agent/agentConfirmCopy';
 import { AGENT_ASK_SKIPPED, buildAgentAskForm, type AgentAskForm } from '../components/agent/agentAskForm';
 import { planWindow } from '../components/agent/plan/PlanSteps';
 import { clampDrawerWidth } from '../components/studio/StudioRightDrawer';
@@ -114,6 +115,22 @@ describe('Approval card (AgentConfirmCard)', () => {
     expect(onDecide).toHaveBeenLastCalledWith(false, 'once');
     fireEvent.keyDown(card, { key: 'Escape' });
     expect(onDecide).toHaveBeenCalledTimes(3);
+  });
+
+  // 2026-12-08（差距报告 A4 · P1）：要花钱的生成，主按钮上直接写费用合计；估不出写「费用未知」；不是生成的仍是「本次允许」。
+  it('generation: the primary button carries the estimated cost, or says the cost is unknown', () => {
+    const gate = (amount: number | null) => ({ serviceLabel: '示例', modelLabel: '示例模型', mediaType: 'image' as const, taskCount: 1, estimatedCost: amount === null ? null : { amount, currency: 'CNY' as const } });
+    const onDecide = vi.fn();
+    const { unmount } = render(<AgentConfirmCard summary="生成" request={{ kind: 'generation', command: 'workflow.node.run', gates: [gate(0.12), gate(0.2)] }} nodes={[]} language="zho" mandateTasks={3} onMandateTasksChange={vi.fn()} onDecide={onDecide} />);
+    const primary = screen.getByRole('button', { name: /生成 · 约 ¥0\.32/ });
+    expect(primary).toHaveAttribute('data-cost');
+    fireEvent.click(primary);
+    expect(onDecide).toHaveBeenLastCalledWith(true, 'once');
+    unmount();
+    render(<AgentConfirmCard summary="生成" request={{ kind: 'generation', command: 'workflow.node.run', gates: [gate(0.12), gate(null)] }} nodes={[]} language="zho" mandateTasks={3} onMandateTasksChange={vi.fn()} onDecide={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /生成 · 费用未知/ })).toBeInTheDocument();
+    expect(confirmPrimaryCostLabel({ kind: 'generation', command: 'x', gates: [gate(1.5)] }, 'en')).toBe('Generate · ~¥1.50');
+    expect(confirmPrimaryCostLabel({ kind: 'other', command: 'x' }, 'zho')).toBeNull();
   });
 });
 

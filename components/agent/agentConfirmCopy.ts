@@ -1,6 +1,6 @@
 import { isWorkflowNodeToolCommand, workflowNodeToolSpec } from '../workflow/nodeToolCatalog';
 import type { WorkflowNode } from '../workflow/types';
-import type { AgentConfirmRequest } from '../../services/agentSpendMandate';
+import { spendDemand, type AgentConfirmRequest } from '../../services/agentSpendMandate';
 import { getWorkflowOperationCapabilityByNodeTool, localizeOperationLabel, parseWorkflowOperationNodeToolArguments } from '../workflow/operationRegistry';
 import { planSummaryLine } from '../GenerationPlanCard';
 import { sessionGrantKey } from '../../services/agentToolPolicy';
@@ -174,4 +174,22 @@ export function confirmScopesFor(request: AgentConfirmRequest | undefined, optio
 export function confirmGrantKey(request: AgentConfirmRequest | undefined): string | null {
   if (!request || request.kind !== 'other' || !request.grantable || !request.tier) return null;
   return sessionGrantKey(request.tool || request.command, request.tier);
+}
+
+/**
+ * 确认卡主按钮上的价格（2026-12-08，差距报告 A4 · P1；参考 TapNow1 00:58「生成 ⓢ12」：按之前就看得到要花多少）。
+ * 只给要花钱的生成（kind = generation 或带生成计划 gates）：「生成 · 约 ¥0.32」；有任一项估不出（没有计价规则 / 币种不一）就写「生成 · 费用未知」。
+ * 金额与「详情」里的生成计划同一份估算（spendDemand 合计 gates.estimatedCost，来自用户配置的计价规则），不编造点数。
+ * 不是生成的请求返回 null，按钮保持原来的「本次允许」。
+ */
+export function confirmPrimaryCostLabel(request: AgentConfirmRequest | undefined, language: Language): string | null {
+  if (!request) return null;
+  const gates = request.gates || [];
+  if (request.kind !== 'generation' && !gates.length) return null;
+  const en = language === 'en';
+  const verb = en ? 'Generate' : '生成';
+  const cost = gates.length ? spendDemand(gates).cost : null;
+  if (!cost) return en ? `${verb} · cost unknown` : `${verb} · 费用未知`;
+  const amount = (cost.currency === 'CNY' ? '¥' : '$') + cost.amount.toFixed(2);
+  return en ? `${verb} · ~${amount}` : `${verb} · 约 ${amount}`;
 }

@@ -5,7 +5,7 @@ import type { AgentConfirmRequest } from '../../services/agentSpendMandate';
 import { translations } from '../../utils/translations';
 import { GenerationPlanCard } from '../GenerationPlanCard';
 import { AgentCardButton, AgentCardFoot, AgentCardHead } from './AgentCardShell';
-import { confirmScopesFor, describeAgentConfirmation, type AgentConfirmScope } from './agentConfirmCopy';
+import { confirmPrimaryCostLabel, confirmScopesFor, describeAgentConfirmation, type AgentConfirmScope } from './agentConfirmCopy';
 
 interface AgentConfirmCardProps {
   summary: string;
@@ -25,7 +25,7 @@ interface AgentConfirmCardProps {
 
 /**
  * Agent 请求确认（工具审批）。外壳同计划 / 提问卡（Inspora 1-37「AI Agent Approval Cards」@Kevin，登记见 docs/design/references.md）：
- * 一句话说清要做什么，计划明细、费用拆分与授权上限收进「详情」。
+ * 一句话说清要做什么，计划明细、费用拆分与授权上限收进「详情」；费用合计写在主按钮上（「生成 · 约 ¥0.32」/「生成 · 费用未知」，差距报告 A4）。
  * 卡片出现时拿焦点：Esc 即拒绝；不自动聚焦「本次允许」——回车只在主按钮自身有焦点时批准，输入框里误按的回车不会批准。
  * 不做原作的「N 秒后自动批准」倒计时。
  */
@@ -41,6 +41,7 @@ export function AgentConfirmCard({
   const canGrantSession = scopes.includes('session');
   // 付费授权（Spend Mandate）是有上限的会话授权；普通工具是「本会话总是允许此工具」（同一工具、同一 tier）。
   const sessionLabel = offerMandate ? t.sessionMandate : t.sessionTool;
+  const costLabel = confirmPrimaryCostLabel(request, language);
 
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);
   // Hark 式：一个主按钮，标签原地变化（允许 → 处理中…），不另起卡片。
@@ -92,7 +93,7 @@ export function AgentConfirmCard({
       <AgentCardFoot>
         <AgentCardButton className="agent-confirm__deny" onClick={() => onDecide(false, 'once')}>{t.deny}</AgentCardButton>
         {canGrantSession && <AgentCardButton className="agent-confirm__allow--session" disabled={blocked} onClick={() => onDecide(true, 'session' satisfies AgentConfirmScope)}>{sessionLabel}</AgentCardButton>}
-        <AgentCardButton variant="primary" enterHint={phase === 'idle'} className="agent-confirm__allow" data-phase={phase} disabled={blocked || phase === 'working'} onClick={() => { setPhase('working'); onDecide(true, 'once'); }}>{phase === 'working' ? (zh ? '处理中…' : 'Working…') : t.allowOnce}</AgentCardButton>
+        <AgentCardButton variant="primary" enterHint={phase === 'idle'} className="agent-confirm__allow" data-phase={phase} data-cost={costLabel ? '' : undefined} disabled={blocked || phase === 'working'} onClick={() => { setPhase('working'); onDecide(true, 'once'); }}>{phase === 'working' ? (zh ? '处理中…' : 'Working…') : costLabel ?? t.allowOnce}</AgentCardButton>
       </AgentCardFoot>
     </section>
   );

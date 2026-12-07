@@ -100,6 +100,12 @@ const sampleRuns = agentRunsFrom({
   language: 'zho',
 });
 
+// 花钱前确认的示例生成计划：3 个图片任务，每个 ¥0.04（示例计价规则），合计 ¥0.12。
+const costGates = [1, 2, 3].map(index => ({
+  serviceLabel: '示例 · 我的 AI 服务', modelLabel: '示例 · 图片模型', mediaType: 'image' as const, taskCount: 1,
+  estimatedCost: { amount: 0.04, currency: 'CNY' as const }, costBasis: 'pricing-rule' as const, nodeTitle: `示例 · logo 方案 ${index}`, aspectRatio: '1:1',
+}));
+
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section className="chat-cards-gallery__section" data-card={id} data-testid={'gallery-' + id}>
@@ -191,6 +197,26 @@ export default function ChatCardsGallery() {
             onDecide={(approved, scope) => setDecided(`${approved ? '允许' : '拒绝'} · ${scope}`)}
           />
           {decided && <p className="chat-cards-gallery__note">{decided}</p>}
+        </Section>
+        <Section id="approval-cost" title="花钱前确认：价格写在主按钮上（估不出写「费用未知」）">
+          <AgentConfirmCard
+            summary="示例 · 生成 3 张 logo 方案"
+            request={{ kind: 'generation', command: 'workflow.node.run', args: { nodeIds: ['l1', 'l2', 'l3'] }, gates: costGates }}
+            nodes={[]}
+            language="zho"
+            mandateTasks={3}
+            onMandateTasksChange={() => undefined}
+            onDecide={() => undefined}
+          />
+          <AgentConfirmCard
+            summary="示例 · 生成 1 段视频"
+            request={{ kind: 'generation', command: 'workflow.node.run', args: {}, gates: [{ ...costGates[0], mediaType: 'video', modelLabel: '示例 · 视频模型', estimatedCost: null, costBasis: 'unknown', costUnknownReason: 'no-pricing-rule' }] }}
+            nodes={[]}
+            language="zho"
+            mandateTasks={3}
+            onMandateTasksChange={() => undefined}
+            onDecide={() => undefined}
+          />
         </Section>
         <Section id="question" title="提问：永远在最后，短">
           <AgentAskCard form={askForm} language="zho" onSubmit={() => undefined} onCancel={() => undefined} />
