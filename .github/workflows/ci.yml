@@ -4,7 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
+  # 每天 03:00 北京时间（19:00 UTC）跑一次完整夜间检查（含 Rust / 桌面壳）。
+  # 桌面安装包本身由 build-desktop.yml 在 05:00 北京时间打 nightly。
+  schedule:
+    - cron: '0 19 * * *'
   workflow_dispatch:
+    inputs:
+      full:
+        description: '连 Rust（桌面壳 cargo test）一起跑'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,7 +25,7 @@ concurrency:
 # 2026-12-07 speed-up: the old single job ran everything in series (~16.5 min,
 # vitest alone ~8.5 min, cargo ~4.5 min). Same gates, now split into parallel
 # jobs: checks/builds, vitest in 4 shards, Rust with a compile cache, and the
-# critical 10x suite. All still on windows-latest so Windows-only behaviour
+# critical 10x suite. Rust moved to the nightly run (see the rust job). All still on windows-latest so Windows-only behaviour
 # (paths, spawn timing, CRLF) stays covered. The overall run is green only when
 # every job is green.
 
@@ -119,9 +128,18 @@ jobs:
       - name: Unit and integration tests
         run: npm test -- --reporter=dot --shard=${{ matrix.shard }}/4
 
+  # 日常开发不跑：Rust 只在夜间、手动 full=true、或推到 main 的提交改了 src-tauri/ 时跑。
+  # 改 src-tauri 的 PR 另有 build-desktop.yml / contract-gates.yml 把关。
   rust:
     name: Rust
-    if: github.event_name != 'pull_request'
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.full) ||
+      (github.event_name == 'push' && (
+        contains(join(github.event.commits.*.modified, ','), 'src-tauri/') ||
+        contains(join(github.event.commits.*.added, ','), 'src-tauri/') ||
+        contains(join(github.event.commits.*.removed, ','), 'src-tauri/') ||
+        contains(join(github.event.commits.*.modified, ','), 'scripts/build-agent-sidecar.mjs')))
     runs-on: windows-latest
     steps:
       - name: Checkout
