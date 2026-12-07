@@ -174,6 +174,8 @@ describe('Workflow right panel', () => {
     renderWorkspace();
 
     // 左栏弹窗默认打开，切到"资产"tab
+    // 图层栏默认收起（LibTV C01，2026-12-08）：先从左侧竖条打开。
+    fireEvent.click(screen.getByTestId('workflow-rail-layers'));
     fireEvent.click(screen.getByTestId('sidebar-tab-assets'));
     fireEvent.change(screen.getByRole('searchbox', { name: '请输入搜索内容' }), { target: { value: '运动' } });
     expect(screen.queryByText('产品主图')).toBeNull();
@@ -193,6 +195,8 @@ describe('Workflow right panel', () => {
     vi.stubGlobal('Image', TestImage);
     renderWorkspace();
 
+    // 图层栏默认收起（LibTV C01，2026-12-08）：先从左侧竖条打开。
+    fireEvent.click(screen.getByTestId('workflow-rail-layers'));
     fireEvent.click(screen.getByTestId('sidebar-tab-assets'));
     fireEvent.click(screen.getByRole('button', { name: '添加 产品主图' }));
 

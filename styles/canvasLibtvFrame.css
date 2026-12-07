@@ -31,7 +31,8 @@
   cursor: pointer;
   transition: background var(--isl-t-fast) ease-out, color var(--isl-t-fast) ease-out;
 }
-.workflow-rail__btn:hover { color: #f2f2f2; background: rgba(255, 255, 255, 0.08); }
+.workflow-rail__btn:disabled { color: #5a5a5a; cursor: default; }
+.workflow-rail__btn:hover:not(:disabled) { color: #f2f2f2; background: rgba(255, 255, 255, 0.08); }
 .workflow-rail__btn[data-active], .workflow-rail__btn[aria-pressed='true'] { color: var(--isl-mint); background: rgba(255, 255, 255, 0.08); }
 .workflow-rail__btn:focus-visible, .workflow-rail__rev:focus-visible, .workflow-zoombar__value:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
 .workflow-rail__add { color: #0e0e0e; background: #f2f2f2; }

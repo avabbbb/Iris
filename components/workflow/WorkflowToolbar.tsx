@@ -267,7 +267,7 @@ export function WorkflowToolbar({
     </ResponsivePopover>
   ) : null;
   // C02（2026-12-08，照 LibTV）：底部浮动工具条换成画布左侧 40px 竖条——新建 / 模板 / 资产 / 历史 / 工具 / 选择-平移 │ 快捷键 / Agent；
-  // 撤销重做走 Ctrl Z 与「历史」菜单，缩放挪到左下缩放胶囊（WorkflowQuickToggles，C03）。rev 收在竖条底部一枚小字。
+  // 撤销 / 重做仍是竖条里两枚直达按钮（LibTV 把它们放顶栏；Iris 保留可见入口，测试与键盘用户都靠它），快照 / Timeline 在「历史操作」；缩放挪到左下缩放胶囊（WorkflowQuickToggles，C03）。rev 收在竖条底部一枚小字。
   const railTip = (title: string, children: React.ReactElement) => <Tooltip placement="right" title={title} mouseEnterDelay={0.3} mouseLeaveDelay={0}>{children}</Tooltip>;
   return (
     <div className="workflow-toolbar-layer">
@@ -286,7 +286,9 @@ export function WorkflowToolbar({
       {railTip(copy.generationHistory, <button type="button" className="workflow-rail__btn" aria-label={copy.generationHistory} aria-expanded={libraryOpen} data-active={libraryOpen || undefined} onClick={event => togglePopover('library', event.currentTarget)}><History size={17} /></button>)}
       {railTip(copy.tools, <button type="button" className="workflow-rail__btn" aria-label={copy.tools} aria-expanded={toolsOpen} data-active={toolsOpen || undefined} onClick={event => togglePopover('tools', event.currentTarget)}><SlidersHorizontal size={17} /></button>)}
       {railTip(tool === 'select' ? copy.selectTool : copy.panTool, <button type="button" className="workflow-rail__btn" aria-label={tool === 'select' ? copy.selectTool : copy.panTool} onClick={() => onToolChange(tool === 'select' ? 'pan' : 'select')}>{tool === 'select' ? <MousePointer2 size={17} /> : <Hand size={17} />}</button>)}
-      {railTip(copy.historyActions, <button type="button" className="workflow-rail__btn" aria-label={copy.historyActions} aria-expanded={openPopover === 'history'} data-active={openPopover === 'history' || undefined} onClick={event => togglePopover('history', event.currentTarget)}><Undo2 size={17} /></button>)}
+      {railTip(copy.undo, <button type="button" className="workflow-rail__btn workflow-toolbar__history-direct" aria-label={copy.undo} disabled={!canUndo} onClick={onUndo}><Undo2 size={17} /></button>)}
+      {railTip(copy.redo, <button type="button" className="workflow-rail__btn workflow-toolbar__history-direct" aria-label={copy.redo} disabled={!canRedo} onClick={onRedo}><Redo2 size={17} /></button>)}
+      {railTip(copy.historyActions, <button type="button" className="workflow-rail__btn" aria-label={copy.historyActions} aria-expanded={openPopover === 'history'} data-active={openPopover === 'history' || undefined} onClick={event => togglePopover('history', event.currentTarget)}><GitCommitVertical size={17} /></button>)}
       <span className="workflow-rail__sep" role="separator" aria-orientation="horizontal" />
       {railTip(copy.shortcuts, <button type="button" className="workflow-rail__btn" aria-label={copy.shortcuts} aria-expanded={openPopover === 'shortcuts'} onClick={event => togglePopover('shortcuts', event.currentTarget)}><CircleHelp size={17} /></button>)}
       {onOpenAgent && railTip(agentOpen ? copy.agentClose : copy.agentOpen, <button type="button" className="workflow-rail__btn" aria-label={agentOpen ? copy.agentClose : copy.agentOpen} aria-pressed={Boolean(agentOpen)} data-active={agentOpen || undefined} onClick={() => { closePopover(); onOpenAgent(); }}><Bot size={17} /></button>)}
