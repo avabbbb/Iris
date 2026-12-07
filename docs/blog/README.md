@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-08 | [画在坐标上的框，迟早会变成垃圾](2026-12-08-canvas-ghost-frames-tabs.md) | 上传图片 / 视频不再画跟不上图的金边框；添加面板去掉「代码动画」；顶部三标签所有页面统一成聊天页样式；报告 [docs/reports/2026-12-08-canvas-ghost-frames-tabs](../reports/2026-12-08-canvas-ghost-frames-tabs/README.md) |
 | 2026-12-05 | [Agent 的脸就该是 logo 那张脸：用原画拆层做动态](2026-12-05-naiwa-logo-face.md) | 不重画：原图拆成脸 + 两只眼珠三层，8 个状态 = 这几层的位移 / 缩放 / 旋转；报告 [docs/reports/2026-12-05-naiwa-logo-face](../reports/2026-12-05-naiwa-logo-face/README.md) |
 | 2026-12-05 | [能找到，才算存在：聊天页去掉「悬停才出现」和多余的框](2026-12-05-chat-home-deframe.md) | 左上角固定 Home + 侧栏开关（收起整个不见）、会话头常驻、空会话没接服务也有引导、画布标签 / 起手式 / 状态胶囊去框；报告 [docs/reports/2026-12-05-chat-home-deframe](../reports/2026-12-05-chat-home-deframe/README.md) |
 | 2026-12-05 | [照着录屏取色，然后为了 AA 故意偏一点：主聊天 Hark 复刻 v2 复盘](2026-12-05-hark-chat-replica.md) | 录屏取色（用户气泡炭色 ≈30% 无青色 → 37% + 2% 薄荷过 AA、composer 颜色来自壁纸）；会话头 / 已思考 / composer 按钮静止不出现；±4° 链接卡斜叠；有意不同（圆角 18、小字暗底）与没量到的动效；报告 [docs/reports/2026-12-05-hark-replica-v2](../reports/2026-12-05-hark-replica-v2/README.md) |

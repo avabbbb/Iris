@@ -474,36 +474,14 @@ export async function advanceNaiFamilyZeroKeyStep(host: ChoreographyHostCallback
   }
 }
 
-/** Track B1：用户拖入单张图片 */
+/** Track B1：用户拖入单张图片。
+ * 2026-12-08：不再画金边框、不再把奶蛙钉在图角——框和奶蛙是按落点坐标画的，图一挪就留下消不掉的空框（用户截图）。只留底部「奶家人在等你」里的一张问题卡。 */
 export function reactToUserDroppedImageNode(node: WorkflowNode, language: 'en' | 'zho') {
   const store = useNaiFamilyChoreographyStore.getState();
   const zh = language === 'zho';
-  const box = boundingBoxOf([node]);
 
   if (store.onboardingStep >= 4 || store.onboardingStep === 0) store.setGuide(null);
   store.setOnboarding({ track: 'own-asset' });
-  store.upsertSketchFrame({
-    id: `own-asset-${node.id}`,
-    label: node.title || (zh ? '已导入图片' : 'Imported image'),
-    color: MUTED_GOLD,
-    x: box.x,
-    y: box.y,
-    width: box.width,
-    height: box.height,
-    phase: 'drawing',
-  });
-  store.upsertActor({
-    id: 'naiwa',
-    character: 'naiwa',
-    name: zh ? '奶蛙' : 'Naiwa',
-    tone: 'amber',
-    color: MUTED_GOLD,
-    state: 'present',
-    x: node.position.x + (node.width || 320) - 22,
-    y: node.position.y - 22,
-    visible: true,
-    targetNodeId: node.id,
-  });
 
   store.pushQueueItem({
     id: `own-asset-q-${node.id}`,
@@ -545,32 +523,9 @@ export function reactToUserDroppedImageNode(node: WorkflowNode, language: 'en' |
 export function reactToUserDroppedVideoNode(node: WorkflowNode, language: 'en' | 'zho') {
   const store = useNaiFamilyChoreographyStore.getState();
   const zh = language === 'zho';
-  const box = boundingBoxOf([node]);
 
   if (store.onboardingStep >= 4 || store.onboardingStep === 0) store.setGuide(null);
   store.setOnboarding({ track: 'own-asset' });
-  store.upsertSketchFrame({
-    id: `own-video-${node.id}`,
-    label: node.title || (zh ? '已导入视频' : 'Imported video'),
-    color: MUTED_MINT,
-    x: box.x,
-    y: box.y,
-    width: box.width,
-    height: box.height,
-    phase: 'drawing',
-  });
-  store.upsertActor({
-    id: 'egg',
-    character: 'egg',
-    name: zh ? '奶蛋' : 'Naidan',
-    tone: 'mint',
-    color: MUTED_MINT,
-    state: 'look',
-    x: node.position.x + (node.width || 320) - 22,
-    y: node.position.y - 22,
-    visible: true,
-    targetNodeId: node.id,
-  });
 
   store.pushQueueItem({
     id: `own-video-q-${node.id}`,
@@ -987,17 +942,6 @@ export function dispatchDroppedBuddyOnCanvas(
   });
 
   if (hitNode) {
-    const box = boundingBoxOf([hitNode]);
-    store.upsertSketchFrame({
-      id: `dispatch-${hitNode.id}`,
-      label: `${buddy.name} · ${hitNode.title || (zh ? '节点' : 'Node')}`,
-      color: accent,
-      x: box.x,
-      y: box.y,
-      width: box.width,
-      height: box.height,
-      phase: 'drawing',
-    });
     host.discussWithAgent([hitNode.id]);
     host.setNotice(zh ? `已为「${hitNode.title || '当前节点'}」开启独立线程` : `Opened scoped thread for “${hitNode.title || 'node'}”`);
   } else {

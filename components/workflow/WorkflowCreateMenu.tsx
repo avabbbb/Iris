@@ -1,4 +1,4 @@
-import { ArrowUp, Code2, FileText, Image, Music2, Sparkles, Type, Upload, Video, X } from 'lucide-react';
+import { ArrowUp, FileText, Image, Music2, Sparkles, Type, Upload, Video, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { handleMenuKeyDown } from '../../hooks/useListboxKeyboard';
@@ -16,7 +16,7 @@ export type WorkflowCreateMenuChoice = WorkflowNodeType | 'upload';
 
 /**
  * TapNow 「添加」面板：五行主选项（文本 T / 图片 I / 视频 V / 音频 A / 上传 U），按字母键直达；
- * 其后两行是 Iris 自己的节点（脚本 S / 代码动画 C）。问 Agent 是面板顶上的一行输入（↑ 进入）。
+ * 其后一行是 Iris 自己的节点（脚本 S）。2026-12-08 用户：「代码动画」普通用户用不上，从添加面板去掉（节点类型保留，Agent 仍可创建，旧画布照常打开）。问 Agent 是面板顶上的一行输入（↑ 进入）。
  */
 export const WORKFLOW_CREATE_OPTIONS: ReadonlyArray<{ id: WorkflowCreateMenuChoice; key: string; title: string; titleEn: string; hint: string; hintEn: string; icon: typeof Type; secondary?: boolean }> = [
   { id: 'text', key: 'T', title: '文本', titleEn: 'Text', hint: '脚本、备注和说明，不参与生成', hintEn: 'Scripts, notes and briefs', icon: Type },
@@ -25,7 +25,6 @@ export const WORKFLOW_CREATE_OPTIONS: ReadonlyArray<{ id: WorkflowCreateMenuChoi
   { id: 'audio', key: 'A', title: '音频', titleEn: 'Audio', hint: '音频参考输入', hintEn: 'Audio reference input', icon: Music2 },
   { id: 'upload', key: 'U', title: '上传', titleEn: 'Upload', hint: '从本机选择图片 / 视频 / 音频', hintEn: 'Pick images, videos or audio', icon: Upload },
   { id: 'script', key: 'S', title: '脚本', titleEn: 'Script', hint: '剧本拆解、分镜编排和批量生成', hintEn: 'Break down scripts, plan shots', icon: FileText, secondary: true },
-  { id: 'plugin:code-project', key: 'C', title: '代码动画', titleEn: 'Code Motion', hint: '沙箱 HTML/JS 动效，可逐帧预览', hintEn: 'Sandboxed HTML/JS motion', icon: Code2, secondary: true },
 ];
 
 

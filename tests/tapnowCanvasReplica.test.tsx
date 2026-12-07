@@ -13,6 +13,8 @@ const image = createWorkflowNode('img', 'image', { x: 0, y: 0 }, { href: 'data:i
 
 describe('TapNow canvas replica · 选中 / 悬停 / 添加', () => {
   it('添加 panel: 文本 T / 图片 I / 视频 V / 音频 A / 上传 U, letter keys create directly', () => {
+    // 2026-12-08：「代码动画」不在添加面板里。
+    expect(WORKFLOW_CREATE_OPTIONS.map(option => option.id)).not.toContain('plugin:code-project');
     expect(WORKFLOW_CREATE_OPTIONS.slice(0, 5).map(option => option.title + ' ' + option.key)).toEqual(['文本 T', '图片 I', '视频 V', '音频 A', '上传 U']);
     const onCreate = vi.fn();
     const onUpload = vi.fn();

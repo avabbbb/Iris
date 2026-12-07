@@ -74,7 +74,8 @@ describe('top view switch: 聊天 · 画布 · 连接', () => {
     const css = read('styles/studio.css');
     const rules = css.slice(css.indexOf('.studio-top-menu__mode {'));
     expect(rules).toMatch(/\.studio-top-menu__mode \{ color: var\(--isl-ink-soft\)/);
-    expect(rules).toMatch(/\.studio-top-menu__mode\[aria-selected='true'\] \{ color: var\(--isl-ink\); background: var\(--isl-card\)/);
+    // 2026-12-08：所有视图都用聊天页那种「底槽 + 近白选中块」（颜色走 --top-tab-* 变量）。
+    expect(rules).toMatch(/\.studio-top-menu__mode\[aria-selected='true'\] \{ color: var\(--top-tab-active-ink\); background: var\(--top-tab-active\)/);
     expect(rules.slice(0, rules.indexOf('@container'))).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
   });
 

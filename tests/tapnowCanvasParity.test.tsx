@@ -361,6 +361,9 @@ describe('TapNow Restrained Aesthetic × Q-Head Pixel NaiFamily × MagicOS First
     const imgNode = { ...createWorkflowNode('img-1', 'image', { x: 180, y: 140 }), title: '产品实拍' };
     const discussWithAgent = vi.fn();
     act(() => { reactToUserDroppedImageNode(imgNode, 'zho'); });
+    // 2026-12-08：拖入图片不再画按落点坐标的金边框 / 钉奶蛙（图一挪就留下消不掉的空框）。
+    expect(useNaiFamilyChoreographyStore.getState().sketchFrames.some(f => f.id.startsWith('own-'))).toBe(false);
+    expect(useNaiFamilyChoreographyStore.getState().queueItems.some(q => q.id === 'own-asset-q-img-1')).toBe(true);
     act(() => {
       dispatchDroppedBuddyOnCanvas(
         { character: 'egg', name: '奶蛋', tone: 'mint' },
