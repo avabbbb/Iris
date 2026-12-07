@@ -1,9 +1,11 @@
 // Iris 奶家人（奶蛙 × 奶蛋）双皮肤与提示音偏好存储（单一轻量本地持久化）
 // 用户拍板 A1 方案 A：出厂默认开启形象、提示音默认静音（3 档待选）。
-// 2026-12-03 用户改定：奶家人默认是大头 Q 版像素（pixel，components/brand/naiwaPixelArt.ts）；3D 黏土 (clay) 仍可在偏好里切换，已存的选择不变。
+// 2026-12-08 用户定：Agent 形象只用自己的奶蛙原画（public/favicon.png → NaiwaFace），不再有像素 / 3D 黏土皮肤；
+// 旧存值（pixel / clay / hand）读出来一律是 'face'。多个 Agent 用身份色细环 + 名字标签区分，不换角色。
 import { create } from 'zustand';
 
-export type NaiwaSpriteSkin = 'clay' | 'pixel';
+/** 只剩一种：用户原画奶蛙（NaiwaFace）。保留类型名只为兼容旧调用与存档。 */
+export type NaiwaSpriteSkin = 'face';
 export type NaiwaSpriteSoundPreset = 1 | 2 | 3;
 export type NaiwaSpriteAction = 'carry' | 'work' | 'peek' | 'perch';
 export type NaiwaSpriteTone = 'mint' | 'sky' | 'amber';
@@ -32,16 +34,14 @@ interface PersistedSpritePrefs {
 
 const DEFAULT_PREFS: PersistedSpritePrefs = {
   enabled: true,
-  skin: 'pixel',
+  skin: 'face',
   soundEnabled: false,
   soundPreset: 1,
 };
 
-function normalizeSkin(raw: unknown): NaiwaSpriteSkin {
-  if (raw === 'pixel') return 'pixel';
-  // 兼容旧版 'hand' 存值：沿用当时的 3D 黏土皮肤 'clay'
-  if (raw === 'clay' || raw === 'hand') return 'clay';
-  return DEFAULT_PREFS.skin;
+function normalizeSkin(_raw: unknown): NaiwaSpriteSkin {
+  // 旧版 pixel / clay / hand 存值都迁到原画奶蛙。
+  return 'face';
 }
 
 function readPrefs(): PersistedSpritePrefs {

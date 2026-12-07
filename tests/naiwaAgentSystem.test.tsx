@@ -86,7 +86,7 @@ describe('奶蛙动画系统 · 状态表', () => {
   it('draws no ring or badge anywhere: naiwa.css has no ring / badge selectors; every state cue lives in the sprite strip; reduced motion rests on a frame', () => {
     const sheet = css('naiwa.css');
     expect(sheet).not.toMatch(/naiwa__ring|naiwa__track|naiwa__arc|naiwa__ripple|naiwa__badge|data-ring/);
-    // 唯一的圆是侧栏列表头像的 listMark（照 TapNow 侧栏）；其余规则里没有圆。
+    // 唯一的圆是侧栏列表头像的 listMark（照 TapNow 侧栏）；其余规则里没有圆。多 Agent 身份环另在 styles/naiwaTeam.css（2026-12-08，只在两个以上同时在场时挂）。
     expect(sheet.replace(/[^}]*naiwa__list-[^}]*\}/g, '')).not.toMatch(/border-radius:\s*(50%|var\(--isl-r-round)/);
     // 脸不靠 CSS 关键帧：每个状态一条像素精灵条（naiwaPixelArt.NAIWA_STRIPS），CSS 只负责 steps() 播放与减弱动效停帧。
     for (const state of NAIWA_STATES) expect(NAIWA_STRIPS[state]?.frames.length, state).toBeGreaterThan(0);
@@ -453,10 +453,15 @@ describe('奶家人像素精灵（大头 Q 版，2026-12-03）', () => {
     }
   });
 
-  it('NaiFamily sprites default to the same pixel family (clay stays selectable)', () => {
+  it('NaiFamily sprites are the user’s original Naiwa art only (no pixel / clay skin, 2026-12-08)', () => {
     const { container } = render(<NaiwaSprite character={'egg'} state={'gen'} size={32} forceVisible />);
-    expect(container.querySelector('[data-skin="pixel"] .naiwa-face')).not.toBeNull();
-    expect(source('stores/useNaiwaSpriteStore.ts')).toMatch(/skin: 'pixel',/);
+    expect(container.querySelector('[data-skin="face"] .naiwa-face')).not.toBeNull();
+    expect(source('stores/useNaiwaSpriteStore.ts')).toMatch(/skin: 'face',/);
+    expect(source('stores/useNaiwaSpriteStore.ts')).not.toMatch(/'pixel'|'clay'/);
+    expect(source('components/workflow/CanvasPreferencesPopover.tsx')).not.toMatch(/像素奶家人|Pixel Canon|skin-clay|skin-pixel/);
+    // 两个以上 Agent 在场：身份色细环 + 常驻名字（不靠悬停）
+    expect(source('components/brand/NaiwaPresenceLayer.tsx')).toContain("data-team={list.length > 1 ? '' : undefined}");
+    expect(readFileSync('styles/naiwaTeam.css', 'utf8')).toMatch(/\.naiwa-presence-layer\[data-team\] \.naiwa-presence__tag \{ opacity: 1; \}/);
   });
 });
 

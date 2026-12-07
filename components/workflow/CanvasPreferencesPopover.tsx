@@ -17,8 +17,8 @@ import { PERSONAL_MEMORY_SCOPE, resolveMemoryAuthor } from '../../services/agent
 import { playNaiwaChime } from '../../services/naiwaSpriteAudio';
 import { useAgentMemoryStore } from '../../stores/useAgentMemoryStore';
 import { useNaiwaSpriteStore, type NaiwaSpriteSoundPreset } from '../../stores/useNaiwaSpriteStore';
-import { NaiwaSprite } from '../brand/NaiwaSprite';
 import { NaiwaAgent } from '../brand/NaiwaAgent';
+import '../../styles/naiwaTeam.css';
 
 const PROJECT_BRIEF_TAG = 'project-brief';
 const APPROVAL_MODES_UI: ReadonlyArray<{ mode: ApprovalMode; zho: string; en: string }> = [
@@ -119,11 +119,9 @@ export function CanvasPreferencesPopover({
   const rootRef = useRef<HTMLDivElement>(null);
 
   const spriteEnabled = useNaiwaSpriteStore(s => s.enabled);
-  const spriteSkin = useNaiwaSpriteStore(s => s.skin);
   const soundEnabled = useNaiwaSpriteStore(s => s.soundEnabled);
   const soundPreset = useNaiwaSpriteStore(s => s.soundPreset);
   const setSpriteEnabled = useNaiwaSpriteStore(s => s.setEnabled);
-  const setSpriteSkin = useNaiwaSpriteStore(s => s.setSkin);
   const setSoundEnabled = useNaiwaSpriteStore(s => s.setSoundEnabled);
   const setSoundPreset = useNaiwaSpriteStore(s => s.setSoundPreset);
 
@@ -271,10 +269,10 @@ export function CanvasPreferencesPopover({
             </button>
           </div>
 
-          {/* 1. 奶家人双皮肤合体：默认「3D 黏土透明 WebP」+ 可切「精准像素奶家人」+ 3 档音色波形试听 */}
+          {/* 1. Agent 形象：只有用户原画奶蛙（2026-12-08 起没有像素 / 黏土皮肤可选）；多个 Agent = 同一只奶蛙 + 身份色细环 + 名字。 */}
           <div className="tn-pref-section" data-testid="pref-naiwa-sprite-section">
             <div className="tn-pref-row">
-              <span className="tn-pref-label">{en ? 'NaiFamily Agents' : 'Agent 奶家人形象'}</span>
+              <span className="tn-pref-label">{en ? 'Agent look' : 'Agent 奶蛙形象'}</span>
               <button
                 type="button"
                 className="tn-pref-btn"
@@ -285,34 +283,16 @@ export function CanvasPreferencesPopover({
                 {spriteEnabled ? (en ? 'On' : '已开启') : (en ? 'Off' : '已隐藏')}
               </button>
             </div>
-            <div className="tn-sprite-skin-grid" role="group" aria-label={en ? 'NaiFamily skin' : '奶家人皮肤'}>
-              <button
-                type="button"
-                className="tn-sprite-skin-card"
-                data-testid="pref-sprite-skin-clay"
-                aria-pressed={spriteSkin === 'clay'}
-                onClick={() => { setSpriteSkin('clay'); if (!spriteEnabled) setSpriteEnabled(true); }}
-              >
-                <span className="tn-sprite-skin-card__duo">
-                  <NaiwaSprite character="naiwa" state="done" tone="amber" size={34} skinOverride="clay" forceVisible />
-                  <NaiwaSprite character="egg" state="write" tone="mint" size={30} skinOverride="clay" forceVisible />
-                </span>
-                <span>{en ? '3D Clay (Default)' : '3D 黏土原图'}</span>
-              </button>
-              <button
-                type="button"
-                className="tn-sprite-skin-card"
-                data-testid="pref-sprite-skin-pixel"
-                aria-pressed={spriteSkin === 'pixel'}
-                onClick={() => { setSpriteSkin('pixel'); if (!spriteEnabled) setSpriteEnabled(true); }}
-              >
-                <span className="tn-sprite-skin-card__duo">
-                  {/* 像素皮肤就是 NaiwaAgent 那套像素：预览直接用它（奶蛙 + 奶蛋，整数倍 32px）。 */}
-                  <NaiwaAgent state="done" character="naiwa" size="composer" bubble={false} />
-                  <NaiwaAgent state="working" tint="sky" character="dan" size="composer" bubble={false} />
-                </span>
-                <span>{en ? 'Pixel Canon' : '像素奶家人'}</span>
-              </button>
+            <div className="tn-naiwa-team-preview" data-testid="pref-naiwa-team-preview">
+              <span className="tn-naiwa-team-preview__row">
+                {([['mint', en ? 'Naiwa 1' : '奶蛙 1 号'], ['sky', en ? 'Naiwa 2' : '奶蛙 2 号']] as const).map(([tint, name]) => (
+                  <span key={tint} className="naiwa-team-member" data-tint={tint}>
+                    <NaiwaAgent state="idle" tint={tint} character="naiwa" size="composer" bubble={false} />
+                    <span className="naiwa-team-member__name">{name}</span>
+                  </span>
+                ))}
+              </span>
+              <small>{en ? 'Several agents at once: the same Naiwa, told apart by a colour ring and a name.' : '多个 Agent：同一只奶蛙，靠细环颜色和名字区分。'}</small>
             </div>
             <div className="tn-pref-row" style={{ marginTop: 4 }}>
               <span className="tn-pref-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>

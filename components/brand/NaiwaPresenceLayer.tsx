@@ -13,6 +13,7 @@ import { naiwaLookFrom, type NaiwaLook } from './naiwaPixelArt';
 import '../../styles/naiwa.css';
 import '../../styles/naiwaPresence.css';
 import '../../styles/hoverFeedback.css';
+import '../../styles/naiwaTeam.css';
 
 export interface NaiwaPresenceNode {
   id: string;
@@ -411,7 +412,7 @@ export function NaiwaPresenceLayer({ nodes, zoom, canvasId, language = 'zho' }: 
     return [{ agent, rect, slot, at: bodyAt(rect, slot, px, scale) }];
   });
   return (
-    <div className={'naiwa-presence-layer'} data-testid={'naiwa-presence-layer'}>
+    <div className={'naiwa-presence-layer'} data-team={list.length > 1 ? '' : undefined} data-testid={'naiwa-presence-layer'}>
       {/* 交接不画领队 → 家人的白色点线（用户 2026-12-05「不用那个线吧」；家人只是飞过去）。handoffs 只留给 data-handoff-from 标记。 */}
       {placed.map(({ agent, rect, slot }) => {
         const from = agent.from ? targetRect(agent.from, byId) : null;

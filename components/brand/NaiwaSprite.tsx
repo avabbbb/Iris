@@ -1,6 +1,6 @@
 // Iris 正统「奶家人（奶蛙 × 奶蛋）」10 态双皮肤克制精灵组件
-// - 默认皮肤 'pixel'（2026-12-03 起）：大头 Q 版像素奶家人，与 NaiwaAgent 共用 NaiwaPixel 的逐帧精灵条（naiwaPixelArt.ts）。
-// - 可切皮肤 'clay'：10 张 3-Backdrop QA 零白边 3D 黏土透明 WebP（总重 ~67KB）。
+// - 2026-12-08 起只有一种形象：用户原画奶蛙（public/favicon.png 拆层的 NaiwaFace），没有像素 / 3D 黏土皮肤可选。
+// - resolveClayPose / clayAssetUrl 只为旧测试与存档兼容保留，产品渲染不再走黏土图。
 // - 克制美学：去掉一切多余装饰火花/云朵/霓虹光晕，只保留角色本体与极轻微状态微动。
 // - 严守契约：绝不修改或替换既有 NaiwaThinking.tsx。
 import {
@@ -112,11 +112,8 @@ export const NAI_FAMILY_TO_NAIWA_STATE: Record<NaiFamilyState, NaiwaState> = {
 /** 精灵的两个角色 → 奶家人：奶蛙 / 奶蛋。 */
 export const NAI_FAMILY_TO_CHARACTER: Record<NaiFamilyCharacter, NaiwaCharacter> = { naiwa: 'naiwa', egg: 'dan' };
 
-/**
- * pixel 皮肤（默认）：大头 Q 版像素奶家人（2026-12-03 重画，components/brand/naiwaPixelArt.ts；Iris 原创，不描摹任何既有形象）。
- * 与 NaiwaAgent 共用 NaiwaPixel：16 格完整档 / 10 格头像档，按 size 取最大整数倍缩放，表情与动作是 steps() 逐帧精灵条。
- */
-function PixelNaiFamilySvg({
+/** 唯一形象：用户原画奶蛙（NaiwaFace，public/favicon.png 拆层）；状态 = 原画几层的位移 / 缩放 / 旋转。 */
+function OriginalNaiwaFace({
   character,
   state,
   size,
@@ -126,7 +123,7 @@ function PixelNaiFamilySvg({
   size: number;
 }) {
   return (
-    <span className="naiwa-sprite__pixel" style={{ width: size, height: size }}>
+    <span className="naiwa-sprite__face" style={{ width: size, height: size }}>
       <NaiwaFace state={NAI_FAMILY_TO_NAIWA_STATE[state]} box={size} />
     </span>
   );
@@ -150,7 +147,6 @@ export function NaiwaSprite({
   const skin = skinOverride ?? storeSkin;
   const resolvedState: NaiFamilyState = state ?? (action ? ACTION_TO_STATE[action] : 'idle');
   const resolvedAction: NaiwaSpriteAction = action ?? STATE_TO_ACTION[resolvedState];
-  const pose = resolveClayPose(character, resolvedState);
 
   return (
     <span
@@ -164,19 +160,7 @@ export function NaiwaSprite({
       aria-hidden="true"
     >
       {resolvedState === 'wait' && <span className="naiwa-sprite__wait-q">?</span>}
-      {skin === 'clay' ? (
-        <img
-          className="naiwa-sprite__clay"
-          src={clayAssetUrl(pose)}
-          width={size}
-          height={size}
-          alt=""
-          draggable={false}
-          decoding="async"
-        />
-      ) : (
-        <PixelNaiFamilySvg character={character} state={resolvedState} size={size} />
-      )}
+      <OriginalNaiwaFace character={character} state={resolvedState} size={size} />
     </span>
   );
 }

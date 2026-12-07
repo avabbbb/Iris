@@ -110,39 +110,7 @@
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25) !important;
 }
 
-/* 偏好卡双皮肤预览 + 音频波形 canvas */
-.tn-sprite-skin-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.tn-sprite-skin-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 8px 8px;
-  border: 1px solid var(--nf-line);
-  border-radius: 10px;
-  background: var(--isl-surface-2);
-  color: var(--isl-ink-soft);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
-}
-.tn-sprite-skin-card__duo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 32px;
-}
-.tn-sprite-skin-card[aria-pressed='true'] {
-  border-color: rgba(255, 255, 255, 0.34);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--isl-ink);
-}
+/* 偏好卡音频波形 canvas（2026-12-08 起没有皮肤选择卡） */
 .tn-sprite-sound-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -718,4 +686,4 @@
 }
 
 /* pixel 皮肤：像素精灵自己逐帧动（NaiwaPixel 的 steps() 精灵条），外层不再做亚像素的浮动 / 倾斜，像素才不糊。 */
-.naiwa-sprite__pixel { position: relative; display: block; flex: none; line-height: 0; }
+.naiwa-sprite__face { position: relative; display: block; flex: none; line-height: 0; }
