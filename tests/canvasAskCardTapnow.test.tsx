@@ -68,7 +68,7 @@ describe('canvas Agent question card · TapNow (audit C08)', () => {
 
   it('CSS: grey 18px number keys, grey 提交 pill, opaque TapNow card, live 「向你提问」 card hidden while asking', () => {
     expect(css).toMatch(/\.agent-ask \.agent-ask__key \{[^}]*width: 18px; height: 18px;[^}]*border-radius: 4px;[^}]*background: #2d2d2d; color: #808080;/);
-    expect(css).toMatch(/\.agent-ask \.agent-ask__submit \{[^}]*border-radius: 999px;[^}]*background: #777; color: #262626; font-weight: 400;/);
+    expect(css).toMatch(/\.agent-ask \.agent-ask__submit \{[^}]*border-radius: var\(--isl-r-capsule, 999px\);[^}]*background: #777; color: #262626; font-weight: 400;/);
     expect(css).not.toMatch(/\.agent-ask__submit[^{]*\{[^}]*--isl-mint/);
     expect(css).toMatch(/\.flv-card\.agent-ask \{\s*border: 1px solid #252525 !important;\s*background: #1c1c1c !important;/);
     expect(css).toContain(`${scope} .agent-steps[data-live-card][data-asking] { display: none; }`);

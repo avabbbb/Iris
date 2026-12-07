@@ -4,6 +4,7 @@
 
 | 日期 | 决定 | 考虑过的方案 | 谁决定 | 链接 |
 | --- | --- | --- | --- | --- |
+| 2026-12-07 | 「参考里用胶囊就可以用胶囊」落到代码：新 token `--isl-r-capsule`（999px）+ 测试白名单，而不是放开「裸 999px」禁令；真圆仍走 `--isl-r-round` | 放开裸 999px / 白名单 token / 挪进 ROUND_OK | Agent（用户 2026-12-06 已允许胶囊，CI 守卫未跟上） | `tests/themeAppleGlass.test.ts` |
 | 2026-12-06 | 画布问答卡用数字键（TapNow）而主聊天页保留字母键帽：同一个 `AgentAskCard` 加 `variant`，由 IrisAgentPanel 按页面 / 画布传入；数字两种卡都认，字母只在主聊天页认（画布卡上没画字母，不让它抢键）。活卡在提问时隐藏而不是删掉（读屏 / 计时仍在 DOM 外的问答卡里体现） | 全站改数字 / 按 variant 分 / 只改 CSS 画数字（否决：键盘仍是字母，对不上） | Agent（审计 C08 要求「1–4 数字键可键盘选」） | `tests/canvasAskCardTapnow.test.tsx` |
 | 2026-12-06 | 会话迷你卡标题不再用身份色（奶家人的身份色只留在头像 / 进度上），统一 TapNow 的浅灰蓝 `#a9b4d6`；正文字重留 500 | 身份色混白（旧）/ #a9b4d6；正文 500 / 600 | Agent（审计 C07 量色） | `tests/naiwaPeekCardTapnowType.test.ts` |
 | 2026-12-06 | 「回到最新」不压字的做法：∨ 出现时把线程底部 ≈76px 那条带遮罩成透明（渐隐 28px），而不是缩短滚动区（会跳）或把按钮挪进 composer（Hark 不在那里）；Hark 原帧里 ∨ 压着一行分隔字，我们按审计要求不压 | 遮罩 / 缩短滚动区 / 挪进 composer | Agent（审计 H07 要求「不压消息字」） | `tests/chatJumpLatestHark.test.ts` |

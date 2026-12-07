@@ -12,7 +12,7 @@ describe('chat jump-to-latest · Hark bare chevron (audit H07)', () => {
     const btn = css.slice(css.indexOf(`${page} .agent-scroll-latest__btn {`)).split('}')[0];
     expect(btn).toMatch(/width: 40px;/);
     expect(btn).toMatch(/height: 40px;/);
-    expect(btn).toMatch(/border-radius: 999px;/);
+    expect(btn).toMatch(/border-radius: var\(--isl-r-round\);/);
     expect(btn).toMatch(/border: 0;/);
     expect(btn).toMatch(/box-shadow: none;/);
     expect(btn).toMatch(/background: rgba\(255, 255, 255, 0\.0\d+\);/);

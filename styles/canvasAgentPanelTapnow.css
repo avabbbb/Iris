@@ -111,7 +111,7 @@
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__skip { color: #9a9a9a; font-weight: 400; }
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__submit {
   height: 28px; min-height: 28px; padding: 0 14px;
-  border: 0; border-radius: 999px; box-shadow: none;
+  border: 0; border-radius: var(--isl-r-capsule, 999px); box-shadow: none;
   background: #777; color: #262626; font-weight: 400;
 }
 .workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-ask .agent-ask__submit:not(:disabled):hover { background: #8a8a8a; }

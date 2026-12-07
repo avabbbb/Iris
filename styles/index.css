@@ -1299,6 +1299,7 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-r-sheet: 20px;    /* large sheets and modals */
   --isl-r-pill: var(--isl-r-control); /* legacy name: no longer a pill */
   --isl-r-round: 999px;   /* true circles only */
+  --isl-r-capsule: 999px; /* pills only where the reference uses one (DESIGN §10, 2026-12-06); allowlisted in tests/themeAppleGlass.test.ts */
 
 
   /* ZZZ dark (the only theme since 2026-12-01): page #0a0a0b → surface #141518 → raised #1c1e22,

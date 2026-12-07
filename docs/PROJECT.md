@@ -26,6 +26,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-07 | 修 CI / Pages：裸 999px 改走 `--isl-r-capsule`（参考胶囊白名单）与 `--isl-r-round`，外观不变 | 本 commit（`fix(theme): reference pills go through --isl-r-capsule…`） | `tests/themeAppleGlass.test.ts` |
 | 2026-12-06 | 复刻审计 C08：画布 Agent 问答卡去卡头、1–N 数字键（可键盘选）、灰色胶囊「提交」、提问时隐藏「向你提问」活卡（4 → 8；Agent 工具运行照 TapNow） | 本 commit（`feat(canvas-agent): TapNow question card…`） | 项目笔记 `replica-audit/c08-agent-panel.png` |
 | 2026-12-06 | 复刻审计 C07：奶蛙会话迷你卡标题 #a9b4d6、正文与标题同号 13px、卡底中性炭（7 → 9；Agent 工具运行照 TapNow） | 本 commit（`fix(canvas-agent): session peek card type matches TapNow…`） | 项目笔记 `replica-audit/c07-session-card.png` |
 | 2026-12-06 | 复刻审计 H07：聊天「回到最新」= Hark 裸 ∨ + 40px 圆形淡玻璃底，浮在 composer 上方、遮罩让它不压消息字（3 → 8） | 本 commit（`feat(chat): jump-to-latest is Hark's bare ∨…`） | 项目笔记 `replica-audit/h07-jump-latest.png` |

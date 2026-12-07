@@ -638,7 +638,7 @@
   width: 40px;
   height: 40px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   background: rgba(255, 255, 255, 0.055);
   color: rgba(246, 247, 252, 0.94);
   -webkit-backdrop-filter: blur(10px);

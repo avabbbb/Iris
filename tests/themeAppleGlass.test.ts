@@ -29,7 +29,9 @@ const tokenBlocks = () => {
 };
 const token = (css: string, name: string) => css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
 
-const PILL = /border-radius\s*:\s*(?:999px|9999px|99px|50vh|100vmax|var\(--isl-r-round\))/;
+const PILL = /border-radius\s*:\s*(?:999px|9999px|99px|50vh|100vmax|var\(--isl-r-round\)|var\(--isl-r-capsule)/;
+/** Pills the user allowed 2026-12-06 because the reference itself uses one (DESIGN §10): TapNow's grey 提交. */
+const REFERENCE_PILL = /agent-ask__submit/;
 const CONTROL = /(composer|btn|button|chip|tag|badge|pill|switch|segment|tab|menu|action|trigger|cta|select|toggle|prompt)/i;
 /** True circles and thin bars may stay fully round. */
 const ROUND_OK = /(dot|knob|spin|ring|avatar|orb|swatch|play\b|__state\b|remove|track|__bar|-bar\b|wave|progress|thumb|range|braille|presence|bubble|::before|__send|close|latest__btn|approval-trigger|voice|circle|more|clear|disc|index|icon-btn)/;
@@ -87,9 +89,15 @@ describe('theme · rounded rectangles, not pills', () => {
     expect(token(isl, '--isl-r-pill')).toBe('var(--isl-r-control)');
   });
 
-  it('no raw stadium radius literal in shared styles (circles go through --isl-r-round)', () => {
+  it('no raw stadium radius literal in shared styles (circles go through --isl-r-round, reference pills through --isl-r-capsule)', () => {
     const raw = rules().filter(r => /border-radius\s*:\s*(?:999px|9999px|99px|50vh|100vmax)/.test(r.body)).map(r => `${r.file} ${r.selector}`);
     expect(raw).toEqual([]);
+  });
+
+  it('--isl-r-capsule is used only by allowlisted reference pills', () => {
+    const users = rules().filter(r => /var\(--isl-r-capsule/.test(r.body)).map(r => r.selector);
+    expect(users.length).toBeGreaterThan(0);
+    for (const selector of users) expect(selector).toMatch(REFERENCE_PILL);
   });
 
   it('composers, buttons, chips, tags, menus and switches are not pills (true circles excepted)', () => {
