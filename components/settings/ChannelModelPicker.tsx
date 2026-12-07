@@ -144,7 +144,7 @@ export function ChannelModelPicker({ existing: currentModels, fetched, fetching,
         aria-modal="true"
         aria-label="选择渠道模型"
         data-testid="channel-model-picker"
-        className="isl-shell flex h-[min(640px,calc(100dvh-32px))] w-[min(760px,100%)] flex-col gap-3 p-4"
+        className="isl-shell settings-channel-picker flex h-[min(640px,calc(100dvh-32px))] w-[min(760px,100%)] flex-col gap-3 p-4"
         onClick={event => event.stopPropagation()}
         {...listbox.getContainerProps()}
       >

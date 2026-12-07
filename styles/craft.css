@@ -86,6 +86,43 @@
   }
 }
 
+/* ── Neutral greys (2026-12-08, user「我的这个设置这个颜色没有统一」) ──
+   The canvas ground, the TapNow cards and the agent panel are neutral charcoal (#0e0e0e ground, #1c1c1c card,
+   #252525 edge); the --isl-* / --craft-content* sheets are blue-tinted (#1a1c20, #16171b, ink #a8adb8 / #737884),
+   so every overlay built on them read navy beside the canvas, and a well (#16171b) sat as a second, darker sheet inside the dialog. These are the shared neutral tokens; overlays opt
+   in through the scope below instead of hardcoding hexes. Muted inks are mixed from --isl-ink so they stay
+   neutral and clear AA (soft ≈ 7:1, ghost ≈ 5:1 on the card and on the well). */
+:root {
+  --craft-neutral-ground: var(--canvas-bg, #0e0e0e);
+  --craft-neutral-card: #1c1c1c;
+  --craft-neutral-well: color-mix(in srgb, var(--craft-neutral-card) 60%, var(--craft-neutral-ground));
+  --craft-neutral-raised: color-mix(in srgb, var(--craft-neutral-card) 80%, var(--craft-neutral-border));
+  --craft-neutral-border: #252525;
+  --craft-neutral-ink-soft: color-mix(in srgb, var(--isl-ink) 64%, var(--craft-neutral-card));
+  --craft-neutral-ink-ghost: color-mix(in srgb, var(--isl-ink) 52%, var(--craft-neutral-card));
+}
+
+/* Overlays and secondary surfaces (Settings + its key drawer / model picker, Connections, Assets & Skill Hub,
+   the Skill picker, the shared confirm dialog, the asset modal) sit on ONE neutral card: their own sheet, wells and
+   muted text all resolve to the neutral set. --flv-frost-* are re-derived here because :root resolved them
+   against the old surface. Canvas and node styles are untouched. */
+:is(.settings-dialog, .settings-key-dialog, .settings-channel-picker, .conn-page, .studio-hub, .skill-hub, .iris-confirm, .adaptive-modal) {
+  --isl-card: var(--craft-neutral-card);
+  --isl-surface: var(--craft-neutral-card);
+  --isl-surface-2: var(--craft-neutral-raised);
+  --isl-surface-sunk: var(--craft-neutral-well);
+  --isl-ink-soft: var(--craft-neutral-ink-soft);
+  --isl-ink-ghost: var(--craft-neutral-ink-ghost);
+  --isl-border: var(--craft-neutral-border);
+  --craft-content: var(--craft-neutral-well);
+  --craft-content-raised: var(--craft-neutral-card); /* wells / empty rows: same sheet, told apart by the #252525 edge */
+  --craft-tools-stroke: var(--craft-neutral-border);
+  --craft-float-bg: color-mix(in srgb, var(--craft-neutral-card) 94%, transparent);
+  --flv-frost-fallback: color-mix(in srgb, var(--craft-neutral-card) 95%, transparent);
+  --flv-frost-fill: color-mix(in srgb, var(--craft-neutral-card) 64%, transparent);
+  --flv-frost-fill-strong: color-mix(in srgb, var(--craft-neutral-card) 76%, transparent);
+}
+
 /* ── Shared primitives ── */
 .craft-tools {
   border: 1px solid var(--craft-tools-stroke);
