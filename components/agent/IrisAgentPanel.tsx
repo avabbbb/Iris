@@ -81,6 +81,8 @@ import '../../styles/agentComposer.css';
 import '../../styles/agentChatQuiet.css';
 import '../../styles/chatGlassMotion.css';
 import '../../styles/canvasAgentPanelTapnow.css';
+// 聊天整页空会话与外框（2026-12-07）：在共用玻璃层之后，覆盖它的空会话规则；只管 .iris-chat-page，不碰画布框。
+import '../../styles/chatEmptyHark.css';
 import { parseAgentAskHtml, type AgentAskForm } from './agentAskForm';
 import { confirmGrantKey, confirmScopesFor, type AgentConfirmScope } from './agentConfirmCopy';
 import { displayUserTurnText, agentToolLabel, userAttachmentThumbs, withoutAttachmentLine } from './agentTurnText';

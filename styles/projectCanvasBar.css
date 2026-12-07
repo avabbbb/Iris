@@ -20,6 +20,8 @@
   cursor: default;
 }
 .project-canvas-bar__project:hover { background: var(--isl-surface-2); }
+/* 只剩项目名（一张画布、同名）时，名字拿回画布标签让出的位置。 */
+.project-canvas-bar[data-single-name='true'] .project-canvas-bar__project { max-width: 260px; }
 
 .project-canvas-bar__sep {
   flex: 0 0 auto;

@@ -30,8 +30,9 @@ const tokenBlocks = () => {
 const token = (css: string, name: string) => css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
 
 const PILL = /border-radius\s*:\s*(?:999px|9999px|99px|50vh|100vmax|var\(--isl-r-round\)|var\(--isl-r-capsule)/;
-/** Pills the user allowed 2026-12-06 because the reference itself uses one (DESIGN §10): TapNow's grey 提交. */
-const REFERENCE_PILL = /agent-ask__submit/;
+/** Pills the user allowed 2026-12-06 because the reference itself uses one (DESIGN §10): TapNow's grey 提交;
+ *  2026-12-07 the chat empty-state suggestion chips (Hark's pill chips, styles/chatEmptyHark.css). */
+const REFERENCE_PILL = /agent-ask__submit|agent-empty__row/;
 const CONTROL = /(composer|btn|button|chip|tag|badge|pill|switch|segment|tab|menu|action|trigger|cta|select|toggle|prompt)/i;
 /** True circles and thin bars may stay fully round. */
 const ROUND_OK = /(dot|knob|spin|ring|avatar|orb|swatch|play\b|__state\b|remove|track|__bar|-bar\b|wave|progress|thumb|range|braille|presence|bubble|::before|__send|close|latest__btn|approval-trigger|voice|circle|more|clear|disc|index|icon-btn)/;

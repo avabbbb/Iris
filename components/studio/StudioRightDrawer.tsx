@@ -1,4 +1,4 @@
-import { History, MessageSquare, PanelRightClose, SlidersHorizontal } from 'lucide-react';
+import { History, Layers, MessageSquare, PanelRightClose, SlidersHorizontal } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { DrawerChromeContext, type DrawerChrome, type StudioDrawerTab } from './drawerChrome';
 import '../../styles/agentPanelFloating.css';
@@ -348,16 +348,19 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
         {page && pageAside ? (
           <div className="iris-chat-page__dock" data-open={asideOpen ? 'true' : 'false'} data-tone={pageAsideTone}>
             {asideOpen && <div ref={asidePanelRef} className="iris-chat-page__aside craft-float" role="dialog" aria-label={pageAsideLabel} data-testid="chat-page-aside">{pageAside}</div>}
+            {/* 2026-12-07（聊天空状态优化）：Hark 没有这一行字。这里只剩一枚安静的图标入口；「未接 AI 服务」只在右上角状态里说一次，
+                这里不再重复（读屏和悬停提示仍带上状态）。接上引擎时角上一枚薄荷点。 */}
             <button
               type="button"
               className="iris-chat-page__dock-toggle"
               aria-expanded={asideOpen}
-              title={pageAsideLabel}
+              aria-label={pageAsideStatus ? `${pageAsideLabel} · ${pageAsideStatus}` : pageAsideLabel}
+              title={pageAsideStatus ? `${pageAsideLabel} · ${pageAsideStatus}` : pageAsideLabel}
               data-testid="chat-page-aside-toggle"
               onClick={() => setAsideOpen(value => !value)}
             >
-              <i className="iris-chat-page__dock-dot" aria-hidden="true" />
-              <span>{pageAsideStatus ? `${pageAsideStatus} · ${pageAsideLabel}` : pageAsideLabel}</span>
+              <Layers size={16} aria-hidden="true" />
+              {pageAsideTone === 'on' ? <i className="iris-chat-page__dock-dot" aria-hidden="true" /> : null}
             </button>
           </div>
         ) : null}

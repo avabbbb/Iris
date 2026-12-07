@@ -26,6 +26,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-07 | 聊天空会话照 Hark：副标题一行 / 平衡断行、起手式胶囊 2 × 2（AA）、奶蛙去模糊带、整块抬到 ≈44%、聊天视图去状态栏、「素材与连接」收成图标、左栏贴边、顶栏不重复同名画布 | 本 commit（`feat(chat): empty state like Hark…`） | 项目笔记 `chat-empty/board.png`（私有）、`tests/chatEmptyHark.test.tsx` |
 | 2026-12-07 | 画布 Agent 面板侧栏 / 悬浮双模式（学 Notion AI），可拖动、记住位置，窄屏回退侧栏 | 本 commit（`feat(canvas-agent): docked / floating…`） | notes bg-panel 对比板（私有） |
 | 2026-12-07 | 画布底照 TapNow：`--canvas-bg #0e0e0e` + 中性灰网格点 `--canvas-dot`，小地图节点 40%（≥3:1） | 本 commit（`feat(canvas): TapNow dark-grey ground…`） | 项目笔记 `bg-panel/board-bg.png` |
 | 2026-12-07 | 修 CI / Pages：裸 999px 改走 `--isl-r-capsule`（参考胶囊白名单）与 `--isl-r-round`，外观不变 | 本 commit（`fix(theme): reference pills go through --isl-r-capsule…`） | `tests/themeAppleGlass.test.ts` |

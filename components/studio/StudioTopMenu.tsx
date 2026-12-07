@@ -121,6 +121,7 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
   // 项目名 / 画布名 inline 编辑
   const projectName = projectTitle || title || (isChinese ? '未命名项目' : 'Untitled project');
   const [isEditingTitle, setIsEditingTitle] = useState<false | 'project' | 'canvas'>(false);
+  const sameNameSingleCanvas = (projectList?.length ?? 0) === 1 && (projectList?.[0]?.title || '').trim() === projectName.trim() && isEditingTitle !== 'canvas';
   const editingValue = isEditingTitle === 'project' ? projectName : title;
   const [titleDraft, setTitleDraft] = useState(title);
   // 只在进入编辑时取一次初值（编辑中项目 / 画布名变化不覆盖草稿）。
@@ -238,7 +239,7 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
         {canManageProjects ? (
           // 项目 › 画布（2026-12-02）：一个项目多张画布。项目名 + 本项目全部画布的标签页 + 新建 + 画布菜单（搜索 / 重命名 / 删除）。
           // 列表只含当前项目的画布（不是所有项目的扁平列表）；新项目从首页建。
-          <div ref={projectMenuRef} className='project-canvas-bar relative flex min-w-0 items-center gap-1' data-testid='project-canvas-bar'>
+          <div ref={projectMenuRef} className='project-canvas-bar relative flex min-w-0 items-center gap-1' data-testid='project-canvas-bar' data-single-name={sameNameSingleCanvas ? 'true' : undefined}>
             {isEditingTitle === 'project' ? (
               <input
                 autoFocus
@@ -261,8 +262,10 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
                 {projectName}
               </button>
             )}
-            <span aria-hidden='true' className='project-canvas-bar__sep'>›</span>
-            <div
+            {/* 只有一张画布、名字又和项目一样（新项目 / 示例）时，「项目 › 画布」会把同一个名字写两遍：只留项目名，
+                新建画布（+）和画布菜单（切换 / 重命名 / 删除）照旧。2026-12-07 用户截图。 */}
+            {!sameNameSingleCanvas && <span aria-hidden='true' className='project-canvas-bar__sep'>›</span>}
+            {!sameNameSingleCanvas && <div
               role='tablist'
               aria-label={isChinese ? '本项目的画布' : 'Canvases in this project'}
               className='project-canvas-bar__tabs'
@@ -304,7 +307,7 @@ export const StudioTopMenu: React.FC<StudioTopMenuProps> = ({ model }) => {
                   </button>
                 );
               })}
-            </div>
+            </div>}
             <button
               type='button'
               className='project-canvas-bar__icon'
