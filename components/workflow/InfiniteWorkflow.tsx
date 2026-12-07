@@ -502,6 +502,8 @@ export function InfiniteWorkflow({
   assetLibrary,
   focusNodeRequest,
   onOpenAssets,
+  onToggleLayers,
+  layersOpen,
   onNotify,
 }: {
   project: WorkflowProject;
@@ -525,6 +527,9 @@ export function InfiniteWorkflow({
   assetLibrary?: AssetLibrary;
   focusNodeRequest?: { nodeId: string; nonce: number };
   onOpenAssets?: () => void;
+  /** 左侧竖条「图层」：开 / 收图层栏（C02）。 */
+  onToggleLayers?: () => void;
+  layersOpen?: boolean;
   /** Surface a transient status toast (e.g. "已删除节点 — Ctrl+Z 撤销"). */
   onNotify?: (message: string, level?: 'info' | 'success' | 'warning' | 'error') => void;
 }) {
@@ -3905,6 +3910,8 @@ export function InfiniteWorkflow({
         onAddSharedMedia={media => { void addSharedMedia(media); }}
         activeProjectId={project.id}
         onOpenAssets={onOpenAssets}
+        onToggleLayers={onToggleLayers}
+        layersOpen={layersOpen}
         onUndo={undo}
         onRedo={redo}
         onFit={fitView}
@@ -4475,6 +4482,10 @@ export function InfiniteWorkflow({
         onToggleEdges={cycleEdgesMode}
         gridOn={(project.backgroundMode || 'dots') !== 'none'}
         onToggleGrid={() => patchProject({ backgroundMode: projectRef.current.backgroundMode === 'none' ? 'dots' : projectRef.current.backgroundMode === 'dots' ? 'lines' : 'none' })}
+        zoomLevel={project.viewport.k}
+        onZoomIn={zoomIn}
+        onZoomOut={zoomOut}
+        onZoomReset={zoomReset}
       />
       {workflowView === 'workflow' && rootSize && rootSize.width > 0 && rootSize.height > 0 && (() => {
         // TapNow「当前视窗没有节点」：画布上有节点、但当前视窗里一个也看不到时，给一个回去的按钮。

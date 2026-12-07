@@ -6,6 +6,7 @@
 
 | 事情 | 谁提的 | 状态 | 链接 |
 | --- | --- | --- | --- |
+| 2026-12-08 | 画布外框照 LibTV（C01–C03）：左侧 40px 工具竖条替换底部浮动工具条、左下缩放胶囊、图层栏默认收起 | 本 commit（`feat(canvas): LibTV frame…`） | notes libtv-p1/02-frame（私有） |
 | 2026-12-08 | 融合共享层 token：圆角 10/12/20 + 胶囊 token、薄荷线/光、动效 120/200/320 | 本 commit（`feat(tokens): blend-map shared layer…`） | notes libtv-p1（私有） |
 | 2026-12-05 | 视频节点提示词条最窄 560px：「16:9 · 5s」与镜头 / 草稿图标都放得下 | 本 commit（`fix(canvas): video-node prompt bar floor 560px…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |
 | 2026-12-05 | 画布 Agent 面板步骤收据「完成了 N 个操作 · Ns」（面板变体 Context，主聊天页不变） | 本 commit（`feat(canvas): step receipts in the canvas Agent panel read…`） | [报告](reports/2026-12-05-tapnow-canvas-v2/README.md) |

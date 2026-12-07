@@ -1,0 +1,97 @@
+/* 画布外框照 LibTV（融合图 C01–C03，2026-12-08）。
+   C02 左侧工具竖条：40px 宽、面板圆角 12（--isl-r-panel）、按钮 32 / 圆角 8，新建是白底黑「+」（LibTV 唯一的实心块）；
+   C03 左下缩放胶囊：小地图 · 磁吸 · 连线 │ − 100% +，胶囊外形走 --isl-r-capsule（LibTV 是胶囊）。
+   画布底仍是 TapNow 的 #0e0e0e（516e7d19，用户定），薄荷只做选中 / 焦点。 */
+.workflow-rail {
+  position: absolute;
+  z-index: 45;
+  left: 12px;
+  top: 60px; /* 顶栏（48px）之下，LibTV 竖条同样贴在顶栏下方 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 40px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--isl-r-panel);
+  background: #1c1c1c;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.workflow-rail__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--isl-r-sm);
+  color: #b8b8b8;
+  background: transparent;
+  cursor: pointer;
+  transition: background var(--isl-t-fast) ease-out, color var(--isl-t-fast) ease-out;
+}
+.workflow-rail__btn:hover { color: #f2f2f2; background: rgba(255, 255, 255, 0.08); }
+.workflow-rail__btn[data-active], .workflow-rail__btn[aria-pressed='true'] { color: var(--isl-mint); background: rgba(255, 255, 255, 0.08); }
+.workflow-rail__btn:focus-visible, .workflow-rail__rev:focus-visible, .workflow-zoombar__value:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+.workflow-rail__add { color: #0e0e0e; background: #f2f2f2; }
+.workflow-rail__add:hover { color: #0e0e0e; background: #ffffff; }
+.workflow-rail__add[aria-expanded='true'] { color: #0e0e0e; background: #dcdcdc; }
+.workflow-rail__sep { width: 20px; height: 1px; margin: 4px 0; background: rgba(255, 255, 255, 0.1); }
+.workflow-rail__rev {
+  width: 32px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--isl-r-xs);
+  color: #9a9a9a;
+  background: transparent;
+  font: 500 10px/14px ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+}
+.workflow-rail__rev:hover { color: #f2f2f2; background: rgba(255, 255, 255, 0.08); }
+
+.workflow-host-send-float { position: absolute; z-index: 45; left: 50%; bottom: 14px; translate: -50% 0; }
+
+.workflow-zoombar.workflow-quick-toggles {
+  left: 12px;
+  bottom: 12px;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #1c1c1c;
+  translate: var(--agent-float-shift, 0px) 0;
+}
+.workflow-zoombar .workflow-quick-toggle { width: 28px; height: 28px; border-radius: var(--isl-r-round); color: #b8b8b8; }
+.workflow-zoombar .workflow-quick-toggle:hover { color: #f2f2f2; background: rgba(255, 255, 255, 0.08); }
+.workflow-zoombar .workflow-quick-toggle.is-active { color: #f2f2f2; background: rgba(255, 255, 255, 0.12); }
+.workflow-zoombar .workflow-quick-toggle:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+.workflow-quick-toggles__sep { width: 1px; height: 14px; margin: 0 2px; background: rgba(255, 255, 255, 0.1); }
+.workflow-zoombar__value {
+  min-width: 44px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--isl-r-sm);
+  color: #d4d4d4;
+  background: transparent;
+  font: 500 12px/28px var(--isl-font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.workflow-zoombar__value:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+
+/* 胶囊外形单独一条（--isl-r-capsule 白名单只认 .workflow-zoombar）。 */
+.workflow-zoombar.workflow-zoombar { border-radius: var(--isl-r-capsule); }
+
+/* 窄屏（≤640px）：竖条贴左缩成 36px，缩放胶囊只留 − % +。 */
+@media (max-width: 640px) {
+  .workflow-rail { left: 6px; width: 36px; padding: 2px; }
+  .workflow-rail__btn { width: 30px; height: 30px; }
+  .workflow-zoombar.workflow-quick-toggles { display: flex; left: 6px; bottom: 8px; }
+  .workflow-zoombar [data-testid='workflow-quick-toggle-minimap'],
+  .workflow-zoombar [data-testid='workflow-quick-toggle-edges'] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workflow-rail__btn, .workflow-zoombar .workflow-quick-toggle { transition: none; }
+}

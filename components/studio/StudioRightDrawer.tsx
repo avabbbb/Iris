@@ -150,9 +150,9 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
       window.removeEventListener('pointercancel', stop);
     };
   }, [dragging]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 悬浮窗口压到画布底部工具条时，工具条往左让开（--agent-float-shift → styles/agentPanelFloating.css 的 translate）。
+  // 悬浮窗口压到画布左下缩放胶囊（C03）时，胶囊让开或窗口上抬（--agent-float-shift → styles/agentPanelFloating.css 的 translate）。
   const avoidToolbar = useCallback(() => {
-    const toolbars = Array.from(document.querySelectorAll<HTMLElement>('.workflow-workspace .workflow-toolbar'));
+    const toolbars = Array.from(document.querySelectorAll<HTMLElement>('.workflow-workspace .workflow-zoombar'));
     const aside = asideRef.current;
     let needLift = 0;
     for (const bar of toolbars) {
@@ -179,7 +179,7 @@ export const StudioRightDrawer: React.FC<StudioRightDrawerProps> = ({
     return () => window.cancelAnimationFrame(frame);
   });
   useEffect(() => () => {
-    document.querySelectorAll<HTMLElement>('.workflow-workspace .workflow-toolbar').forEach(bar => bar.style.removeProperty('--agent-float-shift'));
+    document.querySelectorAll<HTMLElement>('.workflow-workspace .workflow-zoombar').forEach(bar => bar.style.removeProperty('--agent-float-shift'));
   }, []);
   const startDrag = (event: React.PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;

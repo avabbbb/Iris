@@ -4,6 +4,7 @@
 
 | 日期 | 决定 | 考虑过的方案 | 谁决定 | 链接 |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 | 画布工具条改 LibTV 左竖条（接缝 S4：LibTV 赢，作废审计 C02 的 TapNow 胶囊改法）；撤销 / 重做不再占竖条位，走 Ctrl Z 与「历史操作」菜单；rev 留在竖条底部小字（不进顶栏，避免改 StudioTopMenu）；缩放胶囊保留「连线」开关（Iris 的仅选中显示连线模式，LibTV 没有）；画布底不随 LibTV 改 #141414，保持用户定的 TapNow #0e0e0e | rev 挪顶栏 / 留竖条；胶囊只 2 图标 / 保留连线 | 用户（2026-12-08「可以做」+ 底色 override）；细节 Agent | `tests/canvasLibtvFrame.test.tsx` |
 | 2026-12-08 | 融合共享层落成 token：节点 10 / 面板 12 / Hark 结果卡 20 / 胶囊走 `--isl-r-capsule`；动效 120/200/320 新增为 `--isl-t-*`，旧 `--motion-*` 不动（避免全站连带改时长） | 改旧 `--motion-*` 数值 / 新增并存 | 用户（2026-12-08「可以做」，融合图共享层）；并存方案 Agent | `tests/blendSharedTokens.test.ts` |
 | 2026-12-07 | 聊天空会话的起手式用胶囊（Hark 的胶囊按钮），走 `--isl-r-capsule` 白名单；composer 宽保持 Hark 实测 520px，不随宽屏加宽；聊天视图隐藏底部状态栏，「未接 AI 服务」只留右上角一处 | 圆角矩形文字行（旧）/ 胶囊；composer 宽屏加宽 / 照 Hark 520px；状态栏保留变淡 / 聊天视图隐藏 | 用户（「可以顺便优化一下这里」，Hark 对照） | `tests/chatEmptyHark.test.tsx`、`styles/chatEmptyHark.css` |
 | 2026-12-07 | 画布 Agent 面板同时保留侧栏与悬浮两种模式，用户可切换（学 Notion AI） | 只侧栏 / 只悬浮 / 两者可切 | 用户（09:09「又有悬浮又有原来的两个版本，学notion ai」） | 本 commit、`components/studio/agentPanelMode.ts` |
