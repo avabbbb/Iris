@@ -1,0 +1,50 @@
+/* 悬停反馈（2026-12-08，用户「我鼠标移动到上面去的时候也没有像tapnow一样有反馈」）。
+   A. Agent 面板头：头像按钮、「新对话 ⌄」、右侧图标——悬停一层浅底（白 8%，旧的 --agent-subtle 压在面板底上只差 ≈1%，看不出），字 / 图标提亮；
+      按下 12%；键盘焦点薄荷 2px 环。头像悬停上浮 1px。TapNow 面板头同样是浅灰悬停底。
+   B. 画布上的奶蛙：悬停上浮 3px、指针变手、头顶出名牌（名字 · 状态）；只动 transform / opacity，原画不改。减弱动效时不浮。 */
+:root :is(.agent-logo-btn, .agent-header-title, .agent-new-chat-btn, .agent-icon-btn, .drawer-chrome-mode, .drawer-chrome-collapse, .tn-top-right-island__btn) {
+  cursor: pointer;
+  transition: background-color var(--isl-t-fast, 120ms) ease-out, color var(--isl-t-fast, 120ms) ease-out;
+}
+:root :is(.agent-logo-btn, .agent-header-title, .agent-new-chat-btn, .agent-icon-btn, .drawer-chrome-mode, .drawer-chrome-collapse, .tn-top-right-island__btn):is(:hover, [aria-expanded='true']):not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #f2f3f5;
+}
+:root :is(.agent-logo-btn, .agent-header-title, .agent-new-chat-btn, .agent-icon-btn, .drawer-chrome-mode, .drawer-chrome-collapse, .tn-top-right-island__btn):active:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+:root :is(.agent-logo-btn, .agent-header-title, .agent-new-chat-btn, .agent-icon-btn, .drawer-chrome-mode, .drawer-chrome-collapse, .tn-top-right-island__btn):focus-visible {
+  outline: 2px solid var(--isl-mint);
+  outline-offset: 1px;
+}
+.agent-logo-btn > :first-child { transition: transform var(--isl-t-fast, 120ms) ease-out; }
+.agent-logo-btn:hover > :first-child { transform: translateY(-1px); }
+
+.naiwa-presence__float { pointer-events: auto; cursor: pointer; transition: transform var(--isl-t-fast, 120ms) ease-out; }
+.naiwa-presence__float:hover,
+.naiwa-presence:has(.naiwa-peek[data-open]) .naiwa-presence__float { transform: translateY(-3px); }
+.naiwa-presence__tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  translate: -50% 0;
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--isl-r-sm);
+  background: #1c1c1c;
+  color: #f2f3f5;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--isl-t-fast, 120ms) ease-out;
+}
+.naiwa-presence__float:hover .naiwa-presence__tag { opacity: 1; }
+.naiwa-presence__body[data-drag] .naiwa-presence__tag { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .naiwa-presence__float, .agent-logo-btn > :first-child { transition: none; }
+  .naiwa-presence__float:hover,
+  .naiwa-presence:has(.naiwa-peek[data-open]) .naiwa-presence__float,
+  .agent-logo-btn:hover > :first-child { transform: none; }
+}

@@ -12,6 +12,7 @@ import { NAIWA_SIZE_PX, naiwaTintVar, type NaiwaState } from './naiwaAgentModel'
 import { naiwaLookFrom, type NaiwaLook } from './naiwaPixelArt';
 import '../../styles/naiwa.css';
 import '../../styles/naiwaPresence.css';
+import '../../styles/hoverFeedback.css';
 
 export interface NaiwaPresenceNode {
   id: string;
@@ -264,6 +265,7 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language, z
           <span className={'naiwa-presence__float'}>
             <NaiwaAgent state={state} tint={agent.tint} character={agent.character} look={look} bubble={!thought.text} size={'body'} leader={agent.leader} progress={state === 'working' ? agent.progress : undefined} />
             {thought.text && <span key={thought.index + thought.text} className={'naiwa-presence__thought'} data-testid={'naiwa-presence-thought'}>{thought.text}</span>}
+            {!thought.text && !agent.peek && <span className={'naiwa-presence__tag'} aria-hidden={'true'} data-testid={'naiwa-presence-tag'}>{caption ? agent.name : `${agent.name} · ${naiwaCaption(state, agent.name, language)}`}</span>}
           </span>
           {caption && waiting && collapsed ? (
             <button type={'button'} className={'naiwa-presence__caption naiwa-presence__reopen'} data-workflow-overlay onPointerDown={event => event.stopPropagation()} onClick={() => setCollapsed(false)} data-testid={'naiwa-approval-reopen'}>

@@ -78,6 +78,7 @@ import { ReferencePreview } from './AgentReferencePreview';
 import { matchesReference, nextHighlight } from './pickerNavigation';
 import { AgentAskCard } from './AgentAskCard';
 import '../../styles/agentComposer.css';
+import '../../styles/hoverFeedback.css';
 import '../../styles/agentChatQuiet.css';
 import '../../styles/chatGlassMotion.css';
 import '../../styles/canvasAgentPanelTapnow.css';
