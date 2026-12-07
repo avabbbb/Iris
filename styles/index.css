@@ -1302,6 +1302,11 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-r-pill: var(--isl-r-control); /* legacy name: no longer a pill */
   --isl-r-round: 999px;   /* true circles only */
   --isl-r-capsule: 999px; /* pills only where the reference uses one (DESIGN §10, 2026-12-06); allowlisted in tests/themeAppleGlass.test.ts */
+  /* Blend-map shared layer (2026-12-08, notes blend-map README): node card 10 / panel 12 / Hark result card 20 /
+     capsule via --isl-r-capsule only. Canvas + nodes follow LibTV, so node cards use --isl-r-node. */
+  --isl-r-node: 10px;
+  --isl-r-panel: 12px;
+  --isl-r-result: 20px;
 
 
   /* ZZZ dark (the only theme since 2026-12-01): page #0a0a0b → surface #141518 → raised #1c1e22,
@@ -1321,6 +1326,9 @@ input[type='range'].toolbar-range::-moz-range-thumb:hover {
   --isl-mint: #3ad9c9;
   --isl-mint-deep: #1fb8a9;
   --isl-mint-bg: rgba(58, 217, 201, 0.14);
+  /* Mint is accent only (selection, focus, live wire, primary action) — never a surface fill. LibTV's blue wire glow → mint. */
+  --isl-mint-line: rgba(58, 217, 201, 0.85);
+  --isl-mint-glow: 0 0 6px rgba(58, 217, 201, 0.55);
   --isl-on-accent: #0a0a0b;
   --isl-sun: #f7d04a;
   --isl-coral: #f07a72;

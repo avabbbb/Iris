@@ -3,6 +3,10 @@
     --motion-base: 220ms;
     --motion-medium: 320ms;
     --motion-slow: 420ms;
+    /* Blend-map shared timing (2026-12-08): 120 hover / 200 open-close / 320 move. New canvas + node work uses these. */
+    --isl-t-fast: 120ms;
+    --isl-t-base: 200ms;
+    --isl-t-slow: 320ms;
     --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
     --ease-soft-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-spring-soft: cubic-bezier(0.2, 0.8, 0.2, 1);

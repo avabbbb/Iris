@@ -4,6 +4,7 @@
 
 | 日期 | 决定 | 考虑过的方案 | 谁决定 | 链接 |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 | 融合共享层落成 token：节点 10 / 面板 12 / Hark 结果卡 20 / 胶囊走 `--isl-r-capsule`；动效 120/200/320 新增为 `--isl-t-*`，旧 `--motion-*` 不动（避免全站连带改时长） | 改旧 `--motion-*` 数值 / 新增并存 | 用户（2026-12-08「可以做」，融合图共享层）；并存方案 Agent | `tests/blendSharedTokens.test.ts` |
 | 2026-12-07 | 聊天空会话的起手式用胶囊（Hark 的胶囊按钮），走 `--isl-r-capsule` 白名单；composer 宽保持 Hark 实测 520px，不随宽屏加宽；聊天视图隐藏底部状态栏，「未接 AI 服务」只留右上角一处 | 圆角矩形文字行（旧）/ 胶囊；composer 宽屏加宽 / 照 Hark 520px；状态栏保留变淡 / 聊天视图隐藏 | 用户（「可以顺便优化一下这里」，Hark 对照） | `tests/chatEmptyHark.test.tsx`、`styles/chatEmptyHark.css` |
 | 2026-12-07 | 画布 Agent 面板同时保留侧栏与悬浮两种模式，用户可切换（学 Notion AI） | 只侧栏 / 只悬浮 / 两者可切 | 用户（09:09「又有悬浮又有原来的两个版本，学notion ai」） | 本 commit、`components/studio/agentPanelMode.ts` |
 | 2026-12-07 | 画布底用 TapNow 浏览器截图的 `#0e0e0e`（不用录屏帧的 `#0c0c0c`：视频量化偏暗），只改画布 token `--canvas-bg` / `--canvas-dot`，页面底 `--app-bg #0a0a0b` 与网格间距 24px 不动 | 整站改底 / 只改画布；`#0c0c0c` / `#0e0e0e` | 用户（09:09「深灰可以，跟 tapnow 一样吧」）；取值 Agent 实测 | `tests/canvasGroundTapnow.test.ts` |
