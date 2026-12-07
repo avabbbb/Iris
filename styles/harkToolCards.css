@@ -248,3 +248,6 @@
 /* 「已思考 Ns」：时间线第一行，单色小脑图标。 */
 .agent-step__disc.is-thought { width: 16px; height: 16px; color: var(--isl-ink-soft); background: transparent; animation: none; }
 .agent-step--thought .agent-step__name { color: var(--isl-ink-soft); font-weight: 500; }
+/* #/cards 任务条示例：按右侧面板宽度摆（约 380px），下面一个输入框占位只为看位置。 */
+.chat-cards-gallery__panel-width { display: flex; flex-direction: column; gap: var(--craft-s-3); max-width: 380px; }
+.chat-cards-gallery__composer-stub { min-height: 56px; padding: 12px 14px; color: var(--isl-ink-ghost); font-size: 13px; }

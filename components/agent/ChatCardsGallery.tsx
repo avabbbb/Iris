@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { AgentToolSteps } from './AgentToolSteps';
 import { AgentConfirmCard } from './AgentConfirmCard';
 import { AgentAskCard } from './AgentAskCard';
+import { AgentRunStrip } from './AgentRunStrip';
+import { agentRunsFrom } from './agentRuns';
 import { AgentWorkingOrb } from './AgentWorkingOrb';
 import { AgentMarkdown } from '../workflow/AgentMarkdown';
 import { WorkflowAgentMessages } from '../workflow/WorkflowAgentMessages';
@@ -84,6 +86,16 @@ const askForm: AgentAskForm = {
   }],
 };
 
+// 任务条：主面板这一轮 + 两张会话卡（一张等你确认、一张在生成），全是示例状态，用真正的 agentRunsFrom 合成。
+const sampleRuns = agentRunsFrom({
+  main: { phase: 'running', tool: '读取画布', prompt: '示例 · 做一组咖啡店开业海报' },
+  live: {
+    'card-b': { phase: 'running', preview: '', tool: '生成图片', prompt: '示例 · 三版 logo 方案', updatedAt: 0 },
+    'card-c': { phase: 'running', preview: '', prompt: '示例 · 第 3 镜改成雨天街角', approval: { id: 'ap', title: '示例 · 生成 1 张图' }, updatedAt: 0 },
+  },
+  language: 'zho',
+});
+
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section className="chat-cards-gallery__section" data-card={id} data-testid={'gallery-' + id}>
@@ -93,11 +105,25 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
+function AgentRunStripSample() {
+  const [collapsed, setCollapsed] = useState(false);
+  return (
+    <div className="chat-cards-gallery__panel-width">
+      <AgentRunStrip runs={sampleRuns} language="zho" collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} onOpen={() => undefined} />
+      <AgentRunStrip runs={sampleRuns} language="zho" collapsed onToggle={() => undefined} />
+      <div className="workflow-agent__composer agent-composer chat-cards-gallery__composer-stub" aria-hidden="true">示例 · 输入框</div>
+    </div>
+  );
+}
+
 export default function ChatCardsGallery() {
   const [decided, setDecided] = useState('');
   return (
     <div className="chat-cards-gallery iris-chat-page" data-testid="chat-cards-gallery">
       <div className="agent-conversation agent-conversation--page chat-cards-gallery__col">
+        <Section id="agent-runs" title="任务条：输入框上方，一行一个 Agent（点汇总折叠）">
+          <AgentRunStripSample />
+        </Section>
         <Section id="thread" title="线程：安静的文字 + 打字指示">
           <div className="workflow-agent__messages">
           <div className="workflow-agent__message workflow-agent__message--user"><span>你</span><p>示例 · 把第 3 个镜头改成雨天街景，其余不变。</p></div>

@@ -95,6 +95,8 @@ import type { ImageContent } from '@earendil-works/pi-ai';
 import { buildTurnContextDraft, sentNodeMedia, turnContextReferences, type NodeMediaSent, type TurnContextDraft, type TurnContextRecord } from '../../services/turnContext';
 import { abortedNoticeText, isAbortMessage } from './agentAbort';
 import { AgentInputQueueTray } from './AgentInputQueueTray';
+import { AgentRunStrip } from './AgentRunStrip';
+import { agentRunsFrom } from './agentRuns';
 import { draftHasContent, draftIsEmpty, draftPreview, mergeDrafts, moveToFront, popLastQueued, promoteToSteer, queuedCount, removeInput, requeueSteers, routeRunningSubmit, shiftQueued, trayOrder, type ComposerDraft, type PendingInput, type RunningSubmitKey } from './agentInputQueue';
 import { AgentRunPlanCard } from './AgentRunPlanCard';
 import { isRunPlanRequest, runPlanApproved, runPlanNodeIds, type RunPlanDecision } from './agentRunPlan';
@@ -1811,6 +1813,15 @@ const userApiKeysRef = useRef(userApiKeys);
     const members = naiwaTeamMembersFromCanvasLive(canvasLiveFor(canvasLive, project.id, new Set(liveNodes.map(node => node.id))), emptyTeamLanguage);
     return members.length ? { leader: naiwaTeamLeader('idle', emptyTeamLanguage), members } : undefined;
   }, [canvasLive, emptyTeamLanguage, project.id, liveNodes]);
+  // 任务条（差距报告 A2 / A3）：主面板这一轮 + 画布会话卡合成一份 AgentRun，画布上有会话卡在活动时才出现在输入框上方
+  // （只有主面板一轮时，它的进度已经在下面的对话里，不重复）。
+  const mainRun = useCanvasAgentStore(state => state.mainRun);
+  const [runStripCollapsed, setRunStripCollapsed] = useState(false);
+  const agentRuns = useMemo(
+    () => agentRunsFrom({ main: mainRun, live: canvasLive, projectId: project.id, cardIds: new Set(liveNodes.map(node => node.id)), language: emptyTeamLanguage }),
+    [mainRun, canvasLive, project.id, liveNodes, emptyTeamLanguage],
+  );
+  const showRunStrip = agentRuns.some(run => run.kind === 'card');
   const canvasBusyRef = useRef(false);
   // 刚由画布发起的一轮：会话 id 写进节点前（或托管 Agent 没有会话 id）也能找到对应卡片。
   const canvasTurnRef = useRef<{ cardId: string; sessionId: string } | null>(null);
@@ -1992,6 +2003,26 @@ const userApiKeysRef = useRef(userApiKeys);
     canvasRecorded.current.add(recordKey);
     void recordAgentSessionTurn({ projectId: project.id, nodeId: cardId, turn: { ...(entryId ? { entryId } : {}), prompt, reply: assistant.text, status: 'done', at: new Date().toISOString() } });
   }, [boundCardId, messages, sending, turn.phase, project.id, setupBlocker, language, confirmation, pendingAsk, queuedConfirmations, liveNodes, drawerOpen]);
+
+  // 主面板这一轮 → useCanvasAgentStore.mainRun（2026-12-08，差距报告 A3）：任务条 / 团队与会话卡读同一份 AgentRun。
+  // 绑定了会话卡的一轮已经写在那张卡的 live 上，这里不再重复登记。
+  useEffect(() => {
+    const store = useCanvasAgentStore.getState();
+    if (!sending || boundCardId) { store.setMainRun(null); return; }
+    const pendingTool = [...messages].reverse().find(message => message.role === 'tool' && (message.status || 'pending') === 'pending');
+    const lastUser = [...messages].reverse().find(message => message.role === 'user');
+    const args = pendingTool?.args && typeof pendingTool.args === 'object' ? pendingTool.args as { nodeId?: unknown; nodeIds?: unknown } : undefined;
+    const targets = [args?.nodeId, ...(Array.isArray(args?.nodeIds) ? args!.nodeIds : [])].filter((id): id is string => typeof id === 'string' && id.length > 0);
+    store.setMainRun({
+      projectId: project.id,
+      phase: pendingAsk ? 'asking' : confirmation ? 'approval' : 'running',
+      tool: pendingTool?.title,
+      prompt: lastUser?.text.split('\n')[0],
+      ...(targets.length ? { targetNodeIds: targets } : {}),
+      startedAt: turnStartedAt,
+    });
+  }, [sending, boundCardId, messages, pendingAsk, confirmation, project.id, turnStartedAt]);
+  useEffect(() => () => useCanvasAgentStore.getState().setMainRun(null), []);
 
   // 卡片上的「批准 / 拒绝」：按确认 id 对上当前确认，走与 Drawer 确认卡同一个入口（decideConfirmation / decideRunPlan → runApproval 的 verdict）。
   // 预算门挡住的批次不能从卡片批准；卡片只给「仅这一次」，会话授权 / 付费授权仍在 Drawer 里给。
@@ -2396,6 +2427,13 @@ const userApiKeysRef = useRef(userApiKeys);
           onMandateTasksChange={setMandateTasks}
           queued={queuedConfirmations}
           onDecide={(approved, scope) => decideConfirmation(confirmation, approved, scope)}
+        />}
+        {showRunStrip && <AgentRunStrip
+          runs={agentRuns}
+          language={emptyTeamLanguage}
+          collapsed={runStripCollapsed}
+          onToggle={() => setRunStripCollapsed(value => !value)}
+          onOpen={run => { if (run.cardId) useCanvasAgentStore.getState().requestFocus(run.cardId); }}
         />}
         <AgentInputQueueTray
           items={trayOrder(pendingInputs).map(item => ({ id: item.id, kind: item.kind, text: draftPreview(item.draft) }))}

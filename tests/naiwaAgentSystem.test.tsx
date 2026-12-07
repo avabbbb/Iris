@@ -542,7 +542,7 @@ describe('奶蛙接进产品（2026-12-03 第二次提交）', () => {
     for (const path of ['components/project/ProjectSidebar.tsx', 'styles/projectSidebar.css', 'components/agent/AgentWorkingOrb.tsx']) expect(src(path), path).not.toMatch(/外环颜色|身份色环、|奶蛙与它的外环|按会话着色的外环/);
   });
 
-  it('team members come from live canvas sessions: running → working, approval → approval, queued, error; done / stopped leave; no second 奶蛙', () => {
+  it('team members come from live canvas sessions: running → working, approval → approval, queued, error; done / stopped leave; helpers are 奶蛙 N 号', () => {
     expect(naiwaStateFromCanvasLive({ phase: 'running' })).toBe('working');
     expect(naiwaStateFromCanvasLive({ phase: 'running', approval: { id: 'a' } })).toBe('approval');
     expect(naiwaStateFromCanvasLive({ phase: 'queued' })).toBe('queued');
@@ -552,7 +552,8 @@ describe('奶蛙接进产品（2026-12-03 第二次提交）', () => {
     const ids = Array.from({ length: 24 }, (_, i) => `card-${i}`);
     const members = naiwaTeamMembersFromCanvasLive(Object.fromEntries(ids.map(id => [id, { phase: 'running' as const }])));
     expect(members).toHaveLength(24);
-    expect(members.every(m => m.character !== 'naiwa' && m.tint !== 'mint')).toBe(true);
+    // 2026-12-08（差距报告 B5）：同一只原画奶蛙，靠身份色细环 + 「奶蛙 N 号」区分；mint 只给领队。
+    expect(members.every(m => m.character === 'naiwa' && m.tint !== 'mint' && /^奶蛙 [2-6] 号$/.test(m.name))).toBe(true);
     expect(naiwaTeamMembersFromCanvasLive({ b: { phase: 'running' }, a: { phase: 'done' } }).map(m => m.id)).toEqual(['b']);
   });
 

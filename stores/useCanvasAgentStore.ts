@@ -44,6 +44,22 @@ export interface CanvasAgentLive {
   updatedAt: number;
 }
 
+/**
+ * 主面板（对话里那一轮）的运行状态（2026-12-08，差距报告 A3 / P1）：和会话卡的 live 放在同一个仓库，
+ * 读的一方（components/agent/agentRuns.ts）把两者合成一份 AgentRun 列表，任务条 / 团队 / 在场都读它。
+ */
+export interface CanvasAgentMainRun {
+  projectId?: string;
+  phase: 'running' | 'approval' | 'asking';
+  /** 正在进行的工具（显示名）。 */
+  tool?: string;
+  /** 这一轮的问题（用户最后一条消息的开头）。 */
+  prompt?: string;
+  /** 工具正在处理的节点（只来自真实工具参数）。 */
+  targetNodeIds?: string[];
+  startedAt?: number;
+}
+
 /** 卡片「批准 / 拒绝」交给面板：面板注册处理函数，按确认 id 对上当前确认后走 Drawer 同一入口。 */
 export type CanvasAgentApprovalHandler = (input: { cardNodeId: string; approvalId: string; approved: boolean }) => boolean;
 /** 卡片「停止」交给面板：后台运行的卡片取消它自己的运行时，面板主运行时那一轮走面板的停止。 */
@@ -52,6 +68,9 @@ export type CanvasAgentStopHandler = (cardNodeId: string) => boolean;
 interface CanvasAgentState {
   requests: CanvasAgentRequest[];
   live: Record<string, CanvasAgentLive>;
+  /** 主面板这一轮；空闲时为 null。 */
+  mainRun: CanvasAgentMainRun | null;
+  setMainRun: (run: CanvasAgentMainRun | null) => void;
   push: (request: CanvasAgentRequest) => void;
   take: (id: string) => CanvasAgentRequest | null;
   setLive: (cardNodeId: string, live: Omit<CanvasAgentLive, 'updatedAt'> | null) => void;
@@ -76,6 +95,8 @@ interface CanvasAgentState {
 export const useCanvasAgentStore = create<CanvasAgentState>((set, get) => ({
   requests: [],
   live: {},
+  mainRun: null,
+  setMainRun: run => set(state => (sameMainRun(state.mainRun, run) ? state : { mainRun: run })),
   focusCardId: null,
   harness: null,
   seen: {},
@@ -162,4 +183,11 @@ export function canvasLiveFor(live: Record<string, CanvasAgentLive>, projectId: 
     if (canvasLiveBelongsTo(entry, projectId, cardIds ? cardIds.has(cardId) : undefined)) out[cardId] = entry;
   }
   return out;
+}
+
+function sameMainRun(a: CanvasAgentMainRun | null, b: CanvasAgentMainRun | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.projectId === b.projectId && a.phase === b.phase && a.tool === b.tool && a.prompt === b.prompt && a.startedAt === b.startedAt
+    && (a.targetNodeIds || []).join('|') === (b.targetNodeIds || []).join('|');
 }

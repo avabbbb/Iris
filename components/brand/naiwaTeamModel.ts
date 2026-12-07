@@ -1,7 +1,6 @@
 // 奶家人团队的数据层（NaiwaTeam 的输入，DESIGN §16.5「团队图」）：只从真实运行状态推出，不编造成员、不编造状态。
 // 领队 = 对话面板里的主 Agent（奶蛙）；家人 = 画布上正在活动的 Agent 会话卡（useCanvasAgentStore.live，按卡片 id 稳定取家人与身份色）。
-import { NAIWA_CHARACTER_NAME, NAIWA_TINT_CHARACTER } from './naiwaPixelArt';
-import { naiwaTintFor } from './naiwaAgentModel';
+import { NAIWA_TINTS, naiwaTintFor } from './naiwaAgentModel';
 import type { NaiwaState } from '../../types/naiwa';
 import type { NaiwaTeamMember } from './NaiwaTeam';
 
@@ -43,13 +42,16 @@ export function naiwaTeamMembersFromCanvasLive(live: Record<string, NaiwaCanvasL
   });
 }
 
-/** 一张画布会话卡是哪位家人（按卡片 id 稳定取；跳过 mint，领队奶蛙之外不出现第二只奶蛙）。团队图与画布在场共用，名字和颜色一致。 */
+/**
+ * 一张画布会话卡是几号奶蛙（按卡片 id 稳定取身份色；跳过 mint，mint 只给领队）。团队图、在场、任务条共用，名字和颜色一致。
+ * 2026-12-08（差距报告 B5）：不再换成别的家人角色——同一只原画奶蛙，靠身份色细环 + 「奶蛙 N 号」区分（N = 身份色序号 + 1）。
+ */
 export function naiwaCanvasMember(cardId: string, language: 'en' | 'zho' = 'zho') {
   let tint = naiwaTintFor(cardId);
   if (tint === 'mint') tint = 'sky';
-  const character = NAIWA_TINT_CHARACTER[tint];
-  const name = NAIWA_CHARACTER_NAME[character][language === 'en' ? 'en' : 'zho'];
-  return { name, tint, character };
+  const number = NAIWA_TINTS.indexOf(tint) + 1;
+  const name = language === 'en' ? `Naiwa ${number}` : `奶蛙 ${number} 号`;
+  return { name, tint, character: 'naiwa' as const };
 }
 
 /** 领队（主 Agent 奶蛙）。 */
