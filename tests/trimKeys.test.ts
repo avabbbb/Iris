@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTrimState, formatTrimTime, setTrimRange, trimKeyReducer, trimPlaybackGuard } from '../components/workflow/trimKeys';
+import { createTrimState, formatTrimTime, setTrimRange, snapTrimSec, trimKeyReducer, trimPlaybackGuard } from '../components/workflow/trimKeys';
 
 const at = (playheadSec: number) => ({ ...createTrimState(10), playheadSec });
 
@@ -48,5 +48,26 @@ describe('trim helpers', () => {
   });
   it('formats mm:ss.cc', () => {
     expect(formatTrimTime(65.5)).toBe('01:05.50');
+  });
+});
+
+describe('snap to whole seconds (LibTV-style magnet)', () => {
+  it('snaps to the nearest whole second, and to the clip end when that is closer', () => {
+    expect(snapTrimSec(2.4, 10)).toBe(2);
+    expect(snapTrimSec(2.6, 10)).toBe(3);
+    expect(snapTrimSec(9.9, 9.95)).toBe(9.95);
+    expect(snapTrimSec(9.2, 9.95)).toBe(9);
+    expect(snapTrimSec(-1, 5)).toBe(0);
+  });
+  it('I/O land on whole seconds and arrows step 1s when snap is on; Shift still fine-tunes', () => {
+    const base = { ...createTrimState(10, 2.7) };
+    const inSet = trimKeyReducer(base, { key: 'i', snap: true }).state;
+    expect(inSet.inSec).toBe(3);
+    const moved = trimKeyReducer(inSet, { key: 'ArrowRight', snap: true }).state;
+    expect([moved.inSec, moved.outSec]).toEqual([3, 10]);
+    const head = trimKeyReducer({ ...inSet, playheadSec: 5 }, { key: 'ArrowUp', snap: true }).state;
+    expect(head.playheadSec).toBe(6);
+    const fine = trimKeyReducer({ ...inSet, playheadSec: 5 }, { key: 'ArrowUp', snap: true, shiftKey: true }).state;
+    expect(fine.playheadSec).toBe(5.01);
   });
 });

@@ -2,8 +2,8 @@
 // 2026-12-07 重做：胶片缩略图轨道 + 选区外压暗 + 可抓的入出点把手；「设为入点 / 出点」「播放选区」按钮；
 // 精确 / 快速两种剪法；剪辑中原地变成进度胶囊，可随时停止。
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
-import { ArrowLeftToLine, ArrowRightToLine, Pause, Play, Square } from 'lucide-react';
-import { createTrimState, formatTrimTime, setTrimRange, trimKeyReducer, trimPlaybackGuard, type TrimState } from './trimKeys';
+import { ArrowLeftToLine, ArrowRightToLine, Magnet, Pause, Play, Square } from 'lucide-react';
+import { createTrimState, formatTrimTime, setTrimRange, snapTrimSec, trimKeyReducer, trimPlaybackGuard, type TrimState } from './trimKeys';
 import { buildVideoFilmstrip, cachedFilmstrip } from './videoFilmstrip';
 import { cancelActiveFFmpegTask, subscribeFFmpegTaskProgress, type FFmpegTaskProgress, type VideoTrimMode } from '../../services/videoTools';
 
@@ -21,6 +21,15 @@ export interface WorkflowVideoTrimBarProps {
 
 const FILMSTRIP_FRAMES = 8;
 const MODE_STORAGE_KEY = 'iris.trim.mode';
+const SNAP_STORAGE_KEY = 'iris.trim.snap';
+
+function loadSnap(): boolean {
+  try { return localStorage.getItem(SNAP_STORAGE_KEY) === 'on'; } catch { return false; }
+}
+
+function saveSnap(snap: boolean): void {
+  try { localStorage.setItem(SNAP_STORAGE_KEY, snap ? 'on' : 'off'); } catch { /* 不记也能用 */ }
+}
 
 function loadMode(): VideoTrimMode {
   try { return localStorage.getItem(MODE_STORAGE_KEY) === 'fast' ? 'fast' : 'precise'; } catch { return 'precise'; }
@@ -35,6 +44,7 @@ export function WorkflowVideoTrimBar({ videoRef, durationSec, currentTimeSec, bu
   const L = (zh: string, english: string) => (en ? english : zh);
   const [state, setState] = useState<TrimState>(() => createTrimState(durationSec, currentTimeSec));
   const [mode, setMode] = useState<VideoTrimMode>(loadMode);
+  const [snap, setSnap] = useState<boolean>(loadSnap);
   const [progress, setProgress] = useState<FFmpegTaskProgress | null>(null);
   const [frames, setFrames] = useState<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -92,7 +102,7 @@ export function WorkflowVideoTrimBar({ videoRef, durationSec, currentTimeSec, bu
   };
 
   const apply = (key: string, shiftKey = false) => {
-    const result = trimKeyReducer(stateRef.current, { key, shiftKey });
+    const result = trimKeyReducer(stateRef.current, { key, shiftKey, snap });
     if (!result.handled) return false;
     if (result.effect === 'confirm') { onConfirm(result.state.inSec, result.state.outSec, { mode }); return true; }
     if (result.effect === 'cancel') { videoRef.current?.pause(); onCancel(); return true; }
@@ -124,6 +134,8 @@ export function WorkflowVideoTrimBar({ videoRef, durationSec, currentTimeSec, bu
   };
 
   const chooseMode = (next: VideoTrimMode) => { setMode(next); saveMode(next); };
+  const toggleSnap = () => { setSnap(previous => { saveSnap(!previous); return !previous; }); };
+  const snapped = (sec: number) => (snap ? snapTrimSec(sec, stateRef.current.durationSec) : sec);
 
   const duration = Math.max(state.durationSec, 0.01);
   const pct = (sec: number) => (sec / duration) * 100;
@@ -156,9 +168,9 @@ export function WorkflowVideoTrimBar({ videoRef, durationSec, currentTimeSec, bu
         </div>
         <div className="workflow-node__trim-playhead" style={{ left: pct(state.playheadSec) + '%' }} />
         <input type="range" aria-label={L('入点', 'In point')} min={0} max={duration} step={0.01} value={state.inSec} disabled={busy}
-          onChange={event => { const next = setTrimRange(state, Number(event.target.value), state.outSec); setState(next); seek(next.inSec); }} />
+          onChange={event => { const next = setTrimRange(state, snapped(Number(event.target.value)), state.outSec); setState(next); seek(next.inSec); }} />
         <input type="range" aria-label={L('出点', 'Out point')} min={0} max={duration} step={0.01} value={state.outSec} disabled={busy}
-          onChange={event => { const next = setTrimRange(state, state.inSec, Number(event.target.value)); setState(next); seek(next.outSec); }} />
+          onChange={event => { const next = setTrimRange(state, state.inSec, snapped(Number(event.target.value))); setState(next); seek(next.outSec); }} />
       </div>
 
       <div className="workflow-node__trim-meta">
@@ -170,6 +182,12 @@ export function WorkflowVideoTrimBar({ videoRef, durationSec, currentTimeSec, bu
         </button>
         <button type="button" className="workflow-node__trim-icon" disabled={busy} aria-label={L('设为出点', 'Set out point')} title={L('播放头设为出点', 'Set out at playhead') + ' (O)'} onClick={() => apply('o')}>
           <ArrowRightToLine size={12} />
+        </button>
+        <button type="button" className={'workflow-node__trim-icon' + (snap ? ' is-active' : '')} disabled={busy} aria-pressed={snap}
+          data-testid="trim-snap" aria-label={L('磁吸到整秒', 'Snap to whole seconds')}
+          title={snap ? L('磁吸：把手吸附到整秒（点击关闭，Shift+方向键仍可精调）', 'Snap on: handles stick to whole seconds (click to turn off)') : L('自由：把手可停在任意位置（点击开启磁吸）', 'Free: handles stop anywhere (click to snap)')}
+          onClick={toggleSnap}>
+          <Magnet size={12} />
         </button>
         <span className="workflow-node__trim-range" data-testid="trim-range">{formatTrimTime(state.inSec)} – {formatTrimTime(state.outSec)}</span>
         <span className="workflow-node__trim-length">{length.toFixed(2)}s</span>

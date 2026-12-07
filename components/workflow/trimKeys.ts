@@ -1,6 +1,6 @@
 // 节点内剪辑（P1-5）的键盘逻辑：纯函数，UI 只负责把按键喂进来、把 seek/播放效果落到 <video>。
 // 快捷键：I / O 把入点 / 出点设到播放头；← / → 整体平移选区；↑ / ↓ 播放头前进 / 后退；
-// 步长 0.1s，按住 Shift 时 0.01s；空格播放 / 暂停；Enter 确认；Esc 取消。
+// 步长 0.1s（磁吸开启时 1s，I/O 也吸到整秒），按住 Shift 时 0.01s；空格播放 / 暂停；Enter 确认；Esc 取消。
 
 export interface TrimState {
   durationSec: number;
@@ -10,7 +10,7 @@ export interface TrimState {
   playing: boolean;
 }
 
-export interface TrimKeyInput { key: string; shiftKey?: boolean }
+export interface TrimKeyInput { key: string; shiftKey?: boolean; /** 磁吸开启：←/→/↑/↓ 按整秒走（Shift 仍是 0.01s 精调）。 */ snap?: boolean }
 
 export type TrimEffect = 'seek' | 'toggle-play' | 'confirm' | 'cancel';
 export interface TrimKeyResult { state: TrimState; handled: boolean; effect?: TrimEffect }
@@ -35,16 +35,17 @@ export function setTrimRange(state: TrimState, inSec: number, outSec: number): T
 }
 
 export function trimKeyReducer(state: TrimState, input: TrimKeyInput): TrimKeyResult {
-  const step = input.shiftKey ? 0.01 : 0.1;
+  const step = input.shiftKey ? 0.01 : input.snap ? 1 : 0.1;
   const duration = state.durationSec;
+  const at = input.snap ? snapTrimSec(state.playheadSec, duration) : state.playheadSec;
   const key = input.key.length === 1 ? input.key.toLowerCase() : input.key;
   switch (key) {
     case 'i': {
-      const inSec = Math.min(state.playheadSec, state.outSec - Math.min(MIN_TRIM_SEC, duration));
+      const inSec = Math.min(at, state.outSec - Math.min(MIN_TRIM_SEC, duration));
       return { state: { ...state, inSec: round(Math.max(0, inSec)) }, handled: true };
     }
     case 'o': {
-      const outSec = Math.max(state.playheadSec, state.inSec + Math.min(MIN_TRIM_SEC, duration));
+      const outSec = Math.max(at, state.inSec + Math.min(MIN_TRIM_SEC, duration));
       return { state: { ...state, outSec: round(Math.min(duration, outSec)) }, handled: true };
     }
     case 'ArrowLeft':
@@ -69,6 +70,17 @@ export function trimKeyReducer(state: TrimState, input: TrimKeyInput): TrimKeyRe
     default:
       return { state, handled: false };
   }
+}
+
+/**
+ * 磁吸到整秒（LibTV 式）：取最近的整秒；片尾不是整秒时，离片尾比离整秒更近就吸到片尾，
+ * 保证拖到最右总能选到完整结尾。
+ */
+export function snapTrimSec(sec: number, durationSec: number): number {
+  const duration = Math.max(0, durationSec);
+  const value = clamp(sec, 0, duration);
+  const whole = Math.min(Math.round(value), Math.floor(duration));
+  return round(Math.abs(duration - value) < Math.abs(whole - value) ? duration : whole);
 }
 
 /** 播放时到达出点就停在出点（预览只播选区）。返回是否需要暂停。 */

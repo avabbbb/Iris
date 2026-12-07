@@ -74,6 +74,23 @@ describe('WorkflowVideoTrimBar (in-node trim)', () => {
     localStorage.removeItem('iris.trim.mode');
   });
 
+  it('the magnet button snaps dragged handles to whole seconds and is remembered', () => {
+    localStorage.removeItem('iris.trim.snap');
+    const { ref } = fakeVideo();
+    render(<WorkflowVideoTrimBar videoRef={ref} durationSec={10} currentTimeSec={0} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    const magnet = screen.getByTestId('trim-snap');
+    expect(magnet.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.change(screen.getByLabelText('出点'), { target: { value: '6.37' } });
+    expect(screen.getByTestId('trim-range').textContent).toBe('00:00.00 – 00:06.37');
+    fireEvent.click(magnet);
+    expect(magnet.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(screen.getByLabelText('入点'), { target: { value: '1.62' } });
+    fireEvent.change(screen.getByLabelText('出点'), { target: { value: '5.81' } });
+    expect(screen.getByTestId('trim-range').textContent).toBe('00:02.00 – 00:06.00');
+    expect(localStorage.getItem('iris.trim.snap')).toBe('on');
+    localStorage.removeItem('iris.trim.snap');
+  });
+
   it('while busy shows live progress and Stop cancels the running ffmpeg task', () => {
     const { ref } = fakeVideo();
     render(<WorkflowVideoTrimBar videoRef={ref} durationSec={10} currentTimeSec={0} busy onConfirm={vi.fn()} onCancel={vi.fn()} />);

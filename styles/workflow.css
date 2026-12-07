@@ -1430,6 +1430,7 @@
 .workflow-node__trim-length { margin-left:auto;padding:1px 6px;border-radius:var(--isl-r-xs,6px);background:var(--isl-mint-bg,rgba(58,217,201,.14));color:var(--isl-mint,#3ad9c9);font-weight:600; }
 .workflow-node__trim-icon { display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--isl-r-sm,8px);background:var(--isl-surface-2,#1c1e22);color:var(--isl-ink-soft,#a8adb8);cursor:pointer; }
 .workflow-node__trim-icon:hover:not(:disabled) { color:var(--isl-ink,#f2f3f5);background:var(--isl-raised,#1c1e22); }
+.workflow-node__trim-icon.is-active { color:var(--isl-mint,#3ad9c9);background:var(--isl-mint-bg,rgba(58,217,201,.14)); }
 .workflow-node__trim-actions > button { height:26px;padding:0 10px;border-radius:var(--isl-r-sm,8px);border:1px solid var(--isl-border,rgba(255,255,255,.09));background:var(--isl-surface,#141518);color:var(--isl-ink,#f2f3f5);font-size:11px;font-weight:600;cursor:pointer; }
 .workflow-node__trim-actions > button:hover:not(:disabled) { background:var(--isl-surface-2,#1c1e22); }
 .workflow-node__trim-actions > button.is-primary { background:var(--isl-mint,#3ad9c9);border-color:transparent;color:var(--isl-on-accent,#0a0a0b);font-weight:800; }
