@@ -364,8 +364,7 @@ export function WorkflowWorkspace({
   // These queries only switch interaction mode (inline sidebar vs hidden). CSS
   // and container queries own the actual geometry and wrapping.
   const mediumViewport = useMediaQuery('(max-width: 1023px)');
-  // C01/C02（LibTV，2026-12-08）：图层栏默认收起，从左侧竖条的「图层」打开。
-  const [desktopLeftOpen, setDesktopLeftOpen] = useState(false);
+  const [desktopLeftOpen, setDesktopLeftOpen] = useState(true);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
   const leftOpen = mediumViewport ? mobileLeftOpen : desktopLeftOpen;
   const setLeftOpen = (open: boolean) => mediumViewport ? setMobileLeftOpen(open) : setDesktopLeftOpen(open);
@@ -597,11 +596,6 @@ assetLibrary={assetLibrary}
               onOpenAssets={() => {
                 setSidebarTabRequest({ tab: 'assets', nonce: Date.now() });
                 setLeftOpen(true);
-              }}
-              layersOpen={leftOpen}
-              onToggleLayers={() => {
-                if (!leftOpen) setSidebarTabRequest({ tab: 'layers', nonce: Date.now() });
-                setLeftOpen(!leftOpen);
               }}
               onNotify={onNotify}
             />

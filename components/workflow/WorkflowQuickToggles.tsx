@@ -1,4 +1,4 @@
-import { Magnet, Map, Minus, Plus, Spline } from 'lucide-react';
+import { Grid2X2, Magnet, Map, Spline } from 'lucide-react';
 import type React from 'react';
 
 export type WorkflowEdgesDisplayMode = 'all' | 'selected' | 'none';
@@ -14,14 +14,9 @@ interface WorkflowQuickTogglesProps {
   onToggleEdges: () => void;
   gridOn: boolean;
   onToggleGrid: () => void;
-  /** C03 缩放胶囊（LibTV 左下）：− 100% +，点百分比重置 100%。 */
-  zoomLevel?: number;
-  onZoomIn?: () => void;
-  onZoomOut?: () => void;
-  onZoomReset?: () => void;
 }
 
-// 画布左下角缩放胶囊（C03，照 LibTV）：小地图 · 磁吸 · 连线 │ − 100% +；网格开关在竖条「工具箱」里。与工具箱共用同一份状态。
+// 画布左下角常驻开关：与工具条「画布控制」菜单共用同一份状态。
 export function WorkflowQuickToggles(props: WorkflowQuickTogglesProps) {
   const en = props.language === 'en';
   const mode: WorkflowEdgesDisplayMode = props.edgesMode ?? (props.edgesVisible ? 'all' : 'none');
@@ -35,10 +30,11 @@ export function WorkflowQuickToggles(props: WorkflowQuickTogglesProps) {
     { id: 'minimap', label: en ? 'Minimap' : '小地图', on: props.minimapOpen, icon: <Map size={15} />, onClick: props.onToggleMinimap },
     { id: 'snap', label: en ? 'Snap to grid' : '对齐磁吸', on: props.snapEnabled, icon: <Magnet size={15} />, onClick: props.onToggleSnap },
     { id: 'edges', label: edgesLabel, on: mode !== 'none', icon: <Spline size={15} />, onClick: props.onToggleEdges },
+    { id: 'grid', label: en ? 'Grid' : '网格', on: props.gridOn, icon: <Grid2X2 size={15} />, onClick: props.onToggleGrid },
   ];
   return (
     <nav
-      className='workflow-quick-toggles workflow-zoombar'
+      className='workflow-quick-toggles'
       aria-label={en ? 'Canvas toggles' : '画布开关'}
       data-workflow-overlay
       data-testid='workflow-quick-toggles'
@@ -58,12 +54,6 @@ export function WorkflowQuickToggles(props: WorkflowQuickTogglesProps) {
           {item.icon}
         </button>
       ))}
-      {props.onZoomIn && props.onZoomOut && <>
-        <span className='workflow-quick-toggles__sep' aria-hidden='true' />
-        <button type='button' className='workflow-quick-toggle' aria-label={en ? 'Zoom out' : '缩小'} title={en ? 'Zoom out' : '缩小'} data-testid='workflow-zoom-out' onClick={props.onZoomOut}><Minus size={14} /></button>
-        <button type='button' className='workflow-zoombar__value' aria-label={en ? 'Reset zoom to 100%' : '重置缩放到 100%'} title={en ? 'Reset zoom to 100%' : '重置缩放到 100%'} data-testid='workflow-zoom-value' onClick={props.onZoomReset}>{Math.round((props.zoomLevel ?? 1) * 100)}%</button>
-        <button type='button' className='workflow-quick-toggle' aria-label={en ? 'Zoom in' : '放大'} title={en ? 'Zoom in' : '放大'} data-testid='workflow-zoom-in' onClick={props.onZoomIn}><Plus size={14} /></button>
-      </>}
     </nav>
   );
 }

@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import '../../styles/canvasLibtvFrame.css';
-import { Bot, Camera, CircleHelp, Layers, Shapes, FileDown, FileText, Focus, GitCommitVertical, Grid2X2, Hand, History, ImageDown, Keyboard, Magnet, Map, MousePointer2, Plus, Redo2, RotateCcw, Send, SlidersHorizontal, StickyNote, Trash2, Undo2, Video, Image, Music2, Workflow, Spline, ZoomIn, ZoomOut } from 'lucide-react';
+import { Bot, Camera, FileDown, FileText, Focus, GitCommitVertical, Grid2X2, Hand, History, ImageDown, Keyboard, LayoutTemplate, Magnet, Map, MousePointer2, Plus, Redo2, RotateCcw, Send, SlidersHorizontal, StickyNote, Trash2, Undo2, Video, Image, Music2, Workflow, Spline, ZoomIn, ZoomOut } from 'lucide-react';
 import { Tooltip } from 'antd';
 import type React from 'react';
 import { useMemo, useRef, useState } from 'react';
@@ -81,8 +80,6 @@ export function WorkflowToolbar({
   onAddSharedMedia,
   activeProjectId,
   onOpenAssets,
-  onToggleLayers,
-  layersOpen,
   onUndo,
   onRedo,
   onFit,
@@ -126,8 +123,6 @@ export function WorkflowToolbar({
   // 历史生成弹层的画布筛选默认跟随当前画布。
   activeProjectId?: string;
   onOpenAssets?: () => void;
-  onToggleLayers?: () => void;
-  layersOpen?: boolean;
   onUndo: () => void;
   onRedo: () => void;
   onFit: () => void;
@@ -186,6 +181,7 @@ export function WorkflowToolbar({
   const addOpen = openPopover === 'add';
   const libraryOpen = openPopover === 'library';
   const toolsOpen = openPopover === 'tools';
+  const zoomOpen = openPopover === 'zoom';
   const togglePopover = (name: ToolbarPopover, trigger: HTMLElement) => {
     if (openPopover === name) { setOpenPopover(null); return; }
     popoverTriggerRef.current = trigger;
@@ -196,12 +192,13 @@ export function WorkflowToolbar({
     setOpenPopover(null);
     if (restoreFocus) requestAnimationFrame(() => popoverTriggerRef.current?.focus());
   };
+  const btn = (active = false) => `isl-icon-btn workflow-toolbar__button${active ? ' isl-icon-btn--active' : ''}`;
   const activePopover = openPopover === 'add' ? (
-    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="right" width={174} role="menu" ariaLabel={copy.addNodes} className="workflow-toolbar__add-menu-content" onRequestClose={() => setOpenPopover(null)}>
+    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="up" width={174} role="menu" ariaLabel={copy.addNodes} className="workflow-toolbar__add-menu-content" onRequestClose={() => setOpenPopover(null)}>
       {ADD_OPTIONS.map(option => { const Icon = option.icon; return <motion.button key={option.type} type="button" role="menuitem" className="workflow-toolbar__add-item" onClick={() => { onAddNode(option.type); closePopover(true); }} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}><span className="workflow-toolbar__add-item-icon"><Icon size={16} /></span><span>{copy.addOption(option.type)}</span></motion.button>; })}
     </ResponsivePopover>
   ) : openPopover === 'tools' ? (
-    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="right" width={196} role="menu" ariaLabel={copy.toolbox} className="workflow-toolbar__compact-menu" onRequestClose={() => setOpenPopover(null)}>
+    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="up" width={196} role="menu" ariaLabel={copy.toolbox} className="workflow-toolbar__compact-menu" onRequestClose={() => setOpenPopover(null)}>
       <button type="button" role="menuitem" onClick={() => { onFit(); closePopover(true); }}><Focus size={15} />{copy.fit}</button>
       {onAutoLayout && <button type="button" role="menuitem" onClick={() => { onAutoLayout(); closePopover(true); }}><Workflow size={15} />{copy.autoArrange}</button>}
       {onToggleMinimap && <button type="button" role="menuitemcheckbox" aria-checked={Boolean(minimapOpen)} onClick={() => { onToggleMinimap(); closePopover(true); }}><Map size={15} />{copy.minimap}{minimapOpen ? ' ✓' : ''}</button>}
@@ -224,14 +221,14 @@ export function WorkflowToolbar({
       <button type="button" role="menuitem" onClick={() => setOpenPopover('shortcuts')}><Keyboard size={15} />{copy.shortcuts}</button>
     </ResponsivePopover>
   ) : openPopover === 'zoom' ? (
-    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="right" width={174} role="menu" ariaLabel={copy.canvasControls} className="workflow-toolbar__compact-menu" onRequestClose={() => setOpenPopover(null)}>
+    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="up" width={174} role="menu" ariaLabel={copy.canvasControls} className="workflow-toolbar__compact-menu" onRequestClose={() => setOpenPopover(null)}>
       <button type="button" role="menuitem" onClick={() => { onZoomIn?.(); closePopover(true); }}><ZoomIn size={15} />{copy.zoomIn}</button>
       <button type="button" role="menuitem" onClick={() => { onZoomOut?.(); closePopover(true); }}><ZoomOut size={15} />{copy.zoomOut}</button>
       <button type="button" role="menuitem" onClick={() => { onFit(); closePopover(true); }}><Focus size={15} />{copy.fit}</button>
       <button type="button" role="menuitem" onClick={() => { onZoomReset?.(); closePopover(true); }}><span>100%</span>{copy.resetZoom}</button>
     </ResponsivePopover>
   ) : openPopover === 'history' ? (
-    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="right" width={onSaveSnapshot ? 264 : 174} role="menu" ariaLabel={copy.historyActions} className="workflow-toolbar__compact-menu" onRequestClose={() => setOpenPopover(null)}>
+    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="up" width={onSaveSnapshot ? 264 : 174} role="menu" ariaLabel={copy.historyActions} className="workflow-toolbar__compact-menu" onRequestClose={() => setOpenPopover(null)}>
       <button type="button" role="menuitem" disabled={!canUndo} onClick={() => { onUndo(); closePopover(true); }}><Undo2 size={15} />{copy.undo}</button>
       <button type="button" role="menuitem" disabled={!canRedo} onClick={() => { onRedo(); closePopover(true); }}><Redo2 size={15} />{copy.redo}</button>
       <button type="button" role="menuitem" data-testid="workflow-open-timeline" onClick={() => { closePopover(); useStudioHubStore.getState().openHub('timeline', activeProjectId || null); }}><GitCommitVertical size={15} />{copy.openTimeline}{typeof revision === 'number' && revision > 0 ? ` · ${copy.revision(revision)}` : ''}</button>
@@ -258,43 +255,49 @@ export function WorkflowToolbar({
       )}
     </ResponsivePopover>
   ) : openPopover === 'shortcuts' ? (
-    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="right" width={240} role="dialog" ariaLabel={copy.shortcutsTitle} className="workflow-toolbar__shortcut-card" onRequestClose={() => setOpenPopover(null)}>
+    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="up" width={240} role="dialog" ariaLabel={copy.shortcutsTitle} className="workflow-toolbar__shortcut-card" onRequestClose={() => setOpenPopover(null)}>
       <strong>{copy.shortcutsTitle}</strong><span><kbd>Double click</kbd> {copy.addNodes.toLowerCase()}</span><span><kbd>Space</kbd> {copy.pan.toLowerCase()}</span><span><kbd>Ctrl D</kbd> {copy.duplicate}</span><span><kbd>Ctrl Z</kbd> {copy.undo}</span><span><kbd>Delete</kbd> {copy.delete}</span><span><kbd>Alt Shift F</kbd> {copy.arrange}</span>
     </ResponsivePopover>
   ) : openPopover === 'library' ? (
-    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="right" width={360} role="dialog" ariaLabel={copy.generationHistory} className="workflow-toolbar__history-browser" dataTestId="workflow-toolbar-history" onRequestClose={() => setOpenPopover(null)}>
+    <ResponsivePopover anchorRef={popoverAnchorRef} preferredSide="up" width={360} role="dialog" ariaLabel={copy.generationHistory} className="workflow-toolbar__history-browser" dataTestId="workflow-toolbar-history" onRequestClose={() => setOpenPopover(null)}>
       <StudioMediaBrowser mode="history" items={sharedMedia} language={language} projects={historyProjects} activeProjectId={activeProjectId} onInsert={media => { onAddSharedMedia(media); closePopover(true); }} onExpand={() => { closePopover(true); useStudioHubStore.getState().openHub('history', activeProjectId || null); }} />
     </ResponsivePopover>
   ) : null;
-  // C02（2026-12-08，照 LibTV）：底部浮动工具条换成画布左侧 40px 竖条——新建 / 模板 / 资产 / 历史 / 工具 / 选择-平移 │ 快捷键 / Agent；
-  // 撤销 / 重做仍是竖条里两枚直达按钮（LibTV 把它们放顶栏；Iris 保留可见入口，测试与键盘用户都靠它），快照 / Timeline 在「历史操作」；缩放挪到左下缩放胶囊（WorkflowQuickToggles，C03）。rev 收在竖条底部一枚小字。
-  const railTip = (title: string, children: React.ReactElement) => <Tooltip placement="right" title={title} mouseEnterDelay={0.3} mouseLeaveDelay={0}>{children}</Tooltip>;
   return (
     <div className="workflow-toolbar-layer">
-      {hostSend && (
-        <div className="workflow-host-send-float">
-          {hostSend.status
-            ? <span className="workflow-canvas-controls__send-status" role="status" data-testid="workflow-host-send-status">{copy.sendStatus[hostSend.status]}</span>
-            : <Tip title={copy.sendHint}><button type="button" className="workflow-canvas-controls__action workflow-canvas-controls__action--primary" data-testid="workflow-host-send" onClick={hostSend.onSend}><Send size={14} aria-hidden="true" />{copy.sendToHost(hostSend.host)}</button></Tip>}
-        </div>
-      )}
-    <div className="workflow-rail theme-aware" role="toolbar" aria-orientation="vertical" aria-label={copy.workflowToolbar} data-testid="workflow-rail" data-workflow-overlay onPointerDown={event => event.stopPropagation()}>
-      {railTip(copy.addNode, <button type="button" className="workflow-rail__btn workflow-rail__add" aria-label={copy.addNode} aria-expanded={addOpen} onClick={event => togglePopover('add', event.currentTarget)}><motion.span animate={{ rotate: addOpen ? 45 : 0 }} transition={{ type: 'spring', stiffness: 400, damping: 22 }}><Plus size={18} /></motion.span></button>)}
-      {onOpenTemplates && railTip(language === 'en' ? 'Workflow templates' : '工作流模板库', <button type="button" className="workflow-rail__btn" data-testid="workflow-toolbar-templates" aria-label={language === 'en' ? 'Workflow blueprint templates' : '工作流模板库'} onClick={() => { closePopover(); onOpenTemplates(); }}><Workflow size={17} /></button>)}
-      {onToggleLayers && railTip(language === 'en' ? 'Layers' : '图层', <button type="button" className="workflow-rail__btn" data-testid="workflow-rail-layers" aria-label={language === 'en' ? 'Layers' : '图层'} aria-pressed={Boolean(layersOpen)} onClick={() => { closePopover(); onToggleLayers(); }}><Layers size={17} /></button>)}
-      {onOpenAssets && railTip(copy.assetManagement, <button type="button" className="workflow-rail__btn" data-testid="workflow-rail-assets" aria-label={copy.assetManagement} onClick={() => { closePopover(); onOpenAssets(); }}><Shapes size={17} /></button>)}
-      {railTip(copy.generationHistory, <button type="button" className="workflow-rail__btn" aria-label={copy.generationHistory} aria-expanded={libraryOpen} data-active={libraryOpen || undefined} onClick={event => togglePopover('library', event.currentTarget)}><History size={17} /></button>)}
-      {railTip(copy.tools, <button type="button" className="workflow-rail__btn" aria-label={copy.tools} aria-expanded={toolsOpen} data-active={toolsOpen || undefined} onClick={event => togglePopover('tools', event.currentTarget)}><SlidersHorizontal size={17} /></button>)}
-      {railTip(tool === 'select' ? copy.selectTool : copy.panTool, <button type="button" className="workflow-rail__btn" aria-label={tool === 'select' ? copy.selectTool : copy.panTool} onClick={() => onToolChange(tool === 'select' ? 'pan' : 'select')}>{tool === 'select' ? <MousePointer2 size={17} /> : <Hand size={17} />}</button>)}
-      {railTip(copy.undo, <button type="button" className="workflow-rail__btn workflow-toolbar__history-direct" aria-label={copy.undo} disabled={!canUndo} onClick={onUndo}><Undo2 size={17} /></button>)}
-      {railTip(copy.redo, <button type="button" className="workflow-rail__btn workflow-toolbar__history-direct" aria-label={copy.redo} disabled={!canRedo} onClick={onRedo}><Redo2 size={17} /></button>)}
-      {railTip(copy.historyActions, <button type="button" className="workflow-rail__btn" aria-label={copy.historyActions} aria-expanded={openPopover === 'history'} data-active={openPopover === 'history' || undefined} onClick={event => togglePopover('history', event.currentTarget)}><GitCommitVertical size={17} /></button>)}
-      <span className="workflow-rail__sep" role="separator" aria-orientation="horizontal" />
-      {railTip(copy.shortcuts, <button type="button" className="workflow-rail__btn" aria-label={copy.shortcuts} aria-expanded={openPopover === 'shortcuts'} onClick={event => togglePopover('shortcuts', event.currentTarget)}><CircleHelp size={17} /></button>)}
-      {onOpenAgent && railTip(agentOpen ? copy.agentClose : copy.agentOpen, <button type="button" className="workflow-rail__btn" aria-label={agentOpen ? copy.agentClose : copy.agentOpen} aria-pressed={Boolean(agentOpen)} data-active={agentOpen || undefined} onClick={() => { closePopover(); onOpenAgent(); }}><Bot size={17} /></button>)}
+    <div className="workflow-toolbar theme-aware" role="toolbar" aria-label={copy.workflowToolbar}>
       {typeof revision === 'number' && revision > 0 && (
-        railTip(lastChange ? `${lastChange} · ${copy.revisionHint}` : copy.revisionHint, <button type="button" className="workflow-rail__rev workflow-canvas-controls__revision" data-testid="workflow-revision" aria-label={`${copy.revision(revision)}. ${copy.revisionHint}`} onClick={() => { closePopover(); useStudioHubStore.getState().openHub('timeline', activeProjectId || null); }}>{copy.revision(revision)}</button>)
+        <Tip title={lastChange ? `${lastChange} · ${copy.revisionHint}` : copy.revisionHint}><button type="button" className="workflow-canvas-controls__revision" data-testid="workflow-revision" aria-label={`${copy.revision(revision)}. ${copy.revisionHint}`} onClick={() => { closePopover(); useStudioHubStore.getState().openHub('timeline', activeProjectId || null); }}>{copy.revision(revision)}</button></Tip>
       )}
+      {hostSend && (
+        hostSend.status
+          ? <span className="workflow-canvas-controls__send-status" role="status" data-testid="workflow-host-send-status">{copy.sendStatus[hostSend.status]}</span>
+          : <Tip title={copy.sendHint}><button type="button" className="workflow-canvas-controls__action workflow-canvas-controls__action--primary" data-testid="workflow-host-send" onClick={hostSend.onSend}><Send size={14} aria-hidden="true" />{copy.sendToHost(hostSend.host)}</button></Tip>
+      )}
+
+      <div className="workflow-toolbar__add-wrap">
+        <Tip title={copy.addNode}><button type="button" className="isl-icon-btn workflow-toolbar__add-btn" aria-label={copy.addNode} aria-expanded={addOpen} onClick={event => togglePopover('add', event.currentTarget)}><motion.span animate={{ rotate: addOpen ? 45 : 0 }} transition={{ type: 'spring', stiffness: 400, damping: 22 }}><Plus size={20} /></motion.span></button></Tip>
+      </div>
+      <Tip title={tool === 'select' ? copy.selectTool : copy.panTool}>
+        <button type="button" className={btn()} aria-label={tool === 'select' ? copy.selectTool : copy.panTool} onClick={() => onToolChange(tool === 'select' ? 'pan' : 'select')}>
+          <AnimatePresence mode="wait" initial={false}>
+            {tool === 'select'
+              ? <motion.span key="select" initial={{ opacity: 0, rotate: -90 }} animate={{ opacity: 1, rotate: 0 }} exit={{ opacity: 0, rotate: 90 }} transition={{ type: 'spring', stiffness: 400, damping: 25 }}><Focus size={18} /></motion.span>
+              : <motion.span key="pan" initial={{ opacity: 0, rotate: -90 }} animate={{ opacity: 1, rotate: 0 }} exit={{ opacity: 0, rotate: 90 }} transition={{ type: 'spring', stiffness: 400, damping: 25 }}><Hand size={18} /></motion.span>}
+          </AnimatePresence>
+        </button>
+      </Tip>
+      <div className="workflow-toolbar__popover-wrap">
+        <Tip title={copy.tools}><button type="button" className={btn(toolsOpen)} aria-label={copy.tools} aria-expanded={toolsOpen} onClick={event => togglePopover('tools', event.currentTarget)}><SlidersHorizontal size={18} /></button></Tip>
+      </div>
+      {onOpenTemplates && <Tip title={language === 'en' ? 'Workflow blueprint templates' : '工作流模板库'}><button type="button" className={btn()} data-testid="workflow-toolbar-templates" aria-label={language === 'en' ? 'Workflow blueprint templates' : '工作流模板库'} onClick={() => { closePopover(); onOpenTemplates(); }}><LayoutTemplate size={17} /></button></Tip>}
+      <Tip title={copy.generationHistory}><button type="button" className={btn(libraryOpen)} aria-label={copy.generationHistory} aria-expanded={libraryOpen} onClick={event => togglePopover('library', event.currentTarget)}><History size={18} /></button></Tip>
+      <Tip title={copy.undo}><button type="button" className={`${btn()} workflow-toolbar__history-direct`} aria-label={copy.undo} disabled={!canUndo} onClick={onUndo}><Undo2 size={17} /></button></Tip>
+      <Tip title={copy.redo}><button type="button" className={`${btn()} workflow-toolbar__history-direct`} aria-label={copy.redo} disabled={!canRedo} onClick={onRedo}><Redo2 size={17} /></button></Tip>
+      <div className="workflow-toolbar__zoom-wrap">
+        <button type="button" className="workflow-canvas-controls__zoom" aria-label={copy.zoomReset} aria-expanded={zoomOpen} onClick={event => togglePopover('zoom', event.currentTarget)}>{copy.zoomPercent(Math.round((zoomLevel ?? 1) * 100))}</button>
+      </div>
+      {onOpenAgent && <Tip title={agentOpen ? copy.agentClose : copy.agentOpen}><button type="button" className={btn(Boolean(agentOpen))} aria-label={agentOpen ? copy.agentClose : copy.agentOpen} aria-pressed={Boolean(agentOpen)} onClick={() => { closePopover(); onOpenAgent(); }}><Bot size={18} /></button></Tip>}
     </div>
     {activePopover}
     </div>

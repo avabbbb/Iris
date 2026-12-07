@@ -6,6 +6,7 @@
 
 | 事情 | 谁提的 | 状态 | 链接 |
 | --- | --- | --- | --- |
+| 2026-12-08 | 撤回 LibTV 画布外框（左竖条、缩放胶囊），恢复底部浮动工具条与原缩放 / 小地图 | 本提交 | [CHANGELOG](../CHANGELOG.md) |
 | 2026-12-08 | LibTV 节点第 3 步：选中节点连线薄荷发光（C12）、去交接虚线、奶蛙移到卡片右上外侧（S3） | 本提交 | [CHANGELOG](../CHANGELOG.md)、`tests/libtvNodeWires.test.ts` |
 | 2026-12-08 | 悬停反馈照 TapNow：Agent 面板头按钮可见悬停底 + 焦点环，画布奶蛙悬停上浮 + 名牌 | 本 commit（`feat(hover): TapNow-style hover…`） | notes libtv-p1/03-hover（私有） |
 | 2026-12-08 | 画布外框照 LibTV（C01–C03）：左侧 40px 工具竖条替换底部浮动工具条、左下缩放胶囊、图层栏默认收起 | 本 commit（`feat(canvas): LibTV frame…`） | notes libtv-p1/02-frame（私有） |

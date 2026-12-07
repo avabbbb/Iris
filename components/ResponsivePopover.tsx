@@ -7,8 +7,7 @@ export type ResponsivePopoverSide = 'up' | 'down';
 
 interface ResponsivePopoverProps {
   anchorRef: React.RefObject<HTMLElement | null>;
-  /** 'right' opens beside the anchor (LibTV left rail, 2026-12-08); falls back to up/down when there is no room. */
-  preferredSide?: 'auto' | ResponsivePopoverSide | 'right';
+  preferredSide?: 'auto' | ResponsivePopoverSide;
   width?: number;
   children: React.ReactNode;
   className?: string;
@@ -65,7 +64,7 @@ export function ResponsivePopover({
         : preferredSide === 'down'
           ? spaceBelow >= desiredHeight
           : false;
-      const side: ResponsivePopoverSide = preferredSide === 'auto' || preferredSide === 'right'
+      const side: ResponsivePopoverSide = preferredSide === 'auto'
         ? (spaceBelow >= desiredHeight || spaceBelow >= spaceAbove ? 'down' : 'up')
         : preferredFits
           ? preferredSide
@@ -78,20 +77,12 @@ export function ResponsivePopover({
       const idealLeft = anchorRect.left + Math.min(16, Math.max(0, anchorRect.width - panelWidth));
       const maxLeft = Math.max(viewportLeft + margin, viewportLeft + viewportWidth - panelWidth - margin);
       const left = Math.min(Math.max(idealLeft, viewportLeft + margin), maxLeft);
-      let top = side === 'up'
+      const top = side === 'up'
         ? Math.max(viewportTop + margin, anchorRect.top - gap - renderedHeight)
         : Math.min(anchorRect.bottom + gap, viewportTop + viewportHeight - renderedHeight - margin);
-      let finalLeft = left;
-      let finalMax = availableHeight;
-      if (preferredSide === 'right' && anchorRect.right + gap + panelWidth <= viewportLeft + viewportWidth - margin) {
-        finalLeft = anchorRect.right + gap;
-        finalMax = Math.max(160, viewportHeight - margin * 2);
-        const h = Math.min(panelRect.height, finalMax);
-        top = Math.min(Math.max(viewportTop + margin, anchorRect.top), viewportTop + viewportHeight - h - margin);
-      }
 
       setPosition(previous => {
-        const next = { left: finalLeft, top, maxHeight: finalMax, side, ready: true };
+        const next = { left, top, maxHeight: availableHeight, side, ready: true };
         return previous.left === next.left && previous.top === next.top && previous.maxHeight === next.maxHeight && previous.side === next.side && previous.ready
           ? previous
           : next;
