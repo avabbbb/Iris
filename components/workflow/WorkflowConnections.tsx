@@ -15,6 +15,7 @@ export function WorkflowConnections({
   nodes,
   connections,
   selectedId,
+  selectedNodeIds,
   active,
   onSelect,
   onContextMenu,
@@ -22,6 +23,8 @@ export function WorkflowConnections({
   nodes: WorkflowNode[];
   connections: WorkflowConnection[];
   selectedId: string | null;
+  /** C12（LibTV）：选中节点时它的线发光——LibTV 是蓝，Iris 换薄荷。 */
+  selectedNodeIds?: readonly string[];
   active?: { sourceId: string; point: WorkflowPoint; targetId?: string | null; direction?: 'out' | 'in' } | null;
   onSelect: (id: string) => void;
   onContextMenu: (event: ReactMouseEvent<SVGPathElement>, id: string) => void;
@@ -64,7 +67,7 @@ export function WorkflowConnections({
             <motion.path
               d={path}
               fill="none"
-              className={selectedId === connection.id ? 'workflow-connection is-selected' : 'workflow-connection'}
+              className={selectedId === connection.id ? 'workflow-connection is-selected' : selectedNodeIds?.some(id => id === connection.fromNodeId || id === connection.toNodeId) ? 'workflow-connection is-lit' : 'workflow-connection'}
               initial={{ pathLength: 0, opacity: 0 }}
               animate={{ pathLength: 1, opacity: 1 }}
               transition={{ pathLength: { type: 'spring', stiffness: 120, damping: 18, mass: 1 }, opacity: { duration: 0.2 } }}

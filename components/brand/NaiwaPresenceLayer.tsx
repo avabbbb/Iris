@@ -91,8 +91,9 @@ export const NAIWA_SLOT_STEP = 1.25;
 export function bodyAt(rect: Rect, slot: number, px: number, scale: number) {
   const isPoint = rect.width === 0 && rect.height === 0;
   return {
-    left: isPoint ? rect.x - px / 2 + slot * px * NAIWA_SLOT_STEP : rect.x + rect.width - px * 0.7 - slot * px * NAIWA_SLOT_STEP,
-    top: isPoint ? rect.y - px / 2 : rect.y - px * 0.86 - slot * 4 * scale,
+    // 接缝 S3（2026-12-08）：奶蛙站在卡外右上（身子大半在卡右缘外、脚在上沿之上），不压卡内右上的「4张」角标和卡外左上的标题。
+    left: isPoint ? rect.x - px / 2 + slot * px * NAIWA_SLOT_STEP : rect.x + rect.width - px * 0.2 - slot * px * NAIWA_SLOT_STEP,
+    top: isPoint ? rect.y - px / 2 : rect.y - px * 0.92 - slot * 4 * scale,
   };
 }
 
@@ -216,7 +217,6 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language, z
   const { left: bodyLeft, top: bodyTop } = bodyAt(rect, slot, px, scale);
   // 领队派出去的家人不画任何线，只是飞（用户 2026-12-05：「不用那个线吧」）。瞳孔方向仍按飞行方向算。
   const flightFrom = state === 'moving' && from ? bodyAt(from, 0, px, scale) : null;
-  const trailFrom = agent.familyOf ? null : flightFrom;
   // 瞳孔跟着目标走：飞的时候看飞去的方向，到了之后看它正在处理的节点中心（身体在右上角，所以多半是往左下看）。
   const look: NaiwaLook = flightFrom
     ? naiwaLookFrom(bodyLeft - flightFrom.left, bodyTop - flightFrom.top)
@@ -247,11 +247,7 @@ function PresenceAgent({ agent, rect, from, slot, scale, hasContent, language, z
       {showShimmer && (
         <div className={'naiwa-presence__shimmer'} style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }} aria-hidden={'true'} data-testid={'naiwa-presence-shimmer'} />
       )}
-      {trailFrom && (
-        <svg className={'naiwa-presence__trail'} style={{ left: 0, top: 0 }} width={1} height={1} aria-hidden={'true'} data-testid={'naiwa-presence-trail'}>
-          <line x1={trailFrom.left + px / 2} y1={trailFrom.top + px / 2} x2={bodyLeft + px / 2} y2={bodyTop + px / 2} style={{ '--trail-w': `${2 * scale}px` } as CSSProperties} />
-        </svg>
-      )}
+      {/* 飞行不画点线轨迹（831abe75「不画线」，2026-12-08 补删：最新 main 派活 420ms 帧仍有这条点线）。 */}
       {waiting && !isPoint && (
         <div className={'naiwa-presence__waiting'} style={{ left: rect.x - 3, top: rect.y - 3, width: rect.width + 6, height: rect.height + 6, '--wait-w': `${1.5 * scale}px` } as CSSProperties} aria-hidden={'true'} data-testid={'naiwa-presence-waiting'} />
       )}
@@ -414,20 +410,9 @@ export function NaiwaPresenceLayer({ nodes, zoom, canvasId, language = 'zho' }: 
     slots.set(key, slot + 1);
     return [{ agent, rect, slot, at: bodyAt(rect, slot, px, scale) }];
   });
-  const byAgent = new Map(placed.map(item => [item.agent.id, item]));
-  const handoffs = placed.flatMap(item => {
-    const source = item.agent.handoffFrom ? byAgent.get(item.agent.handoffFrom) : undefined;
-    return source ? [{ id: item.agent.id, from: source.at, to: item.at }] : [];
-  });
   return (
     <div className={'naiwa-presence-layer'} data-testid={'naiwa-presence-layer'}>
-      {handoffs.length > 0 && (
-        <svg className={'naiwa-presence__handoff'} width={1} height={1} aria-hidden={'true'} style={{ '--trail-w': `${2 * scale}px` } as CSSProperties}>
-          {handoffs.map(line => (
-            <line key={line.id} data-testid={'naiwa-presence-handoff'} data-to={line.id} x1={line.from.left + px / 2} y1={line.from.top + px / 2} x2={line.to.left + px / 2} y2={line.to.top + px / 2} />
-          ))}
-        </svg>
-      )}
+      {/* 交接不画领队 → 家人的白色点线（用户 2026-12-05「不用那个线吧」；家人只是飞过去）。handoffs 只留给 data-handoff-from 标记。 */}
       {placed.map(({ agent, rect, slot }) => {
         const from = agent.from ? targetRect(agent.from, byId) : null;
         const hasContent = 'nodeId' in agent.target ? naiwaNodeHasContent(byId.get(agent.target.nodeId)) : true;

@@ -3982,6 +3982,7 @@ export function InfiniteWorkflow({
               && !hiddenBySubgraph.has(connection.fromNodeId) && !hiddenBySubgraph.has(connection.toNodeId);
           })}
           selectedId={selectedConnectionId}
+          selectedNodeIds={project.selectedNodeIds}
           active={connectionDrag}
           onSelect={id => { setSelectedConnectionId(id); selectNodes([]); setContextMenu(null); }}
           onContextMenu={(event, id) => {

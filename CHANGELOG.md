@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **画布节点第 3 步（LibTV 融合图 C12 / S3）**（2026-12-08）：选中节点时它的连线发薄荷光（`.workflow-connection.is-lit`，`--isl-mint-line` + `--isl-mint-glow`，LibTV 的蓝换薄荷，静态无动画）；去掉奶蛙交接的虚线；画布奶蛙落在卡片右上角外侧（bodyAt 0.2 / 0.92），原画不改。守卫 `tests/libtvNodeWires.test.ts`、`tests/naiwaAgentSystem.test.tsx`。
 - **悬停反馈照 TapNow：Agent 面板头 + 画布奶蛙**（2026-12-08，用户「我鼠标移动到上面去的时候也没有像tapnow一样有反馈」）：新 `styles/hoverFeedback.css`——面板头头像按钮、「新对话 ⌄」、复制 / 新对话 / 悬浮 / 收起图标与右上岛按钮悬停一层白 8% 底（原来的 `--agent-subtle` 压在面板底上只差约 1%，看不出），按下 12%，键盘焦点薄荷 2px 环，头像悬停上浮 1px；画布上的奶蛙悬停上浮 3px、指针变手、头顶出名牌（名字 · 状态；有 caption 时只写名字），只动 transform / opacity，原画不改，减弱动效时不浮。守卫 `tests/hoverFeedbackTapnow.test.tsx`。
 - **设置弹窗与二级面板统一成中性灰**（2026-12-08，用户「我的这个设置这个颜色没有统一」）：设置（含编辑渠道抽屉、模型选择器）、连接、资产 / Skill Hub、Skill 选择器、确认框、添加素材弹窗原先用偏蓝的 `--isl-card #1a1c20` / 井 `#16171b` / 灰字 `#a8adb8`·`#737884`，跟 TapNow 的中性炭不一致，弹窗里的空状态行还是第二层更暗的底。`styles/craft.css` 新增共享中性 token `--craft-neutral-*`（卡 `#1c1c1c`、边 `#252525`、底取 `--canvas-bg`、灰字由 `--isl-ink` 混出），这些面板在作用域里改用它们；井与弹窗同一层底、靠 `#252525` 边区分；灰字 AA（≈7:1 / ≈5:1，旧 ghost 只有 3.9:1）。Tab 下划线与「+ 添加 AI 服务」保持薄荷 `#3ad9c9`。画布与节点不动。守护测试 `tests/settingsNeutralSurface.test.ts`。
 - **修 CI：左侧竖条恢复撤销 / 重做两枚直达按钮**（2026-12-08，2e2ddf73 把它们收进菜单后 `workflowEditor` / `workflowImageTools` 找不到可见的「撤销」）：竖条里 撤销 · 重做 直达（禁用态变暗），快照 / Timeline 仍在「历史操作」；`workflowRightPanel` 测试先点竖条「图层」再进资产页（图层栏默认收起）。守卫 `tests/canvasLibtvFrame.test.tsx`。

@@ -4,6 +4,7 @@
 
 | 日期 | 决定 | 考虑过的方案 | 谁决定 | 链接 |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 | C12 选中节点的连线用 `.is-lit` 静态薄荷光（复用 `--isl-mint-line/glow`），不加流动虚线（流动只留给选中的连线本身）；奶蛙交接虚线删除 | LibTV 蓝光 / 薄荷光（采用）；静态 / 流动 | 用户（融合图施工批准）+ Agent | `tests/libtvNodeWires.test.ts` |
 | 2026-12-08 | 奶蛙悬停：上浮 3px（整像素，像素画不糊）+ 名牌，不放大（scale 会让像素精灵发糊）；有 peek 迷你卡时沿用迷你卡（TapNow M5），没有时出名牌 | 放大 / 上浮；名牌 / 只换指针 | 用户（2026-12-08「没有像 tapnow 一样有反馈」）；做法 Agent | `tests/hoverFeedbackTapnow.test.tsx` |
 | 2026-12-08 | 设置等弹窗 / 二级面板改用新的共享中性 token `--craft-neutral-*`，在这些面板的作用域里重映射 `--isl-card / surface / ink-soft / ink-ghost / border` 与 `--craft-content*`；全局 `--isl-*` 暂不改（画布与节点另有 Agent 在改，避免同时动一组 token）；弹窗内的井与弹窗同底、只用 #252525 边区分 | 全局改 `--isl-*` 为中性 / 每个面板写死新 hex / 作用域重映射（采用） | 用户（「我的这个设置这个颜色没有统一」）+ Agent | [CHANGELOG](../CHANGELOG.md) |
 | 2026-12-08 | 画布工具条改 LibTV 左竖条（接缝 S4：LibTV 赢，作废审计 C02 的 TapNow 胶囊改法）；撤销 / 重做不再占竖条位，走 Ctrl Z 与「历史操作」菜单；rev 留在竖条底部小字（不进顶栏，避免改 StudioTopMenu）；缩放胶囊保留「连线」开关（Iris 的仅选中显示连线模式，LibTV 没有）；画布底不随 LibTV 改 #141414，保持用户定的 TapNow #0e0e0e | rev 挪顶栏 / 留竖条；胶囊只 2 图标 / 保留连线 | 用户（2026-12-08「可以做」+ 底色 override）；细节 Agent | `tests/canvasLibtvFrame.test.tsx` |

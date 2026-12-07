@@ -53,7 +53,9 @@
 .workflow-connection.is-selected,.workflow-connection.is-active { stroke: var(--wf-accent); stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb,var(--wf-accent) 55%,transparent)); }
 .workflow-connection.is-selected { stroke-dasharray: 6 5; animation: workflow-connection-flow 1s linear infinite; }
 @keyframes workflow-connection-flow { to { stroke-dashoffset: -22; } }
-.workflow-connection.is-active { stroke-dasharray: 6 5; } .workflow-connection-hit { cursor: pointer; }
+.workflow-connection.is-active { stroke-dasharray: 6 5; }
+/* C12 (LibTV blend-map): wires of the selected node glow — LibTV blue → Iris mint tokens. Static glow, no motion. */
+.workflow-connection.is-lit { stroke: var(--isl-mint-line); stroke-width: 2.5; filter: drop-shadow(var(--isl-mint-glow)); } .workflow-connection-hit { cursor: pointer; }
 .workflow-node { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; overflow: visible; border: 1px solid color-mix(in srgb,var(--wf-border) 45%,transparent); border-radius: 16px; background: var(--wf-strong); transition: border-color .18s ease, box-shadow .18s ease; } /* 阴影见文件末“节点表面” */
 .workflow-node:focus-visible { outline: 2px solid var(--wf-accent); outline-offset: 3px; }
 .workflow-node.is-selected { z-index: 10; border-color: var(--wf-accent); }

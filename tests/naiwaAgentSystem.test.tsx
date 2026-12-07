@@ -123,7 +123,6 @@ describe('奶蛙动画系统 · 状态表', () => {
     // TapNow 的行为：想 = 歪身子 + 灰色像素思考云；干活 = 手边一支画笔在棋盘格上涂；飞 = 白色点线轨迹；等你确认的 caption 带名字。
     expect(css('naiwa.css')).toMatch(/\.naiwa-face\[data-expression='thinking'\] \.naiwa-face__body \{[^}]*animation: naiwa-tip/);
     expect(NAIWA_STRIPS.working.frames.every(frame => frame.overlay === 'brush1' || frame.overlay === 'brush2')).toBe(true);
-    expect(css('naiwaPresence.css')).toMatch(/\.naiwa-presence__trail line \{ stroke: var\(--isl-ink/);
     expect(naiwaCaption('approval', 'Skye')).toBe('Skye 等你确认');
     expect(naiwaCaption('approval', '奶蛙')).toBe('奶蛙等你确认');
   });
@@ -246,7 +245,8 @@ describe('奶蛙动画系统 · 画布在场', () => {
     act(() => { vi.advanceTimersByTime(NAIWA_THOUGHT_MS); });
     expect(container.querySelector('[data-testid="naiwa-presence-thought"]')?.textContent).toBe('角色要三个');
     act(() => { useNaiwaPresenceStore.getState().moveTo('a', { nodeId: 'shot' }); });
-    expect(container.querySelector('[data-testid="naiwa-presence-trail"]')).not.toBeNull();
+    // 飞行不画点线轨迹（2026-12-08，831abe75「不画线」补删）。
+    expect(container.querySelector('[data-testid="naiwa-presence-trail"]')).toBeNull();
     act(() => { vi.advanceTimersByTime(NAIWA_MOVE_MS); });
     expect(container.querySelector('[data-testid="naiwa-presence-trail"]')).toBeNull();
     expect(container.querySelector('.naiwa-presence__snake')).not.toBeNull();
@@ -503,8 +503,9 @@ describe('奶家人团队（多 Agent，照 TapNow Super Agent 组织图）', ()
       store.handoff('lead', 'b');
     });
     const { container } = render(<NaiwaPresenceLayer nodes={nodes} zoom={1} />);
-    expect(container.querySelector('[data-testid="naiwa-presence-handoff"]')?.getAttribute('data-to')).toBe('b');
-    expect(css('naiwaPresence.css')).toMatch(/\.naiwa-presence__handoff line \{ stroke: var\(--isl-ink/);
+    // 交接不画点线（2026-12-08：派活 420ms 帧仍有点线，和 831abe75「不画线」不一致，已删）。
+    expect(container.querySelector('[data-testid="naiwa-presence-handoff"]')).toBeNull();
+    expect(css('naiwaPresence.css')).not.toMatch(/naiwa-presence__(handoff|trail)|stroke-dasharray: 2 7/);
     expect(container.querySelector('[data-agent="lead"]')?.hasAttribute('data-leader')).toBe(true);
     const b = container.querySelector('[data-agent="b"]') as HTMLElement;
     const c = container.querySelector('[data-agent="c"]') as HTMLElement;
