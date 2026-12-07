@@ -31,11 +31,11 @@ describe('canvas step receipt (TapNow wording)', () => {
     expect(screen.getByTestId('agent-steps-receipt')).toHaveTextContent(/完成了 2 个操作·11s/);
   });
 
-  it('the chat page (no provider) keeps its own receipt', () => {
+  it('2026-12-08 (B2): the chat page (no provider) uses the same 「完成了 N 个操作 · Ns」 receipt', () => {
     render(<AgentToolSteps tools={[tool('a', 'success'), tool('b', 'success')]} running={false} />);
     expect(screen.getByTestId('agent-tool-steps')).not.toHaveAttribute('data-variant');
-    expect(screen.queryByTestId('agent-steps-canvas-receipt')).toBeNull();
-    expect(screen.getByTestId('agent-steps-receipt')).not.toHaveTextContent('完成了');
+    expect(screen.getByTestId('agent-steps-canvas-receipt')).toHaveTextContent('完成了 2 个操作');
+    expect(screen.getByTestId('agent-steps-receipt')).toHaveTextContent('11s');
   });
 
   it('only the drawer (canvas) panel provides the canvas variant; the page variant stays chat', () => {

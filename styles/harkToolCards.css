@@ -225,3 +225,26 @@
   .agent-steps__result { animation: none; }
   .agent-steps__more, .agent-steps__more .agent-steps__chev { transition: none; }
 }
+
+/* ── 2026-12-08 工具步骤一行汇总 + 时间线（差距报告 B2 / P0，TapNow Tapnow2 1:22） ─────────────── */
+/* 收据「完成了 N 个操作 · Ns」两处同写法；结果句只给读屏（展开后在时间线行里看得见）。 */
+.agent-steps__sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.agent-steps__sep { color: var(--isl-ink-soft); }
+/* 时间线：图标列之间一条细竖线把各步串起来（静态，没有动画）。 */
+.agent-steps__list[data-timeline] > .agent-step { position: relative; }
+.agent-steps__list[data-timeline] > .agent-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--space-2) + 9.5px);
+  top: 26px;
+  bottom: -14px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+/* 失败 / 拒绝：灰色细叉 + 灰色「（失败）」后缀，不刷红（单步收据里的状态徽章照旧）。 */
+.agent-step__disc.is-failed { width: 16px; height: 16px; color: var(--isl-ink-soft); background: transparent; animation: none; }
+.agent-step:is([data-status='error'], [data-status='denied']) .agent-step__name { color: var(--isl-ink-soft); font-weight: 500; }
+.agent-step__failed { flex: none; color: var(--isl-ink-soft); font-size: 11px; line-height: 18px; }
+/* 「已思考 Ns」：时间线第一行，单色小脑图标。 */
+.agent-step__disc.is-thought { width: 16px; height: 16px; color: var(--isl-ink-soft); background: transparent; animation: none; }
+.agent-step--thought .agent-step__name { color: var(--isl-ink-soft); font-weight: 500; }

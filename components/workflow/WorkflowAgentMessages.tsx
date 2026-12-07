@@ -129,6 +129,14 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
   // 只有「这一轮正在跑、且排在最后」的工具段是活卡；更早的工具段（前几轮，或本轮已被正文接上的段）一律是收据。
   // 以前把全局 running 传给每一段，新一轮开始时前面早已完成的工具会重新变回活卡（T5）。
   const activeToolsIndex = activeToolSegmentIndex(segments, turns, Boolean(running));
+  // 只有思考、没有正文的助手消息紧挨着一段已结束的工具：思考并进那段的时间线（「已思考 Ns」第一行，差距报告 B2），不再单独一块。
+  const absorbedThought = new Map<number, { text: string; ms?: number }>();
+  segments.forEach((segment, index) => {
+    const next = segments[index + 1];
+    if (segment.kind !== 'message' || segment.message.role !== 'assistant' || !segment.message.thinking || segment.message.text.trim()) return;
+    if (next?.kind !== 'tools' || index + 1 === activeToolsIndex) return;
+    absorbedThought.set(index + 1, { text: segment.message.thinking, ms: segment.message.thinkingMs });
+  });
   // Hark 复刻 v2：换天插日期、隔 ≥ 1 小时插时间（只看带 createdAt 的消息；见 ./chatDividers.ts）。
   const dividers = new Map<number, ReturnType<typeof chatDividerBefore>>();
   let lastAt: string | undefined;
@@ -146,8 +154,9 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
         const footer = renderTurnFooter && turn >= 0 && turns[index + 1] !== turn ? renderTurnFooter(turn) : null;
         // 压缩记录不在历史里画任何东西：压缩过程只用末尾的奶蛙胶囊表示。
         if (segment.kind === 'message' && segment.message.compaction) return footer ? [<Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [];
+        if (absorbedThought.has(index + 1)) return footer ? [<Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [];
         const body = segment.kind === 'tools'
-        ? <AgentToolSteps key={segment.key} tools={segment.tools} language={language} running={index === activeToolsIndex} onStop={onStop} waiting={index === activeToolsIndex ? waiting : undefined} />
+        ? <AgentToolSteps key={segment.key} tools={segment.tools} language={language} running={index === activeToolsIndex} onStop={onStop} waiting={index === activeToolsIndex ? waiting : undefined} thought={absorbedThought.get(index)} />
         : ((message: WorkflowAgentDisplayMessage) => (
           <div
             key={message.id}

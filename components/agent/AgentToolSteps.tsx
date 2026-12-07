@@ -2,8 +2,11 @@
 // 每个工具一行——待执行 = 点阵球（20px）/ 完成 = 实心勾 / 失败 = 实心叉，中文工具名 + 一句摘要，右侧等宽用时；
 // 当前行带浅色底。连续多个调用叠成一张卡，头部是步骤数、真实状态与总用时。没有进度条：总步数事先未知，不画假进度。
 // 原始数据（已脱敏）收在每行的「查看原始数据」里。
+// 2026-12-08（差距报告 B2 / P0，照 TapNow Tapnow2 1:22）：跑完一律折成一行「完成了 N 个操作 · Ns ›」（画布面板与聊天页同一写法），
+// 点开直接是一条时间线：前面的「已思考 Ns」也并进来当第一行，每一步带自己的结果句与缩略图；失败行是灰色「（失败）」后缀，不是红叉。
+// 不再有「结果卡 → 查看步骤」两层嵌套。
 import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronRight, Square, X } from 'lucide-react';
+import { Brain, Check, ChevronRight, Square, X } from 'lucide-react';
 import type { WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
 import { AgentOrbIcon } from './AgentWorkingOrb';
 import type { NaiwaState } from '../brand/naiwaAgentModel';
@@ -58,8 +61,15 @@ export function currentToolStepIndex(statuses: ReadonlyArray<WorkflowAgentDispla
  * 不再堆一摞步骤行；结束 = 一行收据「N 个步骤 · 已完成 · 用时 ›」（单步写工具名），点开看每一步与原始数据。
  * 数据只来自已有的工具事件；停止接现有的 stop / abort。
  */
-export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiting }: {
+/** 并进时间线的思考：紧挨着这段工具之前、只有思考没有正文的那条助手消息（WorkflowAgentMessages 合并过来）。 */
+export interface AgentStepsThought {
+  text: string;
+  ms?: number;
+}
+
+export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiting, thought }: {
   tools: WorkflowAgentDisplayMessage[];
+  thought?: AgentStepsThought;
   running?: boolean;
   language?: Lang;
   /** 这一轮正卡在等用户（审批 / 提问，来自 agentWorkingPhase 的 naiwa）：活卡头像的奶蛙换成等你的姿态（抱臂 + ! / 挠头 + ?）。 */
@@ -91,7 +101,6 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
   const [open, setOpen] = useState(false);
   const folded = !open;
   const listId = `agent-steps-${tools[0]?.id ?? 'x'}`;
-  const resultId = `${listId}-result`;
   const focus = tools[current >= 0 ? current : tools.length - 1];
   const focusSummary = useMemo(() => {
     if (!focus) return '';
@@ -111,11 +120,8 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
   }), [tools, language, en]);
   // 收据写一句结果（T1）：单步 = 结果句，多步 = 最后的结果句 · N 步；没有结果句时用工具名。
   const receiptLabel = useMemo(() => toolReceiptHeadline(results, language), [results, language]);
-  // 展开收据 = 结果本身成卡（T7，照 Hark）；步骤清单与原始数据收进二级「查看步骤」。没有任何结果可看时直接给步骤清单。
-  const resultRows = results.filter(item => item.summary || item.thumbnails.length);
-  const hasResultCard = foldable && resultRows.length > 0;
-  const [stepsOpen, setStepsOpen] = useState(false);
-  const listHidden = folded || (hasResultCard && !stepsOpen);
+  // 展开收据 = 一条时间线（TapNow）：思考 + 每一步（结果句与缩略图就在行里），不再有二级「查看步骤」。
+  const listHidden = folded;
   // 停止（T6）：跑过 ~3s 才出现，避免一闪而过；更早想停用 composer 里的停止。
   const stopReady = (total ?? 0) >= STOP_AFTER_MS;
   const orb = live && focus ? agentWorkingPhase({ turnPhase: 'sending', messages: [focus], language }).state : 'working';
@@ -126,30 +132,24 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
     </button>
   ) : null;
   const list = (
-    <ol className="agent-steps__list" id={listId} hidden={listHidden}>
+    <ol className="agent-steps__list" id={listId} hidden={listHidden} data-timeline={foldable ? '' : undefined}>
+      {foldable && thought && <ThoughtStep thought={thought} language={language} />}
       {tools.map((tool, index) => <ToolStep key={tool.id} tool={tool} running={running} current={checklist && index === current} now={(tool.status || 'pending') === 'pending' ? now : 0} language={language} single={tools.length === 1} />)}
     </ol>
   );
   return (
     <section className="agent-steps" data-variant={variant === 'canvas' ? 'canvas' : undefined} data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={running ? '' : undefined} data-asking={live && focus?.toolName === 'iris_ask' && (focus.status || 'pending') === 'pending' ? '' : undefined} data-just-done={justDone && !running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}>
       {foldable ? (
-        <button type="button" className="agent-steps__head agent-steps__receipt" data-testid="agent-steps-receipt" aria-expanded={open} aria-controls={hasResultCard ? resultId : listId} onClick={() => setOpen(value => !value)}>
-          {/* 完成是默认情况：屏幕上只留一个单色细勾，「已完成」给读屏；失败 / 未完成照常写出来（T2 / T4）。 */}
-          <span className="agent-steps__state" data-quiet={headline.tone === 'done' || variant === 'canvas' ? '' : undefined}>
+        <button type="button" className="agent-steps__head agent-steps__receipt" data-testid="agent-steps-receipt" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}>
+          {/* 完成：单色细勾；失败 / 未完成：一个状态点。状态文字只给读屏——「（1 个失败）/（已中断）」已写在后面的汇总里（B2，不重复）。 */}
+          <span className="agent-steps__state" data-quiet=''>
             {headline.tone === 'done' ? <Check size={13} strokeWidth={2} className="agent-steps__tick" aria-hidden="true" /> : <i aria-hidden="true" />}
             <span className="agent-steps__state-text">{headline.state}</span>
           </span>
-          {variant === 'canvas' ? (
-            <>
-              <span className="agent-steps__count" title={receiptLabel} data-testid="agent-steps-canvas-receipt">{canvasStepsReceipt(tools.map(tool => tool.status), en ? 'en' : 'zho')}</span>
-              {formatCanvasSeconds(total) && <><span className="agent-steps__sep" aria-hidden="true">·</span><span className="agent-steps__elapsed">{formatCanvasSeconds(total)}</span></>}
-            </>
-          ) : (
-            <>
-              <span className="agent-steps__count" title={receiptLabel}>{receiptLabel}</span>
-              {formatToolDuration(total) && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
-            </>
-          )}
+          {/* 一行「完成了 N 个操作 · Ns」；结果句在展开后的时间线里，也给读屏。 */}
+          <span className="agent-steps__count" data-testid="agent-steps-canvas-receipt">{canvasStepsReceipt(tools.map(tool => tool.status), en ? 'en' : 'zho')}</span>
+          {formatCanvasSeconds(total) && <><span className="agent-steps__sep" aria-hidden="true">·</span><span className="agent-steps__elapsed">{formatCanvasSeconds(total)}</span></>}
+          {receiptLabel && <span className="agent-steps__sr">{receiptLabel}</span>}
           <ChevronRight size={12} className="agent-steps__chev" aria-hidden="true" />
         </button>
       ) : (
@@ -171,28 +171,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
         </header>
       )}
       {focusSummary && toggle}
-      {hasResultCard && !folded && (
-        <div className="agent-steps__result" id={resultId} data-testid="agent-steps-result">
-          <ul className="agent-steps__result-list">
-            {resultRows.map(item => (
-              <li key={item.id} className="agent-steps__result-row" data-status={item.status}>
-                {item.summary && <p>{item.summary}</p>}
-                {item.thumbnails.length > 0 && (
-                  <div className="agent-step__thumbs agent-steps__result-thumbs">
-                    {item.thumbnails.map((thumb, index) => <img key={index} src={thumb.src} alt={thumb.alt} title={thumb.alt} loading="lazy" />)}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="agent-steps__more" data-testid="agent-steps-more" aria-expanded={stepsOpen} aria-controls={listId} onClick={() => setStepsOpen(value => !value)}>
-            <ChevronRight size={12} className="agent-steps__chev" aria-hidden="true" />
-            <span>{stepsOpen ? (en ? 'Hide steps' : '收起步骤') : (en ? `View steps (${tools.length})` : `查看步骤（${tools.length}）`)}</span>
-          </button>
-          {list}
-        </div>
-      )}
-      {!hasResultCard && list}
+      {list}
     </section>
   );
 }
@@ -235,11 +214,13 @@ const ToolStep = memo(function ToolStep({ tool, running, current, now, language,
           {live ? <AgentOrbIcon state={orb} size={20} />
             : state === 'success' ? <span className="agent-step__disc is-done"><Check size={13} strokeWidth={2} /></span>
             : state === 'pending' ? <span className="agent-step__disc is-hollow" />
-            : <span className="agent-step__disc is-error"><X size={11} strokeWidth={3} /></span>}
+            : <span className="agent-step__disc is-failed"><X size={11} strokeWidth={2} /></span>}
         </span>
         <span className="agent-step__main">
           <strong className="agent-step__name" title={tool.toolName && tool.toolName !== title ? tool.toolName : undefined}>{title}</strong>
           {summaryText && <span className="agent-step__summary" title={summaryText}>{summaryText}</span>}
+          {/* 失败 / 拒绝：灰色后缀（TapNow「(failed)」），不刷红。 */}
+          {(state === 'error' || state === 'denied') && !single && <span className="agent-step__failed">{state === 'denied' ? (en ? '(denied)' : '（已拒绝）') : (en ? '(failed)' : '（失败）')}</span>}
         </span>
         {/* 状态徽章只给失败 / 拒绝（T4）：成功由收据和图标说明，不再重复「执行完成」。 */}
         {single && (state === 'error' || state === 'denied') && <span className="agent-step__chip">{statusText(state, live, language)}</span>}
@@ -267,3 +248,25 @@ const ToolStep = memo(function ToolStep({ tool, running, current, now, language,
     </li>
   );
 });
+
+/** 时间线第一行「已思考 Ns」：思考原文收在「查看思考」里。不足 1s 写「已思考」（同 AgentReasoningBlock C5）。 */
+function ThoughtStep({ thought, language }: { thought: AgentStepsThought; language: Lang }) {
+  const en = language === 'en';
+  const seconds = formatCanvasSeconds(thought.ms);
+  const label = en ? (seconds ? `Thought for ${seconds}` : 'Thought') : (seconds ? `已思考 ${seconds}` : '已思考');
+  return (
+    <li className="agent-step agent-step--thought" data-status="success" data-testid="agent-step-thought">
+      <div className="agent-step__row">
+        <span className="agent-step__icon" aria-hidden="true"><span className="agent-step__disc is-thought"><Brain size={12} strokeWidth={2} /></span></span>
+        <span className="agent-step__main"><strong className="agent-step__name">{label}</strong></span>
+        <span className="agent-step__time" />
+      </div>
+      {thought.text && (
+        <details className="agent-step__raw">
+          <summary><ChevronRight size={12} aria-hidden="true" />{en ? 'View thinking' : '查看思考'}</summary>
+          <pre>{thought.text}</pre>
+        </details>
+      )}
+    </li>
+  );
+}

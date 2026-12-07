@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **工具步骤一行汇总 + 时间线**（2026-12-08，超级 Agent 差距报告 B2 / P0，照 TapNow Tapnow2 1:22）：`AgentToolSteps` 收据在画布面板与聊天页都写「完成了 N 个操作 · Ns」（结果句给读屏）；展开直接是一条时间线（去掉「结果卡 → 查看步骤」两层）；紧挨着的只有思考没有正文的助手消息并进时间线第一行「已思考 Ns」；失败 / 拒绝行灰色细叉 + 「（失败）」后缀，不再红叉；`#/cards` 加示例。
 - **画布结果回到对话**（2026-12-08，超级 Agent 差距报告 A5 / B4 / P0）：一段工具调用结束后，若它新建或改动了画布节点（只认工具结果 `details` 里的 `nodeId` / `createdNodeIds` / `affectedNodeIds` 等，跳过只读工具、失败与已删节点），收据下面追加一行「✓ 已放到画布 · N 个节点」+ `AgentMediaTiles` 节点卡，点卡片在画布上定位（新 `components/agent/agentCanvasResult.ts` / `AgentCanvasResultCard.tsx`）；`#/cards` 加示例。
 - **Agent 形象只用原画奶蛙**（2026-12-08，超级 Agent 差距报告 B5 / P0）：`useNaiwaSpriteStore` 皮肤只剩 `face`（旧 pixel / clay / hand 存值迁移），`NaiwaSprite` 不再渲染 3D 黏土图；「我的偏好」删掉皮肤选择卡，换成「奶蛙 1 号 / 2 号」身份色细环 + 名字预览；画布上两个以上 Agent 同时在场时挂身份色细环、名字常驻（新 `styles/naiwaTeam.css`）。
 - **聊天页壁纸只做深色**（2026-12-08，超级 Agent 差距报告 B7 / P0）：`--chat-wallpaper` 从藏青往下不再变成浅灰紫 `#9d989d`，改为 `#1b2b55 → #0e1324` 全程深色；守卫测试要求每个色标相对亮度 < 0.05。

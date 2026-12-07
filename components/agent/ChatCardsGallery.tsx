@@ -62,6 +62,16 @@ const canvasThread: WorkflowAgentDisplayMessage[] = [
   { id: 'a1', role: 'assistant', text: '示例 · 两版都放到画布上了，雨天街角挪到了右边。' },
 ];
 
+// 时间线：一段思考 + 三步（其中一步失败），收据折成一行，点开是时间线。
+const timelineThread: WorkflowAgentDisplayMessage[] = [
+  { id: 'tu', role: 'user', text: '示例 · 看看画布上有哪些素材能用。' },
+  { id: 'tt', role: 'assistant', text: '', thinking: '示例 · 先读画布，再查素材库和素材目录。', thinkingMs: 1300, thinkingDone: true },
+  tool('t1', 'success', '读取画布', 'iris_workflow_inspect', '{}', '读取了画布：5 个节点、0 条连线', 0, 3200),
+  tool('t2', 'success', '查阅资产', 'iris_asset_triage', '{}', '找到 3 张可用参考', 3300, 9800),
+  tool('t3', 'error', '查阅资产目录', 'iris_asset_folder', '{}', '示例 · 目录不存在', 9900, 14100),
+  { id: 'ta', role: 'assistant', text: '示例 · 画布上有 5 个节点，素材库里有 3 张能直接用。' },
+];
+
 const askForm: AgentAskForm = {
   context: [],
   fields: [{
@@ -104,6 +114,9 @@ export default function ChatCardsGallery() {
         </Section>
         <Section id="result" title="结果：表格卡 + 代码卡">
           <div className="workflow-agent__messages"><div className="workflow-agent__message workflow-agent__message--assistant"><span>Agent</span><AgentMarkdown text={codeAndTable} language="zho" /></div></div>
+        </Section>
+        <Section id="timeline" title="工具步骤：一行汇总，点开是时间线">
+          <WorkflowAgentMessages messages={timelineThread} language="zho" />
         </Section>
         <Section id="canvas-result" title="画布结果：回到对话（点卡片在画布上定位）">
           <WorkflowAgentMessages messages={canvasThread} nodes={sampleNodes} language="zho" onOpenReference={() => undefined} />

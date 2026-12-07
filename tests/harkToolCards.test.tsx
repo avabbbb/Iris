@@ -35,11 +35,12 @@ describe('Hark tool cards', () => {
     expect(receipt).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('T1/T4/T3: the receipt is the result sentence; no 执行完成 badge; no sub-second timings; done state is for screen readers only', () => {
+  it('T1/T4/T3 (2026-12-08 B2): the receipt reads 完成了 N 个操作 with the result sentence for screen readers; no 执行完成 badge; no sub-second timings', () => {
     const done = { ...tool('a', 'success', '读取画布'), detail: { content: [{ type: 'text', text: JSON.stringify({ nodes: [{ title: 'a' }, { title: 'b' }], edges: [] }) }] } };
     render(<AgentToolSteps tools={[done]} running={false} />);
     const receipt = screen.getByTestId('agent-steps-receipt');
-    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('读取了画布：2 个节点、0 条连线');
+    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('完成了 1 个操作');
+    expect(receipt.querySelector('.agent-steps__sr')?.textContent).toBe('读取了画布：2 个节点、0 条连线');
     expect(receipt.querySelector('.agent-steps__state')).toHaveAttribute('data-quiet');
     expect(receipt.querySelector('.agent-steps__elapsed')).toBeNull();
     fireEvent.click(receipt);
@@ -48,11 +49,12 @@ describe('Hark tool cards', () => {
     expect(document.querySelector('.agent-step__time')?.textContent).toBe('');
   });
 
-  it('T4: a failed single step keeps its status label', () => {
+  it('T4: a failed single step keeps its status label (the receipt says it once, in the summary)', () => {
     render(<AgentToolSteps tools={[tool('a', 'error', '定位节点')]} running={false} />);
     fireEvent.click(screen.getByTestId('agent-steps-receipt'));
     expect(document.querySelector('.agent-step__chip')).toHaveTextContent('执行失败');
-    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__state')).not.toHaveAttribute('data-quiet');
+    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__count')).toHaveTextContent('完成了 1 个操作（1 个失败）');
+    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__state i')).not.toBeNull();
   });
 
   it('C5: 已思考 is not rendered under 1s without text; with text it shows no 0s', () => {
@@ -64,32 +66,42 @@ describe('Hark tool cards', () => {
     expect(screen.getByTestId('agent-reasoning')).toHaveTextContent('已思考 4s');
   });
 
-  it('T7: opening a receipt shows the result itself as a card; the step list sits behind 查看步骤 (aria-expanded)', () => {
+  it('B2 (2026-12-08, TapNow): opening the receipt shows ONE timeline — 已思考 first, each step with its result sentence, failures as a grey (失败) suffix', () => {
     const done = { ...tool('a', 'success', '读取画布'), detail: { content: [{ type: 'text', text: JSON.stringify({ nodes: [{ title: 'a' }], edges: [] }) }] } };
-    render(<AgentToolSteps tools={[done, tool('b', 'success', '写备注')]} running={false} />);
+    const failed = { ...tool('b', 'error', '查阅资产目录'), detail: { content: [{ type: 'text', text: '目录不存在' }] } };
+    render(<AgentToolSteps tools={[done, failed]} running={false} thought={{ text: '先看看画布。', ms: 1200 }} />);
     const receipt = screen.getByTestId('agent-steps-receipt');
-    // 「写备注」的摘要只是重复工具名，不算结果句：标题用上一步的结果。
-    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('读取了画布：1 个节点、0 条连线 · 2 步');
-    expect(screen.queryByTestId('agent-steps-result')).toBeNull();
+    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('完成了 2 个操作（1 个失败）');
+    const list = document.querySelector('.agent-steps__list')!;
+    expect(list).toHaveAttribute('hidden');
+    expect(receipt).toHaveAttribute('aria-controls', list.id);
     fireEvent.click(receipt);
-    const card = screen.getByTestId('agent-steps-result');
-    expect(receipt).toHaveAttribute('aria-controls', card.id);
-    expect(card).toHaveTextContent('读取了画布：1 个节点、0 条连线');
-    const more = within(card).getByTestId('agent-steps-more');
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-    expect(card.querySelector('.agent-steps__list')).toHaveAttribute('hidden');
-    fireEvent.click(more);
-    expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(card.querySelector('.agent-steps__list')).not.toHaveAttribute('hidden');
-    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.agent-steps__result \{ animation: none; \}/);
-    expect(css).not.toMatch(/agent-steps__result[^{]*\{[^}]*(height|max-height)[^}]*transition/);
+    expect(list).not.toHaveAttribute('hidden');
+    expect(list).toHaveAttribute('data-timeline');
+    // 没有二级「查看步骤」
+    expect(screen.queryByTestId('agent-steps-result')).toBeNull();
+    expect(screen.queryByTestId('agent-steps-more')).toBeNull();
+    const rows = within(list as HTMLElement).getAllByRole('listitem');
+    expect(rows[0]).toHaveAttribute('data-testid', 'agent-step-thought');
+    expect(rows[0]).toHaveTextContent('已思考 1s');
+    expect(rows[1]).toHaveTextContent('读取了画布：1 个节点、0 条连线');
+    expect(rows[2].querySelector('.agent-step__failed')?.textContent).toBe('（失败）');
+    expect(rows[2].querySelector('.agent-step__disc.is-failed')).not.toBeNull();
+    expect(rows[2].querySelector('.agent-step__disc.is-error')).toBeNull();
   });
 
-  it('T7: with no result to show, opening the receipt shows the steps directly', () => {
-    render(<AgentToolSteps tools={[tool('a', 'success', '写备注')]} running={false} />);
-    fireEvent.click(screen.getByTestId('agent-steps-receipt'));
-    expect(screen.queryByTestId('agent-steps-result')).toBeNull();
-    expect(document.querySelector('.agent-steps__list')).not.toHaveAttribute('hidden');
+  it('B2: a thinking-only assistant message right before a finished tool group folds into that group; a live group keeps it separate', () => {
+    const messages: WorkflowAgentDisplayMessage[] = [
+      { id: 'u', role: 'user', text: '看看画布' },
+      { id: 'th', role: 'assistant', text: '', thinking: '先读画布。', thinkingMs: 2100, thinkingDone: true },
+      tool('a', 'success', '读取画布'),
+      { id: 'done', role: 'assistant', text: '好了' },
+    ];
+    const { rerender } = render(<WorkflowAgentMessages messages={messages} language="zho" />);
+    expect(screen.queryByTestId('agent-reasoning')).toBeNull();
+    expect(screen.getByTestId('agent-step-thought')).toHaveTextContent('已思考 2s');
+    rerender(<WorkflowAgentMessages messages={[...messages.slice(0, 2), tool('p', 'pending', '读取画布')]} language="zho" running />);
+    expect(screen.queryByTestId('agent-step-thought')).toBeNull();
   });
 
   it('T6: no stop button in the first ~3s; the k / N toggle is the second line when the current step has no summary', () => {

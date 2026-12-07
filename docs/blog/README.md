@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-08 | [工具步骤：一行汇总，点开是一条时间线](2026-12-08-tool-steps-timeline.md) | 跑完一律「完成了 N 个操作 · Ns ›」（画布面板与聊天页同写法），点开是一条时间线：已思考并进第一行、每步带结果句、失败是灰色（失败）后缀；报告 [docs/reports/2026-12-08-tool-steps-timeline](../reports/2026-12-08-tool-steps-timeline/README.md) |
 | 2026-12-08 | [画布上出了什么，对话里就说一句](2026-12-08-canvas-results-in-chat.md) | Agent 改了画布 / 出了图：工具收据下面一行「✓ 已放到画布 · N 个节点」+ 节点缩略图卡，点了在画布上定位；报告 [docs/reports/2026-12-08-canvas-results-in-chat](../reports/2026-12-08-canvas-results-in-chat/README.md) |
 | 2026-12-08 | [Agent 形象只用原画奶蛙：去掉像素 / 黏土皮肤](2026-12-08-naiwa-original-only.md) | 偏好里删掉「3D 黏土 / 像素奶家人」皮肤卡，存档迁到原画；多个 Agent = 同一只奶蛙 + 身份色细环 + 常驻名字；报告 [docs/reports/2026-12-08-naiwa-original-only](../reports/2026-12-08-naiwa-original-only/README.md) |
 | 2026-12-08 | [聊天页只做深色：壁纸不再渐变成浅灰](2026-12-08-chat-dark-wallpaper.md) | 聊天页壁纸 #1b2b55 → #0e1324 全程深色，测试守卫每个色标相对亮度 < 0.05；报告 [docs/reports/2026-12-08-chat-dark-wallpaper](../reports/2026-12-08-chat-dark-wallpaper/README.md) |
