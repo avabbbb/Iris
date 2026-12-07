@@ -69,6 +69,9 @@
 .workflow-node__title svg { opacity: .7; flex-shrink: 0; }
 .workflow-node__title-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workflow-node__title-meta { flex:0 0 auto;color:var(--wf-muted);font-family:var(--font-machine,ui-monospace,monospace);font-size:9.5px;font-variant-numeric:tabular-nums;opacity:.8; }
+/* 标题旁的 Agent 标记（2026-12-08 差距报告 A3，参考 TapNow2 00:25「生成中」挂在标题旁）：写明是哪个 Agent，左边一道身份色（同任务条头像环）；圆角矩形。 */
+.workflow-node__agent-pill { flex:0 0 auto; max-width:60%; overflow:hidden; padding:2px 7px; border:1px solid var(--nf-line, color-mix(in srgb,var(--wf-border) 60%,transparent)); border-left:2px solid var(--naiwa-tint, var(--wf-accent)); border-radius:var(--craft-r-sm); color:var(--isl-ink); background:color-mix(in srgb,var(--wf-strong) 92%,transparent); font-size:10px; font-weight:500; line-height:14px; text-overflow:ellipsis; white-space:nowrap; }
+.workflow-node__agent-pill.is-waiting { font-weight:600; }
 .workflow-node__title-edit-icon { opacity: 0; transition: opacity .15s; }
 /* 新手示例的节点（metadata.sampleRole）：教程取景在 70%–100%，11px 标题会缩成 ~7.7px。标题按 16px 排（70% 时 ≈11.2px），
    颜色用正文色保证 AA。只作用于示例节点，普通画布的标题不变。 */

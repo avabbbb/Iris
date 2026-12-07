@@ -251,3 +251,4 @@
 /* #/cards 任务条示例：按右侧面板宽度摆（约 380px），下面一个输入框占位只为看位置。 */
 .chat-cards-gallery__panel-width { display: flex; flex-direction: column; gap: var(--craft-s-3); max-width: 380px; }
 .chat-cards-gallery__composer-stub { min-height: 56px; padding: 12px 14px; color: var(--isl-ink-ghost); font-size: 13px; }
+.chat-cards-gallery .workflow-workspace.chat-cards-gallery__canvas { position: relative; height: 220px; flex: none; border-radius: var(--craft-r-lg); }

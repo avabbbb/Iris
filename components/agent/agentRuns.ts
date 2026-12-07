@@ -114,3 +114,39 @@ export function agentRunStatus(run: AgentRun, language: Lang = 'zho'): string {
   if (run.phase === 'error') return en ? 'Failed' : '出错了';
   return run.tool || (en ? 'Working' : '在做');
 }
+
+/** 节点上的 Agent 标记（2026-12-08，差距报告 A3 · P1；参考 TapNow2 00:25：节点标题旁直接挂「生成中」）。 */
+export interface AgentNodeBadge {
+  kind: 'generating' | 'waiting';
+  /** 哪个 Agent（任务条上同一个名字）；认不出是哪一个时为「Agent」。 */
+  name: string;
+  tint: NaiwaTint;
+}
+
+/**
+ * 某个节点该不该挂 Agent 标记，只看真实信号：
+ * - 生成中：节点正在生成（status = loading），并且有 AgentRun 的目标节点是它，或者它最近一次改动来自 Agent（presence）。
+ *   用户自己点的生成不挂（那是普通的「生成中」）。
+ * - 等你确认：有 AgentRun 正在等你批准，而它要动的就是这个节点。
+ */
+export function agentNodeBadgeFor(
+  nodeId: string,
+  runs: readonly AgentRun[],
+  node: { status?: string; presenceActor?: string },
+): AgentNodeBadge | null {
+  const run = runs.find(item => item.targetNodeIds?.includes(nodeId));
+  if (node.status === 'loading') {
+    if (run) return { kind: 'generating', name: run.name, tint: run.tint };
+    if (node.presenceActor === 'agent') return { kind: 'generating', name: 'Agent', tint: 'mint' };
+    return null;
+  }
+  if (run && run.phase === 'waiting') return { kind: 'waiting', name: run.name, tint: run.tint };
+  return null;
+}
+
+/** 标记的字：「奶蛙 2 号 · 生成中」/「奶蛙 3 号 · 等你确认」。 */
+export function agentNodeBadgeText(badge: AgentNodeBadge, language: Lang = 'zho'): string {
+  const en = language === 'en';
+  const what = badge.kind === 'generating' ? (en ? 'Generating' : '生成中') : (en ? 'Waiting for approval' : '等你确认');
+  return `${badge.name} · ${what}`;
+}

@@ -1,7 +1,11 @@
 // #/cards：聊天工具卡预览页（像 #/naiwa，不在产品导航里）。2026-12-03 用户 16:16：工具组件按 Hark 的真实行为——
 // 安静的文字气泡；不是正文的都是自己的卡；长任务一张活卡、结束一行收据；结果按类型成卡；需要用户的问题永远在最后。
 // 这里用真实组件 + 示例数据（都标「示例」）摆出每一种卡，供截图与盲评；不调任何服务、不花钱。
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { WorkflowNode as WorkflowNodeView } from '../workflow/WorkflowNode';
+import { createWorkflowNode } from '../workflow/constants';
+import { useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
+import '../../styles/workflow.css';
 import { AgentToolSteps } from './AgentToolSteps';
 import { AgentConfirmCard } from './AgentConfirmCard';
 import { AgentAskCard } from './AgentAskCard';
@@ -105,6 +109,29 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
+// 画布节点上的 Agent 标记：主面板这一轮正在生成「示例 · 海报主图」，奶蛙 3 号在等你批准「示例 · 雨天街角」，
+// 用户自己点的生成仍是原来的「生成中」（不挂 Agent 名字，见 tests/agentNodeBadge.test.tsx）。示例状态只在这一页写进 useCanvasAgentStore，离开就清掉。
+const badgeNodes = [
+  { ...createWorkflowNode('s-gen', 'image', { x: 8, y: 40 }, { status: 'loading', prompt: '示例' }), title: '示例 · 海报主图', width: 248, height: 150 },
+  { ...createWorkflowNode('s-wait', 'image', { x: 264, y: 40 }, { prompt: '示例' }), title: '示例 · 雨天街角', width: 248, height: 150 },
+];
+const noop = () => undefined;
+function NodeBadgeSample() {
+  useEffect(() => {
+    const store = useCanvasAgentStore.getState();
+    store.setMainRun({ phase: 'running', tool: '生成图片', prompt: '示例 · 海报主图', targetNodeIds: ['s-gen'] });
+    store.setLive('card-c', { phase: 'running', preview: '', prompt: '示例 · 第 3 镜改成雨天街角', approval: { id: 'ap', title: '示例 · 生成 1 张图', targetNodeId: 's-wait' } });
+    return () => { store.setMainRun(null); store.setLive('card-c', null); };
+  }, []);
+  return (
+    <div className="workflow-workspace chat-cards-gallery__canvas">
+      {badgeNodes.map(node => (
+        <WorkflowNodeView key={node.id} node={node} selected={false} language="zho" onPointerDown={noop} onConnectStart={noop} onResizeStart={noop} onChangeText={noop} onChangeMetadata={noop} onRun={noop} onContextMenu={noop} onReplaceMedia={noop} onRemoveMedia={noop} />
+      ))}
+    </div>
+  );
+}
+
 function AgentRunStripSample() {
   const [collapsed, setCollapsed] = useState(false);
   return (
@@ -123,6 +150,9 @@ export default function ChatCardsGallery() {
       <div className="agent-conversation agent-conversation--page chat-cards-gallery__col">
         <Section id="agent-runs" title="任务条：输入框上方，一行一个 Agent（点汇总折叠）">
           <AgentRunStripSample />
+        </Section>
+        <Section id="node-badge" title="画布节点：Agent 在生成 / 等你确认，标题旁写明是哪个 Agent">
+          <NodeBadgeSample />
         </Section>
         <Section id="thread" title="线程：安静的文字 + 打字指示">
           <div className="workflow-agent__messages">

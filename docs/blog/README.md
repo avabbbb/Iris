@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-08 | [节点标题旁的 Agent 标记：谁在生成、谁在等你](2026-12-08-agent-node-badge.md) | Agent 在生成 / 等你确认的节点，标题旁写明是哪个 Agent（差距报告 A3 · P1）；报告 [docs/reports/2026-12-08-agent-node-badge](../reports/2026-12-08-agent-node-badge/README.md) |
 | 2026-12-08 | [输入框上方的任务条：一份 AgentRun，一行一个 Agent](2026-12-08-agent-run-strip.md) | 主面板这一轮 + 画布会话卡合成一份 AgentRun，输入框上方一行一个（差距报告 A2 / A3 · P1）；报告 [docs/reports/2026-12-08-agent-run-strip](../reports/2026-12-08-agent-run-strip/README.md) |
 | 2026-12-08 | [工具步骤：一行汇总，点开是一条时间线](2026-12-08-tool-steps-timeline.md) | 跑完一律「完成了 N 个操作 · Ns ›」（画布面板与聊天页同写法），点开是一条时间线：已思考并进第一行、每步带结果句、失败是灰色（失败）后缀；报告 [docs/reports/2026-12-08-tool-steps-timeline](../reports/2026-12-08-tool-steps-timeline/README.md) |
 | 2026-12-08 | [画布上出了什么，对话里就说一句](2026-12-08-canvas-results-in-chat.md) | Agent 改了画布 / 出了图：工具收据下面一行「✓ 已放到画布 · N 个节点」+ 节点缩略图卡，点了在画布上定位；报告 [docs/reports/2026-12-08-canvas-results-in-chat](../reports/2026-12-08-canvas-results-in-chat/README.md) |

@@ -28,6 +28,9 @@ import type { WorkflowLayerPreview } from './layerPreview';
 import { WorkflowLayerCandidates } from './WorkflowLayerCandidates';
 import { WorkflowVideoTrimBar, type WorkflowVideoTrimConfirmOptions } from './WorkflowVideoTrimBar';
 import { NaiwaSprite } from '../brand/NaiwaSprite';
+import { naiwaTintVar } from '../brand/naiwaAgentModel';
+import { agentNodeBadgeFor, agentNodeBadgeText, agentRunsFrom, type AgentNodeBadge } from '../agent/agentRuns';
+import { useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
 import { usePromptFlip, workflowNodeHasPromptFace, WorkflowNodePromptFace, WORKFLOW_FLIP_PROMPT_EVENT } from './WorkflowNodePromptFace';
 import { useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
 
@@ -254,6 +257,7 @@ export function WorkflowNode({
   onAudioTool?: (kind: 'trim' | 'speed' | 'pitch' | 'stem-split') => void;
 }) {
   const status = node.metadata.status || 'idle';
+  const agentBadge = useAgentNodeBadge(node.id, status, presence?.actor, language);
   const mediaInput = useRef<HTMLInputElement>(null);
   const needPosterRef = useRef(onNeedPoster);
   needPosterRef.current = onNeedPoster;
@@ -523,7 +527,7 @@ export function WorkflowNode({
       </button>
       </div>
       </>}
-      {status === 'loading' && (
+      {status === 'loading' && !agentBadge && (
         <div
           className="workflow-node__naiwa-perch"
           data-testid={hasMediaReference ? 'workflow-node-naiwa-refine' : 'workflow-node-naiwa-work'}
@@ -598,6 +602,7 @@ export function WorkflowNode({
           {node.isLocked && <span className="workflow-node__status-pill workflow-node__status-pill--lock" data-testid="workflow-node-locked" title={language === 'en' ? 'Locked (right-click to unlock)' : '已锁定（右键可解锁）'}><Lock size={9} /></span>}
           {anchorCode && <span className="workflow-node__anchor-code" data-testid="anchor-code" title={language === 'en' ? 'Anchor code: reference it as @' + anchorCode : '锚点编号：可用 @' + anchorCode + ' 引用'}>{anchorCode}</span>}
           <span className="workflow-node__title-text">{localizeWorkflowNodeTitle(node.title, language)}</span>
+          {agentBadge && <span className={`workflow-node__agent-pill${agentBadge.kind === 'waiting' ? ' is-waiting' : ''}`} data-testid={agentBadge.kind === 'waiting' ? 'workflow-node-agent-waiting' : 'workflow-node-agent-generating'} style={{ '--naiwa-tint': naiwaTintVar(agentBadge.tint) } as CSSProperties}>{agentNodeBadgeText(agentBadge, language)}</span>}
           <Pencil className="workflow-node__title-edit-icon" size={11} />
           {cameraBadge && <span className="workflow-node__status-pill workflow-node__status-pill--camera" data-testid="workflow-node-camera-badge" title={cameraBadge}><Camera size={9} />{cameraBadge}</span>}
           {mediaDimensions && <span className="workflow-node__title-meta">{mediaDimensions}</span>}
@@ -799,6 +804,22 @@ const PRESENCE_COPY = {
   en: { actors: { agent: 'Agent', cli: 'CLI', operator: 'Host panel' }, edited: (actor: string, intent: string, revision: number) => `${actor} changed this at rev ${revision}${intent ? `: ${intent}` : ''}` },
   zho: { actors: { agent: 'Agent', cli: 'CLI', operator: '宿主面板' }, edited: (actor: string, intent: string, revision: number) => `${actor} 在 rev ${revision} 修改了这里${intent ? `：${intent}` : ''}` },
 } as const;
+
+/**
+ * 这个节点上的 Agent 标记（差距报告 A3）：读任务条同一份 AgentRun（主面板 mainRun + 会话卡 live）。
+ * 选择器返回一个字符串键，只有这个节点的标记变了才重渲染。
+ */
+function useAgentNodeBadge(nodeId: string, status: string, presenceActor: string | undefined, language: 'en' | 'zho'): AgentNodeBadge | null {
+  const key = useCanvasAgentStore(state => {
+    if (!state.mainRun && !Object.keys(state.live).length && !(status === 'loading' && presenceActor === 'agent')) return '';
+    const runs = agentRunsFrom({ main: state.mainRun, live: state.live, language });
+    const badge = agentNodeBadgeFor(nodeId, runs, { status, presenceActor });
+    return badge ? `${badge.kind}\u0000${badge.tint}\u0000${badge.name}` : '';
+  });
+  if (!key) return null;
+  const [kind, tint, name] = key.split('\u0000');
+  return { kind: kind as AgentNodeBadge['kind'], tint: tint as AgentNodeBadge['tint'], name };
+}
 
 function WorkflowPresenceChip({ presence, language }: { presence: WorkflowNodePresence; language: 'en' | 'zho' }) {
   const copy = PRESENCE_COPY[language];
