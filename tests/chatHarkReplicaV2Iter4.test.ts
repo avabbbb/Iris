@@ -17,7 +17,7 @@ describe('Hark replica v2 · iteration 4', () => {
   });
 
   it('near-white text on that bubble stays AA (≥ 4.5:1) over the brightest wallpaper band', () => {
-    const wall = [157, 152, 160]; // 壁纸最亮段 #9d989d 附近
+    const wall = [27, 43, 85]; // 壁纸最亮段：顶部 #1b2b55（2026-12-08 起只有暗色）
     const alpha = 0.02 + 0.98 * 0.36;
     const tint = [22, 24, 30].map((v, i) => (0.98 * 0.36 * v + 0.02 * [58, 217, 201][i]) / alpha);
     const bubble = wall.map((v, i) => v * (1 - alpha) + tint[i] * alpha);

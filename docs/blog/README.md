@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-08 | [聊天页只做深色：壁纸不再渐变成浅灰](2026-12-08-chat-dark-wallpaper.md) | 聊天页壁纸 #1b2b55 → #0e1324 全程深色，测试守卫每个色标相对亮度 < 0.05；报告 [docs/reports/2026-12-08-chat-dark-wallpaper](../reports/2026-12-08-chat-dark-wallpaper/README.md) |
 | 2026-12-08 | [Iris 离「超级 Agent」还差几步：逐帧对照 TapNow / Hark](2026-12-08-superagent-gap.md) | 13 项差距分 P0–P4：总管规划、子 Agent、统一状态、花钱前看价格、结果回对话、工具步骤一行汇总、只用原画奶蛙、聊天页只做深色；报告 [docs/reports/2026-12-08-superagent-gap](../reports/2026-12-08-superagent-gap/README.md) |
 | 2026-12-08 | [节点小工具条：一眼就知道每个按钮干嘛](2026-12-08-node-toolbar-libtv.md) | 图片节点 高清/扩图/重绘/抠图/打光/灰度 带字，视频节点 剪辑/解析/截帧；提示词条放大；报告 [docs/reports/2026-12-08-node-toolbar-libtv](../reports/2026-12-08-node-toolbar-libtv/README.md) |
 | 2026-12-08 | [画在坐标上的框，迟早会变成垃圾](2026-12-08-canvas-ghost-frames-tabs.md) | 上传图片 / 视频不再画跟不上图的金边框；添加面板去掉「代码动画」；顶部三标签所有页面统一成聊天页样式；报告 [docs/reports/2026-12-08-canvas-ghost-frames-tabs](../reports/2026-12-08-canvas-ghost-frames-tabs/README.md) |

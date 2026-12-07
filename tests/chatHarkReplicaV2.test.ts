@@ -14,7 +14,13 @@ const pageToken = (name: string) => pageBlock.match(new RegExp(`--${name}:\\s*([
 
 describe('Hark replica v2 · chat page', () => {
   it('the thread sits on Hark’s blue → lavender wallpaper, only in the chat view, with a solid fallback', () => {
-    expect(token('chat-wallpaper')).toMatch(/linear-gradient\(180deg, #1b2b55 0%.*#9d989d 100%\)/s);
+    expect(token('chat-wallpaper')).toMatch(/^linear-gradient\(180deg, #1b2b55 0%.*100%\)$/s);
+    // 只有暗色（2026-12-08）：壁纸每个色标都要是深色（相对亮度 < 0.05），不能再渐变到浅灰 #9d989d
+    expect(token('chat-wallpaper')).not.toMatch(/#9d989d/i);
+    for (const m of token('chat-wallpaper').matchAll(/#([0-9a-f]{6})/gi)) {
+      const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      expect(0.2126 * r + 0.7152 * g + 0.0722 * b, m[0]).toBeLessThan(0.05);
+    }
     // 第 2 轮：Hark 顶部没有暗色径向压角，壁纸只是一条竖向渐变
     expect(token('chat-wallpaper')).not.toMatch(/radial-gradient/);
     expect(token('chat-wallpaper-fallback')).toMatch(/^#[0-9a-f]{6}$/);

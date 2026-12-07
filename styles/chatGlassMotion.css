@@ -301,10 +301,11 @@
    每个气泡都是同一块深炭玻璃，颜色从底下透出来；Iris 之前是近黑底 + 很淡的气泡，读起来不像同一个应用。
    这里只管主聊天页（.iris-chat-page，以及聊天视图下的 app 外壳）；画布 Agent 框不读这段。 */
 :root {
-  /* 壁纸：t=63s 视口从上到下逐 100 原生 px 取样（右侧空白处），按视口高度比例落点。 */
+  /* 壁纸：Iris 只有暗色（2026-12-08）。顶部仍是 Hark 录屏 t=63s 取到的藏青，往下不再变成雾紫 / 浅灰，
+     而是继续压暗到近黑藏青；整条渐变每一处都是深色，近白字直接过 AA。 */
   --chat-wallpaper:
-    linear-gradient(180deg, #1b2b55 0%, #1c2e57 3%, #233668 15%, #344583 26%, #495a94 38%, #6474a2 50%, #7a86ac 61%, #858da8 73%, #9493a1 85%, #9d989d 100%);
-  --chat-wallpaper-fallback: #2c3d77;
+    linear-gradient(180deg, #1b2b55 0%, #1a2850 15%, #182446 35%, #151e3a 60%, #11182e 80%, #0e1324 100%);
+  --chat-wallpaper-fallback: #161f3c;
   --chat-column: 520px;        /* composer 672 原生 px = 521 CSS px；整列居中 */
   --chat-tab-track: rgba(26, 26, 27, 0.62);
   --chat-tab-active: #f4f4f6;

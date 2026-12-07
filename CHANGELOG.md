@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **聊天页壁纸只做深色**（2026-12-08，超级 Agent 差距报告 B7 / P0）：`--chat-wallpaper` 从藏青往下不再变成浅灰紫 `#9d989d`，改为 `#1b2b55 → #0e1324` 全程深色；守卫测试要求每个色标相对亮度 < 0.05。
 - **撤回画布外框改动：恢复底部浮动工具条与原缩放 / 小地图控件**（2026-12-08 01:05，用户「谁叫你换的？」——要的是图片 / 视频节点上方的小工具条，不是外框）：revert 2e2ddf73（左侧竖条 + 左下缩放胶囊 + 图层栏默认收起）与 35d6a6d4 的竖条部分，删 `styles/canvasLibtvFrame.css` 及其守卫；共享 token（e88b01da）、悬停反馈（78d335f0）、设置中性灰（a0ca9ef3）、Agent 侧栏 / 悬浮切换保留（悬浮窗仍避开底部工具条）。下面两条「画布外框照 LibTV」「修 CI：左侧竖条…」已作废。
 - **画布节点第 3 步（LibTV 融合图 C12 / S3）**（2026-12-08）：选中节点时它的连线发薄荷光（`.workflow-connection.is-lit`，`--isl-mint-line` + `--isl-mint-glow`，LibTV 的蓝换薄荷，静态无动画）；去掉奶蛙交接的虚线；画布奶蛙落在卡片右上角外侧（bodyAt 0.2 / 0.92），原画不改。守卫 `tests/libtvNodeWires.test.ts`、`tests/naiwaAgentSystem.test.tsx`。
 - **悬停反馈照 TapNow：Agent 面板头 + 画布奶蛙**（2026-12-08，用户「我鼠标移动到上面去的时候也没有像tapnow一样有反馈」）：新 `styles/hoverFeedback.css`——面板头头像按钮、「新对话 ⌄」、复制 / 新对话 / 悬浮 / 收起图标与右上岛按钮悬停一层白 8% 底（原来的 `--agent-subtle` 压在面板底上只差约 1%，看不出），按下 12%，键盘焦点薄荷 2px 环，头像悬停上浮 1px；画布上的奶蛙悬停上浮 3px、指针变手、头顶出名牌（名字 · 状态；有 caption 时只写名字），只动 transform / opacity，原画不改，减弱动效时不浮。守卫 `tests/hoverFeedbackTapnow.test.tsx`。
