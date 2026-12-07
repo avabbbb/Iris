@@ -9,6 +9,7 @@ import { BATCH_GRID_GAP, BATCH_STACK_SPRING, batchCellCloseTransition, batchCell
 import { buildSampleCanvasSeed, workflowFitOnOpen } from './templates';
 import { pickVideoFile, promptUndecodableVideo } from '../../services/undecodableVideoPrompt';
 import { anchorApprovalPatch, deriveAnchorCodes } from '../../services/anchorApproval';
+import { isFFmpegTaskCancelled, type VideoTrimMode } from '../../services/videoTools';
 import { deriveWorkflowLayerPreview } from './layerPreview';
 import { nanoid } from 'nanoid';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -1071,13 +1072,13 @@ export function InfiniteWorkflow({
     if (target.metadata.status === 'loading' || target.isLocked) return;
     setInlineTrim({ projectId: projectRef.current.id, nodeId });
   }, [videoControls]);
-  const confirmInlineTrim = useCallback(async (nodeId: string, startSec: number, endSec: number) => {
+  const confirmInlineTrim = useCallback(async (nodeId: string, startSec: number, endSec: number, mode: VideoTrimMode = 'precise') => {
     const transaction = { id: nanoid(), projectId: projectRef.current.id, nodeId, frame: currentFrame() };
     if (!videoControls.begin(transaction)) return;
     setInlineTrimBusy(true);
-    setNotice('正在剪辑…');
+    setNotice(mode === 'fast' ? '正在快速剪辑…' : '正在剪辑…');
     try {
-      const result = await runWorkflowVideoTrimOperation(transaction.projectId, nodeId, { startSec, endSec }, imageToolRuntime);
+      const result = await runWorkflowVideoTrimOperation(transaction.projectId, nodeId, { startSec, endSec, ...(mode === 'fast' ? { mode } : {}) }, imageToolRuntime);
       if (!videoControls.owns(transaction)) return;
       if (result.status === 'committed' && projectRef.current.id === transaction.projectId) {
         pushHistory(transaction.frame);
@@ -1087,7 +1088,8 @@ export function InfiniteWorkflow({
         setInlineTrim(null);
       }
     } catch (error) {
-      if (videoControls.owns(transaction)) setNotice(displayError(error, '视频剪辑失败'));
+      // 用户在剪辑条上点了「停止」：不是失败，剪辑条留着可以改了再剪。
+      if (videoControls.owns(transaction)) setNotice(isFFmpegTaskCancelled(error) ? '已停止剪辑' : displayError(error, '视频剪辑失败'));
     } finally {
       setInlineTrimBusy(false);
       videoControls.settle(transaction);
@@ -4184,7 +4186,7 @@ export function InfiniteWorkflow({
             anchorCode={anchorCodes.get(node.id)}
             trimEditing={inlineTrim?.projectId === project.id && inlineTrim.nodeId === node.id}
             trimBusy={inlineTrimBusy}
-            onTrimConfirm={(startSec, endSec) => { void confirmInlineTrim(node.id, startSec, endSec); }}
+            onTrimConfirm={(startSec, endSec, options) => { void confirmInlineTrim(node.id, startSec, endSec, options.mode); }}
             onTrimCancel={() => { if (!inlineTrimBusy) setInlineTrim(null); }}
             onToggleAnchorApproval={node.anchor ? () => {
               if (node.isLocked) return;

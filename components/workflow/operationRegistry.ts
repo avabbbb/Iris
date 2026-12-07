@@ -158,6 +158,8 @@ const imageLayerParameters = z.object({
 const videoTrimParameters = z.object({
   startSec: z.number().min(0),
   endSec: z.number().positive(),
+  /** precise（默认）逐帧重编码；fast 关键帧直切，秒出但起点落在前一个关键帧。 */
+  mode: z.enum(['precise', 'fast']).optional(),
 }).refine(value => value.endSec > value.startSec, '视频结束时间必须晚于开始时间');
 
 const noParameters = z.object({});
@@ -325,13 +327,13 @@ export const WORKFLOW_OPERATION_CAPABILITIES: Readonly<Record<WorkflowOperationC
     inputRoles: [{ role: 'source_video', nodeTypes: ['video'], min: 1, max: 1 }],
     outputRoles: [{ role: 'result_video', nodeType: 'video', min: 1, max: 1 }],
     executor: 'local-transform', confirmation: 'none', workflow: true, table: true,
-    uiKey: 'video-trim', nodeTool: 'video-trim', agentUsage: 'video-trim 使用 startSec/endSec，且 endSec 必须晚于 startSec',
+    uiKey: 'video-trim', nodeTool: 'video-trim', agentUsage: 'video-trim 使用 startSec/endSec，且 endSec 必须晚于 startSec；可选 mode：precise（默认，逐帧准确）/ fast（关键帧直切，长视频秒出，起点可能提前到前一个关键帧）',
     parameters: videoTrimParameters,
     parameterControls: [
       { key: 'startSec', kind: 'number', label: '开始', min: 0, step: .1, suffix: '秒' },
       { key: 'endSec', kind: 'number', label: '结束', min: .1, step: .1, suffix: '秒' },
     ],
-    summarizeParameters: parameters => `${Number(parameters.startSec || 0).toFixed(1)}s → ${Number(parameters.endSec || 0).toFixed(1)}s`,
+    summarizeParameters: parameters => `${Number(parameters.startSec || 0).toFixed(1)}s → ${Number(parameters.endSec || 0).toFixed(1)}s${parameters.mode === 'fast' ? ' · 快速' : ''}`,
   },
   'video.av-split@1': {
     id: 'video.av-split@1', label: '音视频分离', mediaType: 'video',

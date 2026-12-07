@@ -17,7 +17,7 @@
 //
 // 两者的 baseURL 都必须落在 /dist/esm 上。
 
-import type { FFmpeg } from '@ffmpeg/ffmpeg';
+import type { FFmpeg, ProgressEvent as FFmpegProgressEvent } from '@ffmpeg/ffmpeg';
 import { readBodyWithProgress } from './fetchProgress';
 
 const VERSION = '0.12.6';
@@ -83,6 +83,17 @@ export interface FFmpegLoadOptions {
 const WASM_BYTES_ESTIMATE = 33_554_432;
 
 let ffmpegInstance: FFmpeg | null = null;
+// core 三件套的 blob URL 缓存：resetFFmpeg 后重新初始化只需再编译 wasm，不再下载 31MB，
+// 也不会每次都新建一份 31MB 的 blob（旧写法从不 revoke，每回收一次就泄漏一份）。
+const coreFilesCache = new Map<boolean, Promise<{ coreURL: string; wasmURL: string; workerURL?: string }>>();
+// 实例级进度监听：每次新建实例都挂上，调用方不用关心实例被回收重建。
+const progressListeners = new Set<(event: FFmpegProgressEvent) => void>();
+
+/** 订阅 ffmpeg 进度（跨实例重建有效）。返回取消订阅。 */
+export function onFFmpegProgress(listener: (event: FFmpegProgressEvent) => void): () => void {
+  progressListeners.add(listener);
+  return () => { progressListeners.delete(listener); };
+}
 let loadingPromise: Promise<FFmpeg> | null = null;
 // 并发等待同一次加载的调用方都能收到下载进度。
 const downloadListeners = new Set<(ratio: number) => void>();
@@ -108,7 +119,13 @@ async function loadFFmpeg(): Promise<FFmpeg> {
     const { FFmpeg } = await import('@ffmpeg/ffmpeg');
     const ffmpeg = new FFmpeg();
     const multiThread = isMultiThreadAvailable();
-    const { coreURL, wasmURL, workerURL } = await fetchCoreFiles(multiThread);
+    let cached = coreFilesCache.get(multiThread);
+    if (!cached) {
+      cached = fetchCoreFiles(multiThread);
+      coreFilesCache.set(multiThread, cached);
+      cached.catch(() => coreFilesCache.delete(multiThread));
+    }
+    const { coreURL, wasmURL, workerURL } = await cached;
     try {
       await withTimeout(
         ffmpeg.load(workerURL ? { coreURL, wasmURL, workerURL } : { coreURL, wasmURL }),
@@ -119,6 +136,7 @@ async function loadFFmpeg(): Promise<FFmpeg> {
       ffmpeg.terminate();
       throw error;
     }
+    ffmpeg.on?.('progress', event => progressListeners.forEach(listener => listener(event)));
     ffmpegInstance = ffmpeg;
     return ffmpeg;
 }

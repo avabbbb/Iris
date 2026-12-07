@@ -26,7 +26,7 @@ import type { WorkflowNodeRunInfo, WorkflowStaleReason } from './runState';
 import type { WorkflowNodePresence } from './presence';
 import type { WorkflowLayerPreview } from './layerPreview';
 import { WorkflowLayerCandidates } from './WorkflowLayerCandidates';
-import { WorkflowVideoTrimBar } from './WorkflowVideoTrimBar';
+import { WorkflowVideoTrimBar, type WorkflowVideoTrimConfirmOptions } from './WorkflowVideoTrimBar';
 import { NaiwaSprite } from '../brand/NaiwaSprite';
 import { usePromptFlip, workflowNodeHasPromptFace, WorkflowNodePromptFace, WORKFLOW_FLIP_PROMPT_EVENT } from './WorkflowNodePromptFace';
 import { useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
@@ -190,7 +190,7 @@ export function WorkflowNode({
   /** 节点内剪辑（替代 TrimDialog）：为 true 时视频强制展开并显示内嵌裁剪条。 */
   trimEditing?: boolean;
   trimBusy?: boolean;
-  onTrimConfirm?: (startSec: number, endSec: number) => void;
+  onTrimConfirm?: (startSec: number, endSec: number, options: WorkflowVideoTrimConfirmOptions) => void;
   onTrimCancel?: () => void;
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onConnectStart: (event: ReactPointerEvent<HTMLButtonElement>) => void;

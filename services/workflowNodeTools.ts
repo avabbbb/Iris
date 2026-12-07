@@ -117,6 +117,7 @@ export async function runWorkflowNodeTool(
     case 'video-trim':
       return runWorkflowVideoTrimOperation(projectId, nodeId, {
         startSec: finite(args.startSec, 0, 0, Number.MAX_SAFE_INTEGER), endSec: finite(args.endSec, 0, 0, Number.MAX_SAFE_INTEGER),
+        ...(args.mode === 'fast' ? { mode: 'fast' as const } : {}),
       }, runtime);
     case 'video-av-split': {
       const audio = String(args.audio || 'full');
@@ -135,6 +136,7 @@ export async function runWorkflowNodeTool(
     case 'audio-trim':
       return runWorkflowAudioTrimOperation(projectId, nodeId, {
         startSec: finite(args.startSec, 0, 0, Number.MAX_SAFE_INTEGER), endSec: finite(args.endSec, 0, 0, Number.MAX_SAFE_INTEGER),
+        ...(args.mode === 'fast' ? { mode: 'fast' as const } : {}),
       }, runtime);
     case 'audio-speed':
       return runWorkflowAudioSpeedOperation(projectId, nodeId, finite(args.speed, 1, .25, 4), runtime);

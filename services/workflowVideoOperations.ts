@@ -1,7 +1,7 @@
 import { parseWorkflowOperationParameters } from '../components/workflow/operationRegistry';
 import { extractVideoFrame, type VideoFramePosition } from './videoFrameExtractor';
 import { registerWorkflowArtifact } from './studio/artifactRegistry';
-import { enqueueFFmpegTask, mergeVideos, splitAudioVideo, trimVideo } from './videoTools';
+import { enqueueFFmpegTask, mergeVideos, splitAudioVideo, trimVideo, type VideoTrimMode } from './videoTools';
 import { splitAudioStems } from './audioTools';
 import { orderNodesByShot } from './shotPlanning';
 import {
@@ -27,13 +27,13 @@ export interface WorkflowVideoOperationRuntime extends WorkflowOperationRuntime 
 export async function runWorkflowVideoTrimOperation(
   projectId: string,
   sourceNodeId: string,
-  parameters: { startSec: number; endSec: number },
+  parameters: { startSec: number; endSec: number; mode?: VideoTrimMode },
   runtime: WorkflowVideoOperationRuntime,
 ): Promise<WorkflowOperationOutcome> {
   const started = await startWorkflowOperation({
     runtime, projectId, capabilityId: 'video.trim@1',
     sources: [{ nodeId: sourceNodeId, role: 'source_video' }],
-    parameters,
+    parameters: parameters.mode === 'fast' ? parameters : { startSec: parameters.startSec, endSec: parameters.endSec },
   });
   return executeVideoTrim(projectId, started, parameters, runtime);
 }
@@ -41,17 +41,18 @@ export async function runWorkflowVideoTrimOperation(
 async function executeVideoTrim(
   projectId: string,
   started: StartedWorkflowOperation,
-  parameters: { startSec: number; endSec: number },
+  parameters: { startSec: number; endSec: number; mode?: VideoTrimMode },
   runtime: WorkflowVideoOperationRuntime,
 ) {
   try {
     const source = started.sourceNodes[0];
     const blob = await loadWorkflowOperationSourceBlob(source, runtime);
-    const result = await (runtime.executeVideoTrim || trimVideo)(blob, parameters.startSec, parameters.endSec, source.metadata.name || 'video.mp4');
+    const result = await (runtime.executeVideoTrim || trimVideo)(blob, parameters.startSec, parameters.endSec, source.metadata.name || 'video.mp4', { accurate: parameters.mode !== 'fast' });
     return await commitWorkflowOperation(runtime, projectId, started, [{
       blob: result.blob,
       title: `剪辑 ${result.durationSec.toFixed(1)}s`,
-      fileName: `trim-${source.metadata.name || 'video.mp4'}`,
+      // 精确模式重编码成 MP4，文件名后缀跟着产物走。
+      fileName: parameters.mode === 'fast' ? `trim-${source.metadata.name || 'video.mp4'}` : `trim-${(source.metadata.name || 'video.mp4').replace(/\.[^.]+$/, '')}.mp4`,
       mimeType: result.blob.type || source.metadata.mimeType || 'video/mp4',
       role: 'result_video',
     }]);
@@ -198,7 +199,7 @@ export async function rerunWorkflowVideoOperation(
   const { operation } = requireWorkflowOperation(runtime, projectId, operationNodeId);
   const record = operation.metadata.operation!;
   if (record.capabilityId === 'video.trim@1') {
-    const parameters = parseWorkflowOperationParameters(record.capabilityId, record.recipe.parameters) as { startSec: number; endSec: number };
+    const parameters = parseWorkflowOperationParameters(record.capabilityId, record.recipe.parameters) as { startSec: number; endSec: number; mode?: VideoTrimMode };
     return executeVideoTrim(projectId, await restartWorkflowOperation(runtime, projectId, operationNodeId), parameters, runtime);
   }
   if (record.capabilityId === 'video.av-split@1') {
