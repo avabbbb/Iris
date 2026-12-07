@@ -4,7 +4,7 @@
   --wf-accent: var(--isl-mint, #38bda6);
 }
 .workflow-workspace {
-  --wf-bg: var(--app-bg); --wf-panel: var(--panel-bg); --wf-strong: var(--panel-strong);
+  --wf-bg: var(--canvas-bg, var(--app-bg)); --wf-panel: var(--panel-bg); --wf-strong: var(--panel-strong);
   --wf-border: var(--border-color); --wf-text: var(--text-primary); --wf-muted: var(--text-muted);
   --wf-accent: var(--isl-mint, #38bda6);
   container-type: inline-size;
@@ -45,7 +45,7 @@
 .workflow-project input { min-width: 0; border: 1px solid var(--wf-accent); border-radius: 5px; padding: 4px 6px; color: inherit; background: var(--wf-strong); }
 .workflow-editor { position: absolute; inset: 0; overflow: hidden; overflow: clip; touch-action: none; user-select: none; background-color: var(--wf-bg); container-type: inline-size; container-name: workflow-canvas; }
 .workflow-editor--pan { cursor: grab; } .workflow-editor--pan:active { cursor: grabbing; }
-.workflow-bg--dots { background-image: radial-gradient(color-mix(in srgb,var(--wf-muted) 16%,transparent) 1px,transparent 1px); background-size: 24px 24px; }
+.workflow-bg--dots { background-image: radial-gradient(var(--canvas-dot, color-mix(in srgb,var(--wf-muted) 16%,transparent)) 1px,transparent 1px); background-size: 24px 24px; }
 .workflow-bg--lines { background-image: linear-gradient(color-mix(in srgb,var(--wf-muted) 13%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--wf-muted) 13%,transparent) 1px,transparent 1px); background-size: 24px 24px; }
 .workflow-world { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
 .workflow-connections { position: absolute; inset: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
@@ -1847,7 +1847,7 @@
 .workflow-minimap-panel { position: absolute; z-index: 35; right: 14px; bottom: 76px; display: grid; gap: 2px; padding: 4px; border: 1px solid var(--craft-float-stroke); border-radius: var(--craft-r-md, 14px); background: var(--craft-float-bg); -webkit-backdrop-filter: var(--craft-blur); backdrop-filter: var(--craft-blur); box-shadow: var(--craft-float-shadow); }
 .workflow-minimap-panel .workflow-minimap { position: relative; right: auto; bottom: auto; display: block; width: 168px; height: 104px; padding: 0; border: 0; border-radius: calc(var(--craft-r-md, 14px) - 4px); background: rgba(0, 0, 0, 0.28); }
 .workflow-minimap-panel .workflow-minimap:focus-visible { outline: none; box-shadow: var(--craft-focus); }
-.workflow-minimap-panel .workflow-minimap__node { border-radius: 2px; background: rgba(236, 238, 242, 0.34); opacity: 1; }
+.workflow-minimap-panel .workflow-minimap__node { border-radius: 2px; background: rgba(236, 238, 242, 0.4); opacity: 1; } /* ≥3:1 on the TapNow #0e0e0e ground (2026-12-07) */
 .workflow-minimap__view { position: absolute; border: 1px solid rgba(236, 238, 242, 0.7); border-radius: 3px; background: rgba(236, 238, 242, 0.05); pointer-events: none; }
 .workflow-minimap__footer { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 2px 0 0; }
 .workflow-minimap__reset { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 8px; border: 0; border-radius: var(--craft-r-xs, 6px); background: transparent; color: var(--wf-text); font-size: var(--craft-t-small, 12px); cursor: pointer; }

@@ -70,7 +70,7 @@ describe('theme · ZZZ dark palette and mint-green accent', () => {
   it('layers: page #0a0a0b, surface #141518, raised #1c1e22, flat charcoal cards, white hairlines', () => {
     const app = appDark(); const isl = islDark();
     expect(token(app, '--app-bg')).toBe('#0a0a0b');
-    expect(token(app, '--canvas-bg')).toBe('#0a0a0b');
+    expect(token(app, '--canvas-bg')).toBe('#0e0e0e'); // canvas ground follows TapNow since 2026-12-07 (tests/canvasGroundTapnow.test.ts)
     expect(token(isl, '--isl-surface')).toBe('#141518');
     expect(token(isl, '--isl-raised')).toBe('#1c1e22');
     expect(token(isl, '--isl-surface-2')).toBe('#1c1e22');

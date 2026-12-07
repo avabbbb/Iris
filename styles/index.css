@@ -25,7 +25,9 @@
     --primary-bg: #3ad9c9;
     --primary-text: #0a0a0b;
     --input-bg: rgba(15, 16, 18, 0.92);
-    --canvas-bg: #0a0a0b;
+    /* 画布底照 TapNow（2026-12-07 用户「深灰可以，跟 tapnow 一样」）：TapNow 浏览器截图平底 #0e0e0e、网格点峰值 #252525（录屏帧压成 #0c0c0c）。 */
+    --canvas-bg: #0e0e0e;
+    --canvas-dot: rgba(163, 163, 163, 0.16);
     --shadow-panel: 0 16px 40px rgba(0, 0, 0, 0.6);
     --shadow-soft: 0 6px 18px rgba(0, 0, 0, 0.5);
     --accent-bg: rgba(58, 217, 201, 0.16);
