@@ -25,14 +25,17 @@ concurrency:
 # 2026-12-07 speed-up: the old single job ran everything in series (~16.5 min,
 # vitest alone ~8.5 min, cargo ~4.5 min). Same gates, now split into parallel
 # jobs: checks/builds, vitest in 4 shards, Rust with a compile cache, and the
-# critical 10x suite. Rust moved to the nightly run (see the rust job). All still on windows-latest so Windows-only behaviour
+# critical 10x suite. Rust moved to the nightly run (see the rust job).
+# Per-commit runs use ubuntu-latest (npm ci + vitest ~2x faster than Windows);
+# the 03:00 Beijing nightly runs the same jobs on windows-latest, so Windows-only
+# behaviour (paths, spawn timing, CRLF) is still checked daily. Previously all on windows-latest so Windows-only behaviour
 # (paths, spawn timing, CRLF) stays covered. The overall run is green only when
 # every job is green.
 
 jobs:
   checks:
     name: Typecheck, guards, builds
-    runs-on: windows-latest
+    runs-on: ${{ github.event_name == 'schedule' && 'windows-latest' || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -101,7 +104,7 @@ jobs:
 
   unit-tests:
     name: Unit and integration tests (${{ matrix.shard }}/4)
-    runs-on: windows-latest
+    runs-on: ${{ github.event_name == 'schedule' && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -180,7 +183,7 @@ jobs:
   critical-stability:
     name: Critical suite 10x
     if: github.event_name != 'pull_request'
-    runs-on: windows-latest
+    runs-on: ${{ github.event_name == 'schedule' && 'windows-latest' || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
