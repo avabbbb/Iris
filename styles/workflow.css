@@ -1962,3 +1962,7 @@
 .workflow-node-prompt__library-button { top: 10px; right: 44px; width: 28px; height: 28px; border-color: transparent; background: transparent; }
 .workflow-node-prompt__library-button:hover { background: var(--craft-hover, rgba(255, 255, 255, 0.06)); color: var(--wf-text); }
 .workflow-node-prompt__library-button:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+
+/* 画布 Prompt Bar 尺寸对齐 LibTV（约 200px 高）：输入区给足三四行，图片/视频同值。 */
+.workflow-node-prompt .rich-prompt-editor { min-height: 88px; }
+.workflow-node-prompt .ProseMirror { font-size: 14px; line-height: 1.55; }

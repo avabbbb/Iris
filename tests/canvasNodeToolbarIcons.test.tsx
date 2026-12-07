@@ -22,21 +22,31 @@ const generated = createWorkflowNode('gen', 'image', { x: 0, y: 0 }, { href: 'da
 const labelOf = (el: Element) => el.querySelector('span:not(.workflow-tag-swatch)')?.textContent || null;
 
 describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04, replaces C1 icon-only)', () => {
-  it('image node (2026-12-04 user order): 加到 Agent / 裁剪 / 调色 / 抠图 / 高清 with icon + short label, 「更多」, then 标签 / 圈画 / 下载 / 全屏查看 as icons; the rest in 更多', () => {
-    render(<WorkflowNodeToolbar nodes={[image]} onCopy={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} onSaveMedia={vi.fn()} onAnnotate={vi.fn()} onReplaceMedia={vi.fn()} onPreviewMedia={vi.fn()} onDiscussWithAgent={vi.fn()} imageTools={{ filter: vi.fn(), localCutoutQa: vi.fn(), upscale: vi.fn(), splitGrid: vi.fn(), crop: vi.fn() }} />);
-    expect(quickNames()).toEqual(['裁剪图片', '图片调色', '本地抠图', '高清放大', '标签', '圈画', '下载', '全屏查看']);
+  it('image node (2026-12-08, LibTV): 高清 / 扩图 / 重绘 / 抠图 / 打光 / 灰度 labelled, 「更多」, then 标签 / 裁剪 / 圈画 / 下载 / 全屏查看 as icons; the rest in 更多', () => {
+    const onToggleGrayscale = vi.fn();
+    render(<WorkflowNodeToolbar nodes={[image]} onCopy={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} onSaveMedia={vi.fn()} onAnnotate={vi.fn()} onReplaceMedia={vi.fn()} onPreviewMedia={vi.fn()} onDiscussWithAgent={vi.fn()} onToggleGrayscale={onToggleGrayscale} imageTools={{ filter: vi.fn(), localCutoutQa: vi.fn(), upscale: vi.fn(), outpaint: vi.fn(), mask: vi.fn(), relight: vi.fn(), splitGrid: vi.fn(), crop: vi.fn() }} />);
+    expect(quickNames()).toEqual(['高清放大', '扩图（扩展画面）', '重绘（蒙版编辑）', '本地抠图', '重新打光', '灰度图', '标签', '裁剪图片', '圈画', '下载', '全屏查看']);
     const toolbar = screen.getByTestId('workflow-node-toolbar');
     expect(toolbar).toHaveAttribute('role', 'group');
     expect(toolbar).toHaveAccessibleName('节点工具');
     // 常用动作带短文字，且短文字包含在可访问名里（WCAG 2.5.3 label in name）；图标动作只露图标、有 tooltip。
     const buttons = Array.from(toolbar.querySelectorAll(':scope > button')) as HTMLButtonElement[];
-    expect(buttons.slice(0, 4).map(labelOf)).toEqual(['裁剪', '调色', '抠图', '高清']);
-    buttons.slice(0, 4).forEach(button => expect(button.getAttribute('aria-label')).toContain(labelOf(button)!));
-    buttons.slice(4).forEach(button => { expect(labelOf(button)).toBeNull(); expect(button.getAttribute('title')).toBeTruthy(); });
+    expect(buttons.slice(0, 6).map(labelOf)).toEqual(['高清', '扩图', '重绘', '抠图', '打光', '灰度']);
+    buttons.slice(0, 6).forEach(button => expect(button.getAttribute('aria-label')).toContain(labelOf(button)!));
+    buttons.slice(6).forEach(button => { expect(labelOf(button)).toBeNull(); expect(button.getAttribute('title')).toBeTruthy(); });
     expect(screen.getByRole('button', { name: '更多' })).toHaveTextContent('更多');
     expect(within(toolbar).queryByRole('button', { name: '复制' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '灰度图' }));
+    expect(onToggleGrayscale).toHaveBeenCalledWith('img');
     fireEvent.click(screen.getByRole('button', { name: '更多' }));
-    ['复制', '删除节点', '与 Agent 讨论', '收藏', '快速切分'].forEach(name => expect(screen.getByRole('menuitem', { name })).toBeInTheDocument());
+    ['复制', '删除节点', '与 Agent 讨论', '收藏', '快速切分', '图片调色'].forEach(name => expect(screen.getByRole('menuitem', { name })).toBeInTheDocument());
+  });
+
+  it('灰度图 shows as pressed once the node is grayscale (click again restores colour)', () => {
+    const grey = { ...image, metadata: { ...image.metadata, filters: { grayscale: 100 } } };
+    render(<WorkflowNodeToolbar nodes={[grey]} onCopy={vi.fn()} onDelete={vi.fn()} onToggleGrayscale={vi.fn()} />);
+    const button = screen.getByRole('button', { name: '灰度图' });
+    expect(button.getAttribute('aria-pressed') === 'true' || button.className.includes('active') || button.dataset.active === 'true').toBe(true);
   });
 
   it('hides actions without a backend instead of rendering dead buttons', () => {
@@ -64,6 +74,7 @@ describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04,
     setVideoPlayhead('vid', 7.25);
     render(<WorkflowNodeToolbar nodes={[video]} onCopy={vi.fn()} onDelete={vi.fn()} onTogglePin={vi.fn()} onSaveMedia={vi.fn()} onReplaceMedia={vi.fn()} onPreviewMedia={vi.fn()} videoTools={{ extractFrame, avSplit: vi.fn(), trim: vi.fn() }} />);
     expect(quickNames()).toEqual(['视频剪辑', '截取当前帧', '标签', '下载', '全屏查看']);
+    // 2026-12-08：解析（反推提示词）排在剪辑之后，有媒体地址和处理函数时才出现。
     const toolbar = screen.getByTestId('workflow-node-toolbar');
     expect(Array.from(toolbar.querySelectorAll(':scope > button')).slice(0, 2).map(labelOf)).toEqual(['剪辑', '截取当前帧']);
     fireEvent.click(screen.getByRole('button', { name: '截取当前帧' }));
@@ -71,12 +82,12 @@ describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04,
   });
 
   it('narrow node: drops labels, then moves the least-used actions into 更多 — never wider than the room it is given', () => {
-    const tools = { filter: vi.fn(), localCutoutQa: vi.fn(), upscale: vi.fn(), splitGrid: vi.fn() };
+    const tools = { outpaint: vi.fn(), localCutoutQa: vi.fn(), upscale: vi.fn(), splitGrid: vi.fn() };
     const props = { onCopy: vi.fn(), onDelete: vi.fn(), onTogglePin: vi.fn(), onAnnotate: vi.fn(), onPreviewMedia: vi.fn(), onRun: vi.fn(), imageTools: tools };
     // 320 宽的生成图（100%）：仍带文字，全屏 / 圈画 / 标签 / 再生成 先挪进「更多」。
     const { unmount } = render(<WorkflowNodeToolbar nodes={[generated]} {...props} availableWidth={368} />);
     expect(screen.getByTestId('workflow-node-toolbar')).toHaveClass('workflow-node-toolbar--labelled');
-    expect(quickNames()).toEqual(['图片调色', '本地抠图', '高清放大', '下载']);
+    expect(quickNames()).toEqual(['高清放大', '扩图（扩展画面）', '本地抠图', '下载']);
     fireEvent.click(screen.getByRole('button', { name: '更多' }));
     expect(screen.getAllByRole('menuitem').slice(0, 4).map(item => item.getAttribute('aria-label'))).toEqual(['全屏查看', '圈画', '提示词', '再生成']);
     unmount();
@@ -85,7 +96,7 @@ describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04,
     const bar = screen.getByTestId('workflow-node-toolbar');
     expect(bar).toHaveClass('workflow-node-toolbar--icons');
     bar.querySelectorAll(':scope > button').forEach(button => expect(labelOf(button)).toBeNull());
-    expect(quickNames()).toEqual(['图片调色', '本地抠图', '高清放大', '再生成', '下载']);
+    expect(quickNames()).toEqual(['高清放大', '扩图（扩展画面）', '本地抠图', '再生成', '下载']);
   });
 
   it('2026-12-04: 添加到 Agent leads the image and video toolbars; 提示词 is a toolbar icon that flips the node', () => {
@@ -94,7 +105,7 @@ describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04,
     const onFlip = (event: Event) => flips.push((event as CustomEvent<string>).detail);
     window.addEventListener('iris:workflow-flip-prompt', onFlip);
     const { unmount } = render(<WorkflowNodeToolbar nodes={[generated]} onCopy={vi.fn()} onDelete={vi.fn()} onAddToAgent={onAddToAgent} imageTools={{ crop: vi.fn(), filter: vi.fn() }} />);
-    expect(quickNames().slice(0, 3)).toEqual(['添加到 Agent', '裁剪图片', '图片调色']);
+    expect(quickNames().slice(0, 2)).toEqual(['添加到 Agent', '裁剪图片']);
     fireEvent.click(screen.getByRole('button', { name: /添加到 Agent/ }));
     expect(onAddToAgent).toHaveBeenCalledWith(['gen']);
     fireEvent.click(screen.getByRole('button', { name: '提示词' }));
@@ -124,10 +135,10 @@ describe('canvas node toolbar · LibTV-style progressive disclosure (2026-12-04,
     expect(css).toMatch(/\.workflow-toolbar-labelled \{[^}]*font-size: 12px/);
   });
 
-  it('the canvas gives the toolbar the node’s on-screen width, no overhang (min 120px)', () => {
+  it('2026-12-08 LibTV: the toolbar may be wider than the node — it only has to fit the canvas (min 120px)', () => {
     const workflow = readFileSync('components/workflow/InfiniteWorkflow.tsx', 'utf8');
-    expect(workflow).toMatch(/availableWidth=\{Math\.min\(workflowWidth - 16, Math\.max\(NODE_TOOLBAR_MIN_WIDTH, overlayScreenWidth \+ NODE_TOOLBAR_OVERHANG \* 2\)\)\}/);
-    expect(workflow).toMatch(/const NODE_TOOLBAR_OVERHANG = 0;/);
+    expect(workflow).toMatch(/availableWidth=\{Math\.max\(NODE_TOOLBAR_MIN_WIDTH, workflowWidth - 16\)\}/);
+    expect(workflow).not.toMatch(/NODE_TOOLBAR_OVERHANG/);
     expect(workflow).toMatch(/const NODE_TOOLBAR_MIN_WIDTH = 120;/);
   });
 

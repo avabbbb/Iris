@@ -2,7 +2,7 @@ import { AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, Aud
 import { AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Bot, Box, Camera, Focus, LayoutGrid, Mic, Mountain, Music, Sparkles, StretchHorizontal, StretchVertical, Space, UserRound } from 'lucide-react';
 import { sequencedFileNames, type WorkflowAlignment, type WorkflowArrangeLayout, type WorkflowDistributeAxis } from './arrange';
 import { useRef, useState } from 'react';
-import { MessageSquarePlus, MoreHorizontal, Star, Brush, Aperture, Tag, X, FileText } from 'lucide-react';
+import { MessageSquarePlus, MoreHorizontal, Star, Brush, Aperture, Tag, X, FileText, Contrast, Sun, Wand2 } from 'lucide-react';
 import { WORKFLOW_FLIP_PROMPT_EVENT } from './WorkflowNodePromptFace';
 import { getVideoPlayhead } from './videoPlayhead';
 import { saveMediaUrl } from '../../services/desktopNetwork';
@@ -30,6 +30,8 @@ export interface WorkflowImageToolHandlers {
   splitGrid?: (id: string) => void;
   vectorize?: (id: string) => void;
   layer?: (id: string) => void;
+  /** 打光（重新打光，调用图片编辑模型，花钱前确认）。 */
+  relight?: (id: string) => void;
   storyboard?: (ids: string[]) => void;
 }
 
@@ -67,7 +69,7 @@ const TOOL_LABELS_EN: Record<string, string> = {
   'split-grid': 'Split grid', 'video-trim': 'Trim video', 'video-merge': 'Merge videos', 'audio-trim': 'Trim audio', 'audio-speed': 'Audio speed', 'audio-stem-split': 'Split stems',
 };
 
-export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, onExport, onRun, onStop, onPromptFocus, onSaveMedia, onReversePrompt, onReplaceMedia, onToggleFreeResize, onToggleLock, onTogglePin, onAlign, onDistribute, onLayer, onGroup, onUngroup, onExecuteGroup, onArrange, onSequencedExport, onDiscussWithAgent, onAddToAgent, onFocusRegionForAgent, onAnnotate, onGenerateAsset, onMergeNotePrompt, toolHints, onPreviewMedia, onFrameSelection, imageTools, imageToolBusy = false, videoTools, videoToolBusy = false, audioTools, audioToolBusy = false, language = 'zho', availableWidth }: {
+export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, onExport, onRun, onStop, onPromptFocus, onSaveMedia, onReversePrompt, onReplaceMedia, onToggleFreeResize, onToggleLock, onTogglePin, onAlign, onDistribute, onLayer, onGroup, onUngroup, onExecuteGroup, onArrange, onSequencedExport, onDiscussWithAgent, onAddToAgent, onFocusRegionForAgent, onAnnotate, onGenerateAsset, onMergeNotePrompt, onToggleGrayscale, toolHints, onPreviewMedia, onFrameSelection, imageTools, imageToolBusy = false, videoTools, videoToolBusy = false, audioTools, audioToolBusy = false, language = 'zho', availableWidth }: {
   nodes: WorkflowNode[];
   /** TapNow 「标签」：颜色标签（与右键菜单同一份数据 metadata.colorTag）；钉选也收在这里。 */
   onSetColorTag?: (ids: string[], tag: WorkflowNodeColorTag | undefined) => void;
@@ -104,6 +106,8 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
   onGenerateAsset?: (id: string, kind: WorkflowTextAssetKind) => void;
   /** 旧文本提示词节点迁移后，把备注内容一次性并入下游节点 prompt。 */
   onMergeNotePrompt?: (id: string) => void;
+  /** 灰度图：一键原地切换（滤镜 grayscale 100% ↔ 0），不生成新图、不花钱，可撤销。 */
+  onToggleGrayscale?: (id: string) => void;
   /** Readiness reasons keyed by toolbar action; disabled actions expose the hint. */
   toolHints?: Partial<Record<'reverse-prompt' | 'split' | 'upscale' | 'remove-background' | 'splitGrid' | 'outpaint' | 'mask' | 'vectorize' | 'annotate' | 'relight' | 'restyle' | 'move-object' | 'layer', string>>;
   onPreviewMedia?: (id: string) => void;
@@ -162,7 +166,7 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     media?.type === 'image' && hasMediaSource && onAnnotate && { key: 'annotate', label: L('圈画', 'Annotate'), hint: L('圈画给 Agent', 'Draw for the Agent'), icon: <Brush size={18} />, disabled: !mediaUrl, onClick: () => onAnnotate(media.id) },
     media?.type === 'video' && hasMediaSource && videoTools?.extractFrame && { key: 'video-frame-current', label: L('截取当前帧', 'Grab current frame'), icon: <Aperture size={18} />, disabled: videoToolBusy || mediaPending || media.metadata.status === 'loading', onClick: () => videoTools.extractFrame?.(media.id, 'current', getVideoPlayhead(media.id)) },
     media && hasMediaSource && onPreviewMedia && { key: 'preview', label: L('全屏查看', 'View full screen'), icon: <Maximize2 size={18} />, group: 'output', disabled: !mediaUrl, onClick: () => onPreviewMedia(media.id) },
-    (media?.type === 'image' || media?.type === 'video') && mediaUrl && onReversePrompt && { key: 'reverse-prompt', label: L('反推提示词', 'Reverse prompt'), icon: <ScanText size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.['reverse-prompt']), hint: toolHints?.['reverse-prompt'], onClick: () => onReversePrompt(media.id, mediaUrl) },
+    (media?.type === 'image' || media?.type === 'video') && mediaUrl && onReversePrompt && { key: 'reverse-prompt', label: media?.type === 'video' ? L('解析（反推提示词）', 'Analyse (reverse prompt)') : L('反推提示词', 'Reverse prompt'), short: media?.type === 'video' ? L('解析', 'Analyse') : L('反推', 'Reverse'), icon: <ScanText size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.['reverse-prompt']), hint: toolHints?.['reverse-prompt'], onClick: () => onReversePrompt(media.id, mediaUrl) },
     // 再生成：只给「有提示词、已经生成好」的图片 / 视频（同一提示词再跑一次，会调用模型）；示例节点不给——示例全程不花钱。
     (media?.type === 'image' || media?.type === 'video') && onRun && media.metadata.status === 'success' && Boolean(media.metadata.prompt?.trim()) && !media.metadata.sampleRole && { key: 'regenerate', label: L('再生成', 'Regenerate'), hint: L('再生成：同一提示词再跑一次（会调用模型）', 'Regenerate: run the same prompt again (calls the model)'), icon: <RefreshCw size={18} />, group: 'ai', onClick: () => onRun(media.id) },
     media && onReplaceMedia && { key: 'replace', label: L('替换', 'Replace'), icon: <FilePenLine size={18} />, group: 'output', onClick: () => inputRef.current?.click() },
@@ -171,8 +175,10 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     node?.type === 'image' && mediaUrl && imageTools?.filter && { key: 'filter', label: L('图片调色', 'Adjust colours'), short: L('调色', 'Adjust'), hint: L('图片调色：亮度 / 对比 / 反相…原地改，不生成新图、不花钱', 'Adjust in place: brightness, contrast, invert… no new image, no cost'), icon: <SlidersHorizontal size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.filter?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.upscale && { key: 'upscale', label: toolLabel('upscale'), short: L('高清', 'Upscale'), icon: <ZoomIn size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.upscale), hint: toolHints?.upscale, onClick: () => imageTools.upscale?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.removeBackground && { key: 'remove-background', label: toolLabel('remove-background'), icon: <Eraser size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.['remove-background']), hint: toolHints?.['remove-background'], onClick: () => imageTools.removeBackground?.(node.id) },
-    node?.type === 'image' && mediaUrl && imageTools?.outpaint && { key: 'outpaint', label: L('扩展画面', 'Outpaint'), icon: <Expand size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.outpaint), hint: toolHints?.outpaint, onClick: () => imageTools.outpaint?.(node.id) },
-    node?.type === 'image' && mediaUrl && imageTools?.mask && { key: 'mask', label: L('编辑蒙版', 'Edit mask'), icon: <ScanLine size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.mask), hint: toolHints?.mask, onClick: () => imageTools.mask?.(node.id) },
+    node?.type === 'image' && mediaUrl && imageTools?.outpaint && { key: 'outpaint', label: L('扩图（扩展画面）', 'Outpaint'), short: L('扩图', 'Outpaint'), icon: <Expand size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.outpaint), hint: toolHints?.outpaint, onClick: () => imageTools.outpaint?.(node.id) },
+    node?.type === 'image' && mediaUrl && imageTools?.mask && { key: 'mask', label: L('重绘（蒙版编辑）', 'Inpaint (mask)'), short: L('重绘', 'Inpaint'), icon: <Wand2 size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.mask), hint: toolHints?.mask || L('重绘：涂出要改的地方，再写一句要改成什么（会调用模型）', 'Inpaint: paint the area, say what it should become (calls the model)'), onClick: () => imageTools.mask?.(node.id) },
+    node?.type === 'image' && mediaUrl && imageTools?.relight && { key: 'relight', label: L('重新打光', 'Relight'), short: L('打光', 'Relight'), icon: <Sun size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.relight), hint: toolHints?.relight, onClick: () => imageTools.relight?.(node.id) },
+    node?.type === 'image' && mediaUrl && onToggleGrayscale && { key: 'grayscale', label: L('灰度图', 'Grayscale'), short: L('灰度', 'Grayscale'), hint: (node.metadata.filters?.grayscale || 0) >= 100 ? L('恢复彩色（原地改，不花钱）', 'Back to colour (in place, no cost)') : L('灰度图：原地变黑白，不生成新图、不花钱，再点一次恢复', 'Grayscale in place, no new image, no cost; click again to undo'), icon: <Contrast size={18} />, group: 'local', active: (node.metadata.filters?.grayscale || 0) >= 100, disabled: advancedToolBusy, onClick: () => onToggleGrayscale(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.splitLayers && { key: 'split', label: toolLabel('split-layers'), icon: <Layers3 size={18} />, group: 'ai', disabled: advancedToolBusy || Boolean(toolHints?.split), hint: toolHints?.split, onClick: () => imageTools.splitLayers?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.rotate && { key: 'rotate', label: toolLabel('rotate'), icon: <RotateCw size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.rotate?.(node.id) },
     node?.type === 'image' && mediaUrl && imageTools?.vectorize && { key: 'vectorize', label: L('矢量化', 'Vectorize'), icon: <PenTool size={18} />, group: 'local', disabled: advancedToolBusy, onClick: () => imageTools.vectorize?.(node.id) },
@@ -319,10 +325,11 @@ export function workflowNodeQuickActionKeys(node: WorkflowNode | null): { primar
 }
 /** 图片：调色（原地、$0）/ 抠图（本地、$0）/ 高清（放大）/ 再生成（有提示词的生成图）。 */
 // 2026-12-04 用户反馈：最常用的是「添加到 Agent」和「裁切」，排最前；提示词从图上的小标挪进工具条图标。
-export const WORKFLOW_IMAGE_PRIMARY_ACTIONS = ['add-to-agent', 'crop', 'filter', 'local-cutout-qa', 'upscale', 'regenerate'] as const;
-export const WORKFLOW_IMAGE_ICON_ACTIONS = ['prompt-face', 'annotate', 'download', 'preview'] as const;
+// 2026-12-08 用户：图片 / 视频节点上的小工具参考 LibTV——高清、扩图、重绘、抠图、打光、灰度图带字露出；裁剪 / 画笔 / 下载 / 全屏只露图标。
+export const WORKFLOW_IMAGE_PRIMARY_ACTIONS = ['add-to-agent', 'upscale', 'outpaint', 'mask', 'local-cutout-qa', 'relight', 'grayscale', 'regenerate'] as const;
+export const WORKFLOW_IMAGE_ICON_ACTIONS = ['crop', 'annotate', 'prompt-face', 'download', 'preview'] as const;
 /** 视频：截取当前帧 / 剪辑 / 再生成。 */
-export const WORKFLOW_VIDEO_PRIMARY_ACTIONS = ['add-to-agent', 'video-trim', 'video-frame-current', 'regenerate'] as const;
+export const WORKFLOW_VIDEO_PRIMARY_ACTIONS = ['add-to-agent', 'video-trim', 'reverse-prompt', 'video-frame-current', 'regenerate'] as const;
 export const WORKFLOW_VIDEO_ICON_ACTIONS = ['prompt-face', 'download', 'preview'] as const;
 /** 挤不下时先挪进「更多」的顺序（最不常用的在前）；下载与第一个常用动作最后才挪。 */
-export const WORKFLOW_QUICK_DROP_ORDER = ['preview', 'annotate', 'tag-menu', 'prompt-face', 'regenerate', 'upscale', 'local-cutout-qa', 'filter', 'video-frame-current', 'video-trim', 'crop', 'download', 'add-to-agent'] as const;
+export const WORKFLOW_QUICK_DROP_ORDER = ['preview', 'annotate', 'tag-menu', 'prompt-face', 'regenerate', 'grayscale', 'relight', 'crop', 'reverse-prompt', 'video-frame-current', 'local-cutout-qa', 'mask', 'outpaint', 'upscale', 'video-trim', 'download', 'add-to-agent'] as const;

@@ -477,7 +477,6 @@ function workflowPromptBarTarget(node: WorkflowNodeData): boolean {
 }
 
 /** 单个节点工具条不比节点宽（OVERHANG = 0）；节点窄于 120px 时仍给 120px（「更多」+ 两个图标），这是唯一会超出节点的情况。 */
-const NODE_TOOLBAR_OVERHANG = 0;
 const NODE_TOOLBAR_MIN_WIDTH = 120;
 
 export function InfiniteWorkflow({
@@ -976,7 +975,7 @@ export function InfiniteWorkflow({
       });
     },
     removeBackground: id => openImageTool('remove-background', id), outpaint: id => openImageTool('outpaint', id), mask: id => openImageTool('mask', id), splitLayers: id => openImageTool('split', id),
-    rotate: id => openImageTool('rotate', id), splitGrid: id => openImageTool('splitGrid', id), vectorize: id => openImageTool('vectorize', id),
+    rotate: id => openImageTool('rotate', id), relight: id => openImageTool('relight', id), splitGrid: id => openImageTool('splitGrid', id), vectorize: id => openImageTool('vectorize', id),
     layer: id => {
       const target = projectRef.current.nodes.find(node => node.id === id);
       // 有媒体的图片节点先在节点内圈选，再进入参数弹窗；其余情况直接弹窗。
@@ -3553,8 +3552,9 @@ export function InfiniteWorkflow({
   // expanded mode still opens up to 960px when explicitly toggled.
   const overlayScreenWidth = overlayBounds ? (overlayBounds.right - overlayBounds.left) * project.viewport.k : 0;
   // 视频节点的提示词条一行更挤（模型 · 文生视频 · 16:9 · 5s · 镜头 · 草稿）：460px 时参数按钮被裁成「16:9 · 7…」，最窄给 560px（TapNow 对照 v2）。
-  const promptMinWidth = selectedNodeData.length === 1 && selectedNodeData[0].type === 'video' ? 560 : 460;
-  const compactPromptWidth = Math.min(promptWorkflowWidth - 24, Math.max(promptMinWidth, Math.min(640, overlayScreenWidth * 1.45)));
+  // 2026-12-08 用户对照 LibTV：「我们的太小了，显得小气」——LibTV 的提示词条约是节点的 2 倍宽（≈560px），图片 / 视频都一样。
+  const promptMinWidth = 560;
+  const compactPromptWidth = Math.min(promptWorkflowWidth - 24, Math.max(promptMinWidth, Math.min(680, overlayScreenWidth * 1.9)));
   // 放大态（LibTV 式）：居中的大编辑框，宽 ≤960px（不比紧凑态窄），避开底部 dock。
   const promptWidth = promptExpanded ? Math.max(360, Math.min(promptWorkflowWidth - 32, 960)) : compactPromptWidth;
   const promptLeft = promptExpanded
@@ -4245,8 +4245,14 @@ export function InfiniteWorkflow({
           <WorkflowNodeToolbar
             nodes={selectedNodeData}
             language={language}
-            // 工具条不比节点宽（NODE_TOOLBAR_OVERHANG）；节点窄了先挪走不常用的、再收文字只留图标、再挪进「更多」。
-            availableWidth={Math.min(workflowWidth - 16, Math.max(NODE_TOOLBAR_MIN_WIDTH, overlayScreenWidth + NODE_TOOLBAR_OVERHANG * 2))}
+            // 2026-12-08 LibTV 式：工具条可以比节点宽（浮在节点上方，常用动作带字），只受画布宽度限制；画布太窄时再按 planNodeToolbar 挪进「更多」/ 只留图标。
+            availableWidth={Math.max(NODE_TOOLBAR_MIN_WIDTH, workflowWidth - 16)}
+            onToggleGrayscale={id => {
+              const target = projectRef.current.nodes.find(item => item.id === id);
+              if (!target) return;
+              const on = (target.metadata.filters?.grayscale || 0) >= 100;
+              applyOps([{ type: 'update_node' as const, id, metadata: { filters: { ...(target.metadata.filters || {}), grayscale: on ? 0 : 100 } } }]);
+            }}
             onSetColorTag={(ids, tag) => applyOps(ids.map(id => ({ type: 'update_node' as const, id, metadata: { colorTag: tag } })))}
             onCopy={ids => copyNodesToClipboard(ids)}
             onDelete={ids => applyOps([{ type: 'delete_nodes', ids }])}

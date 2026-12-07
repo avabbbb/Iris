@@ -112,7 +112,8 @@ describe('video-node ratio chip fits (2026-12-05 v2)', () => {
 describe('video-node prompt bar is wide enough for its row (2026-12-05 v2)', () => {
   const canvas = readFileSync('components/workflow/InfiniteWorkflow.tsx', 'utf8');
   it('a single selected video node gets a 560px floor (model · 文生视频 · 16:9 · 5s · 镜头 · 草稿 measured 363px of row)', () => {
-    expect(canvas).toContain("const promptMinWidth = selectedNodeData.length === 1 && selectedNodeData[0].type === 'video' ? 560 : 460;");
-    expect(canvas).toContain('Math.max(promptMinWidth, Math.min(640, overlayScreenWidth * 1.45))');
+    // 2026-12-08（用户对照 LibTV）：图片 / 视频提示词条都至少 560px，约节点 1.9 倍宽，最多 680px。
+    expect(canvas).toContain('const promptMinWidth = 560;');
+    expect(canvas).toContain('Math.max(promptMinWidth, Math.min(680, overlayScreenWidth * 1.9))');
   });
 });
