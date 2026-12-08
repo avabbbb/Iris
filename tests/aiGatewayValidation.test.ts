@@ -17,13 +17,14 @@ import {
     runImageAgentWithProvider,
     executeUnifiedIgnition,
 } from '../services/aiGateway';
-import { BUILTIN_RUNNINGHUB_MODELS, normalizeRunningHubModelEndpoint } from '../services/runningHubService';
+import { BUILTIN_RUNNINGHUB_MODELS, __resetRunningHubUploadCacheForTests, normalizeRunningHubModelEndpoint } from '../services/runningHubService';
 import { normalizeProviderBaseUrl } from '../services/baseUrl';
 
 // Save the original globalThis.fetch so afterEach can restore it after tests
 // that directly assign globalThis.fetch = vi.fn()… (~67 occurrences).
 const _originalFetch = globalThis.fetch;
 afterEach(() => {
+    __resetRunningHubUploadCacheForTests();
     globalThis.fetch = _originalFetch;
 });
 

@@ -208,6 +208,8 @@
 }
 .flv-gen__retry:hover { background: color-mix(in srgb, var(--isl-ink) 86%, var(--isl-card)); }
 .flv-gen__retry:focus-visible { outline: 2px solid var(--isl-mint-deep); outline-offset: 2px; }
+.flv-gen__error-hint { margin: 0; font-size: 11px; line-height: 1.4; font-weight: 600; color: var(--isl-ink); }
+@container (max-height: 96px) { .flv-gen__error-hint { display: none; } }
 
 @container (max-width: 180px) {
   .flv-gen__elapsed, .flv-gen__tag { display: none; }

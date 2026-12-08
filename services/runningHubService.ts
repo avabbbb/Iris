@@ -8,8 +8,24 @@ import { requestWithUpload } from './fetchProgress';
 
 const RH_BASE = 'https://www.runninghub.cn/openapi/v2';
 const RH_HOST = 'https://www.runninghub.cn';
-const POLL_INTERVAL = 5000; // 5s
-const MAX_POLL_ATTEMPTS = 120; // 10 minutes max
+const POLL_BUDGET_MS = 600_000; // 10 分钟硬上限（按累计等待时间计）
+/** 连续瞬时错误（断网、5xx、429、查询超时）上限：超过才判失败，避免一次网络抖动把仍在跑的任务判死。 */
+const MAX_CONSECUTIVE_TRANSIENT_POLL_ERRORS = 6;
+
+/** 自适应轮询间隔：前 20 秒 1.5 秒一次（快速失败/快任务尽早反馈），1 分钟内 3 秒，之后 5 秒。 */
+export function rhPollIntervalMs(elapsedMs: number): number {
+  if (elapsedMs < 20_000) return 1_500;
+  if (elapsedMs < 60_000) return 3_000;
+  return 5_000;
+}
+
+/** 查询时的瞬时错误：可继续轮询，不代表上游任务失败。 */
+export function isRunningHubTransientPollError(err: unknown): boolean {
+  if (err instanceof DOMException && err.name === 'TimeoutError') return true;
+  if (err instanceof TypeError) return true; // fetch 网络层失败
+  const status = (err as { rhHttpStatus?: unknown } | null)?.rhHttpStatus;
+  return typeof status === 'number' && (status >= 500 || status === 429 || status === 408);
+}
 
 const RUNNINGHUB_DETAIL_ENDPOINTS: Record<string, string> = {
   '2046503667076751361': 'rhart-image-g-2/image-to-image',
@@ -648,10 +664,12 @@ export async function rhQueryTask(
   }, RH_FETCH_TIMEOUT_MS, options.signal);
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(withRunningHubDebug(`RunningHub query failed (${res.status}): ${text}`, {
+    const error = new Error(withRunningHubDebug(`RunningHub query failed (${res.status}): ${text}`, {
       baseUrl: rhBase(options.baseUrl),
       taskId,
     }));
+    Object.assign(error, { rhHttpStatus: res.status });
+    throw error;
   }
   const json = await res.json();
   const error = rhResponseError(json, 'RunningHub query');
@@ -703,8 +721,78 @@ export async function rhCancelTask(
   }
 }
 
-/** Upload a file and get a temporary URL (valid 24h) */
+// ── 上传去重：同一份内容（参考图与首帧 slot 常是同一张图）在有效期内只传一次。
+// RunningHub 临时 URL 有效 24h，这里只缓存 12h；失败的上传不缓存。
+const RH_UPLOAD_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const RH_UPLOAD_CACHE_MAX_ENTRIES = 200;
+/** 超过该大小不做内容哈希（避免为大视频额外读一遍整个文件），直接上传。 */
+const RH_UPLOAD_HASH_MAX_BYTES = 64 * 1024 * 1024;
+const rhUploadCache = new Map<string, { promise: Promise<string>; expiresAt: number }>();
+
+/** 仅供测试：清空上传去重缓存。 */
+export function __resetRunningHubUploadCacheForTests(): void {
+  rhUploadCache.clear();
+}
+
+function readBlobBytes(file: Blob): Promise<ArrayBuffer> {
+  if (typeof file.arrayBuffer === 'function') return file.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+async function rhUploadCacheKey(apiKey: string, file: Blob, baseUrl?: string): Promise<string | null> {
+  if (file.size > RH_UPLOAD_HASH_MAX_BYTES) return null;
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return null;
+  try {
+    const digest = await subtle.digest('SHA-256', await readBlobBytes(file));
+    const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+    // Key 只取尾部做区分，不把完整密钥留在内存索引里。
+    return `${rhBase(baseUrl)}|${apiKey.slice(-6)}|${file.type}|${hex}`;
+  } catch {
+    return null;
+  }
+}
+
+/** Upload a file and get a temporary URL (valid 24h). Identical content is uploaded once and shared. */
 export async function rhUploadFile(
+  apiKey: string,
+  file: File | Blob,
+  fileName?: string,
+  options: Pick<RHRunOptions, 'baseUrl' | 'signal'> & { onUploadProgress?: (loaded: number, total?: number) => void } = {},
+): Promise<string> {
+  assertNotAborted(options.signal);
+  const key = await rhUploadCacheKey(apiKey, file, options.baseUrl);
+  if (!key) return rhUploadFileUncached(apiKey, file, fileName, options);
+  const now = Date.now();
+  const hit = rhUploadCache.get(key);
+  if (hit && hit.expiresAt > now) {
+    options.onUploadProgress?.(file.size, file.size);
+    // 共享的上传若因「别人的」取消而失败，本次调用自己没取消就重新上传一次。
+    return hit.promise.catch(err => {
+      const aborted = err instanceof DOMException && err.name === 'AbortError';
+      if (aborted && !options.signal?.aborted) return rhUploadFile(apiKey, file, fileName, options);
+      throw err;
+    });
+  }
+  const promise = rhUploadFileUncached(apiKey, file, fileName, options);
+  rhUploadCache.set(key, { promise, expiresAt: now + RH_UPLOAD_CACHE_TTL_MS });
+  while (rhUploadCache.size > RH_UPLOAD_CACHE_MAX_ENTRIES) {
+    const oldest = rhUploadCache.keys().next().value;
+    if (oldest === undefined) break;
+    rhUploadCache.delete(oldest);
+  }
+  promise.catch(() => {
+    if (rhUploadCache.get(key)?.promise === promise) rhUploadCache.delete(key);
+  });
+  return promise;
+}
+
+async function rhUploadFileUncached(
   apiKey: string,
   file: File | Blob,
   fileName?: string,
@@ -786,8 +874,10 @@ export function rhTaskPhase(status: string | undefined): RHTaskPhase {
   }
 }
 
-function rhTerminalMessage(phase: 'failed' | 'cancelled', errorMessage: string | undefined): string {
-  return (phase === 'cancelled' ? 'RunningHub task cancelled: ' : 'RunningHub task failed: ') + (errorMessage || 'Unknown error');
+function rhTerminalMessage(phase: 'failed' | 'cancelled', errorMessage: string | undefined, errorCode?: string): string {
+  // 带上业务码（如 1519 版权、1026 停服），界面据此区分「可重试」与「需换模型 / 改内容」。
+  const codeText = errorCode && errorCode !== '0' ? ` (${errorCode})` : '';
+  return (phase === 'cancelled' ? 'RunningHub task cancelled' : 'RunningHub task failed') + codeText + ': ' + (errorMessage || 'Unknown error');
 }
 
 /**
@@ -812,7 +902,7 @@ export async function rhRunTask(
   // 续跑占位永远是 QUEUED，只有真实的提交响应会走到这里。
   if (submitPhase === 'succeeded') return submitResult as RHTaskResponse;
   if (submitPhase === 'failed' || submitPhase === 'cancelled') {
-    throw new Error(withRunningHubDebug(rhTerminalMessage(submitPhase, submitResult.errorMessage), {
+    throw new Error(withRunningHubDebug(rhTerminalMessage(submitPhase, submitResult.errorMessage, submitResult.errorCode), {
       ...debugContext,
       response: { ...submitResult },
     }));
@@ -828,17 +918,24 @@ export async function rhRunTask(
   const cancelBestEffort = () => rhCancelTask(apiKey, taskId, { baseUrl: options.baseUrl }).catch(cancelError => {
     console.warn('[RunningHub] cancel request failed', { taskId, error: cancelError instanceof Error ? cancelError.message : String(cancelError) });
   });
-  for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
+  let waitedMs = 0;
+  let attempt = 0;
+  let consecutiveTransient = 0;
+  while (waitedMs < POLL_BUDGET_MS) {
+    const intervalMs = Math.min(rhPollIntervalMs(waitedMs), POLL_BUDGET_MS - waitedMs);
     try {
-      await delay(POLL_INTERVAL, options.signal);
+      await delay(intervalMs, options.signal);
+      waitedMs += intervalMs;
+      attempt += 1;
       const result = await rhQueryTask(apiKey, taskId, options);
-      options.onProgress?.(result.status, i + 1);
+      consecutiveTransient = 0;
+      options.onProgress?.(result.status, attempt);
 
       const phase = rhTaskPhase(result.status);
       if (phase === 'succeeded') return result;
       if (phase === 'failed' || phase === 'cancelled') {
         throw new Error(
-          withRunningHubDebug(rhTerminalMessage(phase, result.errorMessage), {
+          withRunningHubDebug(rhTerminalMessage(phase, result.errorMessage, result.errorCode), {
             ...debugContext,
             taskId,
             response: { ...result },
@@ -852,10 +949,19 @@ export async function rhRunTask(
         await cancelBestEffort();
         throw err;
       }
-      // Query timeout: log and continue polling (server task may still be running fine).
-      if (err instanceof DOMException && err.name === 'TimeoutError') {
-        console.warn('[RunningHub] task status query timed out; retrying', { attempt: i + 1 });
-        options.onProgress?.('RUNNING', i + 1);
+      // 瞬时查询错误：上游任务多半仍在正常跑，继续轮询；连续多次才判失败，并取消上游避免继续计费。
+      if (isRunningHubTransientPollError(err)) {
+        consecutiveTransient += 1;
+        console.warn('[RunningHub] task status query failed transiently; retrying', {
+          attempt,
+          consecutive: consecutiveTransient,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        if (consecutiveTransient >= MAX_CONSECUTIVE_TRANSIENT_POLL_ERRORS) {
+          await cancelBestEffort();
+          throw err;
+        }
+        options.onProgress?.('RUNNING', attempt);
         continue;
       }
       throw err;

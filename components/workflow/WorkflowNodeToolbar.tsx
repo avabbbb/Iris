@@ -13,6 +13,7 @@ import type { WorkflowNode, WorkflowNodeColorTag } from './types';
 import { WORKFLOW_TAG_SWATCHES } from './nodeColorTags';
 import { WORKFLOW_TEXT_ASSET_KINDS, canGenerateTextAssets, type WorkflowTextAssetKind } from './textAssets';
 import { planNodeToolbar, type NodeToolbarSlot } from './nodeToolbarLayout';
+import { isRetryableGenerationError } from '../../services/generationErrorKind';
 
 
 type Alignment = WorkflowAlignment;
@@ -202,7 +203,7 @@ export function WorkflowNodeToolbar({ nodes, onSetColorTag, onCopy, onDelete, on
     // change you need right now: Stop while running, Retry after a failure.
     node && node.type !== 'audio' && node.type !== 'script' && node.metadata.status === 'loading' && onStop
       ? { key: 'stop', label: L('停止节点', 'Stop node'), short: L('停止', 'Stop'), icon: <Square size={17} />, onClick: () => onStop(node.id) }
-      : node && node.type !== 'audio' && node.type !== 'script' && node.metadata.status === 'error' && onRun && { key: 'run', label: L('重试节点', 'Retry node'), short: L('重试', 'Retry'), icon: <RefreshCw size={18} />, onClick: () => onRun(node.id) },
+      : node && node.type !== 'audio' && node.type !== 'script' && node.metadata.status === 'error' && onRun && (node.metadata.generationDownloadPending || isRetryableGenerationError(node.metadata.error)) && { key: 'run', label: L('重试节点', 'Retry node'), short: L('重试', 'Retry'), icon: <RefreshCw size={18} />, onClick: () => onRun(node.id) },
     { key: 'delete', label: L('删除节点', 'Delete node'), icon: <Trash2 size={18} />, danger: true, onClick: () => onDelete(ids) },
   ];
   // LibTV 式：分离音视频与截帧各自收成一个下拉。空视频节点或媒体还在加载时置灰，而不是整组消失。

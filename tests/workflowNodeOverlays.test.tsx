@@ -549,6 +549,21 @@ describe('workflow node overlays', () => {
     expect(onRun).toHaveBeenCalledTimes(1);
   });
 
+  it('hides retry for errors that cannot succeed on retry and says what to do instead', () => {
+    const props = {
+      selected: false, onPointerDown: vi.fn(), onConnectStart: vi.fn(), onResizeStart: vi.fn(), onChangeText: vi.fn(),
+      onChangeMetadata: vi.fn(), onRun: vi.fn(), onContextMenu: vi.fn(), onReplaceMedia: vi.fn(), onRemoveMedia: vi.fn(),
+    };
+    const { rerender } = render(<WorkflowNode {...props} node={{ ...node, metadata: { ...node.metadata, status: 'error', error: 'RunningHub submit failed (1026): 该模型官方已停止服务，请更换其他模型' } }} />);
+    let error = screen.getByTestId('workflow-generation-error');
+    expect(within(error).queryByRole('button', { name: '重试' })).toBeNull();
+    expect(screen.getByTestId('workflow-generation-error-hint')).toHaveTextContent('换一个模型');
+    rerender(<WorkflowNode {...props} node={{ ...node, metadata: { ...node.metadata, status: 'error', error: 'RunningHub task failed (1519): 输出视频可能涉及版权限制' } }} />);
+    error = screen.getByTestId('workflow-generation-error');
+    expect(within(error).queryByRole('button', { name: '重试' })).toBeNull();
+    expect(screen.getByTestId('workflow-generation-error-hint')).toHaveTextContent('调整提示词');
+  });
+
   it('shows real download bytes and hides the percentage when the provider gives none', () => {
     render(<WorkflowNode
       node={{ ...node, metadata: { ...node.metadata, status: 'loading', generationTransfer: { phase: 'download', loaded: 8493466, total: 25165824 } } }}

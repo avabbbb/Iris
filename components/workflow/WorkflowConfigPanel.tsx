@@ -11,6 +11,7 @@ import type { StudioMediaItem } from '../studio/StudioMediaBrowser';
 import { CAMERA_MOVEMENTS, CAMERA_OPTIONS, STYLE_PRESETS } from './constants';
 import { EMPTY_SEEDANCE_REFERENCES, filterSeedanceReferences, getWorkflowInputNodes, toWorkflowMentionItems } from './references';
 import { SeedanceSlotPicker } from './SeedanceSlotPicker';
+import { isRetryableGenerationError } from '../../services/generationErrorKind';
 
 type CapabilityResolver = (mode: GenerationMode, modelId?: string) => GenerationCapability;
 
@@ -168,7 +169,7 @@ export function WorkflowConfigPanel({ node, nodes, connections = [], onChange, o
       {status === 'loading' && <p role="status">生成中{node.metadata.progress === undefined ? '' : ` · ${Math.round(node.metadata.progress)}%`}</p>}
       {audioUnsupported && <p className="workflow-config__error">音频生成暂未支持</p>}
       <button type="button" onClick={status === 'loading' && onStop ? onStop : onRun} disabled={audioUnsupported || status === 'loading' && !onStop}>
-        <Play size={13} />{audioUnsupported ? '暂不支持' : status === 'loading' ? '停止' : status === 'error' ? '重试' : '生成'}
+        <Play size={13} />{audioUnsupported ? '暂不支持' : status === 'loading' ? '停止' : status === 'error' && isRetryableGenerationError(node.metadata.error) ? '重试' : '生成'}
       </button>
     </div>
   );
