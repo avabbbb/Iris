@@ -3,7 +3,7 @@
 import { ChevronRight, MessageCircleQuestion } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
-import { askAnswerPairs } from './agentAskAnswered';
+import { askAnswerPairs } from './agentAskAnsweredModel';
 import '../../styles/agentAskAnswered.css';
 
 export function AgentAskAnswered({ tools, language = 'zho' }: { tools: readonly WorkflowAgentDisplayMessage[]; language?: 'en' | 'zho' }) {

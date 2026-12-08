@@ -1,7 +1,7 @@
 // 提问卡答完折成一行（2026-12-08，差距报告 B3）。
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { askAnswerPairs } from '../components/agent/agentAskAnswered';
+import { askAnswerPairs } from '../components/agent/agentAskAnsweredModel';
 import { AGENT_ASK_SKIPPED } from '../components/agent/agentAskForm';
 import { WorkflowAgentMessages } from '../components/workflow/WorkflowAgentMessages';
 import type { WorkflowAgentDisplayMessage } from '../services/agentDisplayTypes';

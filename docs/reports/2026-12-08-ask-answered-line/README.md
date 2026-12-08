@@ -6,7 +6,7 @@ Agent 用提问卡（`iris_ask`）问你问题，你答完卡片就消失了—�
 
 ## 改了什么
 
-- `components/agent/agentAskAnswered.ts`：`askAnswerPairs(tool)` 把一次已完成的 `iris_ask` 配成「问题 → 回答」：问题来自工具参数 `questions`，回答来自工具结果 `data`（结构化 details 或 JSON 文本都认）；多选用「 / 」连接，跳过的题写「跳过」（灰色）。不是 iris_ask、还没答完、没有回答的，不出这一行。
+- `components/agent/agentAskAnsweredModel.ts`：`askAnswerPairs(tool)` 把一次已完成的 `iris_ask` 配成「问题 → 回答」：问题来自工具参数 `questions`，回答来自工具结果 `data`（结构化 details 或 JSON 文本都认）；多选用「 / 」连接，跳过的题写「跳过」（灰色）。不是 iris_ask、还没答完、没有回答的，不出这一行。
 - `components/agent/AgentAskAnswered.tsx` + `styles/agentAskAnswered.css`：左边一条细竖线的引用样式，一行放不下省略；按钮可键盘操作（`aria-expanded`），展开是 `dl` 问答列表；减弱动效时箭头不转。只用 token，只做深色。
 - `components/workflow/WorkflowAgentMessages.tsx`：挂在工具段后面，**答完立刻出现**，不等这一段的其它工具跑完（「✓ 已放到画布」仍等跑完）。
 
