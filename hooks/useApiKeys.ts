@@ -16,7 +16,7 @@ import {
     normalizeRunningHubModelEndpoint,
 } from '../services/runningHubService';
 import { modelRefModelId } from '../services/modelRefs';
-import { getProductModels } from '../services/productModelCatalog';
+import { getProductModels, setKeyDirectModelSource } from '../services/productModelCatalog';
 import { getRunningHubRoutesVersion, subscribeRunningHubRoutes } from '../services/runningHubDynamicRoutes';
 import {
     deleteRuntimeCredential,
@@ -178,14 +178,17 @@ export function useApiKeys(isSettingsPanelOpen: boolean) {
     const [runningHubRoutesVersion, setRunningHubRoutesVersion] = useState(getRunningHubRoutesVersion);
     useEffect(() => subscribeRunningHubRoutes(() => setRunningHubRoutesVersion(getRunningHubRoutesVersion())), []);
 
-    // PromptBar 展示 Product Model（静态产品卡 + RunningHub 动态家族卡）；文本执行模型由 Runtime Capability 映射决定。
+    // 「我的模型」：Key 里的每个图片/视频模型直接成为产品卡。渲染期同步登记（不放 effect），同一帧里的目录与 Key 一致。
+    const keyDirectSource = useMemo(() => { setKeyDirectModelSource(userApiKeys); return userApiKeys; }, [userApiKeys]);
+
+    // PromptBar 展示 Product Model（静态产品卡 + RunningHub 动态家族卡 + 我的模型）；文本执行模型由 Runtime Capability 映射决定。
     const dynamicModelOptions = useMemo(() => {
         return {
             text: [],
             image: getProductModels('image').map(model => model.id),
             video: getProductModels('video').map(model => model.id),
         };
-    }, [runningHubRoutesVersion]);
+    }, [runningHubRoutesVersion, keyDirectSource]);
 
     const [usageSummaryMap, setUsageSummaryMap] = useState<Awaited<ReturnType<typeof getUsageSummary>> | undefined>();
     useEffect(() => {

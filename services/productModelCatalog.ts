@@ -10,6 +10,8 @@ import { getRouteCatalog, getRouteDurations, getRouteSchema, type RouteCapabilit
 import { familyDisplayName, getRunningHubRoutesVersion, modeFromEndpoint, runningHubDocSite } from './runningHubDynamicRoutes';
 import { PRODUCT_MODEL_ENTRIES } from '../tools/iris/product-models.js';
 import { resolveRouteMapping } from './routeMapping';
+import { encodeKeyDirectModelId } from './keyDirectModelId';
+export { decodeKeyDirectModelId, encodeKeyDirectModelId, isKeyDirectModelId, KEY_DIRECT_PREFIX } from './keyDirectModelId';
 import {
   isImageProductMode,
   openModelRegistry,
@@ -250,11 +252,88 @@ function manifestToProductModel(manifest: OpenModelManifest, base?: ProductModel
   };
 }
 
+// ── 「我的模型」：用户 Key 里导入/手填的每个图片、视频模型直接成为可选的产品卡（无需先映射到平台预设模型）。
+// 卡片 id 为 key:<keyId>/<modelId>，线路固定为该 Key + 该模型（routeMapping 直连解析），参数走通用能力。
+// 已能对上平台预设模型（officialModelIds / aliases）或已被该 Key 显式映射的模型不重复出卡，仍走预设卡的精确能力。
+let keyDirectKeys: UserApiKey[] = [];
+let keyDirectSignature = '';
+let keyDirectVersion = 0;
+
+/** 由持有 Key 列表的地方（useApiKeys）在 Key 变化时调用；签名不变不会使目录失效。 */
+export function setKeyDirectModelSource(keys: UserApiKey[]): void {
+  if (keys === keyDirectKeys) return;
+  const signature = JSON.stringify(keys.map(key => [
+    key.id, key.provider, key.status, key.name, key.capabilities, key.defaultModel, key.customModels,
+    (key.models || []).map(model => [model.id, model.capability]),
+    (key.routeMappings || []).map(mapping => mapping.routeId),
+  ]));
+  if (signature === keyDirectSignature) return;
+  keyDirectSignature = signature;
+  keyDirectKeys = keys;
+  keyDirectVersion += 1;
+}
+
+const VIDEO_MODEL_HINT = /video|veo|kling|keling|hailuo|seedance|\bwan|vidu|sora|runway|luma|pika|t2v|i2v|pixverse|magi/i;
+const IMAGE_MODEL_HINT = /image|img|flux|seedream|dall-?e|imagen|stable|\bsd(xl|3)?\b|midjourney|\bmj\b|kontext|banana|recraft|ideogram|qwen-image|hidream|jimeng|kolors/i;
+
+function keyDirectCapability(key: UserApiKey, modelId: string): 'image' | 'video' | null {
+  const declared = key.models?.find(model => normalize(model.id) === normalize(modelId))?.capability;
+  if (declared === 'image' || declared === 'video') return declared;
+  if (declared) return null;
+  if (VIDEO_MODEL_HINT.test(modelId)) return 'video';
+  if (IMAGE_MODEL_HINT.test(modelId)) return 'image';
+  const creative = (key.capabilities || []).filter(item => item === 'image' || item === 'video');
+  return creative.length === 1 && !(key.capabilities || []).includes('text') ? creative[0] as 'image' | 'video' : null;
+}
+
+function buildKeyDirectModels(existing: ProductModelDefinition[]): ProductModelDefinition[] {
+  const known = new Set(existing.flatMap(model => [model.id, ...model.officialModelIds, ...model.aliases]).map(normalize));
+  const cards: ProductModelDefinition[] = [];
+  for (const key of keyDirectKeys) {
+    if (key.status === 'error' || key.provider === 'runningHub') continue;
+    const mapped = new Set((key.routeMappings || []).map(mapping => normalize(mapping.routeId)));
+    const ids = [...new Set([key.defaultModel, ...(key.models || []).map(model => model.id), ...(key.customModels || [])]
+      .map(value => value?.trim())
+      .filter((value): value is string => Boolean(value)))];
+    for (const modelId of ids) {
+      if (known.has(normalize(modelId)) || mapped.has(normalize(modelId))) continue;
+      const capability = keyDirectCapability(key, modelId);
+      if (!capability || !(key.capabilities || []).includes(capability)) continue;
+      const generic = capability === 'video' ? GENERIC_VIDEO_CAPABILITIES : GENERIC_IMAGE_CAPABILITIES;
+      const display = key.models?.find(model => normalize(model.id) === normalize(modelId))?.name?.trim() || modelId;
+      const source = key.name?.trim() || key.provider;
+      cards.push({
+        id: encodeKeyDirectModelId(key.id, modelId),
+        name: display,
+        shortName: shortLabel(display),
+        company: source,
+        capability,
+        provider: key.provider,
+        officialModelIds: [],
+        aliases: [],
+        badge: '我的模型',
+        status: 'available',
+        description: `${source} · ${modelId}`,
+        capabilities: {
+          ...generic,
+          modes: [...generic.modes],
+          aspectRatios: [...generic.aspectRatios],
+          resolutions: [...generic.resolutions],
+          durations: [...generic.durations],
+          qualities: [...generic.qualities],
+          counts: [...generic.counts],
+        },
+      });
+    }
+  }
+  return cards;
+}
+
 type ProductRegistry = { versionKey: string; dynamic: ProductModelDefinition[]; byId: Map<string, ProductModelDefinition>; all: ProductModelDefinition[] };
 let registryMemo: ProductRegistry | null = null;
 
 function productRegistry(): ProductRegistry {
-  const versionKey = `${getRunningHubRoutesVersion()}:${openModelRegistry.getVersion()}`;
+  const versionKey = `${getRunningHubRoutesVersion()}:${openModelRegistry.getVersion()}:${keyDirectVersion}`;
   if (registryMemo?.versionKey === versionKey) return registryMemo;
   const routesByProduct = new Map<string, RouteCapabilitySchema[]>();
   for (const route of getRouteCatalog()) {
@@ -318,6 +397,7 @@ function productRegistry(): ProductRegistry {
     if (consumedUserIds.has(manifest.id)) continue;
     dynamic.push(manifestToProductModel(manifest));
   }
+  dynamic.push(...buildKeyDirectModels([...statics, ...dynamic]));
   const all = [...statics, ...dynamic];
   registryMemo = { versionKey, dynamic, byId: new Map(all.map(model => [model.id, model])), all };
   return registryMemo;

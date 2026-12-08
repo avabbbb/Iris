@@ -20,6 +20,7 @@ import {
 } from './productModelCatalog';
 import { estimateApiCost } from '../utils/usageMonitor';
 import { resolveRouteMapping } from './routeMapping';
+import { isKeyDirectModelId } from './keyDirectModelId';
 import { modelRefLabel, modelRefModelId, modelRefProvider } from './modelRefs';
 import type { ProductModelCapability } from './productModelCatalog';
 import { openModelRegistry } from './openModelRegistry';
@@ -64,6 +65,7 @@ export function promptProductModeLabel(mode: ProductModelMode) {
 // 不在产品目录里的模型（旧节点遗留 id、自定义模型）使用通用参数，保证参数面板始终可用；实际支持以供应商为准。
 
 function productFamily(model: ReturnType<typeof getProductModels>[number]): string {
+  if (isKeyDirectModelId(model.id)) return '我的模型';
   if (model.id.includes('seedance')) return 'Seedance';
   if (model.id.includes('seedream')) return 'Seedream';
   if (model.id.includes('kling')) return 'Kling';
@@ -132,7 +134,9 @@ export function createPromptBarGenerationPolicy(input: {
   const dynamicParameters = activeProductModel
     ? openModelRegistry.getDynamicParameters(activeProductModel.id, activeSubmode, activeRouteContext)
     : [];
-  const productModels = input.generationMode === 'text' ? [] : getProductModels(videoLikeMode ? 'video' : 'image');
+  // 「我的模型」（用户 Key 里直接导入的模型）排最前，其余保持目录顺序。
+  const productModels = input.generationMode === 'text' ? [] : [...getProductModels(videoLikeMode ? 'video' : 'image')]
+    .sort((left, right) => Number(isKeyDirectModelId(right.id)) - Number(isKeyDirectModelId(left.id)));
   const productModelGroups = [...productModels.reduce((groups, product) => {
     const family = productFamily(product);
     groups.set(family, [...(groups.get(family) || []), product]);
@@ -186,7 +190,9 @@ export function createPromptBarGenerationPolicy(input: {
   const mentionedImageCount = mentionedReferences.filter(reference => reference.elementType === 'image').length;
   const effectiveReferenceLimits = activeProductModel
     ? getEffectiveReferenceLimits(activeProductModel.id, activeSubmode, activeRouteContext)
-    : { image: 0, video: 0, audio: 0 };
+    : activeCapabilities
+      ? { image: activeCapabilities.maxImageReferences, video: activeCapabilities.maxVideoReferences, audio: activeCapabilities.maxAudioReferences }
+      : { image: 0, video: 0, audio: 0 };
   const referenceCompatibilityIssue = input.generationMode === 'video'
     ? explainReferenceCompatibility(activeProductModel?.id, activeSubmode, mentionedReferences.map(reference => reference.elementType), activeRouteContext)
     : null;

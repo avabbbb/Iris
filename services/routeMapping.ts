@@ -1,6 +1,7 @@
 import type { RouteMappingTarget, UserApiKey } from '../types';
 import { isVerifiedRoute } from './runningHubRouteCatalog';
 import { isImageProductMode } from './openModelRegistry';
+import { decodeKeyDirectModelId } from './keyDirectModelId';
 
 export type RouteMappingResolution =
   | { status: 'ready'; routeId: string; key: UserApiKey }
@@ -57,6 +58,16 @@ function implicitTextRoute(target: RouteMappingTarget, keys: UserApiKey[]): Rout
   return null;
 }
 
+// 「我的模型」卡（key:<keyId>/<modelId>）：线路就是这把 Key 的这个模型，不需要映射表。
+function keyDirectRoute(target: RouteMappingTarget, keys: UserApiKey[]): RouteMappingResolution | null {
+  if (target.kind !== 'product-mode') return null;
+  const decoded = decodeKeyDirectModelId(target.productModelId);
+  if (!decoded) return null;
+  const key = keys.find(item => item.id === decoded.keyId);
+  if (!key || key.status === 'error' || !keySupportsTarget(key, target)) return null;
+  return { status: 'ready', routeId: decoded.modelId, key };
+}
+
 export function resolveRouteMapping(
   target: RouteMappingTarget,
   keys: UserApiKey[],
@@ -72,7 +83,7 @@ export function resolveRouteMapping(
     ));
   const primary = candidates[0];
   const selected = candidates.find(({ key, mapping }) => routeAvailable(key, target, mapping.routeId));
-  if (!primary) return implicitTextRoute(target, keys);
+  if (!primary) return keyDirectRoute(target, keys) || implicitTextRoute(target, keys);
   if (!selected) return null;
   const routeId = selected.mapping.routeId.trim();
   if (selected === primary) return { status: 'ready', routeId, key: selected.key };

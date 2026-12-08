@@ -22,7 +22,7 @@ import { formatCost, type KeyUsageSummary } from '../utils/usageMonitor';
 import { fetchModelsWithCache, type FetchedModel } from '../services/modelFetcher';
 import { fetchedModelToItem, refreshModelCapabilityFields } from '../services/modelThinkingLevels';
 import { normalizeProviderBaseUrl } from '../services/baseUrl';
-import { getProductModel, getProductModels, suggestProductRouteMappings } from '../services/productModelCatalog';
+import { getProductModel, getProductModels, isKeyDirectModelId, suggestProductRouteMappings } from '../services/productModelCatalog';
 import {
     buildOpenModelCodingAgentPrompt,
     importOpenApiModelSchema,
@@ -400,7 +400,8 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
     };
 
     const allProducts = React.useMemo(
-        () => [...getProductModels('image'), ...getProductModels('video')],
+        // 「我的模型」卡由 Key 直接生成、天然已连通，不进映射下拉与模型工作室。
+        () => [...getProductModels('image'), ...getProductModels('video')].filter(model => !isKeyDirectModelId(model.id)),
         [openModelsVersion],
     );
     const openModelEntries = React.useMemo(() => openModelRegistry.list(), [openModelsVersion]);
