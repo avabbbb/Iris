@@ -11,6 +11,14 @@ import { familyDisplayName, getRunningHubRoutesVersion, modeFromEndpoint, runnin
 import { PRODUCT_MODEL_ENTRIES } from '../tools/iris/product-models.js';
 import { resolveRouteMapping } from './routeMapping';
 import { encodeKeyDirectModelId } from './keyDirectModelId';
+import {
+  applyKeyDirectOverride,
+  getKeyDirectOverride,
+  getKeyDirectOverridesVersion,
+  matchKeyDirectFamily,
+  type KeyDirectCapabilitySource,
+} from './keyDirectCapabilities';
+export { KEY_DIRECT_SOURCE_LABEL, type KeyDirectCapabilitySource } from './keyDirectCapabilities';
 export { decodeKeyDirectModelId, encodeKeyDirectModelId, isKeyDirectModelId, KEY_DIRECT_PREFIX } from './keyDirectModelId';
 import {
   isImageProductMode,
@@ -63,6 +71,11 @@ export type ProductModelDefinition = {
   status: 'available' | 'mapping-required';
   description: string;
   capabilities: ProductModelCapability;
+  /** 仅「我的模型」卡：能力从哪来（清单 / 推断 / 通用），以及是否被手动或报错学习改过。 */
+  capabilitySource?: KeyDirectCapabilitySource;
+  capabilityAdjusted?: boolean;
+  /** 仅「我的模型」卡：Key 里的原始模型 ID 与 Key ID。 */
+  keyDirect?: { keyId: string; modelId: string };
 };
 
 export type ProductRouteContext = {
@@ -286,9 +299,67 @@ function keyDirectCapability(key: UserApiKey, modelId: string): 'image' | 'video
   return creative.length === 1 && !(key.capabilities || []).includes('text') ? creative[0] as 'image' | 'video' : null;
 }
 
-function buildKeyDirectModels(existing: ProductModelDefinition[]): ProductModelDefinition[] {
+function cloneCaps(caps: ProductModelCapability): ProductModelCapability {
+  return {
+    ...caps,
+    modes: [...caps.modes],
+    aspectRatios: [...caps.aspectRatios],
+    resolutions: [...caps.resolutions],
+    durations: [...caps.durations],
+    qualities: [...caps.qualities],
+    counts: [...caps.counts],
+  };
+}
+
+function manifestSource(manifest: OpenModelManifest): KeyDirectCapabilitySource {
+  if (manifest.origin === 'docs') return 'manifest-docs';
+  if (manifest.origin === 'agent') return 'manifest-agent';
+  return 'manifest-user';
+}
+
+/** 按 模型 ID 找清单（officialModelIds / aliases / id 任一命中）。 */
+function findManifestForModel(manifests: OpenModelManifest[], capability: 'image' | 'video', modelId: string): OpenModelManifest | undefined {
+  const target = normalize(modelId);
+  return manifests.find(manifest => manifest.capability === capability
+    && [manifest.id, ...(manifest.officialModelIds || []), ...(manifest.aliases || [])].some(value => normalize(value) === target));
+}
+
+/** 解析一张「我的模型」卡的能力：清单 > 家族继承 > 通用模板，再叠手动与报错学习。 */
+export function resolveKeyDirectCapabilities(
+  capability: 'image' | 'video',
+  modelId: string,
+  cardId: string,
+  manifests: OpenModelManifest[] = openModelRegistry.list(),
+): { capabilities: ProductModelCapability; source: KeyDirectCapabilitySource; adjusted: boolean; presetId?: string; manifestId?: string } {
+  const generic = capability === 'video' ? GENERIC_VIDEO_CAPABILITIES : GENERIC_IMAGE_CAPABILITIES;
+  let caps = cloneCaps(generic);
+  let source: KeyDirectCapabilitySource = 'generic';
+  let presetId: string | undefined;
+  let manifestId: string | undefined;
+  const manifest = findManifestForModel(manifests, capability, modelId);
+  if (manifest) {
+    caps = cloneCaps(manifestToProductModel(manifest, { capabilities: generic } as ProductModelDefinition).capabilities);
+    source = manifestSource(manifest);
+    manifestId = manifest.id;
+  } else {
+    presetId = matchKeyDirectFamily(modelId, capability);
+    const preset = presetId ? CAPABILITY_BY_ID[presetId] : undefined;
+    if (preset) {
+      caps = cloneCaps(preset);
+      source = 'family';
+    } else {
+      presetId = undefined;
+    }
+  }
+  const override = getKeyDirectOverride(cardId);
+  const adjusted = Boolean(override?.manual || override?.learned);
+  return { capabilities: applyKeyDirectOverride(caps, override) as ProductModelCapability, source, adjusted, presetId, manifestId };
+}
+
+function buildKeyDirectModels(existing: ProductModelDefinition[], manifests: OpenModelManifest[]): { cards: ProductModelDefinition[]; consumedManifestIds: Set<string> } {
   const known = new Set(existing.flatMap(model => [model.id, ...model.officialModelIds, ...model.aliases]).map(normalize));
   const cards: ProductModelDefinition[] = [];
+  const consumedManifestIds = new Set<string>();
   for (const key of keyDirectKeys) {
     if (key.status === 'error' || key.provider === 'runningHub') continue;
     const mapped = new Set((key.routeMappings || []).map(mapping => normalize(mapping.routeId)));
@@ -299,11 +370,13 @@ function buildKeyDirectModels(existing: ProductModelDefinition[]): ProductModelD
       if (known.has(normalize(modelId)) || mapped.has(normalize(modelId))) continue;
       const capability = keyDirectCapability(key, modelId);
       if (!capability || !(key.capabilities || []).includes(capability)) continue;
-      const generic = capability === 'video' ? GENERIC_VIDEO_CAPABILITIES : GENERIC_IMAGE_CAPABILITIES;
       const display = key.models?.find(model => normalize(model.id) === normalize(modelId))?.name?.trim() || modelId;
       const source = key.name?.trim() || key.provider;
+      const id = encodeKeyDirectModelId(key.id, modelId);
+      const resolved = resolveKeyDirectCapabilities(capability, modelId, id, manifests);
+      if (resolved.manifestId) consumedManifestIds.add(resolved.manifestId);
       cards.push({
-        id: encodeKeyDirectModelId(key.id, modelId),
+        id,
         name: display,
         shortName: shortLabel(display),
         company: source,
@@ -314,26 +387,21 @@ function buildKeyDirectModels(existing: ProductModelDefinition[]): ProductModelD
         badge: '我的模型',
         status: 'available',
         description: `${source} · ${modelId}`,
-        capabilities: {
-          ...generic,
-          modes: [...generic.modes],
-          aspectRatios: [...generic.aspectRatios],
-          resolutions: [...generic.resolutions],
-          durations: [...generic.durations],
-          qualities: [...generic.qualities],
-          counts: [...generic.counts],
-        },
+        capabilities: resolved.capabilities,
+        capabilitySource: resolved.source,
+        capabilityAdjusted: resolved.adjusted,
+        keyDirect: { keyId: key.id, modelId },
       });
     }
   }
-  return cards;
+  return { cards, consumedManifestIds };
 }
 
 type ProductRegistry = { versionKey: string; dynamic: ProductModelDefinition[]; byId: Map<string, ProductModelDefinition>; all: ProductModelDefinition[] };
 let registryMemo: ProductRegistry | null = null;
 
 function productRegistry(): ProductRegistry {
-  const versionKey = `${getRunningHubRoutesVersion()}:${openModelRegistry.getVersion()}:${keyDirectVersion}`;
+  const versionKey = `${getRunningHubRoutesVersion()}:${openModelRegistry.getVersion()}:${keyDirectVersion}:${getKeyDirectOverridesVersion()}`;
   if (registryMemo?.versionKey === versionKey) return registryMemo;
   const routesByProduct = new Map<string, RouteCapabilitySchema[]>();
   for (const route of getRouteCatalog()) {
@@ -392,15 +460,27 @@ function productRegistry(): ProductRegistry {
     }
     dynamic.push(card);
   }
+  // 「我的模型」先算：Key 里的模型命中某份清单时，清单只用来给这张卡定能力，不再单独出一张没有线路的卡
+  // （除非有 Key 显式映射到这份清单）。
+  const standaloneManifests = userManifests.filter(manifest => !consumedUserIds.has(manifest.id));
+  const keyDirect = buildKeyDirectModels([...statics, ...dynamic], userManifests);
+  const mappedTargets = new Set(keyDirectKeys.flatMap(key => (key.routeMappings || []).map(mapping => (
+    mapping.target.kind === 'product-mode' ? mapping.target.productModelId : ''
+  ))));
   // 用户自由添加/导入的全新模型（如 MAGI-2 或任意未来新模型）：无需改 Iris 源码即可直接进入画布与 Agent 目录！
-  for (const manifest of userManifests) {
-    if (consumedUserIds.has(manifest.id)) continue;
+  for (const manifest of standaloneManifests) {
+    if (keyDirect.consumedManifestIds.has(manifest.id) && !mappedTargets.has(manifest.id)) continue;
     dynamic.push(manifestToProductModel(manifest));
   }
-  dynamic.push(...buildKeyDirectModels([...statics, ...dynamic]));
+  dynamic.push(...keyDirect.cards);
   const all = [...statics, ...dynamic];
   registryMemo = { versionKey, dynamic, byId: new Map(all.map(model => [model.id, model])), all };
   return registryMemo;
+}
+
+/** 某把 Key 生成的「我的模型」卡。 */
+export function getKeyDirectModelsForKey(keyId: string): ProductModelDefinition[] {
+  return productRegistry().dynamic.filter(model => model.keyDirect?.keyId === keyId);
 }
 
 /** 从 RunningHub 官方文档动态生成的产品卡（rh:<family>）。 */

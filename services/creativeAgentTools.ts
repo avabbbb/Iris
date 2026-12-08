@@ -1002,7 +1002,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
   const mediaCompatibilityTool: AgentTool = {
     name: 'iris_media_compatibility',
     label: '媒体兼容转码与开放模型适配管理',
-    description: '检测 10-bit/4:2:2 视频并生成 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 缩尺寸与压缩方案，或干跑校验/登记/导入 OpenAPI/导出/回滚用户或 Agent 编写的开放模型映射与 BYOK 模型适配脚本（iris.open-model/1 + iris.adapter/1，严禁明文密钥）。',
+    description: '检测 10-bit/4:2:2 视频并生成 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 缩尺寸与压缩方案，或干跑校验/登记/导入 OpenAPI/导出/回滚用户或 Agent 编写的开放模型映射与 BYOK 模型适配脚本（iris.open-model/1 + iris.adapter/1，严禁明文密钥）。为用户 Key 里的「我的模型」补能力时，officialModelIds 填该 Key 里的模型 ID，登记后卡片即按清单显示模式与参数。',
     parameters: Type.Object({
       action: Type.Union([
         Type.Literal('audit_video'),
@@ -1085,7 +1085,8 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         return jsonText({ ok: true, adapters: sharedModelAdapterRegistry.list(cap) });
       }
       if (action === 'register_open_model') {
-        const manifest = params.openModelManifest as unknown as OpenModelManifest;
+        const raw = params.openModelManifest as unknown as OpenModelManifest;
+        const manifest = raw && typeof raw === 'object' && !raw.origin ? { ...raw, origin: 'agent' as const } : raw;
         const res = openModelRegistry.upsert(manifest);
         return jsonText(res);
       }
@@ -1093,7 +1094,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         const schema = params.openApiSchema as Record<string, unknown> | undefined;
         const meta = params.openApiMeta as Parameters<typeof importOpenApiModelSchema>[1] | undefined;
         if (!schema || !meta) throw new Error('import_openapi_model 需要提供 openApiSchema 与 openApiMeta');
-        const manifest = importOpenApiModelSchema(schema, meta);
+        const manifest = { ...importOpenApiModelSchema(schema, meta), origin: 'agent' as const };
         const res = openModelRegistry.upsert(manifest);
         return jsonText(res);
       }

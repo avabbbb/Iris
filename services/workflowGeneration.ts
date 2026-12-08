@@ -25,6 +25,8 @@ import { resolveProviderGenerationExtension } from './userScriptProviderAdapter'
 import { openModelRegistry } from './openModelRegistry';
 import { sharedAssetPartitionStore } from './agentAssetLineage';
 import { displayError } from './displayError';
+import { isKeyDirectModelId } from './keyDirectModelId';
+import { learnFromKeyDirectRejection } from './keyDirectCapabilities';
 import { fetchRemoteMediaBlob } from './desktopNetwork';
 
 export interface WorkflowHistoryPayload {
@@ -757,7 +759,17 @@ export async function runWorkflowGeneration(project: WorkflowProject, nodeId: st
           throw new ProviderSubmissionUnknownError(errorMessage);
         }
         if (usage) await updateApiUsage(usage.id, { status: 'failed', billableState: 'unknown', error: errorMessage });
-        throw new Error(errorMessage);
+        // 「我的模型」：供应商明确拒绝某项能力/参数时收缩这张卡，下次不再给出这个选项。
+        const learnedNote = providerRequest.productModelId && isKeyDirectModelId(providerRequest.productModelId)
+          ? learnFromKeyDirectRejection(providerRequest.productModelId, {
+            mode: generationSubmode,
+            imageReferences: resolvedInputs.references.filter(reference => reference.resource.kind === 'image').length,
+            durationSec: providerRequest.durationSec,
+            aspectRatio: typeof providerRequest.aspectRatio === 'string' ? providerRequest.aspectRatio : undefined,
+            resolution: providerRequest.resolution,
+          }, errorMessage)
+          : null;
+        throw new Error(learnedNote ? `${errorMessage}\n${learnedNote}` : errorMessage);
       }
       if (usage) await updateApiUsage(usage.id, { status: 'succeeded' });
       if (!stillActive()) throw abortError();

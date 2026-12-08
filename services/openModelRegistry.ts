@@ -143,6 +143,8 @@ export interface OpenModelManifest {
   readonly craftNotes?: string;
   readonly pricingHint?: string;
   readonly sourceEvidenceUrl?: string;
+  /** 清单从哪来：用户导入 / Agent 编写 / 文档同步；「我的模型」卡据此标注能力来源。 */
+  readonly origin?: 'user' | 'agent' | 'docs';
   readonly verificationStatus?: OpenModelVerificationStatus;
   readonly verifiedAt?: string;
   readonly version?: number;

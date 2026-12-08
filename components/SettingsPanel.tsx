@@ -23,6 +23,7 @@ import { fetchModelsWithCache, type FetchedModel } from '../services/modelFetche
 import { fetchedModelToItem, refreshModelCapabilityFields } from '../services/modelThinkingLevels';
 import { normalizeProviderBaseUrl } from '../services/baseUrl';
 import { getProductModel, getProductModels, isKeyDirectModelId, suggestProductRouteMappings } from '../services/productModelCatalog';
+import { KeyDirectCapabilitySection } from './settings/KeyDirectCapabilitySection';
 import {
     buildOpenModelCodingAgentPrompt,
     importOpenApiModelSchema,
@@ -608,6 +609,7 @@ function RouteMappingEditor({ userApiKeys, onUpdateApiKey, runtimeProviders, t }
     };
     return <section className="settings-stack" data-testid="model-mapping-sections">
         <div className="settings-group__head"><h4 className="settings-group__title">{t('settingsExtra.mappingTitle')}</h4><p className="settings-group__detail">{t('settingsExtra.mappingIntro')}</p></div>
+        <KeyDirectCapabilitySection userApiKeys={userApiKeys} onUpdateApiKey={onUpdateApiKey} modeLabel={productModeLabel} />
         {detectedSuggestions.length > 0 && <div className="conn-well settings-suggest">
             <div className="conn-row" data-status="on"><div className="conn-row__main">
                 <span className="conn-row__dot" aria-hidden="true" />

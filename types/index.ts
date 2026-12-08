@@ -223,6 +223,8 @@ export interface UserApiKey {
   extraConfig?: Record<string, string>;
   /** 统一模型映射中心确认后的目标到 Provider Route 绑定。 */
   routeMappings?: RouteMappingBinding[];
+  /** 「我的模型」能力文档地址（OpenAPI / llms.txt / Markdown / 网页），定时同步成开放模型清单。 */
+  modelDocsUrl?: string;
   /** 该 Key / 模型线路的计价规则。 */
   pricingRules?: ApiPricingRule[];
   /** 该 Key 的月度预算策略。 */

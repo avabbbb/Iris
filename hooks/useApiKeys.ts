@@ -16,7 +16,8 @@ import {
     normalizeRunningHubModelEndpoint,
 } from '../services/runningHubService';
 import { modelRefModelId } from '../services/modelRefs';
-import { getProductModels, setKeyDirectModelSource } from '../services/productModelCatalog';
+import { getKeyDirectModelsForKey, getProductModels, setKeyDirectModelSource } from '../services/productModelCatalog';
+import { keysDueForDocsSync, syncKeyModelDocs } from '../services/keyModelDocsSync';
 import { getRunningHubRoutesVersion, subscribeRunningHubRoutes } from '../services/runningHubDynamicRoutes';
 import {
     deleteRuntimeCredential,
@@ -180,6 +181,22 @@ export function useApiKeys(isSettingsPanelOpen: boolean) {
 
     // 「我的模型」：Key 里的每个图片/视频模型直接成为产品卡。渲染期同步登记（不放 effect），同一帧里的目录与 Key 一致。
     const keyDirectSource = useMemo(() => { setKeyDirectModelSource(userApiKeys); return userApiKeys; }, [userApiKeys]);
+
+    // 「我的模型」文档同步：填了文档地址的 Key 每 24 小时（或地址变化时）后台拉一次，写成开放模型清单。
+    useEffect(() => {
+        const due = keysDueForDocsSync(userApiKeys);
+        if (!due.length) return;
+        const controller = new AbortController();
+        void (async () => {
+            for (const key of due) {
+                if (controller.signal.aborted) return;
+                const models = getKeyDirectModelsForKey(key.id).map(model => ({ modelId: model.keyDirect!.modelId, capability: model.capability, name: model.name }));
+                if (!models.length) continue;
+                try { await syncKeyModelDocs(key, models, { signal: controller.signal }); } catch { /* 结果已记录，设置页可见 */ }
+            }
+        })();
+        return () => controller.abort();
+    }, [userApiKeys]);
 
     // PromptBar 展示 Product Model（静态产品卡 + RunningHub 动态家族卡 + 我的模型）；文本执行模型由 Runtime Capability 映射决定。
     const dynamicModelOptions = useMemo(() => {
