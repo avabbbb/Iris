@@ -21,7 +21,9 @@ import { AgentStepsVariantContext } from './agentStepsVariant';
 import type { AgentCompactionLive } from './AgentCompaction';
 import type { WorkflowNode, WorkflowProject } from '../workflow/types';
 import { useWorkflowStore } from '../workflow/store';
-import { isSampleLogoCanvas } from '../workflow/naiFamilySampleLogoTrack';
+import { isSampleLogoCanvas, sampleLogoTutorialApproved, sampleLogoTutorialStep } from '../workflow/naiFamilySampleLogoTrack';
+import { SAMPLE_LOGO_PROMPT } from '../workflow/templates';
+import { sampleTutorialMessages } from './sampleTutorialTranscript';
 import { useNaiFamilyChoreographyStore } from '../../stores/useNaiFamilyChoreographyStore';
 import { insertLocalImagesIntoProject } from '../workflow/WorkflowWorkspace';
 import type { AgentPanelStatus } from './agentWorkspaceStore';
@@ -2186,7 +2188,15 @@ const userApiKeysRef = useRef(userApiKeys);
   const sampleTutorialRunning = useNaiFamilyChoreographyStore(state => state.onboardingTrack === 'sample-logo' && Boolean(state.guide?.visible));
   const hideKeyPrompt = sampleTutorialRunning && setupBlocker === 'credential' && conversationEmpty && isSampleLogoCanvas(project.nodes);
   // 空会话的引导（今天想做点什么 + 起手式）：聊天整页即使还没接 AI 服务也照样显示，不留一页空白（2026-12-05 用户）。
-  const showEmptyState = conversationEmpty && (!setupGate || variant === 'page');
+  // 示例教程写进对话（P5）：教程每走一步（guide 换一次），按当前这一步合成只读的示例消息——你说的话 + 折叠步骤 + 一句回复；
+  // 只在这张示例画布、你还没发过消息时显示，不写进会话存档。
+  const sampleGuide = useNaiFamilyChoreographyStore(state => (state.onboardingTrack === 'sample-logo' ? state.guide : null));
+  const sampleThread = useMemo(() => {
+    if (!sampleGuide?.visible || !conversationEmpty || !isSampleLogoCanvas(project.nodes)) return [];
+    const lang = language === 'zho' ? 'zho' : 'en';
+    return sampleTutorialMessages(sampleLogoTutorialStep(), sampleLogoTutorialApproved(), lang, lang === 'zho' ? SAMPLE_LOGO_PROMPT.zho : SAMPLE_LOGO_PROMPT.eng);
+  }, [sampleGuide, conversationEmpty, project.nodes, language]);
+  const showEmptyState = conversationEmpty && !sampleThread.length && (!setupGate || variant === 'page');
   // 复制与渲染用同一份可见消息：设置引导卡里的重复错误不导出。
   const transcriptMessages = setupGate ? messages.filter(message => message.id !== 'agent-text-config') : messages;
   const uiLanguage: 'en' | 'zho' = language === 'zho' ? 'zho' : 'en';
@@ -2336,7 +2346,7 @@ const userApiKeysRef = useRef(userApiKeys);
         {/* When setup is the blocker, the setup card is the one thing to read: drop the duplicate red config error and the browse/skill decks under it. */}
         <div className="agent-conversation__viewport">
         <div ref={messagesRef} className="agent-conversation__messages"><AgentStepsVariantContext.Provider value={variant === 'page' ? 'chat' : 'canvas'}><WorkflowAgentMessages
-          messages={transcriptMessages}
+          messages={sampleThread.length ? sampleThread : transcriptMessages}
           running={sending}
           working={sending ? agentWorkingPhase({
             turnPhase: turn.phase,

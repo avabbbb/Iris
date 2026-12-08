@@ -69,6 +69,11 @@ export function sampleLogoTutorialStep(): SampleLogoStep {
   return memory.step;
 }
 
+/** 示例里是否已经点过「确认」（对话里的示例时间轴用它区分「先看照片」和「在出图」）。 */
+export function sampleLogoTutorialApproved(): boolean {
+  return memory.approved;
+}
+
 function clearTimers() {
   memory.timers.forEach(clearTimeout);
   memory.timers = [];

@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-08 | [示例教程写进对话](2026-12-08-sample-tutorial-chat.md) | 新手示例「用奶蛙做一个 LOGO」每走一步，右侧对话同步出现你说的话、折叠的步骤和一句示例回复；报告 [docs/reports/2026-12-08-sample-tutorial-chat](../reports/2026-12-08-sample-tutorial-chat/README.md) |
 | 2026-12-08 | [奶蛙 N 号按会话固定](2026-12-08-naiwa-number-stable.md) | 删掉一张同色会话卡后，别的卡的「奶蛙 N 号」不再跳号；任务条、节点标记、完成提醒共用一份发号记录；报告 [docs/reports/2026-12-08-naiwa-number-stable](../reports/2026-12-08-naiwa-number-stable/README.md) |
 | 2026-12-08 | [输入框提示改成教用法 · 计划卡「改一下」](2026-12-08-plan-amend.md) | Agent 输入框提示写明 / 与 @；跑完 / 出错 / 选了手动的生成计划卡多一个「改一下」，把这一轮原话放回输入框；报告 [docs/reports/2026-12-08-plan-amend](../reports/2026-12-08-plan-amend/README.md) |
 | 2026-12-08 | [灯箱「在画布上定位」](2026-12-08-lightbox-locate.md) | 全屏看大图时关闭键左边多一个「在画布上定位」，点了关灯箱、视口移到节点并选中；报告 [docs/reports/2026-12-08-lightbox-locate](../reports/2026-12-08-lightbox-locate/README.md) |
