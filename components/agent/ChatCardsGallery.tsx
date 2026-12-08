@@ -19,6 +19,9 @@ import { AgentMarkdown } from '../workflow/AgentMarkdown';
 import { WorkflowAgentMessages } from '../workflow/WorkflowAgentMessages';
 import type { WorkflowNode } from '../workflow/types';
 import { ImageFan } from '../ui/ImageFan';
+import { naiwaCanvasMembers } from '../brand/naiwaTeamModel';
+import { CanvasAgentNoticeStack } from '../workflow/CanvasAgentNotices';
+import { canvasAgentNoticeFor, type CanvasAgentNotice } from '../workflow/canvasAgentNoticeModel';
 import type { WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
 import type { AgentAskForm } from './agentAskForm';
 import '../../styles/agentChatPage.css';
@@ -198,6 +201,33 @@ function AgentRunStripSample() {
   );
 }
 
+// 画布完成提醒（差距报告 B8）：用真正的 canvasAgentNoticeFor 从「上一次在跑 → 这一次做完 / 开始等你」推出提醒；全是示例状态。
+const noticeNodeIds = new Set(['card-11', 'card-2', 's-wait']);
+const noticeMembers = naiwaCanvasMembers(['card-11', 'card-2'], 'zho');
+const noticeSamples = [
+  canvasAgentNoticeFor({ cardId: 'card-11', title: '示例 · 整理参考图', nodeIds: noticeNodeIds, member: noticeMembers.get('card-11'), drawerOpen: false, language: 'zho',
+    previous: { phase: 'running', preview: '', updatedAt: 0 },
+    live: { phase: 'done', preview: '示例 · 挑了 6 张参考图，按色调排成两排', completedKey: 'e-1', updatedAt: 1 } }),
+  canvasAgentNoticeFor({ cardId: 'card-2', title: '示例 · 第 3 镜改成雨天街角', nodeIds: noticeNodeIds, member: noticeMembers.get('card-2'), drawerOpen: false, language: 'zho',
+    previous: { phase: 'running', preview: '', updatedAt: 0 },
+    live: { phase: 'running', preview: '', approval: { id: 'ap-n', title: '示例 · 生成 1 张图 · 预估 ¥0.04', targetNodeId: 's-wait' }, updatedAt: 1 } }),
+].filter(Boolean) as CanvasAgentNotice[];
+
+function AgentNoticeSample() {
+  const [notices, setNotices] = useState(noticeSamples);
+  const [looked, setLooked] = useState('');
+  return (
+    <div className="workflow-workspace chat-cards-gallery__canvas chat-cards-gallery__canvas--notice">
+      <CanvasAgentNoticeStack
+        notices={notices}
+        onLook={notice => setLooked(notice.targetNodeId)}
+        onDismiss={notice => setNotices(current => current.filter(item => item.key !== notice.key))}
+      />
+      {looked && <p className="chat-cards-gallery__note">示例：「去看看」会把画布视口移到节点 {looked}</p>}
+    </div>
+  );
+}
+
 export default function ChatCardsGallery() {
   const [decided, setDecided] = useState('');
   return (
@@ -208,6 +238,9 @@ export default function ChatCardsGallery() {
         </Section>
  <Section id="p1-gaps" title="P1 收尾：画布批准键带价格、会话卡在生成的节点写奶蛙 N 号、撞色不重号">
           <P1GapSample />
+        </Section>
+        <Section id="agent-notice" title="画布完成提醒：没在看的会话卡做完了 / 开始等你，右上角轻轻叫一声">
+          <AgentNoticeSample />
         </Section>
         <Section id="node-badge" title="画布节点：Agent 在生成 / 等你确认，标题旁写明是哪个 Agent">
           <NodeBadgeSample />

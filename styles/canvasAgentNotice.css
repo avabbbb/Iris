@@ -1,0 +1,58 @@
+/* 画布完成提醒（2026-12-08，差距报告 B8）：画布右上角、设置按钮下方的一叠小卡。只用 token，只做深色；按钮常显，不靠悬停。 */
+.canvas-agent-notices {
+  position: absolute;
+  top: 112px;
+  right: 16px;
+  z-index: 70;
+  display: flex;
+  width: min(320px, calc(100% - 32px));
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.canvas-agent-notice {
+  display: flex;
+  gap: 10px;
+  border: 1px solid var(--isl-border);
+  border-left: 3px solid var(--naiwa-tint, var(--isl-mint));
+  border-radius: var(--isl-r-sm);
+  padding: 10px 12px;
+  color: var(--isl-ink);
+  background: var(--isl-card);
+  box-shadow: var(--isl-shadow-sm);
+  pointer-events: auto;
+  animation: canvas-agent-notice-in 180ms ease-out;
+}
+.canvas-agent-notice[data-kind='error'] { border-left-color: var(--isl-coral); }
+.canvas-agent-notice__face { display: flex; flex: 0 0 auto; width: 26px; height: 26px; }
+.canvas-agent-notice__body { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
+.canvas-agent-notice__head { margin: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.canvas-agent-notice__head strong { font-weight: 700; }
+.canvas-agent-notice__title { color: var(--isl-ink-soft); }
+.canvas-agent-notice__line {
+  margin: 0;
+  overflow: hidden;
+  color: var(--isl-ink-soft);
+  font-size: var(--craft-t-small);
+  line-height: 17px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.canvas-agent-notice__actions { display: flex; gap: 6px; margin-top: 4px; }
+.canvas-agent-notice__btn {
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-sm);
+  padding: 3px 10px;
+  color: var(--isl-ink);
+  background: transparent;
+  font-size: var(--craft-t-small);
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+}
+.canvas-agent-notice__btn:hover { background: var(--isl-surface-2); }
+.canvas-agent-notice__btn.is-primary { border-color: transparent; color: var(--isl-on-accent); background: var(--isl-mint); }
+.canvas-agent-notice__btn.is-primary:hover { background: var(--isl-mint-deep); }
+.canvas-agent-notice__btn:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
+@keyframes canvas-agent-notice-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .canvas-agent-notice { animation: none; } }

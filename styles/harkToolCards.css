@@ -252,4 +252,7 @@
 .chat-cards-gallery__panel-width { display: flex; flex-direction: column; gap: var(--craft-s-3); max-width: 380px; }
 .chat-cards-gallery__composer-stub { min-height: 56px; padding: 12px 14px; color: var(--isl-ink-ghost); font-size: 13px; }
 .chat-cards-gallery .workflow-workspace.chat-cards-gallery__canvas { position: relative; height: 220px; flex: none; border-radius: var(--craft-r-lg); }
+.chat-cards-gallery .workflow-workspace.chat-cards-gallery__canvas--notice { height: 320px; }
+.chat-cards-gallery .chat-cards-gallery__canvas--notice .canvas-agent-notices { top: 16px; }
+.chat-cards-gallery__note { position: absolute; left: 16px; bottom: 12px; margin: 0; color: var(--isl-ink-soft); font-size: var(--craft-t-small); }
 .chat-cards-gallery .chat-cards-gallery__session-card { position: relative; display: flex; flex-direction: column; width: 280px; border: 1px solid var(--isl-border); border-radius: var(--isl-r); background: var(--isl-surface-2); }

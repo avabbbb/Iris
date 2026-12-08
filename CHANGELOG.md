@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat(canvas): 画布完成提醒 — 没在看的会话卡做完 / 出错 / 开始等你确认时，画布右上角一条「奶蛙 N 号 做完了 · 卡片标题」+ 最后一句，「去看看」定位到卡片 / 产物 / 要确认的节点，「知道了」收走；只在状态变化那一下提醒，不做实时缩略图（差距报告 B8 · P4）
 - fix(ci): 提问卡纯逻辑改名 agentAskAnsweredModel.ts，避开与 AgentAskAnswered.tsx 只差大小写的模块名守卫（修 fc95f4f 的 CI）
 - feat(agent): 提问卡答完折成一行 — 工具收据下面留一行引用「问题 → 你的回答 · 还有 N 题」（只读 iris_ask 的真实参数与结果，跳过的题写「跳过」），点一下展开全部问答，答完立刻出现不等工具跑完（差距报告 B3 · P2）
 - feat(agent): 总管先规划 — iris_delegate_subagent 只给意图（可带 dependsOn / goal）时先用 agentCoordinator 的 planDynamicConcurrency 排依赖与并发，弹计划卡（「① 分镜 · 拆镜头」「③ 审片 · …（等 ① ②）」，主按钮「开始」），用户点了才由 defaultAgentCoordinator.runGoal 按 DAG 派发子 Agent，上游结论交给下游，每步一行结论回到主对话；循环 / 未知依赖直接退回（差距报告 A1 · P3）

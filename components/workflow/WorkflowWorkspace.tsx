@@ -18,6 +18,7 @@ import { createWorkflowNode } from './constants';
 import { applyWorkflowMutation, workflowDocumentOperationsFromFrames } from './draftAuthority';
 import { InfiniteWorkflow } from './InfiniteWorkflow';
 import { CanvasAgentPresenceBridge } from './CanvasAgentPresenceBridge';
+import { CanvasAgentNotices } from './CanvasAgentNotices';
 import { WorkflowGenerationCapabilitiesProvider, type WorkflowSharedMedia } from './WorkflowConfigPanel';
 import { useWorkflowStore } from './store';
 import type { WorkflowModelOptions } from './WorkflowNodePromptBar';
@@ -564,6 +565,8 @@ assetLibrary={assetLibrary}
         )}
         {/* 当前画布的会话卡 → 奶蛙在场 + 「等你确认」卡（只投影这张画布，见 CanvasAgentPresenceBridge）。 */}
         {activeProject && <CanvasAgentPresenceBridge projectId={activeProject.id} nodes={activeProject.nodes} language={language} />}
+        {/* 没在看的会话卡做完 / 开始等你：右上角一条提醒，「去看看」定位节点（差距报告 B8，见 CanvasAgentNotices）。 */}
+        {activeProject && <CanvasAgentNotices projectId={activeProject.id} nodes={activeProject.nodes} language={language} onFocusNode={nodeId => setLocalFocusRequest({ nodeId, nonce: Date.now() })} />}
         <WorkflowGenerationCapabilitiesProvider resolve={resolveGenerationCapability} sharedMedia={sharedMedia}>
           {activeProject ? (
             <InfiniteWorkflow
