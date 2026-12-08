@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat(agent): 总管先规划 — iris_delegate_subagent 只给意图（可带 dependsOn / goal）时先用 agentCoordinator 的 planDynamicConcurrency 排依赖与并发，弹计划卡（「① 分镜 · 拆镜头」「③ 审片 · …（等 ① ②）」，主按钮「开始」），用户点了才由 defaultAgentCoordinator.runGoal 按 DAG 派发子 Agent，上游结论交给下游，每步一行结论回到主对话；循环 / 未知依赖直接退回（差距报告 A1 · P3）
 - feat(agent): 真正会思考的子 Agent — iris_delegate_subagent 接上模型 worker（services/subagentWorker.ts：JSON 协议的想→调工具→汇报循环，只有读画布 / 看节点 / 写备注 / 改提示词四个工具，不能生成、不能删除），进度写进 useCanvasAgentStore.subRuns 进任务条与节点标记，结论一行回到主对话；写画布按审批模式弹主面板确认卡而不是无人值守直接拒绝；没配模型时回「没有可用的对话模型」不崩（差距报告 A2 / A4 · P2）
 - feat(agent): P1 收尾 — 画布会话卡批准键与生成计划卡主按钮带价格（与对话确认卡同一份估算）；会话卡 live 记录正在处理的节点，节点写「奶蛙 N 号 · 生成中」；同一画布的会话卡编号按卡片 id 依次分配，哈希撞色也不重号（差距报告 A3 / A4 收尾）
 - feat(agent): 花钱前确认把价格写到主按钮上——生成类确认卡主按钮写「生成 · 约 ¥0.12」，估不出写「生成 · 费用未知」，金额与详情里的生成计划同一份估算（spendDemand）；非生成请求仍是「本次允许」（差距报告 A4 · P1）

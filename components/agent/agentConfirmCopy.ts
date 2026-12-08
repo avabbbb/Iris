@@ -5,6 +5,7 @@ import { getWorkflowOperationCapabilityByNodeTool, localizeOperationLabel, parse
 import { planSummaryLine } from '../GenerationPlanCard';
 import { sessionGrantKey } from '../../services/agentToolPolicy';
 import { describeRunApproval } from '../../services/runApproval';
+import { describePlanStep, type SubagentPlanArgs } from '../../services/subagentPlanSteps';
 
 type Language = 'en' | 'zho';
 export type AgentConfirmScope = 'once' | 'session';
@@ -106,6 +107,17 @@ export function describeAgentConfirmation(
         detail: [parameters, cost].filter(Boolean).join(' · ') || undefined,
       };
     }
+    case 'iris_delegate_subagent': {
+      // 总管的计划卡（差距报告 A1 · P3）：标题写派几个、做什么；每一步在卡片里列出来（confirmPlanSteps）。
+      const plan = planArgs(request);
+      if (!plan) break;
+      return {
+        title: en ? `Plan: ${plan.steps.length} helper agents · ${plan.goal}` : `按计划派 ${plan.steps.length} 个子 Agent：${plan.goal}`,
+        detail: en
+          ? `${plan.layers.length} step(s) · up to ${plan.concurrency} at once · helpers never generate or delete`
+          : `${plan.layers.length} 步 · 最多同时 ${plan.concurrency} 个 · 子 Agent 不会生成、不会删除`,
+      };
+    }
     case 'workflow.node.delete':
       return { title: en ? `Delete ${nodeNames(nodes, targetIds(args), language)}` : `删除${nodeNames(nodes, targetIds(args), language)}` };
     case 'workflow.project.delete':
@@ -201,4 +213,15 @@ export function confirmCostText(request: AgentConfirmRequest | undefined, langua
   if (!cost) return en ? 'cost unknown' : '费用未知';
   const amount = (cost.currency === 'CNY' ? '¥' : '$') + cost.amount.toFixed(2);
   return en ? `~${amount}` : `约 ${amount}`;
+}
+
+function planArgs(request: AgentConfirmRequest | undefined): SubagentPlanArgs | null {
+  const plan = request?.command === 'iris_delegate_subagent' ? (request.args as { plan?: SubagentPlanArgs } | undefined)?.plan : undefined;
+  return plan && Array.isArray(plan.steps) && plan.steps.length ? plan : null;
+}
+
+/** 计划卡里每一步的人话（「① 分镜 · 拆 3 个镜头」「② 文案 · 写旁白（等 ①）」）；不是计划卡返回 null。 */
+export function confirmPlanSteps(request: AgentConfirmRequest | undefined): string[] | null {
+  const plan = planArgs(request);
+  return plan ? plan.steps.map(step => describePlanStep(step, plan.steps)) : null;
 }

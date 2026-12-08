@@ -98,10 +98,10 @@ import {
 import { MergedSkillCatalog } from './agentSkillCatalog';
 import type { AgentSkillCatalog } from './agentSkills';
 import { createModelSubagentWorker, type SubagentModelClient } from './subagentWorker';
+import { runPlannedDelegation, subRunProgressReporter } from './subagentPlanner';
 import type { ApprovalContext } from './agentToolPolicy';
 import type { AgentConfirmRequest } from './agentSpendMandate';
 import { readConfirmVerdict, type AgentConfirmVerdict } from './runApproval';
-import { useCanvasAgentStore } from '../stores/useCanvasAgentStore';
 import { analyzeVideoSceneCuts } from './videoSceneSplit';
 import { buildVideoShotBreakdownManifest } from './videoShotBreakdown';
 import { VOICE_CATALOG, findVoice } from './voiceCatalog';
@@ -1324,7 +1324,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
   const delegateSubagentTool: AgentTool = {
     name: 'iris_delegate_subagent',
     label: '总台多子 Agent 并发派发',
-    description: '将多镜头/多模块子任务并发派发给 2–N 个子 Agent 并行执行（复用 MultiAgentScheduler + 不相交自动 Rebase 微批落盘 + 共享预算闸门），返回每条 1 行的折叠回执。只给 role + intent 的子任务由子 Agent 自己思考执行（受限工具：read_canvas / read_node / write_note / update_prompt；maxTier=read 只读），写画布按用户审批模式先问；给了 operations 的直接提交。子 Agent 不能生成、不能删除；严禁绕过付费生成或删除硬闸。',
+    description: '将多镜头/多模块子任务并发派发给 2–N 个子 Agent 并行执行（复用 MultiAgentScheduler + 不相交自动 Rebase 微批落盘 + 共享预算闸门），返回每条 1 行的折叠回执。只给 role + intent（可加 dependsOn 与 goal）的子任务：先弹计划卡给用户点「开始」，再按依赖分层派发，上游结论交给下游，由子 Agent 自己思考执行（受限工具：read_canvas / read_node / write_note / update_prompt；maxTier=read 只读），写画布按用户审批模式先问；给了 operations 的直接提交。子 Agent 不能生成、不能删除；严禁绕过付费生成或删除硬闸。',
     parameters: Type.Object({
       tasks: Type.Array(Type.Object({
         id: Type.Optional(Type.String()),
@@ -1334,19 +1334,39 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         maxTier: Type.Optional(Type.Union([Type.Literal('read'), Type.Literal('write')])),
         estimatedCostUsd: Type.Optional(Type.Number()),
         operations: Type.Optional(Type.Array(Type.Record(Type.String(), Type.Unknown()))),
+        dependsOn: Type.Optional(Type.Array(Type.String({ description: '要等哪些子任务（id）先做完；它们的结论会交给这个子任务' }))),
       })),
+      goal: Type.Optional(Type.String({ description: '这次计划要达成的目标（一句话，显示在计划卡标题）' })),
       maxConcurrent: Type.Optional(Type.Number()),
       budgetCapUsd: Type.Optional(Type.Number()),
     }),
     execute: async (_id, raw, signal) => {
       const params = (raw || {}) as {
-        tasks?: SubagentTaskSpec[];
+        tasks?: Array<SubagentTaskSpec & { dependsOn?: string[] }>;
+        goal?: string;
         maxConcurrent?: number;
         budgetCapUsd?: number;
       };
       const tasks = Array.isArray(params.tasks) ? params.tasks : [];
       if (tasks.length === 0) {
         return jsonText({ ok: false, isError: true, message: 'iris_delegate_subagent 需要至少 1 条子任务。' });
+      }
+      // 总管规划（2026-12-08，差距报告 A1 · P3）：只给 role + intent 的子任务，先算依赖与并发，弹一张计划卡，
+      // 用户点「开始」才按 agentCoordinator 的 DAG 派发；事先写好 operations 的仍走下面的确定性提交。
+      if (dependencies.confirm && tasks.every(task => !(task.operations && task.operations.length > 0))) {
+        return jsonText(await runPlannedDelegation({
+          projectId,
+          getProject: () => requireProject(projectId),
+          commitProject: next => useWorkflowStore.getState().updateProject(projectId, next),
+          goal: params.goal,
+          tasks,
+          signal,
+          confirm: dependencies.confirm,
+          ...(dependencies.getApproval ? { getApproval: dependencies.getApproval } : {}),
+          model: dependencies.subagentModel?.() ?? null,
+          budgetCapUsd: params.budgetCapUsd,
+          quotaCap: params.maxConcurrent,
+        }));
       }
       const projectCoordinator = new CoalescedCanvasProjectCoordinator({
         getProject: () => requireProject(projectId),
@@ -1361,7 +1381,6 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         ? async (summary: string, request: AgentConfirmRequest) => readConfirmVerdict(await confirm(summary, request)).approved
         : undefined;
       // 子 Agent 的进度写进共享的 AgentRun 状态（任务条 / 节点标记读同一份）；结束后留 8 秒再清掉。
-      const store = useCanvasAgentStore.getState();
       const worker = createModelSubagentWorker({
         model: dependencies.subagentModel?.() ?? null,
         getProject: () => projectCoordinator.getLatestProject(),
@@ -1375,23 +1394,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
             reason: `子 Agent「${input.role}」想${input.summary.split('：').slice(1).join('：') || input.tool}`,
           }),
         } : {}),
-        onProgress: update => {
-          store.setSubRun(update.subagentId, {
-            projectId,
-            role: update.role,
-            intent: update.intent,
-            phase: update.phase,
-            ...(update.tool ? { tool: update.tool } : {}),
-            ...(update.targetNodeIds?.length ? { targetNodeIds: update.targetNodeIds } : {}),
-            ...(update.summary ? { summary: update.summary } : {}),
-          });
-          if (update.phase === 'done' || update.phase === 'error') {
-            setTimeout(() => {
-              const current = useCanvasAgentStore.getState().subRuns[update.subagentId];
-              if (current && (current.phase === 'done' || current.phase === 'error')) useCanvasAgentStore.getState().setSubRun(update.subagentId, null);
-            }, 8000);
-          }
-        },
+        onProgress: subRunProgressReporter(projectId),
       });
       const report = await dispatcher.dispatchBatch({
         tasks,

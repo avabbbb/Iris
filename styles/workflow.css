@@ -361,6 +361,8 @@
 .flv-card.agent-confirm { --card-accent: var(--state-think); flex: none; max-height: 60%; margin: 0 0 8px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .agent-confirm__queue { color: var(--isl-ink-soft); font-size: 11px; }
 .agent-confirm__blocked { margin: 6px 12px 0; color: var(--state-blocked); font-size: 11.5px; overflow-wrap: anywhere; }
+.agent-confirm__plan { display: flex; flex-direction: column; gap: 2px; margin: 6px 12px 0; padding: 0; list-style: none; color: var(--isl-ink); font-size: 12px; line-height: 18px; }
+.agent-confirm__plan > li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-confirm__more { min-width: 0; margin: 8px 8px 0; border: 1px solid var(--card-line); border-radius: 10px; padding: 6px 8px; background: var(--card-inset); }
 .agent-confirm__more summary { width: max-content; max-width: 100%; color: var(--isl-ink-soft); font-size: 11.5px; cursor: pointer; }
 .agent-confirm__more summary:hover { color: var(--isl-ink); }

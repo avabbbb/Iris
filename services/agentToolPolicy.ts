@@ -273,7 +273,9 @@ function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknow
       const tasks = Array.isArray(args.tasks) ? (args.tasks as Array<{ maxTier?: string; operations?: Array<{ type?: string }> }>) : [];
       const hasDelete = tasks.some(t => Array.isArray(t?.operations) && t.operations.some(op => DELETE_OPERATION_TYPES.has(String(op?.type || ''))));
       if (hasDelete) return destroy();
-      const hasWrite = tasks.some(t => t?.maxTier === 'write' || (Array.isArray(t?.operations) && t.operations.length > 0));
+      // 2026-12-08（差距报告 A1 · P3）：只给意图的子任务先弹计划卡（用户点「开始」才派发），子 Agent 每次写画布再按审批模式逐次确认，
+      // 所以派发这一下本身按只读算，不在计划卡前面再多问一次；事先写好的 operations 仍按写 / 删除闸门。
+      const hasWrite = tasks.some(t => Array.isArray(t?.operations) && t.operations.length > 0);
       return hasWrite ? { tier: 'write' } : { tier: 'read' };
     }
     case 'iris_code_project':

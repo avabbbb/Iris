@@ -262,6 +262,21 @@ export default function ChatCardsGallery() {
             onDecide={() => undefined}
           />
         </Section>
+        <Section id="plan-card" title="总管先规划：计划卡列出每一步（谁做 · 做什么 · 等谁），点「开始」才派发">
+          <AgentConfirmCard
+            summary="示例 · 按计划派 3 个子 Agent"
+            request={{ kind: 'other', command: 'iris_delegate_subagent', tool: 'iris_delegate_subagent', args: { plan: { goal: '示例 · 18 秒咖啡店开业短片', steps: [
+              { id: 'a', role: '分镜', intent: '示例 · 拆成 3 个镜头并写提示词', dependsOn: [], maxTier: 'write' },
+              { id: 'b', role: '文案', intent: '示例 · 写三句旁白', dependsOn: [], maxTier: 'read' },
+              { id: 'c', role: '审片', intent: '示例 · 检查镜头和旁白是否对得上', dependsOn: ['a', 'b'], maxTier: 'read' },
+            ], layers: [['a', 'b'], ['c']], concurrency: 2 } }, reason: '2 步 · 最多同时 2 个 · 子 Agent 不会生成、不会删除' } as never}
+            nodes={[]}
+            language="zho"
+            mandateTasks={3}
+            onMandateTasksChange={() => undefined}
+            onDecide={() => undefined}
+          />
+        </Section>
         <Section id="question" title="提问：永远在最后，短">
           <AgentAskCard form={askForm} language="zho" onSubmit={() => undefined} onCancel={() => undefined} />
         </Section>
