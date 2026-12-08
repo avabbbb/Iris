@@ -34,6 +34,7 @@ import { loadAgentNodeMedia, type AgentVideoFrame, type AgentVideoLayout } from 
 import { TURN_CONTEXT_ENTRY, TURN_CONTEXT_SCHEMA_VERSION, isTurnContextRecord, turnContextsByMessage, type TurnContextDraft, type TurnContextRecord } from './turnContext';
 import { createCutAgentTools } from './cut/agentTools';
 import { createCreativeWorkbenchTools, CREATIVE_WORKBENCH_TOOL_DOCS } from './creativeAgentTools';
+import { routeTextModelClient } from './agentLlmClient';
 import { AgentLoopGuard } from './agentHarnessEngine';
 import {
   fastHash64,
@@ -989,6 +990,8 @@ export interface BrowserAgentToolDependencies {
   backgroundInlineWaitMs?: number;
   /** Cut 剪辑页已从主入口退役：仅显式传 true 时才挂载 11 个 iris_cut_* 工具。 */
   includeCutTools?: boolean;
+  /** 子 Agent 用的模型线路（主面板当前线路）；不给 = 子 Agent 不运行并说明「没有可用的对话模型」。 */
+  subagentRoute?: { provider: string; model: string; baseUrl: string; apiKey?: string } | null;
 }
 
 const FAIL_CLOSED_APPROVAL: ApprovalContext = { mode: 'always-ask' };
@@ -1214,7 +1217,13 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
     extraTools.push(...createCutAgentTools({ projectId: dependencies.projectId }).map(tool => gateTool(tool, guard)));
   }
   // 确定性创作、兼容转码与质检工具（$0 毫秒级：分镜拆解、抠图质检、零漂移局部修复、素材分诊、兼容转码/白模、画布血缘记忆、宿主上下文）。
-  extraTools.push(...createCreativeWorkbenchTools({ projectId: dependencies.projectId }).map(tool => gateTool(tool, guard)));
+  extraTools.push(...createCreativeWorkbenchTools({
+    projectId: dependencies.projectId,
+    // 子 Agent（iris_delegate_subagent）：确认走同一个 confirm，审批按同一份上下文，模型用主面板当前线路。
+    confirm: dependencies.confirm,
+    getApproval: () => dependencies.getApproval?.() ?? FAIL_CLOSED_APPROVAL,
+    subagentModel: () => (dependencies.subagentRoute ? routeTextModelClient(dependencies.subagentRoute) : null),
+  }).map(tool => gateTool(tool, guard)));
   return [...commandTools, ...extraTools];
 }
 

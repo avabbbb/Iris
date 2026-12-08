@@ -811,10 +811,10 @@ const PRESENCE_COPY = {
  */
 function useAgentNodeBadge(nodeId: string, status: string, presenceActor: string | undefined, language: 'en' | 'zho'): AgentNodeBadge | null {
   const key = useCanvasAgentStore(state => {
-    if (!state.mainRun && !Object.keys(state.live).length && !(status === 'loading' && presenceActor === 'agent')) return '';
+    if (!state.mainRun && !Object.keys(state.live).length && !Object.keys(state.subRuns).length && !(status === 'loading' && presenceActor === 'agent')) return '';
     // 编号按卡片所在画布分配（与任务条同一份）：先找到在处理这个节点的会话卡，取它的画布。
     const owner = Object.values(state.live).find(live => live.targetNodeIds?.includes(nodeId) || live.approval?.targetNodeId === nodeId);
-    const runs = agentRunsFrom({ main: state.mainRun, live: state.live, ...(owner?.projectId ? { projectId: owner.projectId } : {}), language });
+    const runs = agentRunsFrom({ main: state.mainRun, live: state.live, subs: state.subRuns, ...(owner?.projectId ? { projectId: owner.projectId } : {}), language });
     const badge = agentNodeBadgeFor(nodeId, runs, { status, presenceActor });
     return badge ? `${badge.kind}\u0000${badge.tint}\u0000${badge.name}` : '';
   });

@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-08 | [真正会思考的子 Agent：iris_delegate_subagent 接上 worker](2026-12-08-real-subagents.md) | 子 Agent 自己跑「想 → 调工具 → 汇报」循环（受限工具、可注入模型），进度进任务条，要改画布先弹确认卡；没 Key 给清楚的一句话；报告 [docs/reports/2026-12-08-real-subagents](../reports/2026-12-08-real-subagents/README.md) |
 | 2026-12-08 | [P1 收尾：画布批准键带价格、会话卡节点标记、奶蛙编号不重复](2026-12-08-p1-small-gaps.md) | 会话卡批准键与生成计划卡主按钮写「生成 · 约 ¥x / 费用未知」；会话卡在生成的节点写「奶蛙 N 号 · 生成中」；撞色不重号；报告 [docs/reports/2026-12-08-p1-small-gaps](../reports/2026-12-08-p1-small-gaps/README.md) |
 | 2026-12-08 | [花钱前确认：价格写在主按钮上](2026-12-08-confirm-cost-button.md) | 确认卡主按钮写「生成 · 约 ¥x」/「生成 · 费用未知」（差距报告 A4 · P1）；报告 [docs/reports/2026-12-08-confirm-cost-button](../reports/2026-12-08-confirm-cost-button/README.md) |
 | 2026-12-08 | [节点标题旁的 Agent 标记：谁在生成、谁在等你](2026-12-08-agent-node-badge.md) | Agent 在生成 / 等你确认的节点，标题旁写明是哪个 Agent（差距报告 A3 · P1）；报告 [docs/reports/2026-12-08-agent-node-badge](../reports/2026-12-08-agent-node-badge/README.md) |

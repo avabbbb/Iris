@@ -62,6 +62,24 @@ export interface CanvasAgentMainRun {
   startedAt?: number;
 }
 
+/**
+ * 主面板派出去的子 Agent（iris_delegate_subagent 的真 worker，2026-12-08，差距报告 A2 · P2）：
+ * 和会话卡、主面板同一个仓库，agentRunsFrom 合成任务条的一行。只在内存里，做完 / 出错一段时间后由派发方清掉。
+ */
+export interface CanvasAgentSubRun {
+  projectId?: string;
+  /** 角色（总管给的名字，如「分镜」）。 */
+  role: string;
+  /** 这件事（总管给的意图）。 */
+  intent: string;
+  phase: 'running' | 'waiting' | 'done' | 'error';
+  tool?: string;
+  targetNodeIds?: string[];
+  /** 结束时的一句结论 / 出错原因。 */
+  summary?: string;
+  updatedAt: number;
+}
+
 /** 卡片「批准 / 拒绝」交给面板：面板注册处理函数，按确认 id 对上当前确认后走 Drawer 同一入口。 */
 export type CanvasAgentApprovalHandler = (input: { cardNodeId: string; approvalId: string; approved: boolean }) => boolean;
 /** 卡片「停止」交给面板：后台运行的卡片取消它自己的运行时，面板主运行时那一轮走面板的停止。 */
@@ -73,6 +91,9 @@ interface CanvasAgentState {
   /** 主面板这一轮；空闲时为 null。 */
   mainRun: CanvasAgentMainRun | null;
   setMainRun: (run: CanvasAgentMainRun | null) => void;
+  /** 子 Agent（按 subagentId）。 */
+  subRuns: Record<string, CanvasAgentSubRun>;
+  setSubRun: (subagentId: string, run: Omit<CanvasAgentSubRun, 'updatedAt'> | null) => void;
   push: (request: CanvasAgentRequest) => void;
   take: (id: string) => CanvasAgentRequest | null;
   setLive: (cardNodeId: string, live: Omit<CanvasAgentLive, 'updatedAt'> | null) => void;
@@ -99,6 +120,15 @@ export const useCanvasAgentStore = create<CanvasAgentState>((set, get) => ({
   live: {},
   mainRun: null,
   setMainRun: run => set(state => (sameMainRun(state.mainRun, run) ? state : { mainRun: run })),
+  subRuns: {},
+  setSubRun: (subagentId, run) => set(state => {
+    if (!run) {
+      if (!state.subRuns[subagentId]) return state;
+      const { [subagentId]: _removed, ...rest } = state.subRuns;
+      return { subRuns: rest };
+    }
+    return { subRuns: { ...state.subRuns, [subagentId]: { ...run, updatedAt: Date.now() } } };
+  }),
   focusCardId: null,
   harness: null,
   seen: {},

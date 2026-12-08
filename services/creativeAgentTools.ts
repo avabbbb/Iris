@@ -97,6 +97,11 @@ import {
 } from './subagentDelegation';
 import { MergedSkillCatalog } from './agentSkillCatalog';
 import type { AgentSkillCatalog } from './agentSkills';
+import { createModelSubagentWorker, type SubagentModelClient } from './subagentWorker';
+import type { ApprovalContext } from './agentToolPolicy';
+import type { AgentConfirmRequest } from './agentSpendMandate';
+import { readConfirmVerdict, type AgentConfirmVerdict } from './runApproval';
+import { useCanvasAgentStore } from '../stores/useCanvasAgentStore';
 import { analyzeVideoSceneCuts } from './videoSceneSplit';
 import { buildVideoShotBreakdownManifest } from './videoShotBreakdown';
 import { VOICE_CATALOG, findVoice } from './voiceCatalog';
@@ -137,6 +142,12 @@ export const CREATIVE_WORKBENCH_TOOL_DOCS = `## 确定性创作、剪辑配音�
 export interface CreativeAgentToolDependencies {
   projectId: string;
   skillCatalog?: AgentSkillCatalog;
+  /** 子 Agent 要做需要确认的事时弹主面板的确认卡（与其它工具同一个 confirm）。不给 = fail closed。 */
+  confirm?: (summary: string, request?: AgentConfirmRequest) => Promise<AgentConfirmVerdict>;
+  /** 当前审批上下文（模式 / 按工具策略 / 会话授权），子 Agent 的写操作按它判断要不要问。 */
+  getApproval?: () => ApprovalContext;
+  /** 子 Agent 的模型客户端（主面板当前线路）；没有 = 没配模型，子 Agent 不运行并说明原因。 */
+  subagentModel?: () => SubagentModelClient | null;
 }
 
 function requireProject(projectId: string): WorkflowProject {
@@ -1313,7 +1324,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
   const delegateSubagentTool: AgentTool = {
     name: 'iris_delegate_subagent',
     label: '总台多子 Agent 并发派发',
-    description: '将多镜头/多模块子任务并发派发给 2–N 个子 Agent 并行执行（复用 MultiAgentScheduler + 不相交自动 Rebase 微批落盘 + 共享预算闸门），返回每条 1 行的折叠回执。严禁绕过付费生成或删除硬闸。',
+    description: '将多镜头/多模块子任务并发派发给 2–N 个子 Agent 并行执行（复用 MultiAgentScheduler + 不相交自动 Rebase 微批落盘 + 共享预算闸门），返回每条 1 行的折叠回执。只给 role + intent 的子任务由子 Agent 自己思考执行（受限工具：read_canvas / read_node / write_note / update_prompt；maxTier=read 只读），写画布按用户审批模式先问；给了 operations 的直接提交。子 Agent 不能生成、不能删除；严禁绕过付费生成或删除硬闸。',
     parameters: Type.Object({
       tasks: Type.Array(Type.Object({
         id: Type.Optional(Type.String()),
@@ -1345,10 +1356,56 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         maxConcurrent: params.maxConcurrent ?? Math.min(100, Math.max(4, tasks.length)),
         budgetCapUsd: params.budgetCapUsd,
       });
+      const confirm = dependencies.confirm;
+      const askUser = confirm
+        ? async (summary: string, request: AgentConfirmRequest) => readConfirmVerdict(await confirm(summary, request)).approved
+        : undefined;
+      // 子 Agent 的进度写进共享的 AgentRun 状态（任务条 / 节点标记读同一份）；结束后留 8 秒再清掉。
+      const store = useCanvasAgentStore.getState();
+      const worker = createModelSubagentWorker({
+        model: dependencies.subagentModel?.() ?? null,
+        getProject: () => projectCoordinator.getLatestProject(),
+        ...(dependencies.getApproval ? { getApproval: dependencies.getApproval } : {}),
+        ...(askUser ? {
+          approve: input => askUser(input.summary, {
+            kind: input.hardGate === 'delete' ? 'destructive' : 'other',
+            command: `subagent.${input.tool}`,
+            args: input.args,
+            tier: input.tier,
+            reason: `子 Agent「${input.role}」想${input.summary.split('：').slice(1).join('：') || input.tool}`,
+          }),
+        } : {}),
+        onProgress: update => {
+          store.setSubRun(update.subagentId, {
+            projectId,
+            role: update.role,
+            intent: update.intent,
+            phase: update.phase,
+            ...(update.tool ? { tool: update.tool } : {}),
+            ...(update.targetNodeIds?.length ? { targetNodeIds: update.targetNodeIds } : {}),
+            ...(update.summary ? { summary: update.summary } : {}),
+          });
+          if (update.phase === 'done' || update.phase === 'error') {
+            setTimeout(() => {
+              const current = useCanvasAgentStore.getState().subRuns[update.subagentId];
+              if (current && (current.phase === 'done' || current.phase === 'error')) useCanvasAgentStore.getState().setSubRun(update.subagentId, null);
+            }, 8000);
+          }
+        },
+      });
       const report = await dispatcher.dispatchBatch({
         tasks,
         signal,
         projectCoordinator,
+        worker,
+        ...(askUser ? {
+          approve: input => askUser(`子 Agent「${input.task.role}」：${input.reason || input.task.intent}`, {
+            kind: input.hardGate === 'delete' ? 'destructive' : 'other',
+            command: 'workflow.apply',
+            args: { operations: input.task.operations as unknown },
+            tier: input.tier,
+          }),
+        } : {}),
       });
       return jsonText({ ok: report.failedCount === 0 && report.blockedCount === 0, report });
     },

@@ -1816,12 +1816,14 @@ const userApiKeysRef = useRef(userApiKeys);
   // 任务条（差距报告 A2 / A3）：主面板这一轮 + 画布会话卡合成一份 AgentRun，画布上有会话卡在活动时才出现在输入框上方
   // （只有主面板一轮时，它的进度已经在下面的对话里，不重复）。
   const mainRun = useCanvasAgentStore(state => state.mainRun);
+  const subRuns = useCanvasAgentStore(state => state.subRuns);
   const [runStripCollapsed, setRunStripCollapsed] = useState(false);
   const agentRuns = useMemo(
-    () => agentRunsFrom({ main: mainRun, live: canvasLive, projectId: project.id, cardIds: new Set(liveNodes.map(node => node.id)), language: emptyTeamLanguage }),
-    [mainRun, canvasLive, project.id, liveNodes, emptyTeamLanguage],
+    () => agentRunsFrom({ main: mainRun, live: canvasLive, subs: subRuns, projectId: project.id, cardIds: new Set(liveNodes.map(node => node.id)), language: emptyTeamLanguage }),
+    [mainRun, canvasLive, subRuns, project.id, liveNodes, emptyTeamLanguage],
   );
-  const showRunStrip = agentRuns.some(run => run.kind === 'card');
+  // 有会话卡或子 Agent 在活动时才出现（只有主面板一轮时进度已经在对话里）。
+  const showRunStrip = agentRuns.some(run => run.kind !== 'main');
   const canvasBusyRef = useRef(false);
   // 刚由画布发起的一轮：会话 id 写进节点前（或托管 Agent 没有会话 id）也能找到对应卡片。
   const canvasTurnRef = useRef<{ cardId: string; sessionId: string } | null>(null);

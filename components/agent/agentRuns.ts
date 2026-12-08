@@ -1,6 +1,6 @@
 // 一份 Agent 运行状态（2026-12-08，差距报告 A3 / P1）：主面板这一轮（useCanvasAgentStore.mainRun）+ 画布会话卡（useCanvasAgentStore.live）
 // 合成一个 AgentRun 列表，输入框上方的任务条、团队、画布在场读同一份。纯函数：只从真实运行状态推出，不编造成员、进度或花费。
-import type { CanvasAgentLive, CanvasAgentMainRun } from '../../stores/useCanvasAgentStore';
+import type { CanvasAgentLive, CanvasAgentMainRun, CanvasAgentSubRun } from '../../stores/useCanvasAgentStore';
 import { naiwaCanvasMembers, naiwaStateFromCanvasLive } from '../brand/naiwaTeamModel';
 import type { NaiwaState, NaiwaTint } from '../brand/naiwaAgentModel';
 
@@ -11,7 +11,7 @@ export type AgentRunPhase = 'queued' | 'running' | 'waiting' | 'error';
 export interface AgentRun {
   /** 'main' 或会话卡节点 id。 */
   id: string;
-  kind: 'main' | 'card';
+  kind: 'main' | 'card' | 'sub';
   /** 子 Agent（会话卡）的上级：主面板。 */
   parentId?: string;
   name: string;
@@ -48,6 +48,8 @@ function cardPhase(live: CanvasAgentLive): AgentRunPhase | null {
 export function agentRunsFrom(input: {
   main: CanvasAgentMainRun | null;
   live: Record<string, CanvasAgentLive>;
+  /** 主面板派出去的子 Agent（iris_delegate_subagent）。 */
+  subs?: Record<string, CanvasAgentSubRun>;
   projectId?: string;
   cardIds?: ReadonlySet<string>;
   language?: Lang;
@@ -74,7 +76,12 @@ export function agentRunsFrom(input: {
     const live = input.live[cardId];
     return !(input.projectId && live.projectId && live.projectId !== input.projectId);
   });
-  const members = naiwaCanvasMembers(onCanvas, language);
+  // 子 Agent 和会话卡共用一套编号（同一画布上不会出现两个同号奶蛙）。
+  const subIds = Object.keys(input.subs || {}).sort().filter(id => {
+    const sub = input.subs![id];
+    return !(input.projectId && sub.projectId && sub.projectId !== input.projectId);
+  });
+  const members = naiwaCanvasMembers([...onCanvas, ...subIds], language);
   for (const cardId of onCanvas) {
     const live = input.live[cardId];
     const phase = cardPhase(live);
@@ -93,6 +100,25 @@ export function agentRunsFrom(input: {
       task: clip(live.prompt, 40),
       cardId,
       targetNodeIds: live.approval?.targetNodeId ? [live.approval.targetNodeId] : live.targetNodeIds?.length ? live.targetNodeIds : undefined,
+    });
+  }
+  for (const id of subIds) {
+    const sub = input.subs![id];
+    // 做完的子 Agent 不占任务条（结论已经回到主对话的工具收据里）；出错的留着，让用户看到。
+    if (sub.phase === 'done') continue;
+    const member = members.get(id)!;
+    const phase: AgentRunPhase = sub.phase === 'waiting' ? 'waiting' : sub.phase === 'error' ? 'error' : 'running';
+    out.push({
+      id,
+      kind: 'sub',
+      parentId: 'main',
+      name: member.name,
+      tint: member.tint,
+      phase,
+      naiwa: phase === 'waiting' ? 'approval' : phase === 'error' ? 'error' : 'working',
+      tool: clip(sub.tool, 24),
+      task: clip(`${sub.role} · ${sub.intent}`, 40),
+      ...(sub.targetNodeIds?.length ? { targetNodeIds: sub.targetNodeIds } : {}),
     });
   }
   return out;

@@ -202,6 +202,15 @@ export interface CoordinatorSubagentExecutorContext {
   readonly commitOps?: (ops: readonly WorkflowDocumentOperation[], expectedRevision?: number) => Promise<ConcurrentCommitResult>;
 }
 
+/** 事先写好的操作要用户确认：返回用户是否批准（主面板确认卡）。 */
+export type SubagentOperationsApproveFn = (input: {
+  subagentId: string;
+  task: SubagentTaskSpec;
+  reason: string;
+  tier: ToolTier;
+  hardGate?: 'spend' | 'delete';
+}) => Promise<boolean>;
+
 export type SubagentWorkerFn = (
   ctx: CoordinatorSubagentExecutorContext,
 ) => Promise<{
@@ -243,6 +252,11 @@ export class CoordinatorSubagentDispatcher {
     signal?: AbortSignal;
     projectCoordinator?: CoalescedCanvasProjectCoordinator;
     worker?: SubagentWorkerFn;
+    /**
+     * 事先写好的画布操作需要用户确认时（审批模式 / 删除硬闸）交给这里——主面板的确认卡（2026-12-08，差距报告 A4 · P2）。
+     * 不给就保持原来的 fail closed：无人值守，询问即拒绝。
+     */
+    approve?: SubagentOperationsApproveFn;
   }): Promise<SubagentDelegationBatchReport> {
     const t0 = performance.now();
     const batchId = options.batchId || `subbatch_${Date.now().toString(36)}`;
@@ -284,6 +298,7 @@ export class CoordinatorSubagentDispatcher {
       signal?: AbortSignal;
       projectCoordinator?: CoalescedCanvasProjectCoordinator;
       worker?: SubagentWorkerFn;
+      approve?: SubagentOperationsApproveFn;
     },
   ): Promise<SubagentCollapsedReceipt> {
     const subagentId = task.id || `${batchId}_w${index + 1}`;
@@ -298,20 +313,32 @@ export class CoordinatorSubagentDispatcher {
         mode: this.approvalMode,
         tool: 'workflow.apply',
         decision: approvalDecision,
-        headless: true,
+        // 有确认入口时不再无人值守：「需要询问」变成主面板的一张确认卡，而不是直接拒绝。
+        headless: !options.approve,
         maxTier,
       });
-      if (resolved.action === 'deny') {
+      let denial = resolved.action === 'deny' ? resolved.reason : '';
+      if (resolved.action === 'prompt' && options.approve) {
+        const approved = await options.approve({
+          subagentId,
+          task,
+          reason: resolved.reason || '',
+          tier: resolved.tier,
+          ...(resolved.hardGate ? { hardGate: resolved.hardGate } : {}),
+        }).catch(() => false);
+        if (!approved) denial = '用户没有批准这一步';
+      }
+      if (denial) {
         const elapsedMs = Number((performance.now() - tStart).toFixed(2));
         return {
           subagentId,
           role: task.role,
           status: 'blocked',
-          oneLineReceipt: `[BLOCKED] ${task.role} (${elapsedMs}ms) · ${resolved.reason}`,
+          oneLineReceipt: `[BLOCKED] ${task.role} (${elapsedMs}ms) · ${denial}`,
           affectedNodeIds: [],
           elapsedMs,
           errorCode: 'SUBAGENT_POLICY_BLOCKED',
-          errorMessage: resolved.reason,
+          errorMessage: denial,
         };
       }
     }
@@ -336,7 +363,8 @@ export class CoordinatorSubagentDispatcher {
                 })
             : undefined;
 
-          if (options.worker) {
+          // 有事先写好的操作就直接提交（确定性）；只有意图的子任务交给 worker 自己想（subagentWorker.ts）。
+          if (options.worker && !(task.operations && task.operations.length > 0)) {
             return options.worker({ subagentId, task, signal, loopGuard, commitOps });
           }
 
@@ -381,7 +409,7 @@ export class CoordinatorSubagentDispatcher {
       const isAbort = options.signal?.aborted || (error instanceof Error && error.name === 'AbortError');
       const message = error instanceof Error ? error.message : String(error);
       const code = (error as { code?: string })?.code || (message.startsWith('BUDGET_EXCEEDED') ? 'BUDGET_EXCEEDED' : isAbort ? 'ABORTED' : 'SUBAGENT_ERROR');
-      const status = isAbort ? 'aborted' : code === 'BUDGET_EXCEEDED' ? 'blocked' : 'error';
+      const status = isAbort ? 'aborted' : code === 'BUDGET_EXCEEDED' || code === 'SUBAGENT_NO_MODEL' ? 'blocked' : 'error';
       return {
         subagentId,
         role: task.role,

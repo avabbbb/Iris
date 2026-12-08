@@ -198,6 +198,7 @@ export class BrowserAgentRuntime {
           ? delegatedPolicyFor(policyState.override === 'default' ? undefined : policyState.override, deps.getApproval?.())
           : deps.getApproval?.() ?? { mode: 'always-ask' }),
         webSearch: deps.webSearch,
+        subagentRoute: deps.route,
       }),
       confirm: deps.confirm,
       systemPrompt: deps.systemPrompt,

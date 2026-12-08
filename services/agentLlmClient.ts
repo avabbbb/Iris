@@ -6,7 +6,7 @@
 import { resolveAgentTextRoutes } from './agentTextRoutes';
 import type { UserApiKey } from '../types';
 
-interface DirectAgentTextRoute {
+export interface DirectAgentTextRoute {
   provider: string;
   model: string;
   baseUrl: string;
@@ -154,4 +154,46 @@ export async function callAgentLlmJson<T>(request: AgentLlmJsonRequest): Promise
       provider: route.provider,
     };
   }
+}
+
+/**
+ * 子 Agent 的模型客户端（2026-12-08，差距报告 A2 · P2）：一次非流式 chat/completions，返回原始文本。
+ * 线路来自主面板正在用的那条（route），没有线路就给 no_route，不抛异常。与 callAgentLlmJson 同一个端点规则与代理。
+ */
+export function routeTextModelClient(
+  route: DirectAgentTextRoute | null | undefined,
+  options: { maxTokens?: number; temperature?: number; fetchImpl?: typeof fetch } = {},
+): (input: { system: string; prompt: string; signal: AbortSignal }) => Promise<
+  | { ok: true; text: string }
+  | { ok: false; reason: 'no_route' | 'network' | 'http_error'; error: string }
+> {
+  return async ({ system, prompt, signal }) => {
+    if (!route || !route.baseUrl || !route.model) return { ok: false, reason: 'no_route', error: '未配置可用的 agent-text 模型服务（BYOK）' };
+    const fetchFn = options.fetchImpl || globalThis.fetch;
+    if (typeof fetchFn !== 'function') return { ok: false, reason: 'network', error: 'fetch unavailable' };
+    try {
+      const response = await fetchFn(buildChatCompletionsUrl(route), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(route.apiKey ? { Authorization: `Bearer ${route.apiKey}` } : {}) },
+        signal,
+        body: JSON.stringify({
+          model: route.model,
+          temperature: options.temperature ?? 0.2,
+          max_tokens: options.maxTokens ?? 800,
+          messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+        }),
+      });
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        return { ok: false, reason: 'http_error', error: `HTTP ${response.status}: ${text.slice(0, 180)}` };
+      }
+      const payload = await response.json() as { choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }> };
+      const content = payload?.choices?.[0]?.message?.content;
+      const text = typeof content === 'string' ? content : Array.isArray(content) ? content.map(part => part?.text || '').join('\n') : '';
+      return { ok: true, text };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      return { ok: false, reason: 'network', error: error instanceof Error ? error.message : String(error) };
+    }
+  };
 }

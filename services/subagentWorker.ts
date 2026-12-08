@@ -1,0 +1,301 @@
+/**
+ * 子 Agent 的真 worker（2026-12-08，差距报告 A2 · P2）：`iris_delegate_subagent` 派出去的每个子任务不再只回一句「只读检查」，
+ * 而是自己跑一个小的「想 → 调工具 → 看结果」循环，直到给出一句结论（或步数用完）。
+ *
+ * 设计取舍：
+ * - 只用一组受限工具（读画布 / 读节点 / 写备注 / 改提示词），不能生成、不能删除——花钱和删除仍只走主面板的确认卡。
+ *   写类工具按用户的审批模式过 `resolveToolApproval`：需要询问时调用 `approve`（主面板的确认卡），用户拒绝就告诉子 Agent「被拒绝」，
+ *   不再像以前那样在无人值守时直接拒掉（agentToolPolicy.ts 的 headless → deny）。没有 `approve` 时保持 fail closed。
+ * - 每一步用 JSON 协议问模型（{"tool","args","say"} 或 {"done":true,"summary"}），不依赖各家原生 tool calling，
+ *   所以任何 OpenAI 兼容的文本线路都能跑；模型客户端可注入，单测用假的。
+ * - 没配模型（没有 Key）时不抛异常：返回清楚的一句「没有可用的对话模型」，派发器把它记成 blocked。
+ * - 进度通过 `onProgress` 报给共享的 AgentRun 状态（useCanvasAgentStore.subRuns），任务条 / 节点标记读同一份。
+ * - 不建第二套会话库：子 Agent 的过程不落盘，主对话只收派发器的一行回执（父 Agent 上下文不变胖）。
+ */
+import type { ConcurrentCommitResult } from './canvasConcurrencyEngine';
+import { resolveToolApproval, type ApprovalContext, type ToolTier } from './agentToolPolicy';
+import type { CoalescedCanvasProjectCoordinator, CoordinatorSubagentExecutorContext, SubagentTaskSpec, SubagentWorkerFn } from './subagentDelegation';
+
+// 画布类型从派发器的签名里取（services 不再新增对 components 的直接依赖，见 guard:architecture）。
+type WorkflowProject = ReturnType<CoalescedCanvasProjectCoordinator['getLatestProject']>;
+type WorkflowNode = WorkflowProject['nodes'][number];
+type WorkflowDocumentOperation = Parameters<NonNullable<CoordinatorSubagentExecutorContext['commitOps']>>[0][number];
+
+/** 一步模型调用：系统提示 + 用户提示 → 原始文本。失败时给 reason，不抛。 */
+export type SubagentModelClient = (input: { system: string; prompt: string; signal: AbortSignal }) => Promise<
+  | { ok: true; text: string }
+  | { ok: false; reason: 'no_route' | 'network' | 'http_error'; error: string }
+>;
+
+export type SubagentProgressPhase = 'running' | 'waiting' | 'done' | 'error';
+
+export interface SubagentProgress {
+  subagentId: string;
+  role: string;
+  intent: string;
+  phase: SubagentProgressPhase;
+  /** 正在用的工具（人话）。 */
+  tool?: string;
+  /** 正在处理的节点（只来自真实工具参数）。 */
+  targetNodeIds?: string[];
+  /** 子 Agent 这一步说的一句话（模型原话，截断）。 */
+  say?: string;
+  /** 结束时的一句结论 / 出错原因。 */
+  summary?: string;
+}
+
+/** 子 Agent 要做需要用户确认的事：交给主面板的确认卡，返回用户是否同意。 */
+export type SubagentApproveFn = (input: {
+  subagentId: string;
+  role: string;
+  tool: string;
+  summary: string;
+  args: Record<string, unknown>;
+  tier: ToolTier;
+  hardGate?: 'spend' | 'delete';
+}) => Promise<boolean>;
+
+export interface SubagentWorkerDeps {
+  /** 模型客户端；null 表示没配模型（没有 Key）。 */
+  model: SubagentModelClient | null;
+  getProject: () => WorkflowProject;
+  /** 当前审批上下文（与主面板同一份）；缺省 fail closed（always-ask）。 */
+  getApproval?: () => ApprovalContext;
+  approve?: SubagentApproveFn;
+  onProgress?: (update: SubagentProgress) => void;
+  /** 每个子 Agent 最多几步（一步 = 一次模型调用）；缺省 6。 */
+  maxSteps?: number;
+  newNodeId?: () => string;
+}
+
+export const SUBAGENT_NO_MODEL_MESSAGE = '没有可用的对话模型（在「设置 → 模型服务」里配一个 Agent 文本模型的 Key 后再试），子 Agent 没有运行。';
+
+interface SubagentToolDef {
+  name: string;
+  label: string;
+  tier: ToolTier;
+  doc: string;
+  run(args: Record<string, unknown>, ctx: ToolRunContext): Promise<{ text: string; affected?: string[] }>;
+}
+
+interface ToolRunContext {
+  project: WorkflowProject;
+  commitOps?: (ops: readonly WorkflowDocumentOperation[], expectedRevision?: number) => Promise<ConcurrentCommitResult>;
+  newNodeId: () => string;
+}
+
+const clip = (text: unknown, max: number) => {
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+};
+
+function nodeLine(node: WorkflowNode) {
+  const prompt = typeof node.metadata?.prompt === 'string' ? node.metadata.prompt : '';
+  return `- ${node.id} · ${node.type} · 「${clip(node.title || '未命名', 30)}」${prompt ? ` · 提示词：${clip(prompt, 60)}` : ''}`;
+}
+
+async function commit(ctx: ToolRunContext, ops: WorkflowDocumentOperation[]) {
+  if (!ctx.commitOps) throw new Error('这次派发没有可写的画布（只读模式）。');
+  const receipt = await ctx.commitOps(ops);
+  if (receipt.ok === false) throw new Error(receipt.message);
+  return receipt;
+}
+
+/** 子 Agent 能用的全部工具：两只读、两写；没有生成、没有删除。 */
+export const SUBAGENT_TOOLS: readonly SubagentToolDef[] = [
+  {
+    name: 'read_canvas',
+    label: '读取画布',
+    tier: 'read',
+    doc: 'read_canvas {} —— 列出画布上的节点（id · 类型 · 标题 · 提示词开头），最多 40 个。',
+    async run(_args, ctx) {
+      const nodes = ctx.project.nodes.slice(0, 40);
+      return { text: nodes.length ? `画布上 ${ctx.project.nodes.length} 个节点：\n${nodes.map(nodeLine).join('\n')}` : '画布是空的。' };
+    },
+  },
+  {
+    name: 'read_node',
+    label: '查看节点',
+    tier: 'read',
+    doc: 'read_node {"nodeId": "..."} —— 看一个节点的标题、类型、完整提示词和状态。',
+    async run(args, ctx) {
+      const node = ctx.project.nodes.find(item => item.id === String(args.nodeId || ''));
+      if (!node) return { text: `找不到节点 ${String(args.nodeId || '')}。` };
+      const prompt = typeof node.metadata?.prompt === 'string' ? node.metadata.prompt : '';
+      return { text: `${node.id} · ${node.type} · 「${node.title || '未命名'}」 · 状态 ${node.metadata?.status || 'idle'}\n提示词：${prompt || '（空）'}` };
+    },
+  },
+  {
+    name: 'write_note',
+    label: '写备注',
+    tier: 'write',
+    doc: 'write_note {"text": "...", "nearNodeId"?: "..."} —— 在画布上新建一个文字备注节点（放在 nearNodeId 右边，没给就放在最右边）。',
+    async run(args, ctx) {
+      const text = String(args.text || '').trim();
+      if (!text) return { text: 'write_note 需要非空的 text。' };
+      const near = ctx.project.nodes.find(item => item.id === String(args.nearNodeId || ''));
+      const right = ctx.project.nodes.reduce((max, node) => Math.max(max, node.position.x + (node.width || 280)), 0);
+      const position = near ? { x: near.position.x + (near.width || 280) + 40, y: near.position.y } : { x: right + 60, y: 0 };
+      const id = ctx.newNodeId();
+      await commit(ctx, [{ type: 'add_node', node: { id, type: 'text', title: clip(text, 20) || '备注', position, width: 280, height: 160, metadata: { text, origin: 'agent' } } as unknown as WorkflowNode }]);
+      return { text: `已新建备注节点 ${id}。`, affected: [id] };
+    },
+  },
+  {
+    name: 'update_prompt',
+    label: '改提示词',
+    tier: 'write',
+    doc: 'update_prompt {"nodeId": "...", "prompt": "..."} —— 改写一个节点的提示词（不会运行生成）。',
+    async run(args, ctx) {
+      const node = ctx.project.nodes.find(item => item.id === String(args.nodeId || ''));
+      const prompt = String(args.prompt || '').trim();
+      if (!node) return { text: `找不到节点 ${String(args.nodeId || '')}。` };
+      if (!prompt) return { text: 'update_prompt 需要非空的 prompt。' };
+      await commit(ctx, [{ type: 'update_node', id: node.id, metadata: { ...node.metadata, prompt } }]);
+      return { text: `已改写「${node.title || node.id}」的提示词（未运行生成）。`, affected: [node.id] };
+    },
+  },
+];
+
+const TOOL_BY_NAME = new Map(SUBAGENT_TOOLS.map(tool => [tool.name, tool]));
+
+function systemPrompt(task: SubagentTaskSpec, tools: readonly SubagentToolDef[]) {
+  return [
+    `你是 Iris 画布上的一个子 Agent，角色：${task.role}。总管派给你一件事，你只做这件事，做完用一句话汇报。`,
+    '每一步只回一个 JSON 对象，不要别的文字：',
+    '  调工具：{"say": "一句话说你要做什么", "tool": "工具名", "args": {...}}',
+    '  结束：{"done": true, "summary": "一句话结论（做了什么 / 发现了什么）"}',
+    '可用工具：',
+    ...tools.map(tool => `  ${tool.doc}`),
+    '你不能生成图片 / 视频，也不能删除任何东西；需要的话在结论里建议总管去做。',
+  ].join('\n');
+}
+
+function userPrompt(task: SubagentTaskSpec, transcript: string[]) {
+  return [
+    `任务：${task.intent}`,
+    task.targetNodeIds?.length ? `相关节点：${task.targetNodeIds.join(', ')}` : '',
+    transcript.length ? `已经做过的步骤：\n${transcript.join('\n')}` : '',
+    '下一步？',
+  ].filter(Boolean).join('\n\n');
+}
+
+function parseStep(raw: string): { done: true; summary: string } | { done: false; tool: string; args: Record<string, unknown>; say: string } | null {
+  const trimmed = String(raw || '').trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const body = fenced ? fenced[1] : trimmed;
+  const start = body.indexOf('{');
+  const end = body.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    const value = JSON.parse(body.slice(start, end + 1)) as Record<string, unknown>;
+    if (value.done === true) return { done: true, summary: String(value.summary || '').trim() };
+    if (typeof value.tool === 'string' && value.tool) {
+      const args = value.args && typeof value.args === 'object' && !Array.isArray(value.args) ? value.args as Record<string, unknown> : {};
+      return { done: false, tool: value.tool, args, say: String(value.say || '') };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const argTargets = (args: Record<string, unknown>) => [args.nodeId, args.nearNodeId].filter((id): id is string => typeof id === 'string' && id.length > 0);
+
+/**
+ * 造一个 SubagentWorkerFn（交给 CoordinatorSubagentDispatcher.dispatchBatch({ worker })）。
+ * 子任务的 maxTier = 'read' 时只给两个只读工具。
+ */
+export function createModelSubagentWorker(deps: SubagentWorkerDeps): SubagentWorkerFn {
+  const maxSteps = Math.max(1, deps.maxSteps ?? 6);
+  let counter = 0;
+  const newNodeId = deps.newNodeId ?? (() => `sub_note_${Date.now().toString(36)}_${(counter += 1)}`);
+  return async (ctx: CoordinatorSubagentExecutorContext) => {
+    const { task, subagentId, signal } = ctx;
+    const report = (update: Omit<SubagentProgress, 'subagentId' | 'role' | 'intent'>) => deps.onProgress?.({ subagentId, role: task.role, intent: task.intent, ...update });
+    if (!deps.model) {
+      report({ phase: 'error', summary: SUBAGENT_NO_MODEL_MESSAGE });
+      throw Object.assign(new Error(SUBAGENT_NO_MODEL_MESSAGE), { code: 'SUBAGENT_NO_MODEL' });
+    }
+    const tools = SUBAGENT_TOOLS.filter(tool => task.maxTier === 'write' || tool.tier === 'read');
+    const transcript: string[] = [];
+    const affected = new Set<string>();
+    report({ phase: 'running', tool: '思考', ...(task.targetNodeIds?.length ? { targetNodeIds: [...task.targetNodeIds] } : {}) });
+    try {
+      for (let step = 0; step < maxSteps; step += 1) {
+        if (signal.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' });
+        const reply = await deps.model({ system: systemPrompt(task, tools), prompt: userPrompt(task, transcript), signal });
+        if (reply.ok === false) {
+          const message = reply.reason === 'no_route' ? SUBAGENT_NO_MODEL_MESSAGE : `模型调用失败：${clip(reply.error, 120)}`;
+          throw Object.assign(new Error(message), { code: reply.reason === 'no_route' ? 'SUBAGENT_NO_MODEL' : 'SUBAGENT_MODEL_ERROR' });
+        }
+        const parsed = parseStep(reply.text);
+        if (!parsed) {
+          transcript.push(`${step + 1}. （你的回复不是约定的 JSON，请只回一个 JSON 对象）`);
+          continue;
+        }
+        if (parsed.done === true) {
+          const summary = parsed.summary || '已完成';
+          report({ phase: 'done', summary });
+          return { summary, affectedNodeIds: [...affected] };
+        }
+        const tool = TOOL_BY_NAME.get(parsed.tool);
+        const targets = argTargets(parsed.args);
+        if (!tool || !tools.includes(tool)) {
+          transcript.push(`${step + 1}. 调用 ${parsed.tool} → 不可用（只能用：${tools.map(item => item.name).join(' / ')}）`);
+          continue;
+        }
+        const guardVerdict = ctx.loopGuard.beforeToolCall(tool.name, parsed.args);
+        if (!guardVerdict.allowed) {
+          throw Object.assign(new Error(`子 Agent 在原地打转，已停下：${guardVerdict.message || guardVerdict.reason || tool.name}`), { code: 'SUBAGENT_LOOP' });
+        }
+        report({ phase: 'running', tool: tool.label, ...(targets.length ? { targetNodeIds: targets } : {}), ...(parsed.say ? { say: clip(parsed.say, 60) } : {}) });
+        if (tool.tier !== 'read') {
+          const resolution = resolveToolApproval({ ...(deps.getApproval?.() ?? { mode: 'always-ask' }), tool: `subagent.${tool.name}`, decision: { tier: tool.tier }, maxTier: task.maxTier === 'write' ? 'write' : 'read' });
+          if (resolution.action === 'deny') {
+            transcript.push(`${step + 1}. ${tool.name} → 被策略拒绝：${resolution.reason || ''}`);
+            continue;
+          }
+          if (resolution.action === 'prompt') {
+            if (!deps.approve) {
+              transcript.push(`${step + 1}. ${tool.name} → 需要用户确认，但这次派发没人能确认，已拒绝。`);
+              continue;
+            }
+            report({ phase: 'waiting', tool: tool.label, ...(targets.length ? { targetNodeIds: targets } : {}) });
+            const approved = await deps.approve({
+              subagentId,
+              role: task.role,
+              tool: tool.name,
+              summary: `${task.role}：${tool.label}${parsed.say ? ` · ${clip(parsed.say, 40)}` : ''}`,
+              args: parsed.args,
+              tier: resolution.tier,
+              ...(resolution.hardGate === 'spend' || resolution.hardGate === 'delete' ? { hardGate: resolution.hardGate } : {}),
+            });
+            if (!approved) {
+              transcript.push(`${step + 1}. ${tool.name} → 用户拒绝了。换个不需要改画布的做法，或直接汇报。`);
+              report({ phase: 'running', tool: '思考' });
+              continue;
+            }
+            report({ phase: 'running', tool: tool.label, ...(targets.length ? { targetNodeIds: targets } : {}) });
+          }
+        }
+        let resultText: string;
+        try {
+          const result = await tool.run(parsed.args, { project: deps.getProject(), commitOps: ctx.commitOps, newNodeId });
+          result.affected?.forEach(id => affected.add(id));
+          resultText = result.text;
+        } catch (error) {
+          resultText = `出错：${error instanceof Error ? error.message : String(error)}`;
+        }
+        ctx.loopGuard.afterToolResult({ isError: resultText.startsWith('出错'), ...(resultText.startsWith('出错') ? { errorText: resultText } : {}), mutatedState: tool.tier !== 'read' && !resultText.startsWith('出错') });
+        transcript.push(`${step + 1}. ${tool.name} ${JSON.stringify(parsed.args)} → ${clip(resultText, 600)}`);
+      }
+      const summary = `步数用完（${maxSteps} 步）还没结论；已做：${transcript.length} 步`;
+      report({ phase: 'done', summary });
+      return { summary, affectedNodeIds: [...affected] };
+    } catch (error) {
+      report({ phase: 'error', summary: error instanceof Error ? error.message : String(error) });
+      throw error;
+    }
+  };
+}
