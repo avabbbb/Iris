@@ -183,13 +183,22 @@ export function confirmGrantKey(request: AgentConfirmRequest | undefined): strin
  * 不是生成的请求返回 null，按钮保持原来的「本次允许」。
  */
 export function confirmPrimaryCostLabel(request: AgentConfirmRequest | undefined, language: Language): string | null {
+  const cost = confirmCostText(request, language);
+  if (!cost) return null;
+  return `${language === 'en' ? 'Generate' : '生成'} · ${cost}`;
+}
+
+/**
+ * 只有价格那一截：「约 ¥0.32」/「费用未知」；不是生成的请求返回 null。
+ * 画布会话卡的批准键、生成计划卡的主按钮、对话确认卡共用这一份（2026-12-08 · P1 小缺口）。
+ */
+export function confirmCostText(request: AgentConfirmRequest | undefined, language: Language): string | null {
   if (!request) return null;
   const gates = request.gates || [];
   if (request.kind !== 'generation' && !gates.length) return null;
   const en = language === 'en';
-  const verb = en ? 'Generate' : '生成';
   const cost = gates.length ? spendDemand(gates).cost : null;
-  if (!cost) return en ? `${verb} · cost unknown` : `${verb} · 费用未知`;
+  if (!cost) return en ? 'cost unknown' : '费用未知';
   const amount = (cost.currency === 'CNY' ? '¥' : '$') + cost.amount.toFixed(2);
-  return en ? `${verb} · ~${amount}` : `${verb} · 约 ${amount}`;
+  return en ? `~${amount}` : `约 ${amount}`;
 }

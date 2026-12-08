@@ -553,7 +553,9 @@ describe('奶蛙接进产品（2026-12-03 第二次提交）', () => {
     const members = naiwaTeamMembersFromCanvasLive(Object.fromEntries(ids.map(id => [id, { phase: 'running' as const }])));
     expect(members).toHaveLength(24);
     // 2026-12-08（差距报告 B5）：同一只原画奶蛙，靠身份色细环 + 「奶蛙 N 号」区分；mint 只给领队。
-    expect(members.every(m => m.character === 'naiwa' && m.tint !== 'mint' && /^奶蛙 [2-6] 号$/.test(m.name))).toBe(true);
+    expect(members.every(m => m.character === 'naiwa' && m.tint !== 'mint' && /^奶蛙 \d+ 号$/.test(m.name))).toBe(true);
+    // 撞色不重号（P1 小缺口）：24 张卡 24 个不同的编号，都从 2 起
+    expect(new Set(members.map(m => m.name)).size).toBe(24);
     expect(naiwaTeamMembersFromCanvasLive({ b: { phase: 'running' }, a: { phase: 'done' } }).map(m => m.id)).toEqual(['b']);
   });
 

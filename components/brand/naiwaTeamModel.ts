@@ -35,10 +35,11 @@ const shortRole = (text: string | undefined) => {
  * 领队奶蛙用 mint，所以家人跳过 mint（不会出现第二只奶蛙）。
  */
 export function naiwaTeamMembersFromCanvasLive(live: Record<string, NaiwaCanvasLiveLike>, language: 'en' | 'zho' = 'zho'): NaiwaTeamMember[] {
+  const members = naiwaCanvasMembers(Object.keys(live), language);
   return Object.keys(live).sort().flatMap(cardId => {
     const state = naiwaStateFromCanvasLive(live[cardId]);
     if (!state) return [];
-    return [{ id: cardId, ...naiwaCanvasMember(cardId, language), state, role: shortRole(live[cardId].tool || live[cardId].prompt) }];
+    return [{ id: cardId, ...members.get(cardId)!, state, role: shortRole(live[cardId].tool || live[cardId].prompt) }];
   });
 }
 
@@ -52,6 +53,28 @@ export function naiwaCanvasMember(cardId: string, language: 'en' | 'zho' = 'zho'
   const number = NAIWA_TINTS.indexOf(tint) + 1;
   const name = language === 'en' ? `Naiwa ${number}` : `奶蛙 ${number} 号`;
   return { name, tint, character: 'naiwa' as const };
+}
+
+/**
+ * 一张画布上所有会话卡的编号（2026-12-08，差距报告 A3 小缺口）：身份色仍按卡片 id 哈希（与在场、头像一致），
+ * 但两张卡哈希到同一个颜色时不再都叫「奶蛙 3 号」——按卡片 id 排序依次分配，先拿自己颜色对应的号，
+ * 被占了就拿最小的空号（从 2 起，1 号 / mint 留给领队）。同一组卡片结果不变，所以任务条、节点标记、团队图叫法一致。
+ * 传入的应是这张画布上的全部会话卡（包括做完的），号码才不会随别的卡开始 / 结束而跳。
+ */
+export function naiwaCanvasMembers(cardIds: Iterable<string>, language: 'en' | 'zho' = 'zho'): Map<string, { name: string; tint: ReturnType<typeof naiwaTintFor>; character: 'naiwa'; number: number }> {
+  const out = new Map<string, { name: string; tint: ReturnType<typeof naiwaTintFor>; character: 'naiwa'; number: number }>();
+  const taken = new Set<number>();
+  for (const cardId of [...new Set(cardIds)].sort()) {
+    const base = naiwaCanvasMember(cardId, language);
+    let number = NAIWA_TINTS.indexOf(base.tint) + 1;
+    if (taken.has(number)) {
+      number = 2;
+      while (taken.has(number)) number += 1;
+    }
+    taken.add(number);
+    out.set(cardId, { ...base, number, name: language === 'en' ? `Naiwa ${number}` : `奶蛙 ${number} 号` });
+  }
+  return out;
 }
 
 /** 领队（主 Agent 奶蛙）。 */

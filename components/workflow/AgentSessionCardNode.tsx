@@ -137,7 +137,7 @@ function TraceTimeline({ trace, now, max, onOpen, testId }: { trace: AgentSessio
   </ol>;
 }
 
-function ApprovalRow({ approval, onDecide, onOpen }: { approval: AgentSessionApproval; onDecide: (approved: boolean) => void; onOpen: () => void }) {
+export function ApprovalRow({ approval, onDecide, onOpen }: { approval: AgentSessionApproval; onDecide: (approved: boolean) => void; onOpen: () => void }) {
   const meta = [approval.tool, approval.reason, approval.cost].filter(Boolean).join(' · ');
   return <div className="agent-session-card__approval" role="group" aria-label="等待授权" data-testid="agent-session-card-approval" data-blocked={approval.blocked ? '' : undefined} data-workflow-overlay onPointerDown={stop} onDoubleClick={stop}>
     <p className="agent-session-card__approval-title" title={approval.title}><ShieldAlert size={12} aria-hidden="true" /><span>{approval.title}</span></p>
@@ -151,7 +151,7 @@ function ApprovalRow({ approval, onDecide, onOpen }: { approval: AgentSessionApp
             <button type="button" className="agent-session-card__btn" data-testid="agent-session-card-deny" onClick={() => onDecide(false)}>拒绝</button>
             {approval.blocked
               ? <button type="button" className="agent-session-card__btn" onClick={onOpen}>查看</button>
-              : <button type="button" className="agent-session-card__btn is-primary" data-testid="agent-session-card-approve" onClick={() => onDecide(true)}>{approval.plan ? '批准并生成' : '批准'}</button>}
+              : <button type="button" className="agent-session-card__btn is-primary" data-testid="agent-session-card-approve" onClick={() => onDecide(true)}>{approval.primaryLabel || (approval.plan ? '批准并生成' : '批准')}</button>}
           </>}
     </div>
   </div>;

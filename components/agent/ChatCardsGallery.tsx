@@ -10,6 +10,9 @@ import { AgentToolSteps } from './AgentToolSteps';
 import { AgentConfirmCard } from './AgentConfirmCard';
 import { AgentAskCard } from './AgentAskCard';
 import { AgentRunStrip } from './AgentRunStrip';
+import { AgentRunPlanCard } from './AgentRunPlanCard';
+import { ApprovalRow } from '../workflow/AgentSessionCardNode';
+import { cardApprovalFrom } from './canvasRunnerProjection';
 import { agentRunsFrom } from './agentRuns';
 import { AgentWorkingOrb } from './AgentWorkingOrb';
 import { AgentMarkdown } from '../workflow/AgentMarkdown';
@@ -126,7 +129,7 @@ function NodeBadgeSample() {
   useEffect(() => {
     const store = useCanvasAgentStore.getState();
     store.setMainRun({ phase: 'running', tool: '生成图片', prompt: '示例 · 海报主图', targetNodeIds: ['s-gen'] });
-    store.setLive('card-c', { phase: 'running', preview: '', prompt: '示例 · 第 3 镜改成雨天街角', approval: { id: 'ap', title: '示例 · 生成 1 张图', targetNodeId: 's-wait' } });
+    store.setLive('card-c', { phase: 'running', preview: '', prompt: '示例 · 第 3 镜改成雨天街角', approval: { id: 'ap', title: '示例 · 生成 1 张图', targetNodeId: 's-wait' }, projectId: 'sample-a' });
     return () => { store.setMainRun(null); store.setLive('card-c', null); };
   }, []);
   return (
@@ -135,6 +138,44 @@ function NodeBadgeSample() {
         <WorkflowNodeView key={node.id} node={node} selected={false} language="zho" onPointerDown={noop} onConnectStart={noop} onResizeStart={noop} onChangeText={noop} onChangeMetadata={noop} onRun={noop} onContextMenu={noop} onReplaceMedia={noop} onRemoveMedia={noop} />
       ))}
     </div>
+  );
+}
+
+// P1 小缺口示例：会话卡批准键与生成计划卡主按钮带价格；会话卡正在生成的节点写「奶蛙 N 号 · 生成中」；
+// card-11 / card-2 / card-8 三张卡哈希到同一个身份色（sky），编号仍各不相同。全是示例状态，离开这一页就清掉。
+const gapCards = ['card-11', 'card-2', 'card-8'];
+const gapLive = {
+  'card-11': { projectId: 'sample-b', phase: 'running' as const, preview: '', tool: '读取画布', prompt: '示例 · 整理参考图', updatedAt: 0 },
+  'card-2': { projectId: 'sample-b', phase: 'running' as const, preview: '', tool: '写备注', prompt: '示例 · 写分镜备注', updatedAt: 0 },
+  'card-8': { projectId: 'sample-b', phase: 'running' as const, preview: '', tool: '生成图片', prompt: '示例 · 三版 logo 方案', targetNodeIds: ['s-card'], updatedAt: 0 },
+};
+const gapRuns = agentRunsFrom({ main: null, live: gapLive, projectId: 'sample-b', language: 'zho' });
+const gapNodes = [{ ...createWorkflowNode('s-card', 'image', { x: 8, y: 40 }, { status: 'loading', prompt: '示例' }), title: '示例 · logo 方案 1', width: 248, height: 150 }];
+const planNodes = [1, 2, 3].map(index => ({ ...createWorkflowNode('l' + index, 'image', { x: 0, y: 0 }, { prompt: `示例 · logo 方案 ${index}` }), title: `示例 · logo 方案 ${index}` })) as unknown as WorkflowNode[];
+const planRequest = { kind: 'generation' as const, command: 'workflow.node.run', args: { nodeIds: ['l1', 'l2', 'l3'] }, gates: costGates };
+const emptyTrace = { steps: [], skills: [], memory: { count: 0 } } as never;
+const gapApproval = cardApprovalFrom({ id: 'ap-gap', request: planRequest, trace: emptyTrace, nodes: planNodes, language: 'zho' });
+const gapApprovalUnknown = cardApprovalFrom({ id: 'ap-gap2', request: { ...planRequest, gates: [{ ...costGates[0], estimatedCost: null, costBasis: 'unknown' as const }] }, trace: emptyTrace, nodes: planNodes, language: 'zho' });
+function P1GapSample() {
+  useEffect(() => {
+    const store = useCanvasAgentStore.getState();
+    for (const id of gapCards) store.setLive(id, gapLive[id as keyof typeof gapLive]);
+    return () => { for (const id of gapCards) store.setLive(id, null); };
+  }, []);
+  return (
+    <>
+      <div className="chat-cards-gallery__panel-width"><AgentRunStrip runs={gapRuns} language="zho" collapsed={false} onToggle={noop} onOpen={noop} /></div>
+      <div className="workflow-workspace chat-cards-gallery__canvas">
+        {gapNodes.map(node => (
+          <WorkflowNodeView key={node.id} node={node} selected={false} language="zho" onPointerDown={noop} onConnectStart={noop} onResizeStart={noop} onChangeText={noop} onChangeMetadata={noop} onRun={noop} onContextMenu={noop} onReplaceMedia={noop} onRemoveMedia={noop} />
+        ))}
+      </div>
+      <div className="workflow-node__plugin-card agent-session-card chat-cards-gallery__session-card">
+        <ApprovalRow approval={gapApproval} onDecide={noop} onOpen={noop} />
+        <ApprovalRow approval={gapApprovalUnknown} onDecide={noop} onOpen={noop} />
+      </div>
+      <AgentRunPlanCard request={planRequest} nodes={planNodes} language="zho" onDecide={noop} />
+    </>
   );
 }
 
@@ -156,6 +197,9 @@ export default function ChatCardsGallery() {
       <div className="agent-conversation agent-conversation--page chat-cards-gallery__col">
         <Section id="agent-runs" title="任务条：输入框上方，一行一个 Agent（点汇总折叠）">
           <AgentRunStripSample />
+        </Section>
+ <Section id="p1-gaps" title="P1 收尾：画布批准键带价格、会话卡在生成的节点写奶蛙 N 号、撞色不重号">
+          <P1GapSample />
         </Section>
         <Section id="node-badge" title="画布节点：Agent 在生成 / 等你确认，标题旁写明是哪个 Agent">
           <NodeBadgeSample />

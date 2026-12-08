@@ -120,6 +120,8 @@ export interface AgentSessionApproval {
   reason?: string;
   /** 费用（只有付费生成才有）。 */
   cost?: string;
+  /** 批准键上的字：「生成 · 约 ¥0.12」/「生成 · 费用未知」（与对话确认卡主按钮同一份估算）；不是生成就没有。 */
+  primaryLabel?: string;
   /** 预算门挡住（有节点不可生成 / 超出授权）：卡片不给「批准」，只能在 Drawer 里看明细。 */
   blocked?: boolean;
   /** 生成计划卡（三选一）：卡片上「批准」= 创建并自动生成。 */

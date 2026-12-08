@@ -4,7 +4,7 @@ import type { AgentConfirmRequest } from '../../services/agentSpendMandate';
 import type { WorkflowNode } from '../workflow/types';
 import type { CanvasAgentLive } from '../../stores/useCanvasAgentStore';
 import { currentTurnMessages, reduceAgentSessionTrace, type AgentSessionApproval, type AgentSessionTrace } from '../workflow/agentSessionTrace';
-import { describeAgentConfirmation } from './agentConfirmCopy';
+import { confirmPrimaryCostLabel, describeAgentConfirmation } from './agentConfirmCopy';
 import { agentToolLabel } from './agentTurnText';
 import { isRunPlanRequest } from './agentRunPlan';
 import type { CanvasRunnerState } from './canvasSessionRunners';
@@ -18,6 +18,18 @@ export function approvalTargetNodeId(request: AgentConfirmRequest | undefined, n
   const raw = [args.nodeIds, args.nodeId, args.targetNodeId, args.toNodeId, args.id];
   const ids = raw.flatMap(value => (Array.isArray(value) ? value : [value])).filter((value): value is string => typeof value === 'string' && value.length > 0);
   return ids.find(id => nodes.some(node => node.id === id));
+}
+
+/**
+ * 正在进行的那个工具在处理哪些节点（2026-12-08，差距报告 A3 小缺口）：只读真实工具参数 nodeId / nodeIds，
+ * 给了 nodes 就只留还在画布上的。会话卡的 live.targetNodeIds 与主面板 mainRun.targetNodeIds 同一个规则。
+ */
+export function pendingToolTargets(messages: readonly { role: string; status?: string; args?: unknown }[], nodes?: readonly { id: string }[]): string[] {
+  const pending = [...messages].reverse().find(item => item.role === 'tool' && (item.status || 'pending') === 'pending');
+  const args = pending?.args && typeof pending.args === 'object' ? pending.args as { nodeId?: unknown; nodeIds?: unknown } : undefined;
+  const ids = [args?.nodeId, ...(Array.isArray(args?.nodeIds) ? args!.nodeIds : [])].filter((id): id is string => typeof id === 'string' && id.length > 0);
+  const unique = [...new Set(ids)];
+  return nodes ? unique.filter(id => nodes.some(node => node.id === id)) : unique;
 }
 
 /** 一项待批准的确认 → 卡片审批行。普通工具的询问标题写「工具 · 目标」，付费 / 删除仍用确认卡那句人话。 */
@@ -37,12 +49,14 @@ export function cardApprovalFrom(input: {
   const cost = request?.kind === 'generation' ? copy.detail : undefined;
   const toolTitle = request?.kind === 'other' && waitingStep ? waitingStep.label + (waitingStep.target ? ' · ' + waitingStep.target : '') : '';
   const targetNodeId = approvalTargetNodeId(request, input.nodes);
+  const primaryLabel = input.blocked ? null : confirmPrimaryCostLabel(request, lang);
   return {
     id: input.id,
     title: toolTitle || copy.title,
     ...(toolTitle ? {} : waitingStep ? { tool: waitingStep.label } : request ? { tool: agentToolLabel(request.tool || request.command, lang) || request.command } : {}),
     ...(request?.reason ? { reason: request.reason } : toolTitle ? { reason: copy.title } : !cost && copy.detail ? { reason: copy.detail } : {}),
     ...(cost ? { cost } : {}),
+    ...(primaryLabel ? { primaryLabel } : {}),
     ...(input.blocked ? { blocked: true } : {}),
     ...(isRunPlanRequest(request) ? { plan: true } : {}),
     ...(input.queued ? { queued: input.queued } : {}),
@@ -63,7 +77,8 @@ export function runnerLive(state: CanvasRunnerState, options: { nodes: readonly 
       ? cardApprovalFrom({ id: state.approval.id, ...(state.approval.request ? { request: state.approval.request } : {}), summary: state.approval.summary, blocked: state.approval.blocked, queued: state.queuedApprovals, trace, nodes: options.nodes, language: options.language })
       : undefined;
     const tool = state.approval ? (options.language === 'zho' ? '等待你确认' : 'awaiting approval') : [...after].reverse().find(item => item.role === 'tool' && item.status === 'pending')?.title;
-    return { ...base, phase: 'running', ...(approval ? { approval } : {}), ...(tool ? { tool } : {}) };
+    const targetNodeIds = approval ? [] : pendingToolTargets(after, options.nodes);
+    return { ...base, phase: 'running', ...(approval ? { approval } : {}), ...(tool ? { tool } : {}), ...(targetNodeIds.length ? { targetNodeIds } : {}) };
   }
   const completedKey = (assistant && !assistant.id.startsWith('stream-') ? assistant.id : '') || state.request.id;
   if (state.phase === 'cancelled') return { ...base, phase: 'done', stopped: true, completedKey };

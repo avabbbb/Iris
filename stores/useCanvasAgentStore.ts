@@ -26,6 +26,8 @@ export interface CanvasAgentLive {
   preview: string;
   /** 正在进行的工具（只显示名字，不单独成卡）。 */
   tool?: string;
+  /** 正在进行的工具在处理哪些节点（只来自真实工具参数 nodeId / nodeIds）：节点标题旁写「奶蛙 N 号 · 生成中」。 */
+  targetNodeIds?: string[];
   /** 这一轮的问题（发出后立即显示，不等持久化）。 */
   prompt?: string;
   error?: string;

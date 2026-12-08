@@ -94,7 +94,7 @@ describe('run plan card', () => {
     expect(onDecide).toHaveBeenLastCalledWith('manual', { session: false });
     fireEvent.click(screen.getByRole('button', { name: '调整后再创建' }));
     expect(onDecide).toHaveBeenLastCalledWith('adjust', { session: false });
-    fireEvent.click(screen.getByRole('button', { name: '创建并自动生成' }));
+    fireEvent.click(screen.getByRole('button', { name: /^创建并自动生成/ }));
     expect(onDecide).toHaveBeenLastCalledWith('auto', { session: false });
     fireEvent.keyDown(card, { key: 'Escape' });
     expect(onDecide).toHaveBeenLastCalledWith('adjust', { session: false });
@@ -104,7 +104,7 @@ describe('run plan card', () => {
     const onDecide = vi.fn();
     render(<AgentRunPlanCard request={request} nodes={nodes} language="zho" onDecide={onDecide} />);
     const card = screen.getByRole('alertdialog', { name: '生成计划' });
-    const primary = screen.getByRole('button', { name: '创建并自动生成' });
+    const primary = screen.getByRole('button', { name: /^创建并自动生成/ });
     expect(primary.querySelector('kbd')?.textContent).toBe('⏎');
     // 卡片拿焦点，不是主按钮：回车不批准（付费生成没有自动批准倒计时）
     expect(document.activeElement).toBe(card);
@@ -117,16 +117,16 @@ describe('run plan card', () => {
     const onDecide = vi.fn();
     const { rerender } = render(<AgentRunPlanCard request={request} nodes={nodes} language="en" offerMandate onDecide={onDecide} />);
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Create and generate' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Create and generate/ }));
     expect(onDecide).toHaveBeenLastCalledWith('auto', { session: true });
     rerender(<AgentRunPlanCard key="blocked" request={request} nodes={nodes} language="en" blocked onDecide={onDecide} />);
-    expect(screen.getByRole('button', { name: 'Create and generate' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Create and generate/ })).toBeDisabled();
   });
 
   it('shows progress after approval instead of the buttons', () => {
     const running = nodes.map(node => node.id === 'a' ? { ...node, metadata: { status: 'success' } } : node.id === 'b' ? { ...node, metadata: { status: 'loading' } } : node) as WorkflowNode[];
     const { rerender } = render(<AgentRunPlanCard request={request} nodes={running} language="zho" decision="auto" decidedAt={1} />);
-    expect(screen.queryByRole('button', { name: '创建并自动生成' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^创建并自动生成/ })).not.toBeInTheDocument();
     expect(screen.getAllByText('生成中 1/2').length).toBeGreaterThan(0);
     const done = running.map(node => ({ ...node, metadata: { ...node.metadata, status: node.type === 'image' ? 'success' : undefined } })) as WorkflowNode[];
     rerender(<AgentRunPlanCard request={request} nodes={done} language="zho" decision="auto" decidedAt={1} />);

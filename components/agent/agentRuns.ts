@@ -1,7 +1,7 @@
 // 一份 Agent 运行状态（2026-12-08，差距报告 A3 / P1）：主面板这一轮（useCanvasAgentStore.mainRun）+ 画布会话卡（useCanvasAgentStore.live）
 // 合成一个 AgentRun 列表，输入框上方的任务条、团队、画布在场读同一份。纯函数：只从真实运行状态推出，不编造成员、进度或花费。
 import type { CanvasAgentLive, CanvasAgentMainRun } from '../../stores/useCanvasAgentStore';
-import { naiwaCanvasMember, naiwaStateFromCanvasLive } from '../brand/naiwaTeamModel';
+import { naiwaCanvasMembers, naiwaStateFromCanvasLive } from '../brand/naiwaTeamModel';
 import type { NaiwaState, NaiwaTint } from '../brand/naiwaAgentModel';
 
 type Lang = 'en' | 'zho';
@@ -68,14 +68,19 @@ export function agentRunsFrom(input: {
       targetNodeIds: main.targetNodeIds,
     });
   }
-  for (const cardId of Object.keys(input.live).sort()) {
+  // 编号在这张画布的全部会话卡里分配（包括做完的），哈希撞色也不会出现两个同号奶蛙。
+  const onCanvas = Object.keys(input.live).sort().filter(cardId => {
+    if (input.cardIds && !input.cardIds.has(cardId)) return false;
     const live = input.live[cardId];
-    if (input.cardIds && !input.cardIds.has(cardId)) continue;
-    if (input.projectId && live.projectId && live.projectId !== input.projectId) continue;
+    return !(input.projectId && live.projectId && live.projectId !== input.projectId);
+  });
+  const members = naiwaCanvasMembers(onCanvas, language);
+  for (const cardId of onCanvas) {
+    const live = input.live[cardId];
     const phase = cardPhase(live);
     const naiwa = naiwaStateFromCanvasLive(live);
     if (!phase || !naiwa) continue;
-    const member = naiwaCanvasMember(cardId, language);
+    const member = members.get(cardId)!;
     out.push({
       id: cardId,
       kind: 'card',
@@ -87,7 +92,7 @@ export function agentRunsFrom(input: {
       tool: clip(live.tool, 24),
       task: clip(live.prompt, 40),
       cardId,
-      targetNodeIds: live.approval?.targetNodeId ? [live.approval.targetNodeId] : undefined,
+      targetNodeIds: live.approval?.targetNodeId ? [live.approval.targetNodeId] : live.targetNodeIds?.length ? live.targetNodeIds : undefined,
     });
   }
   return out;

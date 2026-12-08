@@ -4,7 +4,7 @@ import type { WorkflowNode } from '../workflow/types';
 import type { AgentConfirmRequest } from '../../services/agentSpendMandate';
 import { GenerationPlanCard } from '../GenerationPlanCard';
 import { translations } from '../../utils/translations';
-import { describeAgentConfirmation } from './agentConfirmCopy';
+import { confirmCostText, confirmPrimaryCostLabel, describeAgentConfirmation } from './agentConfirmCopy';
 import { buildRunPlanView, type RunPlanDecision, type RunPlanItemStatus, type RunPlanView } from './agentRunPlan';
 import { AgentCardButton } from './AgentCardShell';
 import { PlanSteps, type PlanStatusLine, type PlanStep, type PlanStepStatus, type PlanTone } from './plan/PlanSteps';
@@ -70,6 +70,10 @@ export function AgentRunPlanCard({
   const planCopy = translations[language].planSteps;
   const view = buildRunPlanView({ request, nodes, decision, decidedAt });
   const summary = describeAgentConfirmation(request, nodes, language);
+  // 主按钮带价格（与对话确认卡同一份估算）：按钮上写「生成 · 约 ¥0.12」/「生成 · 费用未知」（三个按钮一行放得下），
+  // 无障碍名称仍是完整的「创建并自动生成 · 约 ¥0.12」（包含可见文字，WCAG 2.5.3）。
+  const costText = confirmCostText(request, language);
+  const primaryLabel = costText ? confirmPrimaryCostLabel(request, language)! : copy.planAutoRun;
   const gates = request.gates || [];
   const pending = !decision;
   const [expanded, setExpanded] = useState(Boolean(blocked));
@@ -116,8 +120,8 @@ export function AgentRunPlanCard({
     <>
       <AgentCardButton onClick={() => onDecide?.('manual', { session: false })}>{copy.planManualRun}</AgentCardButton>
       <AgentCardButton title={copy.planAdjustHint} onClick={() => onDecide?.('adjust', { session: false })}>{copy.planAdjust}</AgentCardButton>
-      <AgentCardButton variant="primary" enterHint className="agent-plan__primary" disabled={blocked} onClick={() => onDecide?.('auto', { session: Boolean(offerMandate && session) })}>
-        {copy.planAutoRun}
+      <AgentCardButton variant="primary" enterHint className="agent-plan__primary" disabled={blocked} aria-label={costText ? `${copy.planAutoRun} · ${costText}` : undefined} onClick={() => onDecide?.('auto', { session: Boolean(offerMandate && session) })}>
+        {primaryLabel}
       </AgentCardButton>
     </>
   ) : decision === 'auto' ? (

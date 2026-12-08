@@ -63,7 +63,7 @@ import { agentSessionTurnReferences, bindAgentSessionCard, isAgentSessionNode, r
 import { canvasLiveFor, useCanvasAgentStore, type CanvasAgentApprovalHandler, type CanvasAgentStopHandler } from '../../stores/useCanvasAgentStore';
 import { agentHarnessIdentity, currentTurnMessages, reduceAgentSessionTrace, resolveCardApprovalDecision, type AgentSessionApproval } from '../workflow/agentSessionTrace';
 import { CanvasSessionRunners, defaultRunnerStorage, type CanvasRunnerRequest, type CanvasRunnerState, type CanvasSessionRunnerDeps } from './canvasSessionRunners';
-import { cardApprovalFrom, runnerLive } from './canvasRunnerProjection';
+import { cardApprovalFrom, pendingToolTargets, runnerLive } from './canvasRunnerProjection';
 import { consumeWorkflowAgentDrawerTarget, subscribeWorkflowAgentDrawer } from '../workflow/agentDrawerRequest';
 import { agentThinkingVersion, availableThinkingLevels, effectiveAgentThinkingLevel, subscribeAgentThinking } from '../../services/agentThinking';
 import { thinkingLevelText } from './ThinkingLevelBadge';
@@ -1972,7 +1972,8 @@ const userApiKeysRef = useRef(userApiKeys);
       const tool = turn.phase === 'awaitingConfirmation'
         ? (language === 'zho' ? '等待你确认' : 'awaiting approval')
         : [...after].reverse().find(item => item.role === 'tool' && item.status === 'pending')?.title;
-      store.setLive(cardId, { projectId: project.id, phase: 'running', preview: assistant?.text || '', prompt, trace, ...(approval ? { approval } : {}), ...(tool ? { tool } : {}) });
+      const targetNodeIds = approval ? [] : pendingToolTargets(after, liveNodes);
+      store.setLive(cardId, { projectId: project.id, phase: 'running', preview: assistant?.text || '', prompt, trace, ...(approval ? { approval } : {}), ...(tool ? { tool } : {}), ...(targetNodeIds.length ? { targetNodeIds } : {}) });
       return;
     }
     if (!canvasTurnCards.current.has(cardId)) return;
