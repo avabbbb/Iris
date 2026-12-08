@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-08 | [输入框提示改成教用法 · 计划卡「改一下」](2026-12-08-plan-amend.md) | Agent 输入框提示写明 / 与 @；跑完 / 出错 / 选了手动的生成计划卡多一个「改一下」，把这一轮原话放回输入框；报告 [docs/reports/2026-12-08-plan-amend](../reports/2026-12-08-plan-amend/README.md) |
 | 2026-12-08 | [灯箱「在画布上定位」](2026-12-08-lightbox-locate.md) | 全屏看大图时关闭键左边多一个「在画布上定位」，点了关灯箱、视口移到节点并选中；报告 [docs/reports/2026-12-08-lightbox-locate](../reports/2026-12-08-lightbox-locate/README.md) |
 | 2026-12-08 | [画布完成提醒](2026-12-08-canvas-agent-notice.md) | 没在看的会话卡做完 / 出错 / 开始等你时，画布右上角一条「奶蛙 N 号 做完了」，去看看 = 定位节点，知道了 = 收走；报告 [docs/reports/2026-12-08-canvas-agent-notice](../reports/2026-12-08-canvas-agent-notice/README.md) |
 | 2026-12-08 | [提问卡答完折成一行](2026-12-08-ask-answered-line.md) | 答完的提问卡在工具收据下面留一行「问题 → 你的回答 · 还有 N 题」，点开看全部问答；报告 [docs/reports/2026-12-08-ask-answered-line](../reports/2026-12-08-ask-answered-line/README.md) |

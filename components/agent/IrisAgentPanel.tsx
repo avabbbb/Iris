@@ -103,7 +103,7 @@ import { isRunPlanRequest, runPlanApproved, runPlanNodeIds, type RunPlanDecision
 import { clearRunPlans, readRunPlans, saveRunPlan } from './agentRunPlanStore';
 import { readConfirmVerdict, runPlanDenialNote, type AgentConfirmVerdict } from '../../services/runApproval';
 import { AgentScrollToLatest, AgentTurnTimeline, activeMessageScroller, messageScrollers, smoothScrollTo } from './AgentConversationNav';
-import { isAwayFromBottom, nextStickToBottom, splitConversationTurns } from './agentConversationNavModel';
+import { isAwayFromBottom, nextStickToBottom, editableTurnText, splitConversationTurns } from './agentConversationNavModel';
 import { quotePreview, withQuote } from './agentQuote';
 import { agentSlashCommands, insertSlashCommand, type AgentSlashCommand } from './agentSlashCommands';
 import { parseCompactCommand } from '../../services/agentCompaction';
@@ -2208,6 +2208,15 @@ const userApiKeysRef = useRef(userApiKeys);
     onFocusNode={onFocusNode}
   /> : null;
   // 每轮末尾：这一轮已选择过的计划卡（按时间），再加正在等待选择的那张。
+  // 「改一下」（差距报告 A1 · P5）：把这一轮的原话放回输入框，用户改完再发；不调模型、不花钱。运行中不给。
+  const amendTurn = (turnIndex: number) => {
+    const turn = conversationTurns[turnIndex];
+    const message = turn ? transcriptMessages.find(item => item.id === turn.userMessageId) : undefined;
+    const text = message ? editableTurnText(message.text) : '';
+    if (!text) return;
+    setPrompt(text);
+    focusComposer();
+  };
   const renderTurnPlans = (turnIndex: number) => {
     const done = trackedPlans.filter(plan => plan.turnIndex === turnIndex);
     const pendingHere = pendingPlanInline && (pendingPlan?.turnIndex ?? 0) === turnIndex;
@@ -2221,6 +2230,7 @@ const userApiKeysRef = useRef(userApiKeys);
         decision={plan.decision}
         decidedAt={plan.decidedAt}
         onFocusNode={onFocusNode}
+        onAmend={sending ? undefined : () => amendTurn(turnIndex)}
       />)}
       {pendingHere && pendingPlanCard}
     </>;

@@ -24,6 +24,8 @@ interface AgentRunPlanCardProps {
   onMandateTasksChange?: (value: number) => void;
   onDecide?: (decision: RunPlanDecision, options: { session: boolean }) => void;
   onFocusNode?: (nodeId: string) => void;
+  /** 「改一下」（差距报告 A1 · P5）：已选择、且不在运行中的卡上出现；把这一轮的话放回输入框，不运行、不花钱。 */
+  onAmend?: () => void;
 }
 
 type PanelCopy = typeof translations['zho']['agentPanel'];
@@ -64,7 +66,7 @@ function nodeIcon(kind: string | undefined) {
  * 门禁明细（GenerationPlanCard）收在「资产列表」里展开。
  */
 export function AgentRunPlanCard({
-  request, nodes, language, decision, decidedAt, blocked, offerMandate, planMandateNote, mandateTasks = 10, onMandateTasksChange, onDecide, onFocusNode,
+  request, nodes, language, decision, decidedAt, blocked, offerMandate, planMandateNote, mandateTasks = 10, onMandateTasksChange, onDecide, onFocusNode, onAmend,
 }: AgentRunPlanCardProps) {
   const copy = translations[language].agentPanel;
   const planCopy = translations[language].planSteps;
@@ -116,6 +118,16 @@ export function AgentRunPlanCard({
           ? { text: copy.planStatusFailed(view.failed), tone: 'failed' }
           : { text: statusText(view, copy), tone: 'idle' };
 
+  // 「改一下」只在计划已经停下来时出现（做完 / 出错 / 选了手动 / 选了调整）；运行中不给，避免同一轮两头改。
+  const amendButton = !pending && onAmend && view.phase !== 'running'
+    ? <AgentCardButton title={copy.planAmendHint} onClick={onAmend} data-testid="agent-plan-amend">{copy.planAmend}</AgentCardButton>
+    : null;
+  const decidedActions = decision === 'auto' ? (
+    <span className="flv-plan__badge agent-plan__progress" data-tone={view.phase === 'running' ? 'running' : view.phase === 'failed' ? 'failed' : 'done'}>
+      {view.phase === 'running' && <span className="flv-plan__badge-spin" aria-hidden="true" />}
+      {view.phase === 'running' ? planCopy.runInProgress : statusText(view, copy)}
+    </span>
+  ) : null;
   const footActions = pending ? (
     <>
       <AgentCardButton onClick={() => onDecide?.('manual', { session: false })}>{copy.planManualRun}</AgentCardButton>
@@ -124,12 +136,7 @@ export function AgentRunPlanCard({
         {primaryLabel}
       </AgentCardButton>
     </>
-  ) : decision === 'auto' ? (
-    <span className="flv-plan__badge agent-plan__progress" data-tone={view.phase === 'running' ? 'running' : view.phase === 'failed' ? 'failed' : 'done'}>
-      {view.phase === 'running' && <span className="flv-plan__badge-spin" aria-hidden="true" />}
-      {view.phase === 'running' ? planCopy.runInProgress : statusText(view, copy)}
-    </span>
-  ) : null;
+  ) : (decidedActions || amendButton) ? <>{decidedActions}{amendButton}</> : null;
 
   const meta = (view.model || view.groupName) ? (
     <>

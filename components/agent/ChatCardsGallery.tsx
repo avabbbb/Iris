@@ -163,6 +163,7 @@ const gapLive = {
 const gapRuns = agentRunsFrom({ main: null, live: gapLive, projectId: 'sample-b', language: 'zho' });
 const gapNodes = [{ ...createWorkflowNode('s-card', 'image', { x: 8, y: 40 }, { status: 'loading', prompt: '示例' }), title: '示例 · logo 方案 1', width: 248, height: 150 }];
 const planNodes = [1, 2, 3].map(index => ({ ...createWorkflowNode('l' + index, 'image', { x: 0, y: 0 }, { prompt: `示例 · logo 方案 ${index}` }), title: `示例 · logo 方案 ${index}` })) as unknown as WorkflowNode[];
+const planNodesDone = planNodes.map(node => ({ ...node, metadata: { ...node.metadata, status: 'success' } })) as unknown as WorkflowNode[];
 const planRequest = { kind: 'generation' as const, command: 'workflow.node.run', args: { nodeIds: ['l1', 'l2', 'l3'] }, gates: costGates };
 const emptyTrace = { steps: [], skills: [], memory: { count: 0 } } as never;
 const gapApproval = cardApprovalFrom({ id: 'ap-gap', request: planRequest, trace: emptyTrace, nodes: planNodes, language: 'zho' });
@@ -186,6 +187,17 @@ function P1GapSample() {
         <ApprovalRow approval={gapApprovalUnknown} onDecide={noop} onOpen={noop} />
       </div>
       <AgentRunPlanCard request={planRequest} nodes={planNodes} language="zho" onDecide={noop} />
+    </>
+  );
+}
+
+// 「改一下」示例（差距报告 A1 · P5）：已经跑完的计划卡，结果徽标旁一个「改一下」；真实面板里点了把这一轮的原话放回输入框。
+function PlanAmendSample() {
+  const [amended, setAmended] = useState(false);
+  return (
+    <>
+      <AgentRunPlanCard request={planRequest} nodes={planNodesDone} language="zho" decision="auto" decidedAt={1} onAmend={() => setAmended(true)} />
+      {amended && <p className="chat-cards-gallery__note">示例：真实面板里，这一轮的原话会回到输入框，改完再发；发出去之前什么都不会运行。</p>}
     </>
   );
 }
@@ -238,6 +250,9 @@ export default function ChatCardsGallery() {
         </Section>
  <Section id="p1-gaps" title="P1 收尾：画布批准键带价格、会话卡在生成的节点写奶蛙 N 号、撞色不重号">
           <P1GapSample />
+        </Section>
+        <Section id="plan-amend" title="计划卡「改一下」：跑完 / 出错 / 选了手动之后，把这一轮的话放回输入框再改">
+          <PlanAmendSample />
         </Section>
         <Section id="agent-notice" title="画布完成提醒：没在看的会话卡做完了 / 开始等你，右上角轻轻叫一声">
           <AgentNoticeSample />

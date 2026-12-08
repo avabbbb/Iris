@@ -80,7 +80,7 @@ describe('TapNow canvas replica · 选中 / 悬停 / 添加', () => {
     render(<CanvasSelectionChips nodes={[image]} language="zho" onExclude={onExclude} />);
     fireEvent.click(screen.getByRole('button', { name: /这条不带上/ }));
     expect(onExclude).toHaveBeenCalledWith('img');
-    expect(readFileSync('utils/translations.ts', 'utf8')).toContain("composerPlaceholder: '随心输入'");
+    expect(readFileSync('utils/translations.ts', 'utf8')).toContain("composerPlaceholder: '说你想做什么，/ 用技能，@ 引用画布'");
   });
 
   it('box-select: a solid hairline group box (Iris: no dashed borders outside drag) with corner dots and left/right grab handles wraps the selection', () => {

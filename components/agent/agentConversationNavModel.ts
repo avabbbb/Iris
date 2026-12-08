@@ -55,6 +55,16 @@ function questionText(text: string) {
   return clip(plainPreview(withoutRefs), TURN_QUESTION_PREVIEW_MAX);
 }
 
+/** 用户这一轮的原话（去掉引用、引用节点行、附件块，不截断）：「改一下」把它放回输入框。 */
+export function editableTurnText(text: string): string {
+  const body = splitQuote(text).body;
+  return stripReferenceLine(body)
+    .split(/\n{2,}/)
+    .filter(block => !/^附件：/.test(block.trim()))
+    .join('\n\n')
+    .trim();
+}
+
 /** 把消息列表分成轮次。 */
 export function splitConversationTurns(messages: readonly TurnMessageLike[]): ConversationTurn[] {
   const turns: ConversationTurn[] = [];

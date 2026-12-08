@@ -57,7 +57,7 @@ describe('Iris Agent panel explicit state', () => {
     const onActivityChange = vi.fn();
     render(<IrisAgentPanel project={project} onActivityChange={onActivityChange} onOpenSettings={vi.fn()} />);
 
-    const input = await screen.findByPlaceholderText('随心输入');
+    const input = await screen.findByPlaceholderText('说你想做什么，/ 用技能，@ 引用画布');
     fireEvent.change(input, { target: { value: '写一个分镜' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     fireEvent.click(await screen.findByRole('button', { name: '停止' }));
@@ -73,7 +73,7 @@ describe('Iris Agent panel explicit state', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ sessionId: 'session-layers', projectId: project.id, running: false, messages: [] })));
     render(<IrisAgentPanel project={project} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} />);
 
-    const input = await screen.findByPlaceholderText('随心输入');
+    const input = await screen.findByPlaceholderText('说你想做什么，/ 用技能，@ 引用画布');
     fireEvent.click(screen.getByRole('button', { name: /^审批模式/ }));
     expect(screen.getByRole('menu', { name: '审批模式' })).toBeInTheDocument();
 
