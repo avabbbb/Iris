@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-08 | [提问卡答完折成一行](2026-12-08-ask-answered-line.md) | 答完的提问卡在工具收据下面留一行「问题 → 你的回答 · 还有 N 题」，点开看全部问答；报告 [docs/reports/2026-12-08-ask-answered-line](../reports/2026-12-08-ask-answered-line/README.md) |
 | 2026-12-08 | [总管先规划：计划卡 → 派发子 Agent → 收结论](2026-12-08-coordinator-plan.md) | agentCoordinator 接进主流程：只给意图的子任务先弹计划卡（谁做 · 做什么 · 等谁），点「开始」才按依赖分层派发，上游结论交给下游，一行一个结论回到对话；报告 [docs/reports/2026-12-08-coordinator-plan](../reports/2026-12-08-coordinator-plan/README.md) |
 | 2026-12-08 | [真正会思考的子 Agent：iris_delegate_subagent 接上 worker](2026-12-08-real-subagents.md) | 子 Agent 自己跑「想 → 调工具 → 汇报」循环（受限工具、可注入模型），进度进任务条，要改画布先弹确认卡；没 Key 给清楚的一句话；报告 [docs/reports/2026-12-08-real-subagents](../reports/2026-12-08-real-subagents/README.md) |
 | 2026-12-08 | [P1 收尾：画布批准键带价格、会话卡节点标记、奶蛙编号不重复](2026-12-08-p1-small-gaps.md) | 会话卡批准键与生成计划卡主按钮写「生成 · 约 ¥x / 费用未知」；会话卡在生成的节点写「奶蛙 N 号 · 生成中」；撞色不重号；报告 [docs/reports/2026-12-08-p1-small-gaps](../reports/2026-12-08-p1-small-gaps/README.md) |

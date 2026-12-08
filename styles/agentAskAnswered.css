@@ -1,0 +1,33 @@
+/* 提问卡答完折成一行（2026-12-08，差距报告 B3）：引用块样式的一行「问题 → 回答」，点开是全部问答。只用 token，只做深色。 */
+.agent-ask-answered { margin: var(--craft-s-1) 0 var(--craft-s-2); border-left: 2px solid var(--isl-border); padding-left: var(--craft-s-2); }
+.agent-ask-answered__line {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--isl-r-sm);
+  padding: 2px 4px;
+  color: var(--isl-ink-soft);
+  background: transparent;
+  font-size: var(--craft-t-small);
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+.agent-ask-answered__line:hover { background: var(--isl-surface-2); }
+.agent-ask-answered__line:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+.agent-ask-answered__line > svg { flex: none; }
+.agent-ask-answered__q { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-ask-answered__arrow { flex: none; }
+.agent-ask-answered__a { min-width: 0; flex: 0 1 auto; overflow: hidden; color: var(--isl-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.agent-ask-answered__a[data-skipped], .agent-ask-answered__row dd[data-skipped] { color: var(--isl-ink-soft); font-weight: 400; }
+.agent-ask-answered__more { flex: none; }
+.agent-ask-answered__chev { flex: none; margin-left: auto; transition: transform 140ms ease; }
+.agent-ask-answered[data-open] .agent-ask-answered__chev { transform: rotate(90deg); }
+.agent-ask-answered__list { display: grid; gap: 4px; margin: 4px 0 0; padding: 0 4px; }
+.agent-ask-answered__row { display: grid; gap: 0; }
+.agent-ask-answered__row dt { color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; }
+.agent-ask-answered__row dd { margin: 0; color: var(--isl-ink); font-size: var(--craft-t-small); font-weight: 600; line-height: 18px; }
+@media (prefers-reduced-motion: reduce) { .agent-ask-answered__chev { transition: none; } }

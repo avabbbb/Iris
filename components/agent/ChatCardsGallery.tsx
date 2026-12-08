@@ -81,6 +81,14 @@ const timelineThread: WorkflowAgentDisplayMessage[] = [
   { id: 'ta', role: 'assistant', text: '示例 · 画布上有 5 个节点，素材库里有 3 张能直接用。' },
 ];
 
+// 提问卡答完：iris_ask 的参数（两道题）+ 结果（你的回答），之后 Agent 接着读画布。
+const askedThread: WorkflowAgentDisplayMessage[] = [
+  { id: 'qu', role: 'user', text: '示例 · 帮我做一支咖啡店开业短片。' },
+  { ...tool('q1', 'success', '向你提问', 'iris_ask', undefined, undefined, 0, 6200), args: { title: '开拍前确认', questions: [{ id: 'ratio', question: '示例 · 成片用哪个比例？' }, { id: 'len', question: '示例 · 多长？' }] }, detail: { content: [{ type: 'text', text: '{"ok":true}' }], details: { ok: true, data: { ratio: '9:16 竖屏（短视频）', len: '18 秒，三段' } } } },
+  tool('q2', 'success', '读取画布', 'iris_workflow_inspect', '{}', '读取了画布：5 个节点、0 条连线', 6300, 6600),
+  { id: 'qa', role: 'assistant', text: '示例 · 好，按 9:16、18 秒三段来排。' },
+];
+
 const askForm: AgentAskForm = {
   context: [],
   fields: [{
@@ -276,6 +284,9 @@ export default function ChatCardsGallery() {
             onMandateTasksChange={() => undefined}
             onDecide={() => undefined}
           />
+        </Section>
+        <Section id="ask-answered" title="提问卡答完：折成一行「问题 → 你的回答」，点开看全部">
+          <WorkflowAgentMessages messages={askedThread} language="zho" />
         </Section>
         <Section id="question" title="提问：永远在最后，短">
           <AgentAskCard form={askForm} language="zho" onSubmit={() => undefined} onCancel={() => undefined} />
