@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useCanvasAgentStore, canvasLiveBelongsTo, type CanvasAgentLive } from '../../stores/useCanvasAgentStore';
 import { NaiwaFace } from '../brand/NaiwaFace';
 import { naiwaTintVar } from '../brand/naiwaAgentModel';
-import { naiwaCanvasMembers } from '../brand/naiwaTeamModel';
+import { naiwaCanvasMembers, naiwaNumbersFor } from '../brand/naiwaTeamModel';
 import {
   CANVAS_AGENT_NOTICE_DONE_MS,
   CANVAS_AGENT_NOTICE_MAX,
@@ -80,7 +80,7 @@ export function CanvasAgentNotices({ projectId, nodes, language = 'zho', onFocus
     // 编号与任务条一致（agentRunsFrom）：这张画布的全部会话卡 + 子 Agent 一起分配，不会出现两个同号奶蛙。
     const cardIds = Object.keys(live).filter(id => canvasLiveBelongsTo(live[id], projectId, true));
     const subIds = Object.keys(subRuns).filter(id => !subRuns[id].projectId || subRuns[id].projectId === projectId);
-    const members = naiwaCanvasMembers([...cardIds, ...subIds], language);
+    const members = naiwaCanvasMembers([...cardIds, ...subIds], language, naiwaNumbersFor(projectId));
     const fresh: CanvasAgentNotice[] = [];
     for (const [cardId, entry] of Object.entries(live)) {
       if (before[cardId] === entry || !canvasLiveBelongsTo(entry, projectId, true)) continue;

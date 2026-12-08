@@ -59,22 +59,56 @@ export function naiwaCanvasMember(cardId: string, language: 'en' | 'zho' = 'zho'
  * 一张画布上所有会话卡的编号（2026-12-08，差距报告 A3 小缺口）：身份色仍按卡片 id 哈希（与在场、头像一致），
  * 但两张卡哈希到同一个颜色时不再都叫「奶蛙 3 号」——按卡片 id 排序依次分配，先拿自己颜色对应的号，
  * 被占了就拿最小的空号（从 2 起，1 号 / mint 留给领队）。同一组卡片结果不变，所以任务条、节点标记、团队图叫法一致。
- * 传入的应是这张画布上的全部会话卡（包括做完的），号码才不会随别的卡开始 / 结束而跳。
+ * 传入 `assigned`（naiwaNumbersFor(projectId)）时号码按会话固定：删掉一张同色卡，其他卡的号不变；空出来的号留给之后的新卡。
  */
-export function naiwaCanvasMembers(cardIds: Iterable<string>, language: 'en' | 'zho' = 'zho'): Map<string, { name: string; tint: ReturnType<typeof naiwaTintFor>; character: 'naiwa'; number: number }> {
+export function naiwaCanvasMembers(
+  cardIds: Iterable<string>,
+  language: 'en' | 'zho' = 'zho',
+  /** 本会话已经发过的号（卡片 id → 号码）。给了就先尊重旧号，新卡的号也写回去；不给就是纯函数。 */
+  assigned?: Map<string, number>,
+): Map<string, { name: string; tint: ReturnType<typeof naiwaTintFor>; character: 'naiwa'; number: number }> {
   const out = new Map<string, { name: string; tint: ReturnType<typeof naiwaTintFor>; character: 'naiwa'; number: number }>();
   const taken = new Set<number>();
-  for (const cardId of [...new Set(cardIds)].sort()) {
-    const base = naiwaCanvasMember(cardId, language);
-    let number = NAIWA_TINTS.indexOf(base.tint) + 1;
+  const ids = [...new Set(cardIds)].sort();
+  const put = (cardId: string, number: number) => {
+    taken.add(number);
+    assigned?.set(cardId, number);
+    out.set(cardId, { ...naiwaCanvasMember(cardId, language), number, name: language === 'en' ? `Naiwa ${number}` : `奶蛙 ${number} 号` });
+  };
+  // 先给已经发过号的卡：号码不随别的卡删除 / 做完而变（2026-12-08，差距报告 · P5「编号稳定」）。
+  for (const cardId of ids) {
+    const kept = assigned?.get(cardId);
+    if (kept !== undefined && !taken.has(kept)) put(cardId, kept);
+  }
+  // 再给新卡：先拿身份色对应的号，被占了拿最小的空号（从 2 起，1 号 / mint 留给领队）。
+  for (const cardId of ids) {
+    if (out.has(cardId)) continue;
+    let number = NAIWA_TINTS.indexOf(naiwaCanvasMember(cardId, language).tint) + 1;
     if (taken.has(number)) {
       number = 2;
       while (taken.has(number)) number += 1;
     }
-    taken.add(number);
-    out.set(cardId, { ...base, number, name: language === 'en' ? `Naiwa ${number}` : `奶蛙 ${number} 号` });
+    put(cardId, number);
   }
   return out;
+}
+
+/** 每张画布一份本会话的发号记录（只在内存里：刷新页面后重新按 id 分配）。 */
+const naiwaNumberBook = new Map<string, Map<string, number>>();
+
+/** 这张画布（projectId）本会话的发号记录；任务条、节点标记、完成提醒共用同一份，所以叫法一致。 */
+export function naiwaNumbersFor(projectId: string): Map<string, number> {
+  let book = naiwaNumberBook.get(projectId);
+  if (!book) {
+    book = new Map();
+    naiwaNumberBook.set(projectId, book);
+  }
+  return book;
+}
+
+/** 测试用：清空发号记录。 */
+export function resetNaiwaNumbers(): void {
+  naiwaNumberBook.clear();
 }
 
 /** 领队（主 Agent 奶蛙）。 */

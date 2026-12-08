@@ -1,7 +1,7 @@
 // 一份 Agent 运行状态（2026-12-08，差距报告 A3 / P1）：主面板这一轮（useCanvasAgentStore.mainRun）+ 画布会话卡（useCanvasAgentStore.live）
 // 合成一个 AgentRun 列表，输入框上方的任务条、团队、画布在场读同一份。纯函数：只从真实运行状态推出，不编造成员、进度或花费。
 import type { CanvasAgentLive, CanvasAgentMainRun, CanvasAgentSubRun } from '../../stores/useCanvasAgentStore';
-import { naiwaCanvasMembers, naiwaStateFromCanvasLive } from '../brand/naiwaTeamModel';
+import { naiwaCanvasMembers, naiwaNumbersFor, naiwaStateFromCanvasLive } from '../brand/naiwaTeamModel';
 import type { NaiwaState, NaiwaTint } from '../brand/naiwaAgentModel';
 
 type Lang = 'en' | 'zho';
@@ -81,7 +81,8 @@ export function agentRunsFrom(input: {
     const sub = input.subs![id];
     return !(input.projectId && sub.projectId && sub.projectId !== input.projectId);
   });
-  const members = naiwaCanvasMembers([...onCanvas, ...subIds], language);
+  // 有 projectId 时用这张画布本会话的发号记录：删掉一张同色卡后，别的卡号码不变（P5）。
+  const members = naiwaCanvasMembers([...onCanvas, ...subIds], language, input.projectId ? naiwaNumbersFor(input.projectId) : undefined);
   for (const cardId of onCanvas) {
     const live = input.live[cardId];
     const phase = cardPhase(live);

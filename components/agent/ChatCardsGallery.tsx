@@ -202,6 +202,21 @@ function PlanAmendSample() {
   );
 }
 
+// 编号稳定示例（差距报告 · P5）：三张卡哈希到同一个身份色，删掉一张后另外两张的「奶蛙 N 号」不变。全是示例状态。
+const stableLive = (ids: readonly string[]) => Object.fromEntries(ids.map(id => [id, { projectId: 'sample-stable', phase: 'running' as const, preview: '', tool: '读取画布', prompt: `示例 · ${id}`, updatedAt: 0 }]));
+function StableNumberSample() {
+  const [ids, setIds] = useState<readonly string[]>(['card-2', 'card-8', 'card-11']);
+  const runs = agentRunsFrom({ main: null, live: stableLive(ids), projectId: 'sample-stable', language: 'zho' });
+  return (
+    <div className="chat-cards-gallery__panel-width">
+      <AgentRunStrip runs={runs} language="zho" collapsed={false} onToggle={noop} />
+      <button type="button" className="flv-card__btn flv-card__btn--secondary" data-testid="stable-remove" disabled={ids.length < 3} onClick={() => setIds(current => current.filter(id => id !== 'card-11'))}>
+        <span className="flv-card__btn-text">示例 · 删掉 card-11 这张卡</span>
+      </button>
+    </div>
+  );
+}
+
 function AgentRunStripSample() {
   const [collapsed, setCollapsed] = useState(false);
   return (
@@ -250,6 +265,9 @@ export default function ChatCardsGallery() {
         </Section>
  <Section id="p1-gaps" title="P1 收尾：画布批准键带价格、会话卡在生成的节点写奶蛙 N 号、撞色不重号">
           <P1GapSample />
+        </Section>
+        <Section id="stable-number" title="奶蛙 N 号按会话固定：删掉一张同色卡，别的卡号码不变">
+          <StableNumberSample />
         </Section>
         <Section id="plan-amend" title="计划卡「改一下」：跑完 / 出错 / 选了手动之后，把这一轮的话放回输入框再改">
           <PlanAmendSample />
