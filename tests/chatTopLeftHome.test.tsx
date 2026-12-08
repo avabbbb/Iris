@@ -19,7 +19,7 @@ describe('chat page: one fixed Home top-left, sidebar toggles next to it', () =>
   });
   it('the empty chat page shows its guide even before an AI service is connected', () => {
     const panel = read('components/agent/IrisAgentPanel.tsx');
-    expect(panel).toMatch(/const showEmptyState = conversationEmpty && \(!setupGate \|\| variant === 'page'\);/);
+    expect(panel).toMatch(/const showEmptyState = conversationEmpty && !sampleThread.length && \(!setupGate \|\| variant === 'page'\);/);
     expect(read('components/agent/AgentComposerExtras.tsx')).toMatch(/data-testid="agent-empty-setup"/);
   });
   it('selected canvas tab is plain text: no border, card, mint underline or shadow', () => {

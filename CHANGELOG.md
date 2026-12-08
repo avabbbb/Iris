@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(ci): chatTopLeftHome 源码断言跟上「示例教程写进对话」后的 showEmptyState（多了 `!sampleThread.length`，修 801c8d1 的 CI）
 - chore(brand): 移除只剩 #/naiwa 预览页和测试在用的像素奶蛙——删除 NaiwaGallery.tsx、NaiwaPixel.tsx、styles/naiwaGallery.css、#/naiwa 路由与 naiwa.css 里的 .naiq 规则，守卫测试改为断言它们不存在；DESIGN.md 同步（P5 清理）
 - feat(agent): 示例教程写进对话——新手示例「用奶蛙做一个 LOGO」走到发送之后，右侧对话按当前这一步显示你说的话、折叠的已完成步骤（看照片 / 找轮廓 / 你确认了 / 出 3 个方案）和一句标「示例」的回复；只读、只在这张示例画布且还没发过消息时显示、不写进会话存档（差距报告「教程步骤未写进对话」· P5）
 - feat(agent): 奶蛙 N 号按会话固定——naiwaCanvasMembers 可带本会话发号记录（naiwaNumbersFor(projectId)），已发的号先保留、新卡再按身份色 / 最小空号分配；任务条、节点标记（agentRunsFrom）与画布完成提醒共用同一份，删掉一张同色卡后其他卡号码不变（差距报告 · P5）
