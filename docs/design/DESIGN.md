@@ -42,7 +42,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 | Glass | 暗色玻璃：半透明炭黑 + `blur(20px) saturate(140%)`，`.flv-glass` | `--isl-glass-*` → `--glass-*`（§9.2） |
 | Frost / Scrim | 浮层磨砂与模态遮罩 | `--flv-frost-*`、`--flv-scrim`（§9.3） |
 | Craft | 圆角 6/10/14/20/28 同心、4pt 节奏、三层材质、120/200/320/520ms 动效（§17） | `--craft-*`（`styles/craft.css`） |
-| Mascot | 奶蛙（Naiwa）动画系统：奶家人大头 Q 版像素精灵（6 个角色）、12 种状态、20 / 32 / 48 / 64px 四档整数倍、身份 = 角色 + 环色、画布在场 | `NaiwaAgent`、`NaiwaPixel`、`NaiwaPresenceLayer`（§16.5） |
+| Mascot | 奶蛙（Naiwa）动画系统：奶家人大头 Q 版像素精灵（6 个角色）、12 种状态、20 / 32 / 48 / 64px 四档整数倍、身份 = 角色 + 环色、画布在场 | `NaiwaAgent`、`NaiwaPresenceLayer`（§16.5） |
 
 主题：**只有暗色**。token 直接写在普通 `:root` 块里（`styles/index.css` 等），没有 `[data-theme='light']` 块、没有 `prefers-color-scheme` 规则；`index.html` 首帧即 `data-theme="dark"` + `<meta name="color-scheme" content="dark">`，组件层少量规则仍以 `:root[data-theme='dark']` 为前缀（恒成立，只为保留原有优先级）。`ThemeMode = 'dark'`（`types/index.ts`），store 里没有 setter；持久化 v6 把任何版本存过的 `light` / `system` 收成 `dark`（幂等，`normalizeThemeMode`，`stores/useWorkspaceStore.ts`）。顶栏、首页侧栏、设置里都**没有主题开关**。不用 Tailwind `dark:` 变体（它跟随系统）。DSH 内嵌时宿主发来的 `scheme` 只记在 `data-color-scheme`，不会把 Iris 切成浅色；`:root[data-dsh-embed]` 把变量映射到宿主的 `--dsw-*`（`styles/dshEmbed.css`）。守卫 `tests/themeDarkOnly.test.tsx`。
 
@@ -415,12 +415,12 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 - 连接视图（原 Agent 视图）是连接与状态页（`AgentConnectionsPage`，`components/agent/AgentWorkspace.tsx`、`styles/agentLink.css`）：连接指引 / 连接状态 / 运行日志，事实用两列网格，日志行 `max-content | 4.5ch | 1fr`。没有聊天区（聊天在「聊天」视图，§16.1）。
 - **奶蛙（Naiwa）** 是 Agent 的形象（2026-12-03 二改）：**一整团暖黄的蛋形 / 圆顶小生物**——头和身体是同一团，没有脖子、没有头顶眼泡 / 耳朵 / 角；顶窄底宽，底部两侧微微外撇；两只**呆呆的绿眼睛**（3×3 实心绿 + 1 格瞳孔，睁大时外上角一格白高光）分得很开、长在圆顶两侧；细细一条嘴，和奶油色肚皮之间隔一行暖黄；灰褐小脚。**没有描边**，平涂 + 左上高光 / 右下阴影；表情是一本正经的呆（参考图只取风格）。并发 Agent 是奶家人里的其他成员，共用同一副身体（§16.5）。
   - 静态 logo 是**用户自己画的「托腮奶蛙」**，不是像素精灵（§16.5「logo」）；像素奶蛙只是 Agent 的动态形象，不用于 logo。
-  - 脸：`components/brand/naiwaPixelArt.ts`（手画网格、调色板、表情、每个状态的逐帧精灵条）+ `NaiwaPixel.tsx`（渲染）。原创：参考图只取风格，没有描摹或复制任何既有形象（奶龙 / 奶蛙表情包等），见项目 notes `naiwa-q/ip-note.md`。旧的 `NaiwaThinking.tsx`（OfferU 托腮底图）不再被 `NaiwaAgent` 使用，文件暂留。**业务代码不直接用这些**，一律经 §16.5 的 `NaiwaAgent`（或团队图 `NaiwaTeam`，同一套像素）。
+  - 脸：`components/brand/naiwaPixelArt.ts`（手画网格、调色板、表情、每个状态的逐帧精灵条）（像素渲染件 `NaiwaPixel.tsx` 与预览页 `#/naiwa` 已于 2026-12-08 移除：产品里只用原画奶蛙）。原创：参考图只取风格，没有描摹或复制任何既有形象（奶龙 / 奶蛙表情包等），见项目 notes `naiwa-q/ip-note.md`。旧的 `NaiwaThinking.tsx`（OfferU 托腮底图）不再被 `NaiwaAgent` 使用，文件暂留。**业务代码不直接用这些**，一律经 §16.5 的 `NaiwaAgent`（或团队图 `NaiwaTeam`，同一套像素）。
   - 工作胶囊（`.agent-orb-pill`，`--isl-r-sm` 圆角矩形）：`NaiwaAgent`（composer 档）+ 静态阶段标签，状态全部来自真实事件（`agentWorkingPhase` 的 `naiwa` 字段）；字不扫光、不打字机；换阶段时旧胶囊模糊 + 右滑 + 淡出（`--motion-medium`），新胶囊淡入。
 
 ### 16.5 奶蛙动画系统（2026-12-02 Phase 0；2026-12-03 去环重画）
 
-一套状态 / 动效 / 尺寸 / 身份，真实 Agent 与新手教程的脚本回放共用。代码：`components/brand/naiwaAgentModel.ts`（纯数据与映射）、`naiwaPixelArt.ts` + `NaiwaPixel.tsx`（奶家人像素精灵）、`NaiwaAgent.tsx`（唯一渲染件 + `useNaiwaState` 管一次性动作的回落）、`NaiwaTeam.tsx`（多 Agent 团队图）、`NaiwaPresenceLayer.tsx` + `stores/useNaiwaPresenceStore.ts`（画布在场）、`styles/naiwa.css` / `naiwaPresence.css` / `naiwaTeam.css`。预览页 `#/naiwa`（`NaiwaGallery.tsx`，不在导航里）。
+一套状态 / 动效 / 尺寸 / 身份，真实 Agent 与新手教程的脚本回放共用。代码：`components/brand/naiwaAgentModel.ts`（纯数据与映射）、`naiwaPixelArt.ts`（角色与身份色映射，像素精灵条数据仅存档）、`NaiwaAgent.tsx`（唯一渲染件 + `useNaiwaState` 管一次性动作的回落）、`NaiwaTeam.tsx`（多 Agent 团队图）、`NaiwaPresenceLayer.tsx` + `stores/useNaiwaPresenceStore.ts`（画布在场）、`styles/naiwa.css` / `naiwaPresence.css` / `naiwaTeam.css`。预览页 `#/naiwa` 已移除（2026-12-08）；卡片与任务条示例看 `#/cards`。
 
 - **光着的小生物，没有环**（2026-12-03，用户：TapNow 的像素小生物身边没有圈）：`NaiwaAgent` 只渲染像素精灵本身——没有外环、没有底色圆、没有徽标圆点、没有投影（守卫测试）。**身份 = 哪个家人 + 身上一小块身份色**（精灵里的 `i` 格读 `--naiwa-tint`：奶蛙右上斜坡的两格小叶子、其他家人的发夹）；**状态 = 精灵自己的逐帧动作与姿势 + 旁边一个小像素字形**（… 想、? 等你回答、! 等你确认、✓ / 终点旗 完成、× 眼 + 汗滴 出错、zZ 排队、) 在听、速度线 飞）+ 读屏文字。阳光 / 珊瑚只给「!」/ 失败，不做身份色。
 - **奶家人**：手画网格——完整档 16×16、头像档 10×10 简化版（LOD）；调色板：五官深色 `#3b2a14`（只给瞳孔 / 嘴 / 闭眼线 / × 眼，身体没有描边）、暖黄 `#f6d84a`、高光 `#fff1a8`、阴影 `#dcae2e`、奶油肚皮 `#fbefc6`、灰褐手脚 `#6b6250`、绿眼 `#74b843`、白、腮红、舌头、汗滴、阳光、薄荷、灰（字形 / 思考云）+ 身份色 `i`。六个成员**共用奶蛙的身体**，只差一个小特征：**奶蛙**（主 Agent，光圆顶）、**奶蛋**（下半身锯齿蛋壳）、**奶兔**（短兔耳）、**奶猫**（三角耳）、**奶鼠**（两侧大圆耳）、**奶豆**（头顶豆芽）。`NaiwaAgent` 不给 `character` 时按 tint 取家人（mint 奶蛙 · sky 奶蛋 · violet 奶兔 · peach 奶猫 · leaf 奶鼠 · rose 奶豆），`naiwaTintFor(sessionId)` 稳定取色。身份色 `--naiwa-tint-*`：mint（`--isl-mint`）/ sky `#5b9cf0` / violet `#9a7cf0` / peach `#f0a35b` / leaf `#7fd65b` / rose `#e07ab8`。只做整数倍缩放（每格 1–4px）、`shape-rendering: crispEdges`。表情 = 每个状态一条横向精灵条（`<defs>` 里每帧画一次，`<use>` 排开），CSS `steps()` 一格一格平移。

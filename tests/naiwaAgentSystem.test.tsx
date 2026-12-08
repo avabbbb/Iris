@@ -1,6 +1,6 @@
 // 奶蛙动画系统（Phase 0）守卫：一套状态 / 动效 / 尺寸 / 身份色；业务只用 NaiwaAgent；画布在场层与 store 的行为。
 import { act, render } from '@testing-library/react';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +20,6 @@ import {
   type NaiwaState,
 } from '../components/brand/naiwaAgentModel';
 import { agentWorkingPhase } from '../components/agent/agentWorkingPhase';
-import { NaiwaPixel, naiwaPixelFit } from '../components/brand/NaiwaPixel';
 import { NaiwaSprite } from '../components/brand/NaiwaSprite';
 import {
   NAIWA_ART,
@@ -90,11 +89,10 @@ describe('奶蛙动画系统 · 状态表', () => {
     expect(sheet.replace(/[^}]*naiwa__list-[^}]*\}/g, '')).not.toMatch(/border-radius:\s*(50%|var\(--isl-r-round)/);
     // 脸不靠 CSS 关键帧：每个状态一条像素精灵条（naiwaPixelArt.NAIWA_STRIPS），CSS 只负责 steps() 播放与减弱动效停帧。
     for (const state of NAIWA_STATES) expect(NAIWA_STRIPS[state]?.frames.length, state).toBeGreaterThan(0);
-    expect(sheet).toMatch(/steps\(var\(--naiq-steps\)/);
-    expect(sheet).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.naiq__strip\[data-animated\] \{ animation: none !important; transform: translateX\(calc\(var\(--naiq-rest\)/);
+    // 像素精灵渲染件 NaiwaPixel 与 #/naiwa 预览页已移除（2026-12-08 · P5 清理）：样式表里不再留它的 .naiq 规则。
+    expect(sheet).not.toMatch(/\.naiq/);
     expect(sheet).not.toMatch(/naiwa-think|nw-lid|nw-pupil/);
     expect(css('naiwaPresence.css')).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
-    expect(source('components/brand/NaiwaPixel.tsx')).not.toMatch(/<circle|naiwa__ring|naiwa__badge/);
     expect(source('components/brand/NaiwaAgent.tsx')).not.toMatch(/naiwa__ring|naiwa__badge/);
     expect(source('components/brand/NaiwaAgent.tsx').match(/<circle/g)).toHaveLength(1);
   });
@@ -192,8 +190,6 @@ describe('奶蛙动画系统 · 一个渲染件', () => {
     expect(container.querySelector('.naiwa')?.getAttribute('data-list-mark')).toBe('quiet');
     expect(container.querySelector('.naiwa__list-ring')).toBeNull();
     expect(css('naiwa.css')).toMatch(/\.naiwa\[data-list-mark='waiting'\] \.naiwa__list-ring circle \{ stroke-dasharray/);
-    const pixel = render(<NaiwaPixel character={'naiwa'} state={'done'} lod={'micro'} scale={2} />);
-    expect(pixel.container.querySelector('circle, [class*="ring"], [class*="badge"]')).toBeNull();
   });
 
   it('useNaiwaState plays one-shot states and settles: done → idle, placing → previous', () => {
@@ -219,7 +215,9 @@ describe('奶蛙动画系统 · 一个渲染件', () => {
       expect(source(file), file).toMatch(/<NaiwaAgent /);
     }
     expect(source('components/workflow/InfiniteWorkflow.tsx')).toMatch(/<NaiwaPresenceLayer nodes=\{project\.nodes\}/);
-    expect(source('RouterHost.tsx')).toMatch(/path="\/naiwa"/);
+    // #/naiwa 像素预览页已移除（2026-12-08 · P5 清理）；示例页只留 #/cards。
+    expect(source('RouterHost.tsx')).not.toMatch(/path="\/naiwa"|NaiwaGallery/);
+    expect(existsSync(join(root, 'components/brand/NaiwaPixel.tsx'))).toBe(false);
   });
 });
 
@@ -448,7 +446,7 @@ describe('奶家人像素精灵（大头 Q 版，2026-12-03）', () => {
     expect(Math.max(...values)).toBeGreaterThan(1);
     expect(sheet).toMatch(/--naiwa-flight-ms: 520ms/);
     expect(css('naiwaPresence.css')).toMatch(/transition: left var\(--naiwa-flight-ms[^;]*var\(--naiwa-flight/);
-    for (const file of ['components/brand/NaiwaAgent.tsx', 'components/brand/NaiwaPixel.tsx', 'components/brand/naiwaPixelArt.ts']) {
+    for (const file of ['components/brand/NaiwaAgent.tsx', 'components/brand/naiwaPixelArt.ts']) {
       expect(source(file), file).not.toMatch(/\.(webp|png|jpe?g|gif)['"]/);
     }
   });
