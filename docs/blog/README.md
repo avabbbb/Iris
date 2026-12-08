@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-08 | [灯箱「在画布上定位」](2026-12-08-lightbox-locate.md) | 全屏看大图时关闭键左边多一个「在画布上定位」，点了关灯箱、视口移到节点并选中；报告 [docs/reports/2026-12-08-lightbox-locate](../reports/2026-12-08-lightbox-locate/README.md) |
 | 2026-12-08 | [画布完成提醒](2026-12-08-canvas-agent-notice.md) | 没在看的会话卡做完 / 出错 / 开始等你时，画布右上角一条「奶蛙 N 号 做完了」，去看看 = 定位节点，知道了 = 收走；报告 [docs/reports/2026-12-08-canvas-agent-notice](../reports/2026-12-08-canvas-agent-notice/README.md) |
 | 2026-12-08 | [提问卡答完折成一行](2026-12-08-ask-answered-line.md) | 答完的提问卡在工具收据下面留一行「问题 → 你的回答 · 还有 N 题」，点开看全部问答；报告 [docs/reports/2026-12-08-ask-answered-line](../reports/2026-12-08-ask-answered-line/README.md) |
 | 2026-12-08 | [总管先规划：计划卡 → 派发子 Agent → 收结论](2026-12-08-coordinator-plan.md) | agentCoordinator 接进主流程：只给意图的子任务先弹计划卡（谁做 · 做什么 · 等谁），点「开始」才按依赖分层派发，上游结论交给下游，一行一个结论回到对话；报告 [docs/reports/2026-12-08-coordinator-plan](../reports/2026-12-08-coordinator-plan/README.md) |

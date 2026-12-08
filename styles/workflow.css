@@ -532,6 +532,10 @@
 .workflow-preview-modal__close { position: absolute; z-index: 4; top: 8px; right: 8px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(255,255,255,.32); border-radius: 7px; color: #fff; background: rgba(10,12,16,.68); cursor: pointer; }
 .workflow-preview-modal__compare-toggle { position: absolute; z-index: 4; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid rgba(255,255,255,.32); border-radius: var(--isl-r-control); color: #fff; background: rgba(10,12,16,.72); backdrop-filter: blur(8px); font-size: 12px; font-weight: 600; cursor: pointer; }
 .workflow-preview-modal__compare-toggle:hover { background: rgba(20,24,32,.86); }
+/* 灯箱「在画布上定位」（差距报告 B4 · P4）：关闭按钮左边，和「对比原图」同一种半透明按钮。 */
+.workflow-preview-modal__locate { position: absolute; z-index: 4; top: 8px; right: 52px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid rgba(255,255,255,.32); border-radius: var(--isl-r-control); color: var(--isl-ink); background: rgba(10,12,16,.72); backdrop-filter: blur(8px); font-size: 12px; font-weight: 600; cursor: pointer; }
+.workflow-preview-modal__locate:hover { background: rgba(20,24,32,.86); }
+.workflow-preview-modal__locate:focus-visible { outline: 2px solid var(--isl-ink); outline-offset: 3px; }
 .workflow-preview-modal__compare-toggle.is-active { border-color: var(--isl-mint, #2dd4bf); color: var(--isl-mint, #2dd4bf); }
 .workflow-preview-compare { position: relative; display: inline-block; max-width: 92vw; max-height: 92vh; user-select: none; touch-action: none; cursor: ew-resize; border-radius: 8px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
 .workflow-preview-compare__img { display: block; max-width: 92vw; max-height: 92vh; width: auto; height: auto; object-fit: contain; pointer-events: none; }

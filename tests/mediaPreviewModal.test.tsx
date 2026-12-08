@@ -67,4 +67,15 @@ describe('MediaPreviewModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /^3 \/ 3/ }));
     expect(await screen.findByText('3 / 3')).toBeInTheDocument();
   });
+  it('在画布上定位 (B4): button only when onLocate is given, click runs it', () => {
+    const node = { ...createWorkflowNode('preview-2', 'image', { x: 0, y: 0 }, { href: 'data:image/png;base64,AA==', mimeType: 'image/png' }), title: '示例 · 主图' };
+    const view = render(<MediaPreviewModal node={node} onClose={() => {}} language="zho" />);
+    expect(view.queryByTestId('preview-locate')).toBeNull();
+    view.unmount();
+    const locate = vi.fn();
+    const again = render(<MediaPreviewModal node={node} onClose={() => {}} language="zho" onLocate={locate} />);
+    const button = again.getByRole('button', { name: '在画布上定位' });
+    fireEvent.click(button);
+    expect(locate).toHaveBeenCalledTimes(1);
+  });
 });

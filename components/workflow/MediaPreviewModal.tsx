@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Columns2, MoveHorizontal, Play, Star, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns2, LocateFixed, MoveHorizontal, Play, Star, X } from 'lucide-react';
 import { useWorkflowMediaUrl } from './media';
 import type { WorkflowNode } from './types';
 
@@ -33,7 +33,11 @@ function GalleryThumb({ item, active, label, onSelect }: { item: WorkflowNode; a
   );
 }
 
-export function MediaPreviewModal({ node: singleNode, onClose, language = 'zho', gallery, compareNode = null }: { node: WorkflowNode | null; onClose: () => void; language?: 'en' | 'zho'; gallery?: MediaPreviewGallery | null; compareNode?: WorkflowNode | null }) {
+/**
+ * onLocate（2026-12-08，超级 Agent 差距报告 B4 · P4，照 Hark 灯箱）：「在画布上定位」——关掉预览、把视口移到这张图所在的节点并选中。
+ * 只有节点还在画布上时调用方才传；不传就不显示按钮。
+ */
+export function MediaPreviewModal({ node: singleNode, onClose, language = 'zho', gallery, compareNode = null, onLocate }: { node: WorkflowNode | null; onClose: () => void; language?: 'en' | 'zho'; gallery?: MediaPreviewGallery | null; compareNode?: WorkflowNode | null; onLocate?: () => void }) {
   const galleryItems = gallery && gallery.items.length ? gallery.items : null;
   const galleryIndex = galleryItems ? Math.max(0, Math.min(galleryItems.length - 1, gallery!.index)) : 0;
   const node = galleryItems ? galleryItems[galleryIndex] : singleNode;
@@ -104,8 +108,8 @@ export function MediaPreviewModal({ node: singleNode, onClose, language = 'zho',
   }, [sessionKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const en = language === 'en';
   const copy = en
-    ? { title: `Media preview: ${node?.title || 'Untitled media'}`, close: 'Close media preview', loading: 'Loading media…', prev: 'Previous result', next: 'Next result', promote: 'Make primary', primary: 'Primary', strip: 'Results', compareOn: 'Exit before/after', compareOff: 'Compare with original', before: 'Before', after: 'After', slider: 'Before and after comparison position' }
-    : { title: `素材预览：${node?.title || '未命名素材'}`, close: '关闭素材预览', loading: '正在加载', prev: '上一个结果', next: '下一个结果', promote: '设为首图', primary: '首图', strip: '全部结果', compareOn: '退出对比', compareOff: '对比原图', before: '原图', after: '当前结果', slider: '拖动对比前后差异' };
+    ? { title: `Media preview: ${node?.title || 'Untitled media'}`, close: 'Close media preview', loading: 'Loading media…', locate: 'Show on canvas', prev: 'Previous result', next: 'Next result', promote: 'Make primary', primary: 'Primary', strip: 'Results', compareOn: 'Exit before/after', compareOff: 'Compare with original', before: 'Before', after: 'After', slider: 'Before and after comparison position' }
+    : { title: `素材预览：${node?.title || '未命名素材'}`, close: '关闭素材预览', loading: '正在加载', locate: '在画布上定位', prev: '上一个结果', next: '下一个结果', promote: '设为首图', primary: '首图', strip: '全部结果', compareOn: '退出对比', compareOff: '对比原图', before: '原图', after: '当前结果', slider: '拖动对比前后差异' };
   const isPrimary = Boolean(galleryItems && node && gallery!.primaryId === node.id);
   const go = (index: number) => gallery?.onIndexChange(index);
   return (
@@ -134,6 +138,12 @@ export function MediaPreviewModal({ node: singleNode, onClose, language = 'zho',
               >
                 <Columns2 size={15} aria-hidden="true" />
                 <span>{compareOn ? copy.compareOn : copy.compareOff}</span>
+              </button>
+            )}
+            {onLocate && (
+              <button type="button" className="workflow-preview-modal__locate" data-testid="preview-locate" onClick={onLocate}>
+                <LocateFixed size={15} aria-hidden="true" />
+                <span>{copy.locate}</span>
               </button>
             )}
             <button ref={closeRef} type="button" className="workflow-preview-modal__close" aria-label={copy.close} onClick={onClose}><X size={18} /></button>

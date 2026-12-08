@@ -4770,6 +4770,12 @@ export function InfiniteWorkflow({
         })()}
         gallery={galleryState}
         onClose={() => { setPreviewNode(null); setGalleryPreview(null); }}
+        onLocate={(() => {
+          // 灯箱「在画布上定位」：画廊看的是这个节点的结果组，定位到节点本身；节点已不在画布上就不给按钮。
+          const targetId = galleryOwner?.id ?? previewNode?.id;
+          if (!targetId || !project.nodes.some(node => node.id === targetId)) return undefined;
+          return () => { setPreviewNode(null); setGalleryPreview(null); selectNodes([targetId]); focusNode(targetId); };
+        })()}
         language={language}
       />
       <WorkflowTemplateModal
