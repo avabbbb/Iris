@@ -396,6 +396,8 @@ export async function delegateToExternalAgent(input, options = {}) {
     const child = (options.spawnImpl || spawn)(resolvedLaunch.command, [...resolvedLaunch.prefixArgs, ...argv], {
       cwd: resolvedRoot,
       env: externalAgentEnv(process.env),
+      // Codex waits for EOF on piped stdin even when argv already contains the prompt.
+      stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
       windowsHide: true,
     });

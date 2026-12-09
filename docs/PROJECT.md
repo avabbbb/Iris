@@ -31,6 +31,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-09 | 修复外部 Codex 委派因标准输入未关闭而超时。真实 CLI 读取测试项目上下文，产物由 Iris 收件箱按 SHA-256 核对。 | 本提交 | `tests/localExecAndCoordinatorE2E.test.ts` |
 | 2026-12-09 | 报告模板区标题横幅动效：侧条口号无缝滚动 + 进入视口一次性展开，减弱动效时不动 | 本 commit（`docs: 报告模板横幅动效…`） | [REPORT_STYLE.md](reports/REPORT_STYLE.md) |
 | 2026-12-09 | 报告 HTML 规范 + 模板：以后报告的 HTML 版按 体验图景 / 定位 / #编号 / 核心表现 的骨架做，只深色、单文件 | 本 commit（`docs: 报告 HTML 规范…`） | [REPORT_STYLE.md](reports/REPORT_STYLE.md)、[模板](reports/_template/report.html) |
 | 2026-12-08 | 设置弹窗与二级面板（连接、资产 / Skill Hub、确认框、添加素材）去掉偏蓝底，统一成中性灰 token `--craft-neutral-*`（卡 #1c1c1c、边 #252525）；弹窗内一层底、灰字 AA | 本提交 | [CHANGELOG](../CHANGELOG.md)、`tests/settingsNeutralSurface.test.ts` |
