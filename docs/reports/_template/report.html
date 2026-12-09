@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>【报告标题】· Iris 阶段报告</title>
+<!--
+  Iris 报告 HTML 模板 —— 规范见 docs/reports/REPORT_STYLE.md
+  用法：复制为 docs/reports/<日期>-<主题>/index.html，替换所有【…】占位；截图放同目录 img/。
+  只深色；样式全内联；不引外链字体或资源。
+-->
+<style>
+:root{
+  --bg:#0b0d10; --panel:#0f1217; --ink:#e7ebf2; --ink-2:#aeb6c4; --ink-3:#7f8899;
+  --c:#3fb6ff; --c-line:rgba(63,182,255,.5); --c-soft:rgba(63,182,255,.14);
+  --g:#d9ff7a; --g-line:rgba(217,255,122,.5);
+  --o:#ffc98a; --on:#0b0d10;
+  --sans:"Noto Sans SC","Noto Sans CJK SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,"JetBrains Mono","SFMono-Regular","Noto Sans Mono CJK SC",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg)}
+body{
+  color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.7;
+  background:
+    radial-gradient(520px 380px at 88% 2%,rgba(63,182,255,.22),transparent 70%),
+    radial-gradient(420px 300px at -6% 34%,rgba(120,90,255,.10),transparent 70%),
+    radial-gradient(380px 300px at 104% 62%,rgba(255,140,90,.07),transparent 70%),
+    var(--bg);
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+/* 极轻噪点 */
+body{position:relative}
+body:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.06;z-index:0;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+main{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:0 0 64px}
+.mono{font-family:var(--mono)}
+.deco{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--ink-3);opacity:.75}
+.hl{color:var(--g);text-decoration:underline dotted var(--g-line);text-decoration-thickness:2px;text-underline-offset:7px}
+.c{color:var(--c)}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;padding:44px 48px 28px;min-height:560px;display:flex;flex-direction:column}
+.hero .code{font-family:var(--mono);font-size:13px;line-height:1.75;color:var(--ink-3);opacity:.8;white-space:pre}
+.hero .code b{color:var(--c);font-weight:400}
+.hero .mark{position:absolute;right:48px;top:44px;text-align:right;font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--ink-2);opacity:.8}
+.hero .mark strong{display:block;font-family:var(--sans);font-size:22px;letter-spacing:.04em;color:var(--ink);opacity:1}
+.hero h1{margin-top:auto;font-size:68px;line-height:1.12;font-weight:800;letter-spacing:.02em}
+.hero h1 .br{color:var(--c);font-weight:300;margin:0 .06em}
+.hero h1 .l2{display:block;text-align:right}
+.dots{display:flex;gap:26px;justify-content:flex-end;margin:14px 24px 0}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--g)}
+.dots i:nth-child(n+3){background:var(--c)}
+.hero .sub{margin-top:56px;text-align:center;font-size:26px;font-style:italic;font-weight:600}
+.hero .en{text-align:center;font-family:var(--mono);font-size:13px;letter-spacing:.42em;color:var(--ink-2);margin-top:6px}
+.hero .foot{display:flex;justify-content:space-between;margin-top:56px}
+
+/* ---------- 体验短句 ---------- */
+.intro{padding:24px 88px 8px;font-size:21px;line-height:2}
+.intro p+p{margin-top:0}
+.intro .gap{height:22px}
+
+/* ---------- 大标题（带括号） ---------- */
+.ttl{text-align:center;margin:96px 0 0}
+.ttl h2{font-size:44px;font-weight:800;letter-spacing:.06em;line-height:1.2}
+.ttl h2 .br{color:var(--c);font-weight:300}
+.ttl .deco{margin-top:6px}
+.lead{text-align:center;color:var(--c);font-size:22px;margin-top:22px}
+
+/* ---------- 体验图景：等距积木 ---------- */
+.scene{position:relative;margin:48px 48px 0;padding:58px 28px 26px;border:1.5px solid var(--c-line);border-radius:14px;
+  background:linear-gradient(180deg,rgba(63,182,255,.05),transparent 60%);box-shadow:0 0 0 1px rgba(63,182,255,.06),0 0 30px rgba(63,182,255,.08) inset}
+.scene .tab{position:absolute;left:44px;top:-22px;height:44px;padding:0 30px 0 26px;display:flex;align-items:center;gap:8px;
+  background:var(--bg);border:1.5px solid var(--c-line);border-bottom:none;border-radius:12px 22px 0 0;color:var(--c);font-weight:700;font-size:20px;font-style:italic}
+.iso-wrap{position:relative;height:460px;overflow:hidden}
+.legend{position:absolute;left:10px;z-index:2}
+.legend .k{font-size:30px;font-weight:800;font-style:italic;letter-spacing:.02em;transform:rotate(-14deg);transform-origin:left bottom}
+.legend .e{font-family:var(--mono);font-size:11px;letter-spacing:.12em;transform:rotate(-14deg);transform-origin:left bottom;margin-left:22px}
+.legend .ln{height:0;border-top:1.5px dashed currentColor;width:240px;margin:6px 0 0 6px;transform:rotate(-14deg);transform-origin:left center;opacity:.8}
+.legend.a{top:80px;color:var(--c)} .legend.b{top:204px;color:var(--g)}
+.iso{position:absolute;left:52%;top:46%;width:0;height:0;transform-style:preserve-3d;transform:rotateX(-30deg) rotateY(-42deg)}
+.blk{position:absolute;transform-style:preserve-3d;--w:150px;--h:76px;--d:72px}
+.blk>div{position:absolute;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--bc);background:rgba(11,13,16,.88)}
+.blk .f{width:var(--w);height:var(--h);left:calc(var(--w)/-2);top:calc(var(--h)/-2);transform:translateZ(calc(var(--d)/2));
+  color:var(--bc);font-size:23px;font-weight:700;letter-spacing:.04em;background:rgba(14,18,24,.94)}
+.blk .r{width:var(--d);height:var(--h);left:calc(var(--d)/-2);top:calc(var(--h)/-2);transform:rotateY(90deg) translateZ(calc(var(--w)/2))}
+.blk .t{width:var(--w);height:var(--d);left:calc(var(--w)/-2);top:calc(var(--d)/-2);transform:rotateX(90deg) translateZ(calc(var(--h)/2))}
+.blk.a{--bc:var(--c)} .blk.b{--bc:var(--g)}
+.blk.ghost{--bc:rgba(174,182,196,.16)} .blk.ghost>div{background:transparent}
+.scene .deco{line-height:2}
+
+/* ---------- 分区横幅 ---------- */
+.banner{position:relative;margin:120px 0 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
+.banner .bar{height:34px;background:var(--c);color:var(--on);font-family:var(--mono);font-style:italic;font-size:14px;font-weight:600;
+  white-space:nowrap;overflow:hidden;display:flex;align-items:center;padding:0 12px}
+.banner .bar.l{clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);justify-content:flex-end}
+.banner .bar.r{clip-path:polygon(14px 0,100% 0,100% 100%,0 100%)}
+.banner h2{font-size:44px;font-weight:800;letter-spacing:.06em;line-height:1.15;text-align:center}
+.banner h2 small{display:block;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.06em;color:var(--ink-3);text-align:left;margin-top:4px}
+.banner.g .bar{background:var(--g)}
+
+/* ---------- 定位 虚线框 ---------- */
+.pos{position:relative;margin:44px 48px 0;padding:26px 36px;border:1.5px dashed var(--c-line);display:grid;grid-template-columns:96px 1fr;gap:20px;align-items:center}
+.pos .k{text-align:center;color:var(--c);font-size:24px;font-weight:700;line-height:1.3}
+.pos .k:before{content:"✳";display:block;font-size:14px}
+.pos .k small{display:block;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.12em;color:var(--ink-3)}
+.pos p{color:var(--c);font-size:20px;line-height:1.75}
+.corner:after{content:"";position:absolute;right:-1px;top:-1px;width:34px;height:34px;
+  background:linear-gradient(225deg,var(--c-soft) 0 48%,var(--c-line) 48% 52%,transparent 52%);pointer-events:none}
+
+/* ---------- #编号 小节 ---------- */
+.item{margin:64px 48px 0}
+.ih{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:end}
+.tabh{position:relative;padding-top:44px}
+.tabh .n{position:absolute;left:-4px;top:0;font-size:46px;font-weight:900;font-style:italic;color:var(--c);line-height:1;letter-spacing:-.02em;
+  text-shadow:0 0 18px rgba(63,182,255,.25)}
+.tabh .nm{position:relative;display:inline-block;padding:10px 26px;border:1.5px solid var(--c-line);border-bottom:none;font-size:26px;font-weight:700;color:var(--c);background:var(--bg)}
+.tabh .nm:after{content:"";position:absolute;right:-1.5px;top:-1.5px;width:16px;height:16px;background:linear-gradient(225deg,var(--c) 0 50%,transparent 50%);opacity:.7}
+.ih .sum{padding-bottom:12px}
+.ih .sum p{font-size:21px;font-weight:600;line-height:1.4}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tags span{padding:3px 12px;border-radius:999px;font-size:15px;font-weight:700;color:var(--on);background:var(--c)}
+.tags span.g{background:var(--g)} .tags span.o{background:var(--o)}
+.box{position:relative;border:1.5px dashed var(--c-line);padding:30px 34px 28px;margin-top:-1.5px}
+.cap{display:flex;align-items:baseline;gap:12px;padding-bottom:14px;border-bottom:1.5px dashed rgba(63,182,255,.3)}
+.cap b{color:var(--c);font-size:23px}
+.cap b:before{content:"✳ ";font-size:16px;vertical-align:2px}
+.cap span{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--ink-3)}
+.quote{margin-top:22px;padding-left:20px;border-left:3px solid rgba(63,182,255,.45);color:var(--c);font-size:20px;line-height:1.85}
+.quote p+p{margin-top:14px}
+.quote .plain{color:var(--ink)}
+.shot{position:relative;margin-top:26px;border:1px solid var(--c-line);border-radius:6px;overflow:hidden;background:#06080b}
+.shot img{display:block;width:100%;height:auto}
+.ph{aspect-ratio:16/9;display:grid;place-items:center;text-align:center;color:var(--ink-3);font-size:15px;
+  background:repeating-linear-gradient(135deg,rgba(63,182,255,.05) 0 12px,transparent 12px 24px)}
+.ph b{display:block;color:var(--ink-2);font-size:18px;margin-bottom:4px}
+.shot-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:10px}
+.note{font-size:13px;color:var(--ink-3)}
+.badge{flex:none;padding:5px 16px;border-radius:10px 10px 10px 2px;background:var(--c);color:var(--on);font-size:16px;font-weight:700;font-style:italic;transform:skewX(-6deg)}
+.badge:before{content:"⁂ ";font-style:normal}
+
+/* ---------- 技术方案 ---------- */
+.tech{margin:40px 48px 0;display:grid;gap:14px}
+.tech .row{display:grid;grid-template-columns:150px 1fr;gap:18px;padding:16px 20px;border:1px solid rgba(63,182,255,.28);background:rgba(15,18,23,.75)}
+.tech .row b{color:var(--c);font-size:16px}
+.tech .row p{color:var(--ink-2);font-size:16px}
+.tech code{font-family:var(--mono);font-size:14px;color:var(--g)}
+
+/* ---------- 下一步 ---------- */
+.next{margin:40px 48px 0;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{position:relative;border:1.5px solid var(--c-line);padding:22px 24px;background:rgba(15,18,23,.75)}
+.card h3{font-size:20px;color:var(--c);margin-bottom:10px}
+.card.g{border-color:var(--g-line)} .card.g h3{color:var(--g)}
+.card li{list-style:none;padding-left:18px;position:relative;color:var(--ink);font-size:16px;margin:6px 0}
+.card li:before{content:"›";position:absolute;left:0;color:var(--ink-3)}
+.card li em{font-style:normal;color:var(--ink-3)}
+.outro{text-align:center;margin:96px 48px 0}
+.outro p{font-size:26px;font-weight:700}
+.outro .en{font-family:var(--mono);font-size:12px;letter-spacing:.4em;color:var(--ink-2);margin-top:8px}
+.endbar{display:flex;justify-content:space-between;margin:56px 48px 0;padding-top:14px;border-top:1px dashed rgba(174,182,196,.18)}
+
+@media (max-width:640px){
+  .hero{padding:32px 22px;min-height:460px}.hero h1{font-size:44px}.hero .mark{position:static;order:-1;text-align:left;margin-bottom:18px}.hero .code{font-size:11px}
+  .hero .foot,.endbar{flex-wrap:wrap;gap:4px 16px}
+  .intro{padding:16px 26px;font-size:18px}
+  .scene,.pos,.item,.tech,.next{margin-left:16px;margin-right:16px}
+  .iso-wrap{height:330px}.iso{transform:rotateX(-30deg) rotateY(-42deg) scale(.66);left:58%}
+  .legend{position:relative;top:auto!important;left:auto;display:inline-block;margin:0 14px 0 4px}.legend .k{font-size:20px}.legend .k,.legend .e{transform:none;margin-left:0}.legend .ln{display:none}.iso{top:60%}
+  .banner h2,.ttl h2{font-size:30px}.pos{grid-template-columns:1fr;padding:20px}
+  .ih{grid-template-columns:1fr}.next{grid-template-columns:1fr}.tech .row{grid-template-columns:1fr;gap:4px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- ======================= 开场：一句话愿景 ======================= -->
+<header class="hero">
+  <div class="code">// IRIS_REPORT_BOOT
+const PROJECT = <b>"Iris"</b>;
+const TOPIC   = <b>"【主题英文短名】"</b>;
+
+goals = [
+  "【用户能感知到的目标 1】",
+  "【用户能感知到的目标 2】",
+];</div>
+  <div class="mark"><strong>Iris</strong>CANVAS · AGENT OS</div>
+  <h1><span class="br">{</span>【改动名】<span class="br">}</span><span class="l2">【一句话愿景】</span></h1>
+  <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <p class="sub">【这次改动想让用户感觉到什么】</p>
+  <p class="en">【ENGLISH SUBLINE, ALL CAPS】</p>
+  <div class="foot deco"><span>Iris::Report::【YYYY-MM-DD】</span><span>STATUS = READY</span><span>&gt; Iris_Canvas_AgentOS</span></div>
+</header>
+
+<!-- ======================= 体验短句（3–5 行） ======================= -->
+<section class="intro" aria-label="体验短句">
+  <p>想到【旧的东西】，脑子里冒出来的大概是：</p>
+  <p>「【用户原来的印象 / 遇到的问题】」</p>
+  <p class="c">但这次不太一样</p>
+  <p>它【现在不一样在哪，一句话】</p>
+  <div class="gap"></div>
+  <p>下面先讲你能<span class="hl">看到、摸到</span>的变化，再讲怎么做到的。</p>
+</section>
+
+<!-- ======================= 体验图景 ======================= -->
+<div class="ttl"><h2><span class="br">{</span> 体验图景 <span class="br">}</span></h2><div class="deco">&gt; Iris_Canvas_AgentOS</div></div>
+<p class="lead">用户能感知到的一切，都在这张图里</p>
+
+<section class="scene" aria-label="体验图景：本次改动按体验分组">
+  <div class="tab">✳ 体验场景</div>
+  <div class="iso-wrap">
+    <div class="legend a"><div class="e">【GROUP A ENGLISH】</div><div class="k">【体验组 A】</div><div class="ln"></div></div>
+    <div class="legend b"><div class="e">【GROUP B ENGLISH】</div><div class="k">【体验组 B】</div><div class="ln"></div></div>
+    <!-- 积木：每组 1–4 块；改 style 里的 translate3d(x, y, z) 摆位置。a = 青蓝组，b = 黄绿组，ghost = 装饰底座 -->
+    <div class="iso" aria-hidden="true">
+      <div class="blk ghost" style="transform:translate3d(0px,-128px,-90px);--w:520px;--h:40px;--d:72px"><div class="f"></div><div class="r"></div><div class="t"></div></div>
+      <div class="blk a" style="transform:translate3d(-170px,-62px,0)"><div class="f">【改动 1】</div><div class="r"></div><div class="t"></div></div>
+      <div class="blk a" style="transform:translate3d(0px,-62px,0)"><div class="f">【改动 2】</div><div class="r"></div><div class="t"></div></div>
+      <div class="blk a" style="transform:translate3d(170px,-62px,0)"><div class="f">【改动 3】</div><div class="r"></div><div class="t"></div></div>
+      <div class="blk b" style="transform:translate3d(-170px,62px,0)"><div class="f">【改动 4】</div><div class="r"></div><div class="t"></div></div>
+      <div class="blk b" style="transform:translate3d(0px,62px,0)"><div class="f">【改动 5】</div><div class="r"></div><div class="t"></div></div>
+      <div class="blk b" style="transform:translate3d(170px,62px,0)"><div class="f">【改动 6】</div><div class="r"></div><div class="t"></div></div>
+      <div class="blk ghost" style="transform:translate3d(0px,140px,-90px);--w:520px;--h:40px;--d:72px"><div class="f"></div><div class="r"></div><div class="t"></div></div>
+    </div>
+  </div>
+  <div class="deco">Iris::Report::【YYYY-MM-DD】<br>01001001 01110010 01101001 01110011<br>&gt; Iris_Canvas_AgentOS :: SYSTEM_STATUS = READY</div>
+</section>
+
+<!-- ======================= 分区：一个体验 / 能力 ======================= -->
+<div class="banner">
+  <div class="bar l">Make It Feel Alive · Make It Feel Alive · Make It Feel Alive</div>
+  <h2>【分区名】<small>&gt; Iris_Canvas_AgentOS</small></h2>
+  <div class="bar r">Make It Feel Alive · Make It Feel Alive · Make It Feel Alive</div>
+</div>
+
+<section class="pos corner" aria-label="定位">
+  <div class="k">定位<small>POSITION</small></div>
+  <p>【这个分区要解决的问题，一到两句】<br>【让用户觉得……】</p>
+</section>
+
+<article class="item">
+  <div class="ih">
+    <div class="tabh"><span class="n">#1</span><span class="nm">【小节名】</span></div>
+    <div class="sum">
+      <p>【一句话副标题：这个改动做了什么】</p>
+      <div class="tags"><span>【画布】</span><span class="g">【对话】</span><span class="o">【节点】</span></div>
+    </div>
+  </div>
+  <div class="box corner">
+    <div class="cap"><b>核心表现</b><span>CORE PERFORMANCE</span></div>
+    <div class="quote">
+      <p>【一句话说清效果】，关键是<span class="hl">【最重要的那个短语】</span>。</p>
+      <p class="plain">【术语首次出现给一句大白话；一句只说一件事】</p>
+    </div>
+    <figure class="shot">
+      <!-- 换成真实截图：<img src="img/cmp-1.jpg" alt="【前后对比：…】"> -->
+      <div class="ph"><div><b>【前后对比截图 img/cmp-1.jpg】</b>Before | After，同一入口同一视口</div></div>
+    </figure>
+    <div class="shot-foot">
+      <span class="note">*仅作案例展示，不代表最终上线效果（真实截图时删掉这行）</span>
+      <span class="badge">【图名】</span>
+    </div>
+  </div>
+</article>
+
+<!-- 需要 #2 / #3 时复制上面整个 <article class="item">，把 #1 改成 #2 -->
+
+<!-- ======================= 技术方案 ======================= -->
+<div class="banner g">
+  <div class="bar l">How It Works · How It Works · How It Works · How It Works</div>
+  <h2>技术方案<small>&gt; Iris::Engineering</small></h2>
+  <div class="bar r">How It Works · How It Works · How It Works · How It Works</div>
+</div>
+
+<section class="pos corner" aria-label="定位">
+  <div class="k">定位<small>POSITION</small></div>
+  <p>【为什么这样做，而不是另一种做法，一句话】</p>
+</section>
+
+<section class="tech" aria-label="技术方案">
+  <div class="row"><b>改了哪些文件</b><p><code>【components/…tsx】</code>：【改了什么】</p></div>
+  <div class="row"><b>为什么这样改</b><p>【取舍：考虑过的方案 → 选这个的理由】</p></div>
+  <div class="row"><b>测试与 CI</b><p><code>【npx tsc --noEmit】</code> 0 错误；<code>【tests/….test.ts】</code> 通过；CI【全绿 / 链接】</p></div>
+</section>
+
+<!-- ======================= 下一步 / 待决定 ======================= -->
+<div class="ttl"><h2><span class="br">{</span> 下一步 <span class="br">}</span></h2><div class="deco">&gt; NEXT_STEP &gt;&gt;&gt; TRUE</div></div>
+
+<section class="next" aria-label="下一步与待决定">
+  <div class="card corner">
+    <h3>还没做</h3>
+    <ul>
+      <li>【未做项 1】<em>— 原因</em></li>
+      <li>【未做项 2】<em>— 原因</em></li>
+    </ul>
+  </div>
+  <div class="card g">
+    <h3>等你决定</h3>
+    <ul>
+      <li>【选项 A / 选项 B】<em>— 推荐 A，因为…</em></li>
+      <li>【另一件要拍板的事】</li>
+    </ul>
+  </div>
+</section>
+
+<section class="outro">
+  <p>【一句收束口号】</p>
+  <p class="en">【CLOSING LINE IN ENGLISH】</p>
+</section>
+<div class="endbar deco"><span>Iris::Report::【YYYY-MM-DD】</span><span>SHIP_IT &gt;&gt;&gt; TRUE</span><span>STATUS = READY</span></div>
+
+</main>
+</body>
+</html>

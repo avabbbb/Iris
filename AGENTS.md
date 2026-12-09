@@ -76,6 +76,8 @@ Iris 落地：真实入口同一视口的 Before / After（1440×900 + 390 宽�
 
 Iris 落地：报告放 `docs/reports/<日期>-<主题>/`（例：[2026-12-04-edit-toolbar](docs/reports/2026-12-04-edit-toolbar/README.md)），push 前用浏览器打开给用户看；HTML 验收页的既有版式范例见 project-rules §5。
 
+报告的 HTML 版按 [docs/reports/REPORT_STYLE.md](docs/reports/REPORT_STYLE.md) 做（模板 [docs/reports/_template/report.html](docs/reports/_template/report.html)，2026-12-09 用户定）。
+
 ## 4. Dreaming：文档与素材整理
 
 在完成重要开发阶段、准备结束会话或重大功能 Push 前，执行一次轻量 Dreaming。

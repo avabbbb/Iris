@@ -31,6 +31,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-09 | 报告 HTML 规范 + 模板：以后报告的 HTML 版按 体验图景 / 定位 / #编号 / 核心表现 的骨架做，只深色、单文件 | 本 commit（`docs: 报告 HTML 规范…`） | [REPORT_STYLE.md](reports/REPORT_STYLE.md)、[模板](reports/_template/report.html) |
 | 2026-12-08 | 设置弹窗与二级面板（连接、资产 / Skill Hub、确认框、添加素材）去掉偏蓝底，统一成中性灰 token `--craft-neutral-*`（卡 #1c1c1c、边 #252525）；弹窗内一层底、灰字 AA | 本提交 | [CHANGELOG](../CHANGELOG.md)、`tests/settingsNeutralSurface.test.ts` |
 | 2026-12-07 | 聊天空会话照 Hark：副标题一行 / 平衡断行、起手式胶囊 2 × 2（AA）、奶蛙去模糊带、整块抬到 ≈44%、聊天视图去状态栏、「素材与连接」收成图标、左栏贴边、顶栏不重复同名画布 | 本 commit（`feat(chat): empty state like Hark…`） | 项目笔记 `chat-empty/board.png`（私有）、`tests/chatEmptyHark.test.tsx` |
 | 2026-12-07 | 画布 Agent 面板侧栏 / 悬浮双模式（学 Notion AI），可拖动、记住位置，窄屏回退侧栏 | 本 commit（`feat(canvas-agent): docked / floating…`） | notes bg-panel 对比板（私有） |

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- docs(reports): 报告 HTML 规范 `docs/reports/REPORT_STYLE.md`（开场愿景 → 体验短句 → 体验图景 → 分区：定位 / #编号 + 标签 / 核心表现 + 截图角标 → 技术方案 → 下一步 / 待决定；只深色、单文件自包含）+ 可复制模板 `docs/reports/_template/report.html`（纯 CSS 等距积木总览、无外链字体）；AGENTS.md §3、project-rules §5、docs/index.md 指向它（2026-12-09 用户定）
 - fix(layout): 多比例设备适配——viewport 加 `viewport-fit=cover`，`.app-shell` 左右留出刘海 / 圆角安全区（横屏）；弹窗、菜单、预览等高度类 `vh` 补 `dvh`（CSS 保留 vh 兜底，TSX 直接改 dvh），手机地址栏伸缩时不再跳动或被遮住
 - fix(ci): chatTopLeftHome 源码断言跟上「示例教程写进对话」后的 showEmptyState（多了 `!sampleThread.length`，修 801c8d1 的 CI）
 - chore(brand): 移除只剩 #/naiwa 预览页和测试在用的像素奶蛙——删除 NaiwaGallery.tsx、NaiwaPixel.tsx、styles/naiwaGallery.css、#/naiwa 路由与 naiwa.css 里的 .naiq 规则，守卫测试改为断言它们不存在；DESIGN.md 同步（P5 清理）
