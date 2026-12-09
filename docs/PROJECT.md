@@ -31,6 +31,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-09 | 修复画布快捷键窗口的焦点交接。Chrome 通过中英双语和 1440 / 768 / 280 px 窗宽的入口、画布菜单、连接页及 Agent 输入框检查。 | 本提交 | `npm run test:browser:chrome` |
 | 2026-12-09 | 修复外部 Codex 委派因标准输入未关闭而超时。真实 CLI 读取测试项目上下文，产物由 Iris 收件箱按 SHA-256 核对。 | 本提交 | `tests/localExecAndCoordinatorE2E.test.ts` |
 | 2026-12-09 | 报告模板区标题横幅动效：侧条口号无缝滚动 + 进入视口一次性展开，减弱动效时不动 | 本 commit（`docs: 报告模板横幅动效…`） | [REPORT_STYLE.md](reports/REPORT_STYLE.md) |
 | 2026-12-09 | 报告 HTML 规范 + 模板：以后报告的 HTML 版按 体验图景 / 定位 / #编号 / 核心表现 的骨架做，只深色、单文件 | 本 commit（`docs: 报告 HTML 规范…`） | [REPORT_STYLE.md](reports/REPORT_STYLE.md)、[模板](reports/_template/report.html) |

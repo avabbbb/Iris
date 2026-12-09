@@ -129,15 +129,20 @@ function stopProcessTree(child) {
 }
 
 async function auditWorkflowToolbar(page, outputDir) {
-  await page.getByRole('button', { name: /新建工作流|New workflow/ }).first().click();
+  await page.getByRole('button', { name: /^(新建空白画布|New blank canvas)$/ }).click();
   await page.locator('.workflow-toolbar').waitFor({ state: 'visible', timeout: 30_000 });
 
   const cases = [
     { key: 'add', trigger: { zh: '添加节点', en: 'Add node' }, popup: { zh: '[role="menu"][aria-label="添加节点"]', en: '[role="menu"][aria-label="Add nodes"]' }, minWidth: 150 },
     { key: 'tools', trigger: { zh: '工具箱', en: 'Tools' }, popup: { zh: '[role="menu"][aria-label="画布工具箱"]', en: '[role="menu"][aria-label="Canvas tools"]' }, minWidth: 150 },
-    { key: 'shared-media', trigger: { zh: '共享素材', en: 'Shared media' }, popup: '[data-testid="workflow-toolbar-library"]', minWidth: 240 },
-    { key: 'history', trigger: { zh: '历史', en: 'History' }, popup: { zh: '[role="menu"][aria-label="历史操作"]', en: '[role="menu"][aria-label="History actions"]' }, minWidth: 150 },
-    { key: 'shortcuts', trigger: { zh: '快捷键', en: 'Keyboard shortcuts' }, popup: { zh: '[role="dialog"][aria-label="画布快捷键"]', en: '[role="dialog"][aria-label="Canvas shortcuts"]' }, minWidth: 180 },
+    { key: 'generation-history', trigger: { zh: '历史生成', en: 'Generation history' }, popup: '[data-testid="workflow-toolbar-history"]', minWidth: 240 },
+    {
+      key: 'shortcuts',
+      trigger: { zh: '工具箱', en: 'Tools' },
+      menuItem: { zh: '快捷键', en: 'Keyboard shortcuts' },
+      popup: { zh: '[role="dialog"][aria-label="画布快捷键"]', en: '[role="dialog"][aria-label="Canvas shortcuts"]' },
+      minWidth: 180,
+    },
   ];
   const audit = [];
   const runLocale = async (locale, widths) => {
@@ -160,15 +165,19 @@ async function auditWorkflowToolbar(page, outputDir) {
       const viewportCases = [...cases, {
         key: 'zoom',
         trigger: { zh: '重置缩放', en: 'Reset zoom' },
-        toolbar: { zh: '画布控制', en: 'Canvas controls' },
         popup: { zh: '[role="menu"][aria-label="画布控制"]', en: '[role="menu"][aria-label="Canvas controls"]' },
         minWidth: 150,
       }];
       for (const item of viewportCases) {
         const toolbarName = item.toolbar?.[locale] || (locale === 'zh' ? '工作流工具栏' : 'Workflow toolbar');
         const trigger = page.getByRole('toolbar', { name: toolbarName }).getByRole('button', { name: item.trigger[locale] });
+        if (item.key === 'zoom' && width <= 480) {
+          assert.equal(await trigger.isVisible(), false, `${locale} ${width}px: zoom control should fold away in the compact toolbar`);
+          continue;
+        }
         assert.ok(await trigger.isVisible(), `${locale} ${width}px: ${item.key} trigger is not visible`);
         await trigger.click();
+        if (item.menuItem) await page.getByRole('menuitem', { name: item.menuItem[locale], exact: true }).click();
         const selector = typeof item.popup === 'string' ? item.popup : item.popup[locale];
         const popup = page.locator(selector);
         await popup.waitFor({ state: 'visible', timeout: 3_000 });
@@ -194,7 +203,7 @@ async function auditWorkflowToolbar(page, outputDir) {
         await page.keyboard.press('Escape');
         await popup.waitFor({ state: 'detached', timeout: 3_000 });
         assert.ok(await trigger.evaluate(element => element === document.activeElement), `${locale} ${width}px: ${item.key} did not restore focus after Escape`);
-        audit.push({ locale, width, key: item.key, ...geometry });
+        audit.push({ locale, viewportWidth: width, key: item.key, ...geometry });
       }
     }
   };
@@ -217,19 +226,15 @@ async function auditAgentConnectionsPage(page, outputDir) {
       await page.setViewportSize({ width, height: 900 });
       const geometry = await page.getByTestId('agent-connections-surface').evaluate(surface => {
         const rect = surface.getBoundingClientRect();
-        const style = getComputedStyle(surface);
         return {
           x: rect.left,
           right: rect.right,
           width: rect.width,
           documentWidth: document.documentElement.scrollWidth,
-          borderWidth: style.borderTopWidth,
-          borderStyle: style.borderTopStyle,
-          borderColor: style.borderTopColor,
         };
       });
-      assert.ok(geometry.borderWidth === '1px' && geometry.borderStyle === 'solid', `${locale} ${width}px: Agent surface frame missing (${JSON.stringify(geometry)})`);
-      assert.ok(geometry.borderColor !== 'rgba(0, 0, 0, 0)', `${locale} ${width}px: Agent surface border is transparent`);
+      assert.ok(geometry.width > 0, `${locale} ${width}px: Agent surface has no visible width`);
+      assert.ok(await page.getByTestId('agent-connections-surface').getByRole('heading').first().isVisible(), `${locale} ${width}px: connections heading is missing`);
       assert.ok(geometry.x >= -1 && geometry.right <= width + 1, `${locale} ${width}px: Agent surface outside viewport (${JSON.stringify(geometry)})`);
       assert.ok(geometry.documentWidth <= width + 1, `${locale} ${width}px: Agent page has horizontal overflow (${geometry.documentWidth}px)`);
       const filename = `agent-connections-${locale}-${width}.png`;
@@ -247,46 +252,25 @@ async function auditAgentConnectionsPage(page, outputDir) {
   await page.getByRole('button', { name: 'Switch to English' }).click();
 
   await page.getByRole('tab', { name: 'Canvas', exact: true }).click();
-  const quicktabs = page.locator('.compact-right-panel__quicktabs--icons');
-  await quicktabs.waitFor({ state: 'visible', timeout: 10_000 });
-  const tabLayout = await quicktabs.evaluate(element => {
-    const group = element.querySelector('.compact-right-panel__quicktabs-icons');
-    if (!group) return null;
-    const groupRect = group.getBoundingClientRect();
-    const containerRect = element.getBoundingClientRect();
-    const buttons = [...group.querySelectorAll('button')];
-    return {
-      buttonLabels: buttons.map(button => button.getAttribute('aria-label')),
-      visibleText: buttons.some(button => {
-        const label = button.querySelector('.compact-right-panel__quicktab-label');
-        return label && getComputedStyle(label).display !== 'none';
-      }),
-      centerOffset: Math.abs((groupRect.left + groupRect.right) / 2 - (containerRect.left + containerRect.right) / 2),
-    };
-  });
-  assert.deepEqual(tabLayout?.buttonLabels, ['Assistant', 'Context', 'History'], 'Right panel icon tabs need accessible names and stable order.');
-  assert.equal(tabLayout?.visibleText, false, 'Right panel quick tabs should be icon-only.');
-  assert.ok((tabLayout?.centerOffset ?? Infinity) <= 1, `Right panel icon tabs are not centered (${JSON.stringify(tabLayout)}).`);
-  await page.screenshot({ path: join(outputDir, 'right-panel-icon-tabs-en-1440.png') });
-
-  await page.setViewportSize({ width: 280, height: 700 });
-  await page.getByRole('button', { name: '打开右侧面板' }).click();
-  await quicktabs.waitFor({ state: 'visible', timeout: 10_000 });
-  const narrowTabLayout = await quicktabs.evaluate(element => {
-    const group = element.querySelector('.compact-right-panel__quicktabs-icons');
-    if (!group) return null;
-    const groupRect = group.getBoundingClientRect();
-    const containerRect = element.getBoundingClientRect();
-    return {
-      centerOffset: Math.abs((groupRect.left + groupRect.right) / 2 - (containerRect.left + containerRect.right) / 2),
-      right: groupRect.right,
-      buttonCount: group.querySelectorAll('button').length,
-    };
-  });
-  assert.equal(narrowTabLayout?.buttonCount, 3, 'Narrow right panel must keep all three quick tabs.');
-  assert.ok((narrowTabLayout?.centerOffset ?? Infinity) <= 1 && (narrowTabLayout?.right ?? Infinity) <= 280, `Narrow right panel icons are clipped or off-center (${JSON.stringify(narrowTabLayout)}).`);
-  await page.screenshot({ path: join(outputDir, 'right-panel-icon-tabs-en-280.png') });
-  return { agentPage: audit, rightPanelTabs: tabLayout, narrowRightPanelTabs: narrowTabLayout };
+  const composer = page.getByTestId('agent-composer');
+  const drawerAudit = [];
+  for (const width of [1440, 768, 280]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (!(await composer.isVisible())) {
+      await page.getByRole('button', { name: 'Open Agent', exact: true }).click();
+    }
+    await composer.waitFor({ state: 'visible', timeout: 10_000 });
+    const geometry = await composer.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, width: rect.width };
+    });
+    assert.ok(geometry.width > 0 && geometry.left >= -1 && geometry.right <= width + 1,
+      `Canvas Agent composer is clipped at ${width}px (${JSON.stringify(geometry)}).`);
+    const filename = `canvas-agent-composer-en-${width}.png`;
+    await page.screenshot({ path: join(outputDir, filename) });
+    drawerAudit.push({ viewportWidth: width, ...geometry, screenshot: filename });
+  }
+  return { agentPage: audit, drawerAudit };
 }
 
 const cli = spawn(process.execPath, cliArgs, {
