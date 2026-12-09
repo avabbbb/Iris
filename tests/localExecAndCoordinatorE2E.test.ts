@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -216,11 +216,13 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
         approved: true,
       },
       {
-        spawnImpl: (_bin: string, _argv: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv }) =>
-          spawn(process.execPath, [
+        spawnImpl: (_bin: string, _argv: string[], opts: SpawnOptions) => {
+          expect(opts.stdio).toEqual(['ignore', 'pipe', 'pipe']);
+          return spawn(process.execPath, [
             '-e',
-            'const fs=require("fs"); const ctx=JSON.parse(fs.readFileSync(".iris-task-context.json","utf8")); fs.writeFileSync("iris-outputs/storyboard.json", JSON.stringify({ projectId: ctx.projectId, scenes: 5 })); console.log(JSON.stringify({ type: "agent_message", message: "Completed 5-scene storyboard" }));',
-          ], { cwd: opts.cwd, env: opts.env, shell: false }),
+            'process.stdin.resume(); process.stdin.on("end", () => { const fs=require("fs"); const ctx=JSON.parse(fs.readFileSync(".iris-task-context.json","utf8")); fs.writeFileSync("iris-outputs/storyboard.json", JSON.stringify({ projectId: ctx.projectId, scenes: 5 })); console.log(JSON.stringify({ type: "agent_message", message: "Completed 5-scene storyboard" })); });',
+          ], opts);
+        },
       },
     );
     expect(result.ok).toBe(true);
