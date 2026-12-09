@@ -3,7 +3,7 @@
     "message": "Iris"
   },
   "extension_description": {
-    "message": "Send right-clicked images and videos to your Iris canvas or Iris Desktop, and reverse-engineer prompts in place. Synced keys stay encrypted on this device and are cleared on unpair. Never scans whole pages."
+    "message": "Send images and videos from any page to your Iris canvas or Iris Desktop, or reverse prompts in place. Keys stay on this device."
   },
   "action_title": {
     "message": "Iris · Send to canvas"
