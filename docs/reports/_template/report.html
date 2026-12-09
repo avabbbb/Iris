@@ -8,7 +8,7 @@
 <!--
   Iris 报告 HTML 模板 —— 规范见 docs/reports/REPORT_STYLE.md
   用法：复制为 docs/reports/<日期>-<主题>/index.html，替换所有【…】占位；截图放同目录 img/。
-  只深色；样式全内联；不引外链字体或资源。
+  只深色；样式全内联；不引外链字体或资源。区标题横幅：侧条口号写在 .mq 的两个相同 <span> 里（无缝循环），底部小脚本只负责进入视口时展开一次。
 -->
 <style>
 :root{
@@ -94,8 +94,20 @@ main{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:0 0 64px}
 .banner{position:relative;margin:120px 0 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
 .banner .bar{height:34px;background:var(--c);color:var(--on);font-family:var(--mono);font-style:italic;font-size:14px;font-weight:600;
   white-space:nowrap;overflow:hidden;display:flex;align-items:center;padding:0 12px}
-.banner .bar.l{clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);justify-content:flex-end}
-.banner .bar.r{clip-path:polygon(14px 0,100% 0,100% 100%,0 100%)}
+.banner .bar.l{clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);transform-origin:right center}
+.banner .bar.r{clip-path:polygon(14px 0,100% 0,100% 100%,0 100%);transform-origin:left center}
+/* 横幅动效：侧条英文口号慢速无缝循环（两份相同内容，平移 -50%）；进入视口时一次性展开 */
+.mq{display:flex;flex:none;width:max-content;animation:mq 26s linear infinite}
+.mq span{flex:none;padding-right:.6em}
+.bar.l .mq{animation-direction:reverse}
+@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.rv-on .banner .bar{transition:clip-path .7s cubic-bezier(.2,.7,.2,1)}
+.rv-on .banner .bar.l{clip-path:polygon(100% 0,100% 0,calc(100% - 14px) 100%,calc(100% - 14px) 100%)}
+.rv-on .banner .bar.r{clip-path:polygon(14px 0,14px 0,0 100%,0 100%)}
+.rv-on .banner h2{opacity:0;transform:translateY(10px);clip-path:inset(0 50% 0 50%);transition:opacity .5s ease .25s,transform .5s ease .25s,clip-path .6s cubic-bezier(.2,.7,.2,1) .2s}
+.rv-on .banner.in .bar.l{clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.rv-on .banner.in .bar.r{clip-path:polygon(14px 0,100% 0,100% 100%,0 100%)}
+.rv-on .banner.in h2{opacity:1;transform:none;clip-path:inset(0 0 0 0)}
 .banner h2{font-size:44px;font-weight:800;letter-spacing:.06em;line-height:1.15;text-align:center}
 .banner h2 small{display:block;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.06em;color:var(--ink-3);text-align:left;margin-top:4px}
 .banner.g .bar{background:var(--g)}
@@ -170,7 +182,9 @@ main{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:0 0 64px}
   .banner h2,.ttl h2{font-size:30px}.pos{grid-template-columns:1fr;padding:20px}
   .ih{grid-template-columns:1fr}.next{grid-template-columns:1fr}.tech .row{grid-template-columns:1fr;gap:4px}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv-on .banner h2{transform:none!important;opacity:1!important;clip-path:none!important}}
+@media print{.mq{animation:none}.rv-on .banner h2{opacity:1;transform:none;clip-path:none}
+  .rv-on .banner .bar.l{clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}.rv-on .banner .bar.r{clip-path:polygon(14px 0,100% 0,100% 100%,0 100%)}}
 </style>
 </head>
 <body>
@@ -230,9 +244,9 @@ goals = [
 
 <!-- ======================= 分区：一个体验 / 能力 ======================= -->
 <div class="banner">
-  <div class="bar l">Make It Feel Alive · Make It Feel Alive · Make It Feel Alive</div>
+  <div class="bar l" aria-hidden="true"><div class="mq"><span>Make It Feel Alive · Make It Feel Alive · Make It Feel Alive ·</span><span aria-hidden="true">Make It Feel Alive · Make It Feel Alive · Make It Feel Alive ·</span></div></div>
   <h2>【分区名】<small>&gt; Iris_Canvas_AgentOS</small></h2>
-  <div class="bar r">Make It Feel Alive · Make It Feel Alive · Make It Feel Alive</div>
+  <div class="bar r" aria-hidden="true"><div class="mq"><span>Make It Feel Alive · Make It Feel Alive · Make It Feel Alive ·</span><span aria-hidden="true">Make It Feel Alive · Make It Feel Alive · Make It Feel Alive ·</span></div></div>
 </div>
 
 <section class="pos corner" aria-label="定位">
@@ -269,9 +283,9 @@ goals = [
 
 <!-- ======================= 技术方案 ======================= -->
 <div class="banner g">
-  <div class="bar l">How It Works · How It Works · How It Works · How It Works</div>
+  <div class="bar l" aria-hidden="true"><div class="mq"><span>How It Works · How It Works · How It Works ·</span><span aria-hidden="true">How It Works · How It Works · How It Works ·</span></div></div>
   <h2>技术方案<small>&gt; Iris::Engineering</small></h2>
-  <div class="bar r">How It Works · How It Works · How It Works · How It Works</div>
+  <div class="bar r" aria-hidden="true"><div class="mq"><span>How It Works · How It Works · How It Works ·</span><span aria-hidden="true">How It Works · How It Works · How It Works ·</span></div></div>
 </div>
 
 <section class="pos corner" aria-label="定位">
@@ -312,5 +326,14 @@ goals = [
 <div class="endbar deco"><span>Iris::Report::【YYYY-MM-DD】</span><span>SHIP_IT &gt;&gt;&gt; TRUE</span><span>STATUS = READY</span></div>
 
 </main>
+<script>
+/* 横幅进入视口时展开一次；减弱动效、不支持 IntersectionObserver、或地址带 #static（截全页长图用）时直接显示 */
+(function(){
+  if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches||/static/.test(location.search+location.hash))return;
+  document.documentElement.classList.add('rv-on');
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{threshold:.35});
+  document.querySelectorAll('.banner').forEach(function(b){io.observe(b);});
+})();
+</script>
 </body>
 </html>
