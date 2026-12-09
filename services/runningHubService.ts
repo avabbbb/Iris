@@ -5,6 +5,7 @@
 
 import { resolveRouteIdByDocId } from './runningHubRouteCatalog';
 import { requestWithUpload } from './fetchProgress';
+import { ProviderSubmissionUnknownError, ProviderTaskStatusUnknownError } from './providerTaskErrors';
 
 const RH_BASE = 'https://www.runninghub.cn/openapi/v2';
 const RH_HOST = 'https://www.runninghub.cn';
@@ -633,21 +634,50 @@ export async function rhSubmitTask(
   assertNotAborted(options.signal);
   const debugContext = runningHubDebugContext(options.baseUrl || RH_BASE, modelEndpoint, payload);
   const url = rhTaskUrl(options.baseUrl || RH_BASE, modelEndpoint);
-  const res = await fetchWithTimeout(url, {
-    method: 'POST',
-    headers: rhHeaders(apiKey),
-    body: JSON.stringify(payload),
-  }, 60_000, options.signal);
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(withRunningHubDebug(`RunningHub submit failed (${res.status}): ${text}`, debugContext));
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: rhHeaders(apiKey),
+      body: JSON.stringify(payload),
+    }, 60_000, options.signal);
+  } catch (error) {
+    // 用户停止：照常抛 AbortError，由上层按「已停止」处理。
+    if (options.signal?.aborted) throw error;
+    // 请求可能已到达服务端（断网、超时）：上游也许已经建了任务并计费，不能当作「没提交」。
+    if (isRunningHubSubmitOutcomeUnknown(error)) {
+      throw new ProviderSubmissionUnknownError(RH_SUBMIT_UNKNOWN_MESSAGE + '（请求已发出但未收到响应）', error);
+    }
+    throw error;
   }
-  const json = await res.json();
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    // 5xx / 网关错误：服务端可能已受理；4xx（含 429）是明确拒绝，可以安全地改了再提。
+    if (res.status >= 500 || res.status === 408) {
+      throw new ProviderSubmissionUnknownError(RH_SUBMIT_UNKNOWN_MESSAGE + `（HTTP ${res.status}）`);
+    }
+    throw Object.assign(new Error(withRunningHubDebug(`RunningHub submit failed (${res.status}): ${text}`, debugContext)), { rhHttpStatus: res.status });
+  }
+  let json: any;
+  try {
+    json = await res.json();
+  } catch (parseError) {
+    throw new ProviderSubmissionUnknownError(RH_SUBMIT_UNKNOWN_MESSAGE + '（响应无法解析）', parseError);
+  }
   const error = rhResponseError(json, 'RunningHub submit');
   if (error) {
     throw new Error(withRunningHubDebug(error, { ...debugContext, response: json }));
   }
   return json;
+}
+
+const RH_SUBMIT_UNKNOWN_MESSAGE = 'RunningHub 提交结果未知：供应商可能已创建任务并计费，已禁止自动重提。请先到 RunningHub 任务记录核对，确认没有在跑再重新生成';
+
+/** 提交时的网络层失败（断网、超时）：请求可能已被服务端受理，结果未知。 */
+export function isRunningHubSubmitOutcomeUnknown(err: unknown): boolean {
+  if (err instanceof DOMException && err.name === 'TimeoutError') return true;
+  if (err instanceof Error && err.name === 'TimeoutError') return true;
+  return err instanceof TypeError;
 }
 
 /** Query task status */
@@ -909,10 +939,8 @@ export async function rhRunTask(
   }
   const taskId = submitResult.taskId;
   if (!taskId) {
-    throw new Error(withRunningHubDebug('RunningHub submit failed: 未返回 taskId，请检查模型端点和输入媒体 URL。', {
-      ...debugContext,
-      response: { ...submitResult },
-    }));
+    // 提交返回成功却没有 taskId：上游是否建了任务无从得知，按「结果未知」处理，禁止盲目重提。
+    throw new ProviderSubmissionUnknownError(RH_SUBMIT_UNKNOWN_MESSAGE + '（未返回 taskId）');
   }
   // 尽力取消上游任务，避免继续消耗额度；取消失败只告警，不能掩盖原始错误。
   const cancelBestEffort = () => rhCancelTask(apiKey, taskId, { baseUrl: options.baseUrl }).catch(cancelError => {
@@ -958,8 +986,8 @@ export async function rhRunTask(
           error: err instanceof Error ? err.message : String(err),
         });
         if (consecutiveTransient >= MAX_CONSECUTIVE_TRANSIENT_POLL_ERRORS) {
-          await cancelBestEffort();
-          throw err;
+          // 查询失败 ≠ 生成失败：不取消上游（它多半仍在跑、已经计费），保留任务 ID 交给上层续查。
+          throw new ProviderTaskStatusUnknownError(RH_STATUS_UNKNOWN_MESSAGE, taskId, err);
         }
         options.onProgress?.('RUNNING', attempt);
         continue;
@@ -968,13 +996,12 @@ export async function rhRunTask(
     }
   }
 
-  // 轮询耗尽：上游任务可能仍在跑并计费，先取消再报超时。
-  await cancelBestEffort();
-  throw new Error(withRunningHubDebug('RunningHub task timed out after polling', {
-    ...debugContext,
-    taskId,
-  }));
+  // 本地等待预算耗尽：停止本地轮询 ≠ 上游已取消。不取消已计费的任务，保留任务 ID，重试时续查同一个任务。
+  throw new ProviderTaskStatusUnknownError(RH_STATUS_TIMEOUT_MESSAGE, taskId);
 }
+
+const RH_STATUS_UNKNOWN_MESSAGE = '网络中断，暂时查不到任务状态。任务可能仍在 RunningHub 生成，点「继续查询」会接着查原任务，不会重新提交或扣费';
+const RH_STATUS_TIMEOUT_MESSAGE = '已等待 10 分钟仍未完成。任务可能仍在 RunningHub 生成，点「继续查询」会接着查原任务，不会重新提交或扣费';
 
 export type RunningHubKeyProbe = 'valid' | 'invalid' | 'unreachable';
 

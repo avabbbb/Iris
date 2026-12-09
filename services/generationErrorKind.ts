@@ -5,8 +5,11 @@ export type GenerationErrorKind = 'retryable' | 'switch-model' | 'edit-content';
 
 /** 上游明确表示模型已不可用（停服、合规下线、不存在）。 */
 const SWITCH_MODEL_CODES = new Set(['1026', '40310']);
-/** 上游明确表示输入/输出内容被拒（版权、内容安全）。 */
-const EDIT_CONTENT_CODES = new Set(['1519']);
+/**
+ * 注意：RunningHub 1519 官方定义是「内容处理异常」，不等于版权 / 审核拒绝（2026-12-09 按官方错误码文档更正）。
+ * 所以不再单凭业务码判为「改内容」：只有响应正文明确是审核 / 版权拒绝时才停下让用户改内容，其余保留重试。
+ */
+const EDIT_CONTENT_CODES = new Set<string>();
 
 const SWITCH_MODEL_PATTERNS: RegExp[] = [
   /已停止服务|已下线|合规下线|已下架|模型不存在|模型不可用/,

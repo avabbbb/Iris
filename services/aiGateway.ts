@@ -7,6 +7,7 @@ import { editImage, enhancePromptWithGemini, generateImageFromText, generateVide
 import { CANNOT_CONNECT_MESSAGE, fetchModelsWithCache, isNetworkFailure, type FetchModelsResult } from './modelFetcher';
 import { normalizeProviderBaseUrl } from './baseUrl';
 import { assertRunningHubModelEndpoint, rhUploadDataUrl, rhUploadFile } from './runningHubService';
+import { ProviderSubmissionUnknownError, ProviderTaskStatusUnknownError } from './providerTaskErrors';
 import { explainReferenceCompatibility, sanitizeProductGenerationParams } from './productModelCatalog';
 import { getRouteSchema, getRouteDurations, type RouteCapabilitySchema, type RouteMediaSpec, type RouteParamSpec } from './runningHubRouteCatalog';
 import { runRuntimeMediaGeneration } from './runtimeGeneration';
@@ -198,7 +199,7 @@ export interface UnifiedIgnitionInput {
 
 export type UnifiedIgnitionResult =
     | { ok: true; elementId: string; mediaUrl: string; mimeType: string; capability: ElementMediaCapability; textResponse?: string | null; /** 仅供溯源：远端已下载结果的原始 URL（RunningHub 等 24h 临时链接）。持久化层据此保留来源，节点媒体仍以本地存储为准。 */ remoteMediaUrl?: string }
-    | { ok: false; elementId: string; errorMessage: string; capability: ElementMediaCapability; /** 用户停止（非超时）导致的失败；调用方据此区分停止与真实失败，不要匹配文案。 */ aborted?: boolean; /** 提交已发出但结果未知：禁止自动重提。 */ submissionUnknown?: boolean; /** 供应商已生成完成但下载失败：用此任务 ID 重新下载。 */ downloadPendingTaskId?: string };
+    | { ok: false; elementId: string; errorMessage: string; capability: ElementMediaCapability; /** 用户停止（非超时）导致的失败；调用方据此区分停止与真实失败，不要匹配文案。 */ aborted?: boolean; /** 提交已发出但结果未知：禁止自动重提。 */ submissionUnknown?: boolean; /** 已有供应商任务 ID 但查不到最终状态：重试只续查此任务，不重提。 */ statusPendingTaskId?: string; /** 供应商已生成完成但下载失败：用此任务 ID 重新下载。 */ downloadPendingTaskId?: string };
 
 export type ElementMediaCapability = 'image' | 'video';
 
@@ -3227,14 +3228,7 @@ export class SeedanceSubmissionUnknownError extends Error {
     }
 }
 
-/** 提交请求已发出但结果未知（无响应、响应无法解析或缺 task_id）。禁止自动重试或切换线路。 */
-export class ProviderSubmissionUnknownError extends Error {
-    readonly code = 'PROVIDER_SUBMISSION_UNKNOWN';
-    constructor(message: string, cause?: unknown) {
-        super(message, { cause });
-        this.name = 'ProviderSubmissionUnknownError';
-    }
-}
+export { ProviderSubmissionUnknownError, ProviderTaskStatusUnknownError };
 
 /** 供应商已生成完成，但下载结果失败。携带任务 ID，重试时只重新查询并下载，不重新提交。 */
 export class ProviderDownloadError extends Error {
@@ -4312,6 +4306,7 @@ export async function executeUnifiedIgnition(input: UnifiedIgnitionInput): Promi
                 : displayError(message, message),
             ...(!aborted && (error instanceof ProviderSubmissionUnknownError || error instanceof SeedanceSubmissionUnknownError) ? { submissionUnknown: true } : {}),
             ...(!aborted && error instanceof ProviderDownloadError ? { downloadPendingTaskId: error.providerTaskId, errorMessage: error.message } : {}),
+            ...(!aborted && error instanceof ProviderTaskStatusUnknownError ? { statusPendingTaskId: error.providerTaskId, errorMessage: error.message } : {}),
         };
     }
 }

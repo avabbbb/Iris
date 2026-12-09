@@ -360,6 +360,8 @@ export interface WorkflowNodeMetadata {
   generationProviderTaskId?: string;
   /** 供应商已生成完成但本地下载失败：重试时用 generationProviderTaskId 重新查询并下载，不重新提交。 */
   generationDownloadPending?: boolean;
+  /** 有供应商任务 ID 但查不到最终状态（断网、轮询超时、刷新中断）：重试时续查 generationProviderTaskId，不重新提交、不重复扣费。 */
+  generationResumePending?: boolean;
   /** 仅供溯源：供应商返回的原始远端媒体 URL（如 RunningHub 24h 临时链接）。节点的实际媒体数据始终以 storageKey/href 本地存储为准，此字段不可用于重新拉取已过期内容。 */
   remoteUrl?: string;
   generationUsageRecordId?: string;
