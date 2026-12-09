@@ -56,6 +56,8 @@ body,
 
 .app-shell {
   container: app-shell / inline-size;
+  /* viewport-fit=cover (index.html): keep the shell out of the notch / rounded corners in landscape. 0 on devices without insets. */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
 .studio-layout {

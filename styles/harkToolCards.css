@@ -157,7 +157,7 @@
 .workflow-agent__message-attachments img { border-radius: var(--craft-r-md); box-shadow: inset 0 0 0 1px var(--craft-tools-stroke), 0 14px 28px -18px rgba(0, 0, 0, 0.85); }
 
 /* ── #/cards 预览页（只做排版，不是产品界面） ── */
-.chat-cards-gallery { height: 100vh; overflow-y: auto; background: var(--app-bg); color: var(--isl-ink); font-family: var(--isl-font); }
+.chat-cards-gallery { height: 100vh; height: 100dvh; overflow-y: auto; background: var(--app-bg); color: var(--isl-ink); font-family: var(--isl-font); }
 .chat-cards-gallery__col { max-width: 640px; margin: 0 auto; padding: var(--craft-s-7) var(--craft-s-4) var(--craft-s-8); }
 .chat-cards-gallery__section { display: grid; gap: var(--craft-s-2); padding: var(--craft-s-5) 0; }
 .chat-cards-gallery__section + .chat-cards-gallery__section { border-top: 1px solid rgba(255, 255, 255, 0.04); }

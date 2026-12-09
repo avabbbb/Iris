@@ -125,7 +125,7 @@
 .agent-runlog__actions { display: inline-flex; flex: 0 0 auto; align-items: center; margin-left: auto; }
 .agent-runlog__viewport { position: relative; min-width: 0; }
 .agent-runlog__lines {
-  min-height: 96px; max-height: clamp(220px, 50vh, 520px); margin: 0; padding: 6px 0; overflow-y: auto; overflow-x: hidden; list-style: none;
+  min-height: 96px; max-height: clamp(220px, 50vh, 520px); max-height: clamp(220px, 50dvh, 520px); margin: 0; padding: 6px 0; overflow-y: auto; overflow-x: hidden; list-style: none;
   background: var(--isl-surface-sunk); font-family: var(--font-machine, ui-monospace, monospace); font-size: 11px; line-height: 17px;
   overscroll-behavior: contain;
 }

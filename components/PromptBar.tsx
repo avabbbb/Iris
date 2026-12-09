@@ -1105,7 +1105,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                                             <input {...modelListbox.getInputProps({ value: modelQuery, onChange: event => setModelQuery(event.target.value), placeholder: t('promptBarExtra.searchModels'), 'aria-label': t('promptBarExtra.searchModels') })} />
                                         </label>
                                     )}
-                                    <div data-testid="prompt-model-progressive" data-density="compact" className="flex flex-col overflow-hidden" style={{ maxHeight: 'min(360px, 68vh, calc(var(--flv-popover-max-h, 400px) - 88px))' }}>
+                                    <div data-testid="prompt-model-progressive" data-density="compact" className="flex flex-col overflow-hidden" style={{ maxHeight: 'min(360px, 68dvh, calc(var(--flv-popover-max-h, 400px) - 88px))' }}>
                         {productModels.length > 0 ? (
                             <>
                                 {modelCapabilityFilters.length > 1 && (

@@ -210,7 +210,7 @@
 }
 .tn-popover-card {
   width: 100%;
-  max-height: calc(100vh - 150px);
+  max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px);
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--isl-border);

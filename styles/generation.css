@@ -78,7 +78,7 @@
 .iris-confirm__actions button:focus-visible { outline: 2px solid var(--isl-mint-deep); outline-offset: 2px; }
 .iris-confirm button:disabled { opacity: 0.45; cursor: not-allowed; }
 .iris-confirm--plan { width: min(440px, calc(100vw - 32px)); }
-.iris-plan { margin-top: 8px; display: grid; gap: 10px; max-height: 60vh; overflow: auto; font-size: 12px; line-height: 1.5; }
+.iris-plan { margin-top: 8px; display: grid; gap: 10px; max-height: 60vh; max-height: 60dvh; overflow: auto; font-size: 12px; line-height: 1.5; }
 .iris-planitem { display: grid; gap: 4px; }
 .iris-planitem + .iris-planitem { padding-top: 8px; border-top: 1px solid var(--isl-border); }
 .iris-plantitle { font-weight: 600; }

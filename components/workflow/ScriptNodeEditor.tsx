@@ -193,7 +193,7 @@ export function ScriptNodeEditor({ node, onChange, onClose, userApiKeys, confirm
       mask={{ closable: !busy }}
       title={<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Clapperboard size={18} />脚本分镜编辑器</div>}
     >
-      <div className="script-editor__layout" style={{ display: 'flex', gap: 16, height: '72vh', minHeight: 500 }}>
+      <div className="script-editor__layout" style={{ display: 'flex', gap: 16, height: '72dvh', minHeight: 500 }}>
         <div className="script-editor__source" style={{ width: 280, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden' }}>
           <div style={{ flexShrink: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6, color: 'var(--wf-text)' }}>剧本原文</div>

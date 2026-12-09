@@ -26,7 +26,7 @@
   z-index: 90;
   width: 248px;
   max-width: calc(100vw - 16px);
-  max-height: min(70vh, 520px);
+  max-height: min(70vh, 520px); max-height: min(70dvh, 520px);
   overflow-y: auto;
   padding: 4px;
   border-radius: var(--isl-r);
