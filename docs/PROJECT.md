@@ -31,6 +31,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-09 | 汇集面试版 60 秒录屏与实测结果，媒体片段独立保存，模型适配记录与对话端验证分别记载。 | 本提交 | [录屏索引](media/README.md) |
 | 2026-12-09 | Demo C 通过真实浏览器验收：外部 Codex 读取 Iris 项目上下文，文件自动进入 Agent Assets，可以从侧栏收入画布。 | `6c79faae` | [Demo C 实测](reports/2026-12-09-interview-byoa-evidence/README.md) |
 | 2026-12-09 | 修复画布快捷键窗口的焦点交接。Chrome 通过中英双语和 1440 / 768 / 280 px 窗宽的入口、画布菜单、连接页及 Agent 输入框检查。 | 本提交 | `npm run test:browser:chrome` |
 | 2026-12-09 | 修复外部 Codex 委派因标准输入未关闭而超时。真实 CLI 读取测试项目上下文，产物由 Iris 收件箱按 SHA-256 核对。 | 本提交 | `tests/localExecAndCoordinatorE2E.test.ts` |

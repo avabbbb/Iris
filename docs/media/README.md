@@ -6,6 +6,8 @@
 
 | 文件 | 内容 | 时长 | 分辨率 | 大小 | 录制时的 commit | 建议用途 |
 | --- | --- | --- | --- | --- | --- | --- |
+| [2026-12-09-interview-evidence-60s.mp4](2026-12-09-interview-evidence-60s.mp4) | 外部 Codex 浏览器实跑、媒体工具实拍、DAG 的真实模型调用记录。已标明文字卡片、真实录屏与验证范围。 | 60.0 s | 1440×900 | 1.69 MB | `6c79faae` 至 `ccd83198` 的实测证据 | Interview Edition · 60 秒开场 |
+| [2026-12-09-interview-media-tool.mp4](2026-12-09-interview-media-tool.mp4) | 真实 Chromium 中直接调用拆镜工具，检测硬切、产出关键帧与分镜联系表，再在页面修改标题。此录屏不经过对话模型。 | 5.0 s | 1440×900 | 0.43 MB | `ea0783eb` | Interview Edition · Demo B 工具端验收 |
 | [2026-12-09-interview-byoa-codex.mp4](2026-12-09-interview-byoa-codex.mp4) | 真实 Codex CLI 读取测试画布上下文，回传测试图，Iris 的 Agent Assets 在进入聊天时读回产物，再将图片收入画布。等待期间没有剪切。 | 35.8 s | 1440×900 | 0.99 MB | `6c79faae` | Interview Edition · Demo C |
 | [2026-12-05-chat-hark-replica-v2.mp4](2026-12-05-chat-hark-replica-v2.mp4) | 主聊天 Hark 复刻 v2（只有 Iris，示例数据，mock LLM）：悬停「聊天 / 画布 / 连接」切换条 → 往上翻出现「回到最新」→ 翻回底部 → 聚焦 composer（Skill / 模型出现）→ 发一条要链接的消息 → 回复下方叠出两张 ±4° 链接卡；从 1920 宽录屏裁出聊天列 | 28.3 s | 730×1080 | 0.59 MB | `e774b61e`（录于 2026-12-05 02:12 HKT，该 commit 02:09） | 阶段报告 / 宣传片聊天段 |
 | [2026-12-05-canvas-v2-drag-tether.mp4](2026-12-05-canvas-v2-drag-tether.mp4) | 拖动奶蛙离开节点 → 身后点线 tether → 松手停 600ms → 320ms 弹回原位（示例数据，在场由脚本注入，不调用模型） | 11.0 s | 608×400 | 41 KB | `3feb70d3` | 阶段报告 / 宣传片 Agent ↔ 画布段 |
