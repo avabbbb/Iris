@@ -1,5 +1,6 @@
 // 子 Agent 真 worker（2026-12-08，差距报告 A2 · P2）：假的模型客户端驱动「想 → 调工具 → 汇报」循环；
 // 需要询问时走确认（approve）而不是直接拒绝；没有模型时给清楚的一句话、不崩。
+import { textNodeContent } from '../components/workflow/textNodeContent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWorkflowProject, useWorkflowStore } from '../components/workflow/store';
 import type { WorkflowNode } from '../components/workflow/types';
@@ -50,7 +51,10 @@ describe('sub-agent worker', () => {
     expect(report.succeededCount).toBe(1);
     expect(report.collapsedReceipts[0]).toMatch(/^\[DONE\] 分镜 .* · 给第 1 镜写了备注：加一点蒸汽$/);
     expect(report.results[0].affectedNodeIds).toEqual(['note-1']);
-    expect(latest(id).nodes.find(node => node.id === 'note-1')).toMatchObject({ type: 'text', metadata: { text: '第 1 镜：加一点蒸汽' } });
+    // 回归：画布正文（TextNodeBody 读 metadata.content）必须有字，不能只有标题有字
+    const note = latest(id).nodes.find(node => node.id === 'note-1')!;
+    expect(note).toMatchObject({ type: 'text', metadata: { content: '第 1 镜：加一点蒸汽' } });
+    expect(textNodeContent(note.metadata)).toBe('第 1 镜：加一点蒸汽');
     // 第二步的提示词里带着第一步读到的画布
     expect(model.prompts[1]).toContain('shot-1 · image · 「第 1 镜」');
     expect(approve).not.toHaveBeenCalled();
@@ -172,5 +176,17 @@ describe('iris_delegate_subagent wiring', () => {
     expect(payload.ok).toBe(false);
     expect(payload.report.collapsedReceipts[0]).toContain('没有可用的对话模型');
     expect(useCanvasAgentStore.getState().subRuns['sub-b']).toMatchObject({ phase: 'error' });
+  });
+});
+
+describe('textNodeContent（文字节点正文）', () => {
+  it('优先读 metadata.content', () => {
+    expect(textNodeContent({ content: '新正文', text: '旧正文' } as never)).toBe('新正文');
+  });
+  it('旧版只写了 metadata.text 的节点也能读回正文', () => {
+    expect(textNodeContent({ text: '示例' } as never)).toBe('示例');
+  });
+  it('都没有时为空串', () => {
+    expect(textNodeContent({} as never)).toBe('');
   });
 });

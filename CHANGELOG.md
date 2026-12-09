@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix(agent): 子 Agent 的 write_note 把正文写进 `metadata.content`（画布文字节点读的字段），修复「工具成功、标题有字、正文为空」；旧节点只有 `metadata.text` 时画布兜底读回。回归测试 tests/subagentWorker.test.ts。
+
 - fix(byoa): 启动外部 Agent 时关闭标准输入，修复 Codex 在命令行已收到任务后仍等待输入结束、最终超时的问题。保留标准输出和错误输出用于收集事件。
 
 - docs(reports): 报告模板区标题横幅加动效——侧条英文口号 CSS 无缝循环滚动（左右反向），进入视口时 clip-path 一次性展开（IntersectionObserver 内联小脚本）；减弱动效 / 无脚本 / `#static` / 打印时不动直接显示；REPORT_STYLE.md 视觉标准加「横幅动效」一条
