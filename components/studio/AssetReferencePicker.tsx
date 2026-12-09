@@ -116,7 +116,7 @@ export function AssetReferencePicker({ open, language, workflowItems, connectedI
             aria-modal="true"
             aria-label={isChinese ? '添加工作流参考' : 'Add workflow reference'}
             data-testid="asset-reference-picker"
-            className="isl-panel flex h-[min(680px,88vh)] w-[min(980px,94vw)] min-h-0 overflow-hidden rounded-[24px] border"
+            className="isl-panel flex h-[min(680px,88dvh)] w-[min(980px,94vw)] min-h-0 overflow-hidden rounded-[24px] border"
             style={{ borderColor: 'var(--isl-border)', background: 'var(--isl-card)' }}
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}

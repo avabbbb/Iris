@@ -62,7 +62,7 @@
   bottom: calc(100% + var(--craft-s-2, 8px));
   flex: 0 0 300px;
   width: 300px;
-  max-height: min(70vh, 640px);
+  max-height: min(70vh, 640px); max-height: min(70dvh, 640px);
   min-height: 0;
   border-radius: var(--craft-r-lg, 20px);
   padding: var(--craft-s-2, 8px);
