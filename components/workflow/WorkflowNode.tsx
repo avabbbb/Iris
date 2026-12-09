@@ -1,6 +1,7 @@
 import { setVideoPlayhead } from './videoPlayhead';
 import { localizeWorkflowNodeTitle } from './constants';
 import { TextNodeBody } from './TextNodeBody';
+import { textNodeContent } from './textNodeContent';
 import { ArrowLeftRight, AudioLines, Bot, Camera, Check, ChevronsDown, Clapperboard, FileText, Gauge, Image as ImageIcon, Lock, Music2, Pause, Pencil, Pin, Play, Plus, RefreshCw, Scissors, Sparkles, Star, Upload, Video, Volume2, VolumeX, X } from 'lucide-react';
 import { summarizeCameraControl } from './cameraControl';
 import { WorkflowNodeLasso } from './WorkflowNodeLasso';
@@ -732,7 +733,7 @@ export function WorkflowNode({
         {node.type === 'audio' && (media.url
           ? <AudioNodeCard node={node} src={media.url} language={language} onTool={onAudioTool} />
           : <div className="workflow-node__empty"><Music2 size={26} /><span>{mediaError || (language === 'en' ? 'Audio node' : '音频节点')}</span>{regrantAction}{mediaActions}</div>)}
-        {node.type === 'text' && <TextNodeBody value={node.metadata.content || ''} onChange={onChangeText} language={language} />}
+        {node.type === 'text' && <TextNodeBody value={textNodeContent(node.metadata)} onChange={onChangeText} language={language} />}
         {node.type === 'script' && <ScriptNodeCard node={node} />}
         {/* 旧版 operation 节点只在撤销历史 / 外部导入残留时出现，下次加载迁移为直连结果节点。 */}
         {node.type === 'operation' && <OperationNodeCard node={node} onRun={onRun} onStop={onStop} onSelectTake={onSelectTake} language={language} layerPreview={layerPreview} />}

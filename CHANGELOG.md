@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix(agent): 子 Agent 的 write_note 把正文写进 `metadata.content`（画布文字节点读的字段），修复「工具成功、标题有字、正文为空」；旧节点只有 `metadata.text` 时画布兜底读回。回归测试 tests/subagentWorker.test.ts。
+
 - docs(interview): 收录使用真实 Codex CLI 的外部资产回流录屏、截图与执行证据。
 
 - fix(canvas): 从工具箱进入快捷键时把键盘焦点移到新面板，按 Esc 回到工具箱。浏览器冒烟测试覆盖现有的空白画布入口、生成历史和三种宽度。

@@ -137,7 +137,7 @@ export const SUBAGENT_TOOLS: readonly SubagentToolDef[] = [
       const right = ctx.project.nodes.reduce((max, node) => Math.max(max, node.position.x + (node.width || 280)), 0);
       const position = near ? { x: near.position.x + (near.width || 280) + 40, y: near.position.y } : { x: right + 60, y: 0 };
       const id = ctx.newNodeId();
-      await commit(ctx, [{ type: 'add_node', node: { id, type: 'text', title: clip(text, 20) || '备注', position, width: 280, height: 160, metadata: { text, origin: 'agent' } } as unknown as WorkflowNode }]);
+      await commit(ctx, [{ type: 'add_node', node: { id, type: 'text', title: clip(text, 20) || '备注', position, width: 280, height: 160, metadata: { content: text, origin: 'agent' } } as unknown as WorkflowNode }]);
       return { text: `已新建备注节点 ${id}。`, affected: [id] };
     },
   },
