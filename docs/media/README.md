@@ -6,6 +6,7 @@
 
 | 文件 | 内容 | 时长 | 分辨率 | 大小 | 录制时的 commit | 建议用途 |
 | --- | --- | --- | --- | --- | --- | --- |
+| [2026-12-09-interview-byoa-codex.mp4](2026-12-09-interview-byoa-codex.mp4) | 真实 Codex CLI 读取测试画布上下文，回传测试图，Iris 的 Agent Assets 在进入聊天时读回产物，再将图片收入画布。等待期间没有剪切。 | 35.8 s | 1440×900 | 0.99 MB | `6c79faae` | Interview Edition · Demo C |
 | [2026-12-05-chat-hark-replica-v2.mp4](2026-12-05-chat-hark-replica-v2.mp4) | 主聊天 Hark 复刻 v2（只有 Iris，示例数据，mock LLM）：悬停「聊天 / 画布 / 连接」切换条 → 往上翻出现「回到最新」→ 翻回底部 → 聚焦 composer（Skill / 模型出现）→ 发一条要链接的消息 → 回复下方叠出两张 ±4° 链接卡；从 1920 宽录屏裁出聊天列 | 28.3 s | 730×1080 | 0.59 MB | `e774b61e`（录于 2026-12-05 02:12 HKT，该 commit 02:09） | 阶段报告 / 宣传片聊天段 |
 | [2026-12-05-canvas-v2-drag-tether.mp4](2026-12-05-canvas-v2-drag-tether.mp4) | 拖动奶蛙离开节点 → 身后点线 tether → 松手停 600ms → 320ms 弹回原位（示例数据，在场由脚本注入，不调用模型） | 11.0 s | 608×400 | 41 KB | `3feb70d3` | 阶段报告 / 宣传片 Agent ↔ 画布段 |
 | [2026-12-05-canvas-v2-multi-agent.mp4](2026-12-05-canvas-v2-multi-agent.mp4) | 多 Agent 派活：戴王冠的领队想一下 → 家人从脚边生出 → 交接 → 牵着身份色细线飞到各自节点并行 → 飞回离场（示例数据，不调用模型；TapNow 无参考，自行设计） | 8.5 s | 578×400 | 50 KB | `3feb70d3` | 阶段报告 / 宣传片多 Agent 段 |

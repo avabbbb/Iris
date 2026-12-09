@@ -1,0 +1,34 @@
+{
+  "commit": "6c79faae",
+  "steps": [
+    {
+      "name": "created an actual Iris canvas and obtained project lineage",
+      "projectId": "kPcdjPv4bf4FmQlhZmum4"
+    },
+    {
+      "name": "real external Codex read context and returned a verified image",
+      "elapsedMs": 32760,
+      "assetId": "asset_18b6d13785dfe982",
+      "sha256": "18b6d13785dfe9820c0321b2b69b2d2cc9723d775424cb5f97403d4a9731a8e8",
+      "events": [
+        "thread.started",
+        "turn.started",
+        "item.completed",
+        "item.started",
+        "item.completed",
+        "item.started",
+        "item.completed",
+        "item.completed",
+        "turn.completed"
+      ]
+    },
+    {
+      "name": "image appeared automatically in the Agent Assets sidebar",
+      "visible": true
+    },
+    {
+      "name": "browser promoted the actual returned image to the Canvas",
+      "visible": true
+    }
+  ]
+}
