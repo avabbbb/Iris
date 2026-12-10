@@ -1,4 +1,4 @@
-// 守卫（2026-12-10）：Agent 抽屉 LOGO 菜单 = 奶蛙团队切换器。连接指引 / 连接状态只在「连接」页，不在抽屉里重复。
+// 守卫（2026-12-10）：Agent 抽屉 LOGO 菜单 = 奶家人（Sub Agent）切换器。连接指引 / 连接状态只在「连接」页，不在抽屉里重复。
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentDrawerSections } from '../components/agent/AgentDrawerSections';
@@ -15,7 +15,7 @@ const resetStore = () => useCanvasAgentStore.setState({ requests: [], live: {}, 
 beforeEach(() => { resetStore(); resetNaiwaNumbers(); });
 afterEach(() => { cleanup(); resetStore(); });
 
-const openMenu = () => fireEvent.click(screen.getByRole('button', { name: '切换奶蛙团队成员' }));
+const openMenu = () => fireEvent.click(screen.getByRole('button', { name: '切换奶家人' }));
 
 describe('naiwaTeamRoster', () => {
   it('lists the leader first, then cards and sub-agents of this canvas only, with no invented members', () => {
@@ -44,6 +44,8 @@ describe('AgentDrawerSections team switcher', () => {
     const menu = screen.getByTestId('agent-team-menu');
     expect(within(menu).queryByText('连接指引')).toBeNull();
     expect(within(menu).queryByText('连接状态')).toBeNull();
+    expect(within(menu).getByText('奶家人')).toBeInTheDocument();
+    expect(within(menu).queryByText('奶蛙团队')).toBeNull();
     expect(within(menu).getByText('奶蛙')).toBeInTheDocument();
     expect(within(menu).getByText('运行日志')).toBeInTheDocument();
   });

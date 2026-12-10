@@ -10,11 +10,11 @@ import { brandLogoImg } from '../../utils/brandLogo';
 import { pushCanvasAgentOpen, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
 
 /**
- * 2026-12-10：LOGO 菜单从「对话 / 连接指引 / 连接状态 / 运行日志」改成奶蛙团队切换器。
+ * 2026-12-10：LOGO 菜单从「对话 / 连接指引 / 连接状态 / 运行日志」改成奶家人（Sub Agent）切换器。
  * 连接指引、连接状态已经在顶部「连接」页（AgentConnectionsPage），这里不再重复一份。
  * - chat：领队奶蛙的对话（会话卡成员也在这里打开它自己的会话，运行时只有面板那一份）。
  * - member：子 Agent（iris_delegate_subagent）的一行收据：角色、在做什么、结论。不建第二份聊天记录（AGENTS.md §1.2）。
- * - log：整个团队的运行日志。
+ * - log：全体奶家人的运行日志。
  */
 export type AgentDrawerSection = 'chat' | 'member' | 'log';
 
@@ -50,7 +50,7 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
-  const menuLabel = zh ? '切换奶蛙团队成员' : 'Switch Naiwa team member';
+  const menuLabel = zh ? '切换奶家人' : 'Switch Naiwa family member';
   const menuKeys = useMenuKeyboard({ open, onClose: () => setOpen(false) });
   return (
     <div ref={rootRef} className="agent-logo-menu">
@@ -68,7 +68,7 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
       </button>
       {open && (
         <div className="agent-logo-menu__list" role="menu" aria-label={menuLabel} data-testid="agent-team-menu" {...menuKeys}>
-          <div className="agent-logo-menu__group" role="presentation">{zh ? '奶蛙团队' : 'Naiwa team'}</div>
+          <div className="agent-logo-menu__group" role="presentation">{zh ? '奶家人' : 'Naiwa family'}</div>
           {roster.map(member => {
             const active = member.kind === 'leader'
               ? section === 'chat'
