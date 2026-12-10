@@ -691,9 +691,9 @@ describe('workflow dispatcher auto layout', () => {
     const second = await dispatch({ id: 'cc-2', command: 'workflow.node.create-connected', args: { fromNodeId: 'image-1', type: 'image', id: 'out-2' }, source: 'agent' });
     expect(first.ok).toBe(true);
     expect(second.ok).toBe(true);
-    // image-1 在 (0,0)，宽 340 高 240；列间距 96，行间距 40。
-    expect(nodeById(dependencies, 'out-1')).toMatchObject({ position: { x: 436, y: 0 }, width: 340, height: 240 });
-    expect(nodeById(dependencies, 'out-2')).toMatchObject({ position: { x: 436, y: 280 } });
+    // image-1 在 (0,0)，宽 340 高 240；列间距 104（连接吸附区间距，鼠标 2 × 40 + 24），行间距 40。
+    expect(nodeById(dependencies, 'out-1')).toMatchObject({ position: { x: 444, y: 0 }, width: 340, height: 240 });
+    expect(nodeById(dependencies, 'out-2')).toMatchObject({ position: { x: 444, y: 280 } });
   });
 
   it('keeps explicit coordinates untouched', async () => {
@@ -722,8 +722,8 @@ describe('workflow dispatcher auto layout', () => {
       source: 'agent',
     });
     expect(result.ok).toBe(true);
-    expect(nodeById(dependencies, 'a').position).toEqual({ x: 436, y: 0 });
-    expect(nodeById(dependencies, 'b').position).toEqual({ x: 436, y: 280 });
+    expect(nodeById(dependencies, 'a').position).toEqual({ x: 444, y: 0 });
+    expect(nodeById(dependencies, 'b').position).toEqual({ x: 444, y: 280 });
   });
 });
 

@@ -808,15 +808,20 @@ describe('InfiniteWorkflow surface interactions', () => {
     vi.stubGlobal('Image', TestImage);
     const persist = vi.spyOn(workflowMediaStorage, 'set');
     render(<Harness />);
+    const before = projectState().nodes.map(node => node.id);
+    const selectionBefore = projectState().selectedNodeIds;
     const file = new File(['image'], 'drop.png');
+    const droppedId = () => projectState().nodes.find(node => !before.includes(node.id))!.id;
 
     fireEvent.dragOver(editor());
     fireEvent.drop(editor(), { clientX: 500, clientY: 350, dataTransfer: { files: [file] } });
     await waitFor(() => expect(editor().querySelectorAll('[data-workflow-node-id]')).toHaveLength(3));
     // Drops add an "uploading" placeholder first (6dd3b43); assert on the committed media node.
-    await waitFor(() => expect(projectNode(projectState().selectedNodeIds[0]).metadata.uploading).toBe(false));
-    const dropped = editor().querySelector<HTMLElement>('.workflow-node--image.is-selected')!;
-    expect(projectNode(projectState().selectedNodeIds[0]).position).toEqual({ x: 290, y: 232 });
+    await waitFor(() => expect(projectNode(droppedId()).metadata.uploading).toBe(false));
+    // 导入不选中新节点（不被 Agent 抽屉自动 @），保持导入前的选中。
+    expect(projectState().selectedNodeIds).toEqual(selectionBefore);
+    const dropped = editor().querySelector<HTMLElement>(`[data-workflow-node-id="${droppedId()}"]`)!;
+    expect(projectNode(droppedId()).position).toEqual({ x: 290, y: 232 });
     expect(dropped.style.width).toBe('420px');
     expect(dropped.style.height).toBe('236px');
 
@@ -857,6 +862,7 @@ describe('InfiniteWorkflow surface interactions', () => {
 
   it('drops a right-panel media card at the pointer instead of the viewport center', async () => {
     render(<Harness />);
+    const before = projectState().nodes.map(node => node.id);
     const media = {
       id: 'asset:hero',
       source: 'asset',
@@ -880,8 +886,9 @@ describe('InfiniteWorkflow surface interactions', () => {
     });
 
     await waitFor(() => expect(editor().querySelectorAll('[data-workflow-node-id]')).toHaveLength(3));
-    const dropped = editor().querySelector<HTMLElement>('.workflow-node--image.is-selected')!;
-    expect(projectNode(projectState().selectedNodeIds[0]).position).toEqual({ x: 290, y: 232 });
+    const droppedId = projectState().nodes.find(node => !before.includes(node.id))!.id;
+    expect(editor().querySelector<HTMLElement>(`[data-workflow-node-id="${droppedId}"]`)).not.toBeNull();
+    expect(projectNode(droppedId).position).toEqual({ x: 290, y: 232 });
   });
 
   it('imports every item from a multi-select shared-media drop', async () => {

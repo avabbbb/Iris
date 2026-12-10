@@ -36,7 +36,9 @@ describe('group arrangement', () => {
   });
 
   it('returns null when nothing would move', () => {
-    expect(arrangeNodePositions([node('a', 0, 0), node('b', 124, 0)], ['a', 'b'], { layout: 'row' })).toBeNull();
+    // 默认横向间距 = 连接吸附区间距（鼠标 2 × 40 + 24 = 104），宽 100 的节点下一列在 204。
+    expect(arrangeNodePositions([node('a', 0, 0), node('b', 204, 0)], ['a', 'b'], { layout: 'row' })).toBeNull();
+    expect(arrangeNodePositions([node('a', 0, 0), node('b', 124, 0)], ['a', 'b'], { layout: 'row', gap: 24 })).toBeNull();
   });
 
   it('names files with auto sequence numbers', () => {
