@@ -1531,13 +1531,17 @@ function keepSnapshotMessage() {
   };
 }
 
-function snapshotMessage(entry: { type: string; id: string; message?: AgentMessage; customType?: string }): {
+function snapshotMessage(entry: { type: string; id: string; message?: AgentMessage; customType?: string }, toolArgs?: ReadonlyMap<string, unknown>): {
   id: string;
   role: string;
   text: string;
   thinking?: string;
   toolName?: string;
   toolCallId?: string;
+  /** 工具结果的结构化 details（createdNodeIds / nodeId …）：刷新后结果卡与回执定位只认这里，与实时 tool-end 事件同源。 */
+  details?: unknown;
+  /** 对应 toolCall 的参数（从同一会话的助手消息里找回）：结果卡据此区分「新建」与「改写」。 */
+  args?: unknown;
   isError?: boolean;
   timestamp?: number;
   error?: string;
@@ -1551,12 +1555,17 @@ function snapshotMessage(entry: { type: string; id: string; message?: AgentMessa
 } {
   const message = entry.message;
   if (message && message.role === 'toolResult') {
+    const toolCallId = (message as { toolCallId?: string }).toolCallId;
+    const details = (message as { details?: unknown }).details;
+    const args = toolCallId ? toolArgs?.get(toolCallId) : undefined;
     return {
       id: entry.id,
       role: 'tool',
       text: textBlocks(message),
       toolName: (message as { toolName?: string }).toolName,
-      toolCallId: (message as { toolCallId?: string }).toolCallId,
+      toolCallId,
+      ...(details !== undefined ? { details } : {}),
+      ...(args !== undefined ? { args } : {}),
       isError: Boolean((message as { isError?: boolean }).isError),
       timestamp: (message as { timestamp?: number }).timestamp,
     };
@@ -1579,6 +1588,19 @@ function snapshotMessage(entry: { type: string; id: string; message?: AgentMessa
       ? { aborted: true, error: AGENT_ABORTED_MESSAGE }
       : { error: (message as { errorMessage?: string } | undefined)?.errorMessage }),
   };
+}
+
+/** 会话里每个 toolCall 的参数（id → arguments）：快照还原工具卡时配上，刷新前后显示一致。 */
+function toolCallArgsById(entries: ReadonlyArray<{ type: string; message?: AgentMessage }>): Map<string, unknown> {
+  const out = new Map<string, unknown>();
+  for (const entry of entries) {
+    const message = entry.message;
+    if (entry.type !== 'message' || message?.role !== 'assistant' || !Array.isArray(message.content)) continue;
+    for (const block of message.content as Array<{ type?: string; id?: string; arguments?: unknown }>) {
+      if (block?.type === 'toolCall' && typeof block.id === 'string' && block.id) out.set(block.id, block.arguments);
+    }
+  }
+  return out;
 }
 
 /** 用户消息带上发送时的结构化来源记录（P0）；没有记录的旧消息由面板按文本兼容解析。 */
@@ -2540,6 +2562,7 @@ export class BrowserAgentKernel {
     const metadata = await this.session.getMetadata();
     const entries = await allEntries(this.session);
     const turnContexts = turnContextsByMessage(entries as ReadonlyArray<{ type: string; customType?: string; data?: unknown }>);
+    const toolArgs = toolCallArgsById(entries as ReadonlyArray<{ type: string; message?: AgentMessage }>);
     const usedTokens = this.estimateContextTokens();
     const maxTokens = Math.max(1, this.contextWindow);
     return {
@@ -2549,7 +2572,7 @@ export class BrowserAgentKernel {
       productionSkillBindingError: this.productionSkillBindingError,
       messages: entries
         .filter(entry => entry.type === 'message' || entry.type === 'compaction')
-        .map(entry => (entry.type === 'compaction' ? compactionNotice(entry as { id: string; tokensBefore?: number; timestamp?: string; details?: unknown }) : withTurnContext(snapshotMessage(entry), turnContexts)))
+        .map(entry => (entry.type === 'compaction' ? compactionNotice(entry as { id: string; tokensBefore?: number; timestamp?: string; details?: unknown }) : withTurnContext(snapshotMessage(entry, toolArgs), turnContexts)))
         .filter(keepSnapshotMessage()),
       running: Boolean(this.agent?.state.isStreaming),
       contextUsage: {

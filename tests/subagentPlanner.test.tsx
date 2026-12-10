@@ -10,6 +10,7 @@ import { toolApprovalFor } from '../services/agentToolPolicy';
 import { confirmPlanSteps, describeAgentConfirmation } from '../components/agent/agentConfirmCopy';
 import { AgentConfirmCard } from '../components/agent/AgentConfirmCard';
 import { useCanvasAgentStore } from '../stores/useCanvasAgentStore';
+import { canvasResultFromTools } from '../components/agent/agentCanvasResult';
 
 function seed() {
   const project = createWorkflowProject('规划画布');
@@ -49,6 +50,23 @@ describe('coordinator plan → dispatch → collect', () => {
     // 下游拿到了上游的结论；上游先跑
     expect(prompts[0]).not.toContain('上游已经做完');
     expect(prompts[1]).toContain('上游已经做完：\n- 分镜：拆成清晨 / 拉花 / 雨天三镜');
+  });
+
+  it('lifts the nodes sub-agents touched to the top level so the canvas result card can show them', async () => {
+    const id = seed();
+    let step = 0;
+    const model: SubagentModelClient = async () => {
+      step += 1;
+      return { ok: true, text: step === 1 ? '{"tool": "write_note", "args": {"text": "三镜分镜备注", "nearNodeId": "shot-1"}}' : '{"done": true, "summary": "写好备注"}' };
+    };
+    const confirm = vi.fn(async () => true as never);
+    const tool = createCreativeWorkbenchTools({ projectId: id, confirm, getApproval: () => ({ mode: 'write' }), subagentModel: () => model }).find(item => item.name === 'iris_delegate_subagent')!;
+    const payload = payloadOf(await tool.execute('call-n', { goal: '写备注', tasks: [{ id: 'a', role: '分镜', intent: '写一条备注', maxTier: 'write' }] }, new AbortController().signal));
+    expect(payload.results[0].affectedNodeIds).toHaveLength(1);
+    expect(payload.affectedNodeIds).toEqual(payload.results[0].affectedNodeIds);
+    const nodes = useWorkflowStore.getState().projects[0].nodes;
+    const result = canvasResultFromTools([{ id: 't', role: 'tool', text: '', status: 'success', toolName: 'iris_delegate_subagent', detail: { details: payload } } as never], nodes);
+    expect(result.changed.map(item => item.id)).toEqual(payload.affectedNodeIds);
   });
 
   it('a no on the plan card dispatches nothing', async () => {

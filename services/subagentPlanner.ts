@@ -159,6 +159,8 @@ export async function runPlannedDelegation(input: {
     plan: { layers: plan.dagLayers, concurrency: plan.recommendedConcurrency, rationale: plan.rationale },
     collapsedReceipts: results.map(item => `[${item.status.toUpperCase()}] ${item.role} · ${item.summary.replace(/\s+/g, ' ').slice(0, 140)}`),
     results,
+    // 结果卡（agentCanvasResult）只读顶层节点 id：把各子 Agent 动过的节点汇总上来，对话里才有能点的节点卡。
+    affectedNodeIds: [...new Set(results.flatMap(item => item.affectedNodeIds))],
   };
 }
 

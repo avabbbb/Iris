@@ -72,3 +72,17 @@ export function carryLiveState(
     return item;
   });
 }
+
+/**
+ * 快照里的工具结果 → 工具卡字段。实时卡片的 detail 是 tool-end 的整个 result（{ content, details }），
+ * 结果卡（agentCanvasResult）读 detail.details；快照按同一形状还原，刷新 / 重开后「已放到画布」卡片不丢。
+ */
+export function snapshotToolFields(message: { role: string; toolName?: string; toolCallId?: string; details?: unknown; args?: unknown }): Partial<WorkflowAgentDisplayMessage> {
+  if (message.role !== 'tool') return {};
+  return {
+    toolName: message.toolName,
+    toolCallId: message.toolCallId,
+    ...(message.args !== undefined ? { args: message.args } : {}),
+    ...(message.details !== undefined ? { detail: { details: message.details } } : {}),
+  };
+}

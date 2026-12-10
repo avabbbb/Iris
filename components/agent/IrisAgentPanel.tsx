@@ -89,7 +89,7 @@ import '../../styles/chatEmptyHark.css';
 import { parseAgentAskHtml, type AgentAskForm } from './agentAskForm';
 import { confirmGrantKey, confirmScopesFor, type AgentConfirmScope } from './agentConfirmCopy';
 import { displayUserTurnText, agentToolLabel, userAttachmentThumbs, withoutAttachmentLine } from './agentTurnText';
-import { applyThinkingDelta, applyTextDelta, carryLiveState, finishThinking } from './agentStreamMessages';
+import { applyThinkingDelta, applyTextDelta, carryLiveState, finishThinking, snapshotToolFields } from './agentStreamMessages';
 import { agentWorkingMeta, agentWorkingPhase } from './agentWorkingPhase';
 import { AgentMediaTiles } from './AgentMediaTiles';
 import { referenceLineLabels, userTurnReferences } from './agentMessageRefs';
@@ -198,7 +198,7 @@ function mergeCompactionDivider(items: WorkflowAgentDisplayMessage[], fromSnapsh
 }
 
 function displayMessages(snapshot: {
-  messages: Array<{ id: string; role: string; text: string; thinking?: string; toolName?: string; toolCallId?: string; isError?: boolean; timestamp?: number; error?: string; images?: Array<{ mimeType: string; data: string }>; compaction?: { tokensBefore: number }; turnContext?: TurnContextRecord; usage?: { input: number; output: number; reasoning?: number } }>;
+  messages: Array<{ id: string; role: string; text: string; thinking?: string; toolName?: string; toolCallId?: string; details?: unknown; args?: unknown; isError?: boolean; timestamp?: number; error?: string; images?: Array<{ mimeType: string; data: string }>; compaction?: { tokensBefore: number }; turnContext?: TurnContextRecord; usage?: { input: number; output: number; reasoning?: number } }>;
   boundProductionSkill?: ProductionSkillAttachment | null;
 }, language: 'en' | 'zho'): WorkflowAgentDisplayMessage[] {
   return snapshot.messages.map(message => {
@@ -213,7 +213,7 @@ function displayMessages(snapshot: {
     title: message.role === 'tool' ? agentToolLabel(message.toolName, language) : undefined,
     status: message.role === 'tool' ? message.isError ? 'error' : 'success' : undefined,
     createdAt: message.timestamp ? new Date(message.timestamp).toISOString() : undefined,
-    ...(message.role === 'tool' ? { toolName: message.toolName, toolCallId: message.toolCallId } : {}),
+    ...snapshotToolFields(message),
     // 结构化来源记录优先（P0）；旧会话没有记录时才从文本里的「引用上下文」解析。
     ...(message.role === 'user' ? (message.turnContext?.sources.length ? { references: turnContextReferences(message.turnContext) } : userReferences(message.text)) : {}),
     ...(thumbs.length ? { attachments: thumbs } : {}),
