@@ -1,5 +1,5 @@
 import { setVideoPlayhead } from './videoPlayhead';
-import { WORKFLOW_HANDLE_ZONE_OUTER } from './layoutAlgorithm';
+import { WORKFLOW_HANDLE_ZONE_INNER } from '../../services/workflowHandleZone';
 import { localizeWorkflowNodeTitle } from './constants';
 import { TextNodeBody } from './TextNodeBody';
 import { ArrowLeftRight, AudioLines, Bot, Camera, Check, ChevronsDown, Clapperboard, FileText, Gauge, Image as ImageIcon, Lock, Music2, Pause, Pencil, Pin, Play, Plus, RefreshCw, Scissors, Sparkles, Star, Upload, Video, Volume2, VolumeX, X } from 'lucide-react';
@@ -97,9 +97,8 @@ function DesignNodeSurface({ language }: { node: WorkflowNodeData; language?: 'e
 
 // 连接点吸附（360°）：光标进入节点左右两侧的吸附区后，+ 圆点以该边上离光标最近的点为锚，
 // 朝光标方向偏移（半径封顶），可出框并上下左右任意方向跟随。直接写吸附区上的 CSS 变量，不触发 React 重渲染。
-// 几何常量须与 styles/workflow.css 中 .workflow-handle-zone 保持一致。
+// 吸附区宽度随设备（services/workflowHandleZone，CSS 变量 --wf-handle-zone）：节点边的位置从吸附区实际宽度减去伸进节点的 12px 得出，不再写死。
 const handleMagnetRadius = 56;
-const handleZoneOuter = WORKFLOW_HANDLE_ZONE_OUTER;
 const handleZonePadY = 40;
 const handleHalf = 11;
 
@@ -111,7 +110,7 @@ function trackWorkflowHandle(event: ReactPointerEvent<HTMLDivElement>, side: 'in
   const localX = (event.clientX - rect.left) / ratio;
   const localY = (event.clientY - rect.top) / ratio;
   const nodeBottom = zone.offsetHeight - handleZonePadY;
-  const edgeX = side === 'in' ? handleZoneOuter : width - handleZoneOuter;
+  const edgeX = side === 'in' ? width - WORKFLOW_HANDLE_ZONE_INNER : WORKFLOW_HANDLE_ZONE_INNER;
   const anchorY = Math.min(Math.max(handleZonePadY + handleHalf, nodeBottom - handleHalf), Math.max(handleZonePadY + handleHalf, localY));
   const dx = localX - edgeX;
   const dy = localY - anchorY;

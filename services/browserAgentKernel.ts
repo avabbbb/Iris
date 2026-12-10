@@ -48,6 +48,8 @@ import {
   type AgentToolLoadingMode,
 } from './agentToolLoading';
 import { arrangeNodePositions, type WorkflowArrangeLayout } from './workflowArrange';
+import { workflowLayoutGapX } from './workflowHandleZone';
+import { toolCallMaySpend } from './agentPaidToolCalls';
 import {
   fastHash64,
   formatTurnDeltaEnvelope,
@@ -600,14 +602,66 @@ export interface OutputTruncationEvent {
 
 export interface BrowserAgentStreamHooks extends DeepSeekStreamHooks {
   onOutputTruncation?: (event: OutputTruncationEvent) => void;
+  /**
+   * R2：工具参数截断 / 不是合法 JSON 时，能否把坏调用交还给模型（返回 true 并记一次）。内核按轮计数，最多 2 次；
+   * 不给这个钩子（或返回 false）时维持原行为：这一轮以明确的错误结束。
+   */
+  recoverBadToolCalls?: () => boolean;
 }
 
 /** 截断且无法恢复时写进会话的错误文案（不执行任何工具）。 */
 export function outputTruncatedMessage(toolNames: string[], maxTokens: number, retried: boolean): string {
   const tools = toolNames.join('、') || '工具调用';
   return retried
-    ? `模型输出超过上限被截断（${tools}，已把输出上限提到 ${maxTokens} 重试一次仍不够），未执行任何工具，画布未改动。大段 HTML / Shader 请写成「一个共享渲染器 + 每个节点的参数」或分块写入。`
+    ? `模型输出超过上限被截断（${tools}，已把输出上限提到 ${maxTokens} 重试一次仍不够），未执行任何工具，画布未改动。多个相似的 HTML / Shader 节点请写成「一个共享渲染器 + 每个节点只传参数」；单个文件请先做一个能运行的精简版。`
     : `模型返回的工具参数不完整（${tools}，输出被 max_tokens=${maxTokens} 截断，且该模型没有更高的输出上限可用），未执行任何工具，画布未改动。`;
+}
+
+/**
+ * R2：被拦下的坏工具调用的哨兵参数。参数里带这个键的调用一律不执行（内核在 prepareArguments 里抛出说明，
+ * pi 把它作为这次调用的错误结果交还给模型），只把截断前的原文开头（≤512 字）带回去，方便模型看出写到了哪。
+ */
+export const BAD_TOOL_CALL_KEY = '__irisToolCallError';
+export const BAD_TOOL_CALL_RAW_KEY = '__rawJsonHead';
+/** 每轮最多交还坏调用几次；再坏就用明确的错误结束这一轮。 */
+export const MAX_BAD_TOOL_CALL_RECOVERIES = 2;
+
+export function badToolCallArguments(guidance: string, raw: string): Record<string, unknown> {
+  return { [BAD_TOOL_CALL_KEY]: guidance, [BAD_TOOL_CALL_RAW_KEY]: String(raw || '').slice(0, 512) };
+}
+
+export function isBadToolCallArguments(args: unknown): args is Record<string, unknown> {
+  return Boolean(args) && typeof args === 'object' && typeof (args as Record<string, unknown>)[BAD_TOOL_CALL_KEY] === 'string';
+}
+
+/** 坏调用交还给模型的工具结果文字。 */
+export function badToolCallResultText(args: Record<string, unknown>): string {
+  const raw = String(args[BAD_TOOL_CALL_RAW_KEY] || '');
+  return String(args[BAD_TOOL_CALL_KEY]) + (raw ? `\n参数开头（截断前的原文，最多 512 字）：${raw}` : '');
+}
+
+/** 截断：只写当前工具真能做到的改法（iris_code_project 的 revise 每次都要传完整 HTML，不能分块写入）。 */
+export function truncatedToolCallGuidance(maxTokens: number, retried: boolean): string {
+  return `这次调用没有执行：回复超过输出上限（max_tokens=${maxTokens}${retried ? '，已提高上限重试过一次' : ''}），参数被截断。`
+    + '不要原样重发同样大的内容。多个相似的 HTML / Shader 节点：写一个共享渲染器，每个节点只传参数；'
+    + '单个很长的文件：先建一个能运行的精简版（更短的 HTML），确认后再用 revise 换成完整版（revise 每次都要传完整 HTML，单次必须放得下）。'
+    + '同一条回复里一次只调用一个大工具。';
+}
+
+export function invalidToolCallGuidance(): string {
+  return '这次调用没有执行：参数不是合法 JSON（可能有未转义的引号或换行）。按工具的 schema 重新调用一次，字符串里的引号和换行要转义；内容很长就先写精简版。';
+}
+
+/** R1：这些 finish_reason 表示回复被服务端打断（不是正常收尾）。 */
+const RETRYABLE_FINISH_REASONS = new Set(['insufficient_system_resource', 'aborted', 'error']);
+
+class RetryableFinishError extends Error {
+  constructor(readonly finishReason: string) {
+    super(finishReason === 'insufficient_system_resource'
+      ? '模型服务资源不足，回复在中途被打断（finish_reason=insufficient_system_resource）；这条回复不完整，里面的工具调用都没有执行。'
+      : `模型服务中途结束了这次回复（finish_reason=${finishReason}）；这条回复不完整，里面的工具调用都没有执行。`);
+    this.name = 'RetryableFinishError';
+  }
 }
 
 /** 流式卡住检测与瞬时失败重试的默认值；route.timeouts 可覆盖（基准与测试用）。 */
@@ -643,7 +697,7 @@ class RetryableHttpError extends Error {
 }
 
 function isTransient(error: unknown): boolean {
-  if (error instanceof StreamStallError || error instanceof RetryableHttpError) return true;
+  if (error instanceof StreamStallError || error instanceof RetryableHttpError || error instanceof RetryableFinishError) return true;
   // fetch 的网络层失败（断连、DNS、TLS）在浏览器与 Node 中都是 TypeError。
   return error instanceof TypeError;
 }
@@ -836,6 +890,8 @@ export function createBrowserAgentStream(
             const extensionOutput = new DeepSeekStreamCollector();
 
             const invalidToolCalls: string[] = [];
+            /** 最终仍解析不了的调用（id / 名字 / 原始参数），R2 把它们以哨兵参数交还给模型。 */
+            const invalidCalls: Array<{ id: string; name: string; raw: string }> = [];
             const partial = (strict = false) => {
               const content: AssistantMessage['content'] = [];
               if (thinking) content.push({ type: 'thinking', thinking });
@@ -849,6 +905,7 @@ export function createBrowserAgentStream(
                   // 流式中途参数未完整属正常；最终消息仍无法解析时拒绝执行，绝不以 {} 调用工具。
                   if (strict) {
                     invalidToolCalls.push(toolCall.name);
+                    invalidCalls.push({ id: toolCall.id, name: toolCall.name, raw: toolCall.arguments || '' });
                     continue;
                   }
                 }
@@ -917,7 +974,10 @@ export function createBrowserAgentStream(
               thinkingOpen = false;
               if (!silent) stream.push({ type: 'thinking_end', contentIndex: 0, content: thinking, partial: partial() });
             }
-            const finalMessage = partial(true);
+            // R1：DeepSeek 的 insufficient_system_resource / aborted（以及通用 error）不是正常收尾：回复是半截的。
+            // 还没向面板推过增量时按瞬时失败重试；推过了就以明确的错误结束（不执行这条回复里的任何工具）。
+            if (RETRYABLE_FINISH_REASONS.has(finishReason)) throw new RetryableFinishError(finishReason);
+            let finalMessage = partial(true);
             if (invalidToolCalls.length) {
               if (finishReason === 'length') {
                 // 输出被截断：先试一次更高的 max_tokens（+ 关思考），仍不行才报错。截断的参数永远不执行。
@@ -942,11 +1002,32 @@ export function createBrowserAgentStream(
                   continue;
                 }
                 deepseekHooks.onOutputTruncation?.({ phase: 'failed', toolNames: [...invalidToolCalls], fromMaxTokens: maxTokens });
-                throw new Error(outputTruncatedMessage(invalidToolCalls, maxTokens, truncationRetried));
               }
-              throw new Error('模型返回的工具参数不完整或不是合法 JSON（' + invalidToolCalls.join('、') + '），未执行任何工具，画布未改动。');
+              // R2：不再直接结束这一轮。坏调用（截断时是这条回复里的全部调用）以哨兵参数留在消息里，执行前被拦下，
+              // 工具结果告诉模型为什么没执行、该怎么改小重来；每轮最多 2 次（内核计数），超过才用原来的明确报错结束。
+              const truncated = finishReason === 'length';
+              if (deepseekHooks.recoverBadToolCalls?.() === true) {
+                const guidance = truncated ? truncatedToolCallGuidance(maxTokens, truncationRetried) : invalidToolCallGuidance();
+                const complete = finalMessage.content.filter(block => block.type === 'toolCall') as Array<{ type: 'toolCall'; id: string; name: string; arguments: Record<string, unknown> }>;
+                const rejected = [
+                  ...(truncated ? complete.map(call => ({ id: call.id, name: call.name, raw: JSON.stringify(call.arguments) })) : []),
+                  ...invalidCalls,
+                ];
+                finalMessage = {
+                  ...finalMessage,
+                  content: [
+                    ...finalMessage.content.filter(block => !(truncated && block.type === 'toolCall')),
+                    ...rejected.map(call => ({ type: 'toolCall' as const, id: call.id, name: call.name, arguments: badToolCallArguments(guidance, call.raw) })),
+                  ],
+                };
+                finishReason = 'tool_calls';
+              } else if (truncated) {
+                throw new Error(outputTruncatedMessage(invalidToolCalls, maxTokens, truncationRetried));
+              } else {
+                throw new Error('模型返回的工具参数不完整或不是合法 JSON（' + invalidToolCalls.join('、') + '），未执行任何工具，画布未改动。');
+              }
             }
-            if (truncationRetried) deepseekHooks.onOutputTruncation?.({ phase: 'recovered', toolNames: truncatedTools, fromMaxTokens: maxTokens, toMaxTokens: maxTokens });
+            if (truncationRetried && !invalidToolCalls.length) deepseekHooks.onOutputTruncation?.({ phase: 'recovered', toolNames: truncatedTools, fromMaxTokens: maxTokens, toMaxTokens: maxTokens });
             const tokens = usage.result();
             const settled: AssistantMessage = {
               ...finalMessage,
@@ -1311,7 +1392,7 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
     gateCommandSurfaceTool({
       name: CANVAS_LAYOUT_TOOL_NAME,
       label: 'canvas.layout',
-      description: '批量排版：把 nodeIds（省略时用当前选中）排成 grid / row / column，一次写入（可撤销）。order=given 按 nodeIds 顺序排（导入后叠在一起的图用它），reading 按现有位置的阅读顺序。columns 网格列数，gap 间距（默认 24），origin 左上角坐标（默认这组节点当前的左上角）。锁定节点不动。',
+      description: '批量排版：把 nodeIds（省略时用当前选中）排成 grid / row / column，一次写入（可撤销）。order=given 按 nodeIds 顺序排（导入后叠在一起的图用它），reading 按现有位置的阅读顺序。columns 网格列数，gap 间距（纵向默认 24；横向至少留出连接柄的空间，鼠标设备约 104、触屏 168，给得更小会被放大），origin 左上角坐标（默认这组节点当前的左上角）。锁定节点不动。',
       parameters: Type.Object({
         nodeIds: Type.Optional(Type.Array(Type.String())),
         layout: Type.Optional(Type.Union([Type.Literal('grid'), Type.Literal('row'), Type.Literal('column')], { description: '默认 grid' })),
@@ -1333,6 +1414,8 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
           layout: input.layout ?? 'grid',
           ...(Number.isFinite(input.columns) ? { columns: input.columns } : {}),
           ...(Number.isFinite(input.gap) ? { gap: input.gap } : {}),
+          // 横向间距至少是连接吸附区所需（与一键整理同一口径），Agent 给更小的 gap 也不会让出口区压住右邻的入口区。
+          gapX: Math.max(Number.isFinite(input.gap) ? Number(input.gap) : 0, workflowLayoutGapX()),
           ...(input.origin ? { origin: input.origin } : {}),
           order: input.order ?? (input.nodeIds?.length ? 'given' : 'reading'),
         });
@@ -1605,7 +1688,7 @@ const BROWSER_DEFAULT_SYSTEM_PROMPT = `你是 Iris Agent，Iris 生成式 AI 图
   - iris_video_shot_breakdown：视频硬切点检测、避开黑场/转场模糊的稳定关键帧提取与联系表落盘（$0）。
   - iris_asset_triage：杂乱素材包魔数嗅探（识别伪装 MP4 / 空文件 / 截断文件）、SHA-256 去重、非破坏性隔离与坏 JSON / 奇数 H.264 尺寸预检（$0）。
   - iris_code_project：创建/修订严格沙箱（sandbox="allow-scripts"，禁用 allow-same-origin）的 HTML/JS 动效工程（plugin:code-project），支持 seekToFrame 逐帧预览、版本无损回滚与浏览器内 WebCodecs H.264 MP4 导出（$0）。
-    多个相似的 HTML / Shader 节点：共享一个渲染器、每个节点只传参数（或分块写入），不要把整份源码复制 N 遍——单次回复有输出上限，超了会被截断。
+    多个相似的 HTML / Shader 节点：共享一个渲染器、每个节点只传参数，不要把整份源码复制 N 遍——单次回复有输出上限，超了会被截断。
   - iris_media_compatibility：检测 10-bit / 4:2:2 视频并输出 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 压缩计划、以及干跑校验/登记 BYOK 模型适配脚本（iris.adapter/1）。
   - iris_canvas_lineage：导出画布节点历史提示词/版本血缘与操作回退记忆、读写双分区 Agent 资产库，或对画布圈选坐标做 O(1) 命中检测（圈在空白处时自动返回结构化多选澄清选项）。
   - iris_tool_search / iris_skill_search：按需渐进式检索 4 层工具目录（atomic/composite/skill/app）、使用示例、模型工艺能力卡（原地保真、首尾帧、全能参考、白模控制）与已安装 Skill。
@@ -1683,7 +1766,7 @@ export const BROWSER_CORE_SYSTEM_PROMPT = `你是 Iris Agent，Iris 生成式图
 - 付费生成、删除一律走确认卡，不得绕过；用户拒绝就停在那一步并说明，不重试、不换线路偷偷跑。普通可逆的布局与节点编辑不用逐次确认。
 - 生成只用 iris_generate / iris_workflow_node_run；多张互不依赖的图先全部建好（不传 run），再把 nodeIds 一次交给 iris_workflow_node_run，用户确认一次。模型 id 只能用真实 id（不确定时展开 generate 族查 iris_models_list）。
 - 文本节点是给人看的备注，不承载提示词、不连线。Context Card 与 Agent 会话卡只读。
-- 大段 HTML / Shader：单次回复有输出上限，超了工具参数会被截断。要做多个相似节点时，写一个共享渲染器（一次）+ 每个节点只传参数，不要把整份 HTML 复制 N 遍；单个文件特别长就先建骨架、再分块 revise。
+- 大段 HTML / Shader：单次回复有输出上限，超了工具参数会被截断。要做多个相似节点时，写一个共享渲染器（一次）+ 每个节点只传参数，不要把整份 HTML 复制 N 遍；单个文件特别长就先建一个能运行的精简版，再用 revise 换成完整版（revise 每次传完整 HTML，单次必须放得下）。
 - 工具 ok:false 时读 error.code 决定改写、重试或停下说明；预算不足或会话暂停时不重试。
 - 用户插话（补充要求）时，在下一步就体现，并在汇报里确认已照做。
 - 汇报按节点标题说清成功 / 失败；可逆的创意默认单列「我替你定的（说一句就换）」。`;
@@ -1878,6 +1961,97 @@ function compactionNotice(entry: { id: string; tokensBefore?: number; timestamp?
   };
 }
 
+/**
+ * 截断恢复的留痕（Agent 压测 S3）：运行中的「截断，正在重试…」状态行在一轮结束、快照替换消息列表后就没了，
+ * 事后看不出发生过截断重试。每次截断在那条助手消息落盘后追加一条会话自定义 entry，快照里显示为一行紧凑的系统提示，刷新后仍在。
+ */
+export const OUTPUT_TRUNCATION_NOTE_ENTRY = 'iris.output_truncation';
+
+/** R4：空回复提醒（custom 消息，不在面板显示；convertToLlm 把它当作用户消息交给模型）。 */
+export const EMPTY_REPLY_REMINDER_TYPE = 'iris.empty_reply_reminder';
+export const MAX_EMPTY_REPLY_NUDGES = 2;
+
+/** 这条助手消息是不是「空收尾」：只有思考 / 什么都没有（stop），或被截断且没有工具调用（length）。 */
+export function emptyReplyReason(message: AgentMessage | undefined): 'empty' | 'length' | null {
+  const m = message as { role?: string; stopReason?: string; content?: Array<{ type?: string; text?: string }> } | undefined;
+  if (!m || m.role !== 'assistant') return null;
+  if (m.stopReason !== 'stop' && m.stopReason !== 'length') return null;
+  const content = Array.isArray(m.content) ? m.content : [];
+  if (content.some(block => block.type === 'toolCall')) return null;
+  if (m.stopReason === 'length') return 'length';
+  return content.some(block => block.type === 'text' && String(block.text || '').trim()) ? null : 'empty';
+}
+
+export function emptyReplyReminder(reason: 'empty' | 'length') {
+  return {
+    role: 'custom' as const,
+    customType: EMPTY_REPLY_REMINDER_TYPE,
+    display: false,
+    content: reason === 'length'
+      ? '（系统提醒）上一条回复超过输出上限被截断，而且没有调用任何工具，任务还没完成。只想下一步，然后直接调用工具；大段内容先写能运行的精简版。不要重复已经完成的步骤。'
+      : '（系统提醒）上一条回复只有思考，没有给出任何文字或工具调用，任务还没完成。请直接调用下一个工具，或给出最终答复。不要重复已经完成的步骤。',
+    details: { reason },
+    timestamp: Date.now(),
+  };
+}
+
+export interface OutputTruncationNote {
+  /** recovered：提高上限重试后完整；failed：重试后仍截断，或没有更高上限可用。 */
+  outcome: 'recovered' | 'failed';
+  toolNames: string[];
+  fromMaxTokens: number;
+  /** 重试用的上限；没有重试（没有可提升的空间）时为空。 */
+  toMaxTokens?: number;
+}
+
+/** 不显示的 custom 消息（R4 空回复提醒）：进模型上下文，不进面板。 */
+function isHiddenCustomMessage(message: unknown): boolean {
+  const m = message as { role?: string; display?: boolean } | undefined;
+  return m?.role === 'custom' && m.display === false;
+}
+
+function isOutputTruncationNote(value: unknown): value is OutputTruncationNote {
+  const note = value as OutputTruncationNote | undefined;
+  return Boolean(note) && (note!.outcome === 'recovered' || note!.outcome === 'failed') && Array.isArray(note!.toolNames) && Number.isFinite(note!.fromMaxTokens);
+}
+
+function isTruncationNoteEntry(entry: { type: string; customType?: string; data?: unknown }): entry is { type: 'custom'; id: string; customType: string; data: OutputTruncationNote; timestamp?: string } {
+  return entry.type === 'custom' && entry.customType === OUTPUT_TRUNCATION_NOTE_ENTRY && isOutputTruncationNote(entry.data);
+}
+
+/** 截断留痕 → 快照里的一条系统消息（面板按 truncation 字段本地化成一行字）。 */
+function truncationNoteMessage(entry: { id: string; data: OutputTruncationNote; timestamp?: string }): ReturnType<typeof snapshotMessage> & { truncation: OutputTruncationNote } {
+  const note = entry.data;
+  const tools = note.toolNames.join('、');
+  const text = note.outcome === 'recovered'
+    ? `输出曾被截断（${tools}）：已把上限 ${note.fromMaxTokens} → ${note.toMaxTokens} 重试一次，已恢复。`
+    : note.toMaxTokens
+      ? `输出被截断（${tools}）：上限 ${note.fromMaxTokens} → ${note.toMaxTokens} 重试一次仍不够，未执行。`
+      : `输出被截断（${tools}）：上限 ${note.fromMaxTokens} 已到顶，没有重试，未执行。`;
+  const timestamp = entry.timestamp ? Date.parse(entry.timestamp) : NaN;
+  return { id: entry.id, role: 'system', text, truncation: note, ...(Number.isFinite(timestamp) ? { timestamp } : {}) };
+}
+
+/**
+ * 工具结果卡标上 spend（这次调用可能已经花钱）：按同一会话里助手消息的 toolCall 参数、用审批闸同一口径判断
+ * （services/agentPaidToolCalls）。面板据此决定错误卡能不能整轮重试。
+ */
+function withToolSpend<T extends { role: string; toolName?: string; toolCallId?: string }>(messages: T[], entries: ReadonlyArray<{ type: string; message?: AgentMessage }>): Array<T & { spend?: boolean }> {
+  const argsById = new Map<string, unknown>();
+  for (const entry of entries) {
+    const message = entry.message as { role?: string; content?: unknown } | undefined;
+    if (entry.type !== 'message' || message?.role !== 'assistant' || !Array.isArray(message.content)) continue;
+    for (const block of message.content as Array<{ type?: string; id?: string; arguments?: unknown }>) {
+      if (block?.type === 'toolCall' && block.id) argsById.set(block.id, block.arguments ?? {});
+    }
+  }
+  return messages.map(message => {
+    if (message.role !== 'tool') return message;
+    const args = message.toolCallId && argsById.has(message.toolCallId) ? argsById.get(message.toolCallId) : undefined;
+    return { ...message, spend: toolCallMaySpend(message.toolName, args) };
+  });
+}
+
 const INTERRUPTED_DISMISSED_ENTRY = 'iris.interrupted_dismissed';
 
 /**
@@ -1969,6 +2143,30 @@ export class BrowserAgentKernel {
   private steerInFlight = new Map<AgentMessage, string>();
   /** send() 进行中（含压缩、组装提示词、两次模型调用之间这些 isStreaming 为 false 的空档）：插话照收。 */
   private turnActive = false;
+  /** R2：本轮已经把坏工具调用交还给模型几次。 */
+  private badToolCallRecoveries = 0;
+  /** 本条助手消息里正在进行的截断重试（retrying 时记下上限变化）。 */
+  private truncationRetry: { toolNames: string[]; fromMaxTokens: number; toMaxTokens?: number } | null = null;
+  /** 截断有了结果（恢复 / 失败），等这条助手消息落盘后写成留痕。 */
+  private truncationNote: OutputTruncationNote | null = null;
+
+  private trackOutputTruncation(event: OutputTruncationEvent) {
+    if (event.phase === 'retrying') {
+      this.truncationRetry = { toolNames: [...event.toolNames], fromMaxTokens: event.fromMaxTokens, ...(event.toMaxTokens ? { toMaxTokens: event.toMaxTokens } : {}) };
+      return;
+    }
+    const retry = this.truncationRetry;
+    this.truncationRetry = null;
+    this.truncationNote = event.phase === 'recovered'
+      ? { outcome: 'recovered', toolNames: retry?.toolNames ?? [...event.toolNames], fromMaxTokens: retry?.fromMaxTokens ?? event.fromMaxTokens, ...(retry?.toMaxTokens ?? event.toMaxTokens ? { toMaxTokens: retry?.toMaxTokens ?? event.toMaxTokens } : {}) }
+      : { outcome: 'failed', toolNames: [...event.toolNames], fromMaxTokens: retry?.fromMaxTokens ?? event.fromMaxTokens, ...(retry ? { toMaxTokens: event.fromMaxTokens } : {}) };
+  }
+
+  private takeTruncationNote(): OutputTruncationNote | null {
+    const note = this.truncationNote;
+    this.truncationNote = null;
+    return note;
+  }
   /** 本轮的记忆提醒（P1-E）：确认决定 / 快压缩 / 刚压缩。每轮开始时重算。 */
   private memoryNudge: MemoryNudgeInput = {};
   /** 本轮回合中途压缩已无效（压不动或压完仍超阈值），send() 开始时重置。 */
@@ -2161,6 +2359,12 @@ export class BrowserAgentKernel {
     const context = await this.session.buildContext();
     const wrappedTools = this.tools.map(tool => tool.execute ? {
       ...tool,
+      // R2：坏调用（截断 / 非法 JSON，流里换成了哨兵参数）在校验和执行之前就拦下，说明作为这次调用的错误结果交还给模型。
+      prepareArguments: (args: unknown) => {
+        if (isBadToolCallArguments(args)) throw new Error(badToolCallResultText(args));
+        const prepare = (tool as { prepareArguments?: (value: unknown) => unknown }).prepareArguments;
+        return prepare ? prepare(args) : args;
+      },
       execute: (toolCallId: string, input: Record<string, unknown>, signal: AbortSignal | undefined, onUpdate?: (partial: unknown) => void) => tool.execute(toolCallId, {
         ...input,
         ...(this.activeChangeSetId ? { changeSetId: this.activeChangeSetId } : {}),
@@ -2174,7 +2378,13 @@ export class BrowserAgentKernel {
     const baseStream = createBrowserAgentStream(this.route, {
       ...this.titler.hooks(),
       // 截断恢复的状态交给面板显示一行系统提示（「输出被截断，正在用更高上限重试…」）。
-      onOutputTruncation: event => this.emit({ type: 'output_truncation', ...event }),
+      onOutputTruncation: event => { this.trackOutputTruncation(event); this.emit({ type: 'output_truncation', ...event }); },
+      recoverBadToolCalls: () => {
+        if (this.badToolCallRecoveries >= MAX_BAD_TOOL_CALL_RECOVERIES) return false;
+        this.badToolCallRecoveries += 1;
+        this.emit({ type: 'bad_tool_call_returned', attempt: this.badToolCallRecoveries, max: MAX_BAD_TOOL_CALL_RECOVERIES });
+        return true;
+      },
     }, () => this.lastPromptCacheKey || undefined);
     // lazy：每次请求只带核心工具 + 已展开族（由本次上下文里的调用推出，见 agentToolLoading.visibleTools）。
     this.streamFn = this.toolLoading === 'lazy'
@@ -2256,6 +2466,9 @@ export class BrowserAgentKernel {
         const turnContext = this.takeTurnContext(message);
         const entryId = await this.session?.appendMessage(message);
         if (entryId && turnContext) await this.recordTurnContext(turnContext, entryId);
+        // 这条助手消息经历过截断重试：紧跟着留一条截断留痕（快照里是一行系统提示，刷新后仍在）。
+        const truncationNote = (message as { role?: string }).role === 'assistant' ? this.takeTruncationNote() : null;
+        if (truncationNote) await this.session?.appendCustomEntry(OUTPUT_TRUNCATION_NOTE_ENTRY, truncationNote);
         if (this.session) await this.repo?.persist(this.session);
       }
       this.emit(event as { type: string; [key: string]: unknown });
@@ -2754,6 +2967,7 @@ export class BrowserAgentKernel {
     if (!this.agent) throw new Error('Iris Agent session is not open');
     this.syncThinkingLevel();
     this.midTurnExhausted = false;
+    this.badToolCallRecoveries = 0;
     this.loopGuard.reset();
     const agent = this.agent;
     // 记忆提醒：用户在确认决定、或上下文已过压缩阈值的 80%（下一两轮就会压缩）时，提醒先写项目记忆。
@@ -2799,6 +3013,7 @@ export class BrowserAgentKernel {
         await this.recoverFromOverflow(agent);
         this.flushSteers();
       }
+      await this.nudgeEmptyReply(agent);
     } finally {
       this.overflowGuard = null;
     }
@@ -2815,6 +3030,40 @@ export class BrowserAgentKernel {
     return this.snapshot();
   }
 
+  /**
+   * R4：这一轮以「只有思考 / 什么都没说」或「输出被截断且没有工具调用」结束时，不当作完成：
+   * 把这条空回复从上下文里拿掉（会话里留着记录），追加一条不显示的提醒后让模型再来，最多 2 次；还不行就写一条明确的错误。
+   * DeepSeek 思考模式不支持强制 tool_choice，只能靠提醒。
+   */
+  private async nudgeEmptyReply(agent: Agent): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      if (this.agent !== agent || agent.state.isStreaming) return;
+      const last = agent.state.messages[agent.state.messages.length - 1];
+      const reason = emptyReplyReason(last);
+      if (!reason) return;
+      if (attempt > MAX_EMPTY_REPLY_NUDGES) {
+        const failure = {
+          ...(last as AssistantMessage),
+          content: [],
+          stopReason: 'error',
+          errorMessage: reason === 'length'
+            ? `模型连续 ${attempt} 次在输出上限处被截断、没有给出工具调用，这一轮已停止，画布未改动。可以把任务拆小一点再试。`
+            : `模型连续 ${attempt} 次只思考、没有给出回复或工具调用，这一轮已停止，画布未改动。可以换个说法或拆小任务再试。`,
+          timestamp: Date.now(),
+        } as AgentMessage;
+        agent.state.messages = [...agent.state.messages, failure];
+        await this.session?.appendMessage(failure);
+        if (this.session) await this.repo?.persist(this.session);
+        this.emit({ type: 'empty_reply_failed', reason });
+        return;
+      }
+      agent.state.messages = agent.state.messages.slice(0, -1);
+      this.emit({ type: 'empty_reply_retry', reason, attempt, max: MAX_EMPTY_REPLY_NUDGES });
+      await agent.prompt(emptyReplyReminder(reason) as AgentMessage);
+      await this.recoverFromOverflow(agent);
+    }
+  }
+
   /** 刷新前被打断的提问 / 确认：用户点了「不用了」后不再显示（只追加一条记录，不进模型上下文）。 */
   async dismissPendingAsk(toolCallId: string): Promise<void> {
     if (!this.session || !toolCallId) return;
@@ -2827,7 +3076,7 @@ export class BrowserAgentKernel {
     projectId: string;
     boundProductionSkill: ProductionSkillAttachment | null;
     productionSkillBindingError: string | null;
-    messages: Array<ReturnType<typeof snapshotMessage> & { compaction?: CompactionNoticeInfo; turnContext?: TurnContextRecord }>;
+    messages: Array<ReturnType<typeof snapshotMessage> & { compaction?: CompactionNoticeInfo; turnContext?: TurnContextRecord; truncation?: OutputTruncationNote; spend?: boolean }>;
     running: boolean;
     contextUsage: { usedTokens: number; maxTokens: number; ratio: number };
     /** 刷新 / 重开前被打断、还在等用户的那一步（空闲时才有）。 */
@@ -2844,10 +3093,12 @@ export class BrowserAgentKernel {
       projectId: this.projectId,
       boundProductionSkill: this.boundProductionSkill,
       productionSkillBindingError: this.productionSkillBindingError,
-      messages: entries
-        .filter(entry => entry.type === 'message' || entry.type === 'compaction')
-        .map(entry => (entry.type === 'compaction' ? compactionNotice(entry as { id: string; tokensBefore?: number; timestamp?: string; details?: unknown }) : withTurnContext(snapshotMessage(entry), turnContexts)))
-        .filter(keepSnapshotMessage()),
+      messages: withToolSpend(entries
+        .filter(entry => ((entry.type === 'message' && !isHiddenCustomMessage((entry as { message?: unknown }).message)) || entry.type === 'compaction' || isTruncationNoteEntry(entry)))
+        .map(entry => (entry.type === 'compaction' ? compactionNotice(entry as { id: string; tokensBefore?: number; timestamp?: string; details?: unknown })
+          : isTruncationNoteEntry(entry) ? truncationNoteMessage(entry)
+            : withTurnContext(snapshotMessage(entry), turnContexts)))
+        .filter(keepSnapshotMessage()), entries as ReadonlyArray<{ type: string; message?: AgentMessage }>),
       running: Boolean(this.agent?.state.isStreaming),
       contextUsage: {
         usedTokens,

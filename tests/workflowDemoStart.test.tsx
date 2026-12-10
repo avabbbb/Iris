@@ -6,6 +6,7 @@ import { InfiniteWorkflow } from '../components/workflow/InfiniteWorkflow';
 import { WorkflowGenerationCapabilitiesProvider } from '../components/workflow/WorkflowConfigPanel';
 import type { WorkflowNode, WorkflowProject } from '../components/workflow/types';
 import type { UserApiKey } from '../types';
+import { useNaiFamilyChoreographyStore } from '../stores/useNaiFamilyChoreographyStore';
 
 const makeProject = (nodes: WorkflowNode[] = []): WorkflowProject => ({
   id: 'project-demo',
@@ -62,6 +63,15 @@ describe('demo start paths', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('does not show the onboarding guide on ordinary canvases (only the tutorial canvas has it)', () => {
+    useNaiFamilyChoreographyStore.setState({ guide: null, onboardingDismissed: false, onboardingStep: 0 });
+    const { unmount } = render(<Harness initial={makeProject()} />);
+    expect(useNaiFamilyChoreographyStore.getState().guide?.visible ?? false).toBe(false);
+    unmount();
+    render(<Harness initial={{ ...makeProject(), id: 'project-sample-titled', title: '示例 · 我自己的画布' }} />);
+    expect(useNaiFamilyChoreographyStore.getState().guide?.visible ?? false).toBe(false);
   });
 
   it('opens a sample canvas labeled as a sample from the empty canvas', async () => {

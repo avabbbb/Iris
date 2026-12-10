@@ -74,8 +74,9 @@
    （同一份 ApprovalMode，图标随模式变化）重复——两处都收起，审批从框内按钮切换（键盘可达）。 ── */
 .agent-conversation .agent-composer > .agent-composer-context { display: none; }
 
-/* 错误卡上的「重试」常显（不是悬停操作）：失败后用户第一眼就能看到下一步。 */
+/* 错误卡上的「重试」常显（不是悬停操作）：失败后用户第一眼就能看到下一步。聊天页的悬停浮条规则在 chatGlassMotion.css 里放行 [data-retry]。 */
 .workflow-agent__messages .workflow-agent__message--error > .workflow-agent__message-actions[data-retry] { opacity: 1; }
 .workflow-agent__message-actions > button.workflow-agent__retry { color: var(--isl-coral-deep, #c2410c); font-weight: 600; }
 .workflow-agent__message-actions > button.workflow-agent__retry:disabled { opacity: .45; cursor: default; }
-:root:root:root .workflow-agent__messages .workflow-agent__message--error > .workflow-agent__message-actions[data-retry] { opacity: 1; pointer-events: auto; transform: none; }
+/* 已提交过付费步骤的失败轮：不给重试，只留一行说明。 */
+.workflow-agent__messages .workflow-agent__retry-withheld { margin: 4px 0 0; color: var(--isl-ink-ghost, #6b6e76); font-size: 11px; line-height: 1.45; }

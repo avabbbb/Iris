@@ -65,11 +65,11 @@ export function agentToolLabel(toolName: string | undefined, language: 'en' | 'z
 export function userAttachmentThumbs(
   storedText: string,
   images: ReadonlyArray<{ mimeType: string; data: string }> | undefined,
-): Array<{ id: string; name: string; previewUrl: string }> {
+): Array<{ id: string; name: string; previewUrl: string; kind: 'image' | 'video' }> {
   if (!images?.length) return [];
   const notes = storedText.split(/\n{2,}/).map(block => block.trim()).find(block => block.startsWith('已附带画面：'));
   if (!notes) return [];
-  const out: Array<{ id: string; name: string; previewUrl: string }> = [];
+  const out: Array<{ id: string; name: string; previewUrl: string; kind: 'image' | 'video' }> = [];
   let cursor = 0;
   for (const line of notes.split('\n').slice(1)) {
     const image = /^本地图片「(.+)」$/.exec(line.trim());
@@ -78,7 +78,7 @@ export function userAttachmentThumbs(
     if (!take) continue;
     const first = images[cursor];
     if (!first) break;
-    out.push({ id: `attachment-${cursor}`, name: (image || video)![1], previewUrl: `data:${first.mimeType};base64,${first.data}` });
+    out.push({ id: `attachment-${cursor}`, name: (image || video)![1], previewUrl: `data:${first.mimeType};base64,${first.data}`, kind: image ? 'image' : 'video' });
     cursor += take;
   }
   return out;

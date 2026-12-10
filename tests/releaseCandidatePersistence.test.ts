@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createWorkflowNode } from '../components/workflow/constants';
 import {
   flushWorkflowPersistence,
+  resetInitialWorkflowHydrationForTests,
   useWorkflowStore,
   WORKFLOW_STORE_KEY,
 } from '../components/workflow/store';
@@ -62,6 +63,7 @@ describe('release candidate persistence soak', () => {
       useWorkflowStore.getState().updateProject(expected.id, { nodes: expected.nodes, updatedAt: expected.updatedAt });
       await flushWorkflowPersistence();
 
+      resetInitialWorkflowHydrationForTests(); // 每一轮都是一次新的页面加载
       useWorkflowStore.setState({ hydrated: false, projects: [], activeProjectId: null });
       await useWorkflowStore.persist.rehydrate();
       const restored = useWorkflowStore.getState().projects[0];

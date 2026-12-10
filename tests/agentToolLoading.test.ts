@@ -24,6 +24,7 @@ import { SKILL_READ_TOOL_NAME } from '../services/agentSkills';
 import { MEMORY_TOOL_NAME } from '../services/agentProjectMemory';
 import { agentToolCommand } from '../tools/iris/agent-tools.js';
 import { CODE_PROJECT_NODE_TYPE } from '../services/codeProject';
+import { workflowLayoutGapX } from '../services/workflowHandleZone';
 
 const runtimeTools = () => createBrowserAgentTools({
   projectId: 'p', confirm: async () => true, activeChangeSetId: '', getApproval: () => ({ mode: 'yolo' }),
@@ -152,9 +153,12 @@ describe('canvas summary + batch layout (core tools)', () => {
     const after = latest(id);
     const pos = Object.fromEntries(after.nodes.map(node => [node.id, node.position]));
     expect(pos.base_01).toEqual({ x: 100, y: 200 });
-    expect(pos.base_04).toEqual({ x: 100 + 3 * 280, y: 200 });
+    // 横向间距不小于连接吸附区间距（鼠标 2 × 40 + 24 = 104），纵向用给定的 24。
+    const stepX = 256 + Math.max(24, workflowLayoutGapX('fine'));
+    expect(stepX).toBe(360);
+    expect(pos.base_04).toEqual({ x: 100 + 3 * stepX, y: 200 });
     expect(pos.base_05).toEqual({ x: 100, y: 200 + 280 });
-    expect(pos.base_12).toEqual({ x: 100 + 3 * 280, y: 200 + 2 * 280 });
+    expect(pos.base_12).toEqual({ x: 100 + 3 * stepX, y: 200 + 2 * 280 });
     expect(new Set(after.nodes.map(node => `${node.position.x},${node.position.y}`)).size).toBe(12);
     expect(after.draftVersion).toBe(before + 1);
     // 第二次同样的排版：已经是这个排列，不再写

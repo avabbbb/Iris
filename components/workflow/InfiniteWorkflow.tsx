@@ -88,7 +88,6 @@ import {
 } from './naiFamilySampleLogoTrack';
 import {
   advanceNaiFamilyZeroKeyStep,
-  armInitialNaiFamilyGuide,
   dispatchDroppedBuddyOnCanvas,
   presentTriagedBatchOutcome,
   reactToUserDroppedImageNode,
@@ -164,6 +163,8 @@ import { addWorkflowSnapshot, createWorkflowSnapshot, removeWorkflowSnapshot, wo
 import { actorFromDraftActor, describeChangeSet, timelineSentence } from './timeline';
 import { useToolSession } from './useToolSession';
 import { computeAutoLayout } from './layoutAlgorithm';
+import { keepSelectionAfterImport } from './importSelection';
+import { installWorkflowHandleZoneCssVar, sourceHandleOwnerAt } from '../../services/workflowHandleZone';
 import { usePromptHistoryStore } from '../../stores/usePromptHistoryStore';
 import { useClipboardStore, type ClipItem } from '../../stores/useClipboardStore';
 import { displayError } from '../../services/displayError';
@@ -633,6 +634,9 @@ export function InfiniteWorkflow({
 
   projectRef.current = project;
   viewportRef.current = project.viewport;
+
+  // 连接吸附区宽度随设备的主指针（鼠标 40px / 触屏 72px）：写到 :root 的 --wf-handle-zone，指针类型变化时跟着变。
+  useEffect(() => installWorkflowHandleZoneCssVar(), []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -1488,7 +1492,7 @@ export function InfiniteWorkflow({
     }
   }, [imageControls, imageTool, imageToolRuntime, patchProject, pushHistory, storyboardNodeIds]);
 
-  const applyOps = useCallback((ops: WorkflowDocumentOperation[]) => {
+  const applyOps = useCallback((ops: WorkflowDocumentOperation[], options?: { keepSelection?: boolean }) => {
     // 自动命名：未自定义标题的新节点按「类型 + 序号」命名，避免画布上全是「图片」「视频」
     const snapshot = projectRef.current;
     const renamedOps = ops.map(op => {
@@ -1510,7 +1514,8 @@ export function InfiniteWorkflow({
       setNotice(result.error.message);
       return false;
     }
-    applyDraftProject(result.project);
+    // keepSelection：导入媒体不改选中（add_node 默认选中新节点；导入的最后一张会被当作「选中即上下文」自动 @ 进下一条 Agent 消息，白花 token）。
+    applyDraftProject(options?.keepSelection ? keepSelectionAfterImport(result.project, snapshot.selectedNodeIds) : result.project);
     setNotice(null);
     return true;
   }, [applyDraftProject]);
@@ -1990,7 +1995,7 @@ export function InfiniteWorkflow({
       ...placeholderSize,
       freeResize: false,
     };
-    if (!applyOps([{ type: 'add_node', node: placeholder }])) return null;
+    if (!applyOps([{ type: 'add_node', node: placeholder }], { keepSelection: true })) return null;
     let record: WorkflowMediaRecord | undefined;
     let backgroundPreview = false;
     try {
@@ -2070,7 +2075,7 @@ export function InfiniteWorkflow({
         freeResize: false,
         title: media.name,
       };
-      applyOps([{ type: 'add_node', node }]);
+      applyOps([{ type: 'add_node', node }], { keepSelection: true });
       return;
     }
     const expectedProjectId = projectRef.current.id;
@@ -3117,17 +3122,9 @@ export function InfiniteWorkflow({
       return;
     }
     if (sampleLogoTutorialProjectId()) resetSampleLogoTutorial();
-    // 只在还没有作品的画布上出现：已有图片 / 视频的画布（包括带素材的示例）不再盖一张引导卡在作品上。
-    const hasMedia = project.nodes.some(node => node.type === 'image' || node.type === 'video');
-    const isFreshOrSample =
-      !hasMedia
-      && (project.nodes.length === 0
-        || project.title.startsWith('示例')
-        || project.title.startsWith('Sample'));
-    if (isFreshOrSample) {
-      armInitialNaiFamilyGuide(language);
-    }
-  }, [project.id, project.nodes, project.title, language]);
+    // 新手教程只在专门的教程画布（示例 · 用奶蛙做一个 LOGO）上出现，和 TapNow 一样；
+    // 普通画布（空白 / 用户自己的）不再弹「从你正在创作的素材开始」引导卡。
+  }, [project.id, project.nodes]);
 
   // 向导被关掉（× 或「关闭」）时，示例轨收走在场的奶蛙和它的确认卡；离开画布时也收走。
   useEffect(() => useNaiFamilyChoreographyStore.subscribe((state, previous) => {
@@ -4068,15 +4065,21 @@ export function InfiniteWorkflow({
             }}
             onConnectStartTarget={event => {
               if (event.button !== 0) return;
-              if (tool === 'pan' || spacePressedRef.current || node.isLocked) return;
+              if (tool === 'pan' || spacePressedRef.current) return;
+              // 手动摆得太近、两节点的吸附区仍重叠时出口优先：按下点也在左邻节点的出口区里，就从左邻节点的出口拉线（而不是本节点入口）。
+              const outOwnerId = sourceHandleOwnerAt(event.clientX, event.clientY, node.id);
+              const outOwner = outOwnerId ? projectRef.current.nodes.find(item => item.id === outOwnerId && !item.isLocked) : undefined;
+              if (!outOwner && node.isLocked) return;
               event.preventDefault();
               event.stopPropagation();
               closeCreateMenu();
               setContextMenu(null);
               setSelectedConnectionId(null);
               createMenuOpenerRef.current = event.currentTarget;
-              interactionRef.current = { type: 'connection', pointerId: event.pointerId, originId: node.id, direction: 'in' };
-              setConnectionDrag({ sourceId: node.id, point: screenToWorkflow(event.clientX, event.clientY), targetId: null, direction: 'in', local: localPoint(event.clientX, event.clientY) });
+              const originId = outOwner?.id ?? node.id;
+              const direction = outOwner ? 'out' as const : 'in' as const;
+              interactionRef.current = { type: 'connection', pointerId: event.pointerId, originId, direction };
+              setConnectionDrag({ sourceId: originId, point: screenToWorkflow(event.clientX, event.clientY), targetId: null, direction, local: localPoint(event.clientX, event.clientY) });
             }}
             onResizeStart={event => {
               if (event.button !== 0) return;

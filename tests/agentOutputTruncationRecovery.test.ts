@@ -9,6 +9,7 @@ import {
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   escalatedMaxOutputTokens,
+  TRUNCATION_RETRY_MAX_OUTPUT_TOKENS,
   modelOutputCeiling,
   resetLearnedModelLimits,
 } from '../services/agentContextLimits';
@@ -55,12 +56,27 @@ describe('per-model output limit table', () => {
 
   it('keeps the conservative default and only escalates on demand', () => {
     expect(DEFAULT_MAX_OUTPUT_TOKENS).toBe(16_384);
+  });
+
+  it('model-aware retry cap: a known model uses min(its own max output / gateway cap, 65536)', () => {
+    // 成本安全：表里写 384K、网关写 200K，截断重试也最多请求 65536。
+    expect(TRUNCATION_RETRY_MAX_OUTPUT_TOKENS).toBe(65_536);
     expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'deepseek/deepseek-v4-flash' } })).toBe(65_536);
-    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'unknown' } })).toBe(32_768);
-    // 学到的上限 / 窗口 / 已经到顶：不超过它们，没有空间就不重试。
-    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'deepseek-v4-flash' }, learnedMaxOutput: 20_000 })).toBe(20_000);
-    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'deepseek-v4-flash' }, contextWindow: 32_000 })).toBeNull();
+    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'deepseek/deepseek-v4-flash', baseUrl: 'https://api.commandcode.ai/provider/v1' }, contextWindow: 128_000 })).toBe(65_536);
+    // 已经在 65536：没有可提升的空间，不重试。
     expect(escalatedMaxOutputTokens({ current: 65_536, route: { model: 'deepseek-v4-flash' } })).toBeNull();
+    // 服务商报错学到的真实输出上限永远优先。
+    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'deepseek-v4-flash' }, learnedMaxOutput: 20_000 })).toBe(20_000);
+    expect(escalatedMaxOutputTokens({ current: 384_000, route: { model: 'deepseek-v4-flash' } })).toBeNull();
+  });
+
+  it('model-aware retry cap: an unknown model gets min(65536, context / 2)', () => {
+    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'unknown' }, contextWindow: 128_000 })).toBe(64_000);
+    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'unknown' }, contextWindow: 200_000 })).toBe(65_536);
+    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'unknown' } })).toBe(64_000); // 窗口未知按 128K
+    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'unknown' }, contextWindow: 48_000 })).toBe(24_000);
+    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'unknown' }, contextWindow: 32_000 })).toBeNull();
+    expect(escalatedMaxOutputTokens({ current: 16_384, route: { model: 'unknown' }, contextWindow: 200_000, learnedMaxOutput: 30_000 })).toBe(30_000);
   });
 
   it('sends thinking.disabled only for DeepSeek-family models when the retry turns thinking off', () => {

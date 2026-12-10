@@ -152,10 +152,32 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
 /**
  * 刷新 / 重开后不恢复画布选中：选中是这一次操作的临时状态。以前它随项目一起持久化，刷新后仍有节点被选中，
- * 工具箱导出默认变成「导出 PNG（所选）」只导出那几个节点（基线 S3）。只在从存储水合时清空，运行中切换画布不受影响。
+ * 工具箱导出默认变成「导出 PNG（所选）」只导出那几个节点（基线 S3）。只用于页面加载后的第一次水合。
  */
 export function clearRestoredSelection(projects: WorkflowProject[]): WorkflowProject[] {
   return projects.map(project => (project.selectedNodeIds?.length ? { ...project, selectedNodeIds: [] } : project));
+}
+
+/**
+ * 之后的重新水合（多标签页 reader 同步、reader 升为 writer、读失败后的重试）：选中保持本标签页当前的，
+ * 不被存储里别的标签页写的选中覆盖，也不清空；只去掉已不存在的节点。本标签页没有这个项目时为空。
+ */
+export function keepLiveSelection(projects: WorkflowProject[], live: readonly WorkflowProject[]): WorkflowProject[] {
+  const liveSelection = new Map(live.map(project => [project.id, project.selectedNodeIds || []]));
+  return projects.map(project => {
+    const nodeIds = new Set(project.nodes.map(node => node.id));
+    const selected = (liveSelection.get(project.id) || []).filter(id => nodeIds.has(id));
+    const current = project.selectedNodeIds || [];
+    return current.length === selected.length && current.every((id, index) => id === selected[index]) ? project : { ...project, selectedNodeIds: selected };
+  });
+}
+
+/** 页面加载后的第一次水合还没发生（模块加载 = 页面加载）。第一次 merge 或第一次水合出错后置为 false。 */
+let initialHydrationPending = true;
+
+/** 仅测试：模拟一次新的页面加载。 */
+export function resetInitialWorkflowHydrationForTests(): void {
+  initialHydrationPending = true;
 }
 
 export function normalizeWorkflowProject(project: WorkflowProject): WorkflowProject {
@@ -295,7 +317,11 @@ export const useWorkflowStore = create<WorkflowStore>()(
       merge: (persisted, current) => {
         const state = persisted as Partial<PersistedWorkflowState> | undefined;
         // 逐项目容错：单个坏项目被隔离，不让整个 store 水合失败（否则所有工作流都停在「正在加载」）。
-        const projects = Array.isArray(state?.projects) ? clearRestoredSelection(migrateWorkflowProjectsSafely(state.projects)) : current.projects;
+        const initial = initialHydrationPending;
+        initialHydrationPending = false;
+        const projects = Array.isArray(state?.projects)
+          ? (initial ? clearRestoredSelection : (migrated: WorkflowProject[]) => keepLiveSelection(migrated, current.projects))(migrateWorkflowProjectsSafely(state.projects))
+          : current.projects;
         setWorkflowMediaCanonicalProjects(projects);
         return {
           ...current,
@@ -308,6 +334,8 @@ export const useWorkflowStore = create<WorkflowStore>()(
       // 水合出错时 state 为 undefined：仍然标记已水合，让界面打开（空列表 / 已加载部分），不永远卡在加载中。
       // 原始数据先完整备份到隔离键，再以空状态打开，避免后续写入覆盖掉无法解析的旧数据。
       onRehydrateStorage: () => (state, error) => {
+        // 第一次水合读失败（没走到 merge）也算页面加载的那一次：之后 retryWorkflowPersistence 的重读不再清空选中。
+        initialHydrationPending = false;
         if (state && !error) {
           state.setHydrated(true);
           return;

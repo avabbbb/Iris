@@ -225,10 +225,11 @@ export const GATEWAY_OUTPUT_CEILINGS: readonly { match: RegExp; maxOutput: numbe
   { match: /commandcode\.ai/i, maxOutput: 200_000, source: 'OmniRoute command-code registry (unverified)' },
 ];
 
-/** 截断重试一次最多提到多少：再大也不会让一个工具调用写得完，只会更贵更慢。 */
+/**
+ * 截断重试的硬上限（成本安全，2026-12-10 决定）：无论模型或网关声明的输出上限多大，
+ * 一次截断重试最多请求 65536 token；不认识的模型再按窗口的一半封顶。
+ */
 export const TRUNCATION_RETRY_MAX_OUTPUT_TOKENS = 65_536;
-/** 不认识的模型：只翻倍到这个值（服务商若拒绝，原有「学习上限」逻辑会记住真实值）。 */
-export const UNKNOWN_MODEL_RETRY_MAX_OUTPUT_TOKENS = 32_768;
 
 /** 查表：模型（与网关）的输出上限；都不认识时返回 null。 */
 export function modelOutputCeiling(route: { baseUrl?: string; model: string }): { maxOutput: number; source: string } | null {
@@ -241,7 +242,10 @@ export function modelOutputCeiling(route: { baseUrl?: string; model: string }): 
 
 /**
  * 截断后重试用的 max_tokens：比当前值大才返回，否则 null（没有可提升的空间，不重试）。
- * 已知模型：min(表上限, 学到的上限, 窗口/4, 65536)；未知模型：min(当前×2, 32768, …)。
+ * 按模型取（2026-12-10 修复：以前一律 min(…, 窗口/4, 65536)，128K 窗口下只有 32000，大段 HTML 仍写不完）：
+ * - 已知模型：min(表里有出处的输出上限（网关更紧时取网关）, 65536)；
+ * - 未知模型：min(65536, 窗口 / 2)，窗口未知按 128K；
+ * 两种都不超过服务商报错学到的真实输出上限。
  */
 export function escalatedMaxOutputTokens(input: {
   current: number;
@@ -251,13 +255,12 @@ export function escalatedMaxOutputTokens(input: {
 }): number | null {
   const current = Math.max(1, Math.floor(input.current));
   const ceiling = modelOutputCeiling(input.route);
+  const window = positive(input.contextWindow) ?? DEFAULT_CONTEXT_WINDOW;
   let target = ceiling
     ? Math.min(ceiling.maxOutput, TRUNCATION_RETRY_MAX_OUTPUT_TOKENS)
-    : Math.min(current * 2, UNKNOWN_MODEL_RETRY_MAX_OUTPUT_TOKENS);
+    : Math.min(TRUNCATION_RETRY_MAX_OUTPUT_TOKENS, Math.floor(window / 2));
   const learned = positive(input.learnedMaxOutput ?? undefined);
   if (learned) target = Math.min(target, learned);
-  const window = positive(input.contextWindow);
-  if (window) target = Math.min(target, Math.floor(window / 4));
   target = Math.floor(target);
   return target > current ? target : null;
 }

@@ -1,13 +1,7 @@
 import { WORKFLOW_NODE_SPECS } from './constants';
 import type { WorkflowConnection, WorkflowNode } from './types';
+import { workflowLayoutGapX } from '../../services/workflowHandleZone';
 
-/**
- * 连接吸附区伸出节点左右各 72px（styles/workflow.css .workflow-handle-zone，WorkflowNode.tsx handleZoneOuter）。
- * 横向间距必须大于两侧吸附区之和，否则左节点的出口区压在右节点的入口区上：从出口拖线会被右节点的入口截走，
- * 提示「不能连接节点自身」（基线 S3，一键整理后备注 → 图片）。留 24px 空隙。
- */
-export const WORKFLOW_HANDLE_ZONE_OUTER = 72;
-export const AUTO_LAYOUT_GAP_X = WORKFLOW_HANDLE_ZONE_OUTER * 2 + 24;
 const AUTO_LAYOUT_GAP_Y = 32;
 const AUTO_LAYOUT_PADDING = 40;
 const AUTO_LAYOUT_ISOLATED_COLS = 2;
@@ -32,7 +26,13 @@ function nodeHeight(node: WorkflowNode): number {
  * 4. x 按层最大宽度紧凑累积，y 按节点实际高度紧凑堆叠，整图贴左上（PADDING）；
  * 5. 孤立节点放主图右侧孤岛区（2 列网格），不与主图混排。
  */
-export function computeAutoLayout(nodes: WorkflowNode[], connections: WorkflowConnection[]): Map<string, { x: number; y: number }> {
+export function computeAutoLayout(
+  nodes: WorkflowNode[],
+  connections: WorkflowConnection[],
+  // 横向间距按设备的连接吸附区算（services/workflowHandleZone：鼠标 104px，触屏 168px），左右节点的出口区 / 入口区不重叠。
+  { gapX = workflowLayoutGapX() }: { gapX?: number } = {},
+): Map<string, { x: number; y: number }> {
+  const AUTO_LAYOUT_GAP_X = gapX;
   const positions = new Map<string, { x: number; y: number }>();
   const visible = nodes.filter(node => node.isVisible !== false);
   if (!visible.length) return positions;

@@ -3,6 +3,7 @@
  * (components/workflow/arrange.ts re-exports it) and the agent's iris_canvas_layout tool.
  * Structural node type so services/ needs no import from components/. Locked nodes never move.
  */
+import { workflowLayoutGapX } from './workflowHandleZone';
 
 /** The fields arrangement reads; WorkflowNode satisfies it. */
 export interface ArrangeNode {
@@ -17,8 +18,13 @@ export type WorkflowArrangeLayout = 'grid' | 'row' | 'column';
 
 export interface WorkflowArrangeOptions {
   layout: WorkflowArrangeLayout;
-  /** World-space gap between neighbours; defaults to 24. */
+  /** World-space gap between neighbours; defaults to 24 vertically and to the handle-zone-aware gap horizontally. */
   gap?: number;
+  /**
+   * Horizontal gap override. Defaults to `gap` when given, else to workflowLayoutGapX() (2 x connection handle zone + 24,
+   * the same spacing 一键整理 uses), so a node's out-zone never covers its right neighbour's in-zone.
+   */
+  gapX?: number;
   /** Grid only; defaults to ceil(sqrt(n)). */
   columns?: number;
   /** 'reading' (default) sorts by current position; 'given' keeps the order of `ids` (stacked imports all share one spot). */
@@ -53,6 +59,7 @@ export function arrangeNodePositions<T extends ArrangeNode>(nodes: T[], ids: rea
   const order = sequence.filter(node => !node.isLocked);
   if (order.length < 2) return null;
   const gap = Number.isFinite(options.gap) ? Math.max(0, options.gap as number) : 24;
+  const gapX = Number.isFinite(options.gapX) ? Math.max(0, options.gapX as number) : Number.isFinite(options.gap) ? gap : workflowLayoutGapX();
   const cols = options.layout === 'row' ? order.length
     : options.layout === 'column' ? 1
     : Math.max(1, Math.min(order.length, Math.round(options.columns ?? Math.ceil(Math.sqrt(order.length)))));
@@ -66,11 +73,11 @@ export function arrangeNodePositions<T extends ArrangeNode>(nodes: T[], ids: rea
     colWidths[col] = Math.max(colWidths[col], node.width);
     rowHeights[row] = Math.max(rowHeights[row] ?? 0, node.height);
   });
-  const offset = (sizes: number[], upTo: number) => sizes.slice(0, upTo).reduce((sum, size) => sum + size + gap, 0);
+  const offset = (sizes: number[], upTo: number, spacing: number) => sizes.slice(0, upTo).reduce((sum, size) => sum + size + spacing, 0);
   const next: Record<string, { x: number; y: number }> = {};
   order.forEach((node, index) => {
-    const x = originX + offset(colWidths, index % cols);
-    const y = originY + offset(rowHeights, Math.floor(index / cols));
+    const x = originX + offset(colWidths, index % cols, gapX);
+    const y = originY + offset(rowHeights, Math.floor(index / cols), gap);
     if (x !== node.position.x || y !== node.position.y) next[node.id] = { x, y };
   });
   return Object.keys(next).length ? next : null;

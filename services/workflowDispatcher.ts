@@ -1,4 +1,5 @@
 import { estimateRunCost, planRunApproval } from './runApproval';
+import { workflowLayoutGapX } from './workflowHandleZone';
 import {
   AGENT_SESSION_READ_ONLY_MESSAGE,
   AGENT_SESSION_TYPE,
@@ -459,18 +460,18 @@ function validatedNode(args: Record<string, unknown>, fallbackId?: string): Work
   return node;
 }
 
-const AUTO_LAYOUT_GAP_X = 96;
 const AUTO_LAYOUT_GAP_Y = 40;
 
 /**
  * Agent 建节点未给 x/y 时的落位：放在上游节点（无上游时为全部节点）右侧一列，
  * 从上游顶边开始向下避让已有节点。旧行为是一律落在 (0,0)，多个节点会叠在原点。
+ * 横向间距与一键整理同一口径（services/workflowHandleZone：2 × 连接吸附区 + 24），上游的出口区不压新节点的入口区。
  */
-export function autoPlaceWorkflowNode(nodes: WorkflowNode[], node: Pick<WorkflowNode, 'width' | 'height'>, upstreamIds: string[] = []): { x: number; y: number } {
+export function autoPlaceWorkflowNode(nodes: WorkflowNode[], node: Pick<WorkflowNode, 'width' | 'height'>, upstreamIds: string[] = [], gapX: number = workflowLayoutGapX()): { x: number; y: number } {
   const upstream = nodes.filter(item => upstreamIds.includes(item.id));
   const anchors = upstream.length ? upstream : nodes;
   if (!anchors.length) return { x: 0, y: 0 };
-  const x = Math.max(...anchors.map(item => item.position.x + item.width)) + AUTO_LAYOUT_GAP_X;
+  const x = Math.max(...anchors.map(item => item.position.x + item.width)) + gapX;
   let y = Math.min(...anchors.map(item => item.position.y));
   // y 单调下移，每个阻挡节点至多命中一次。
   for (let guard = 0; guard <= nodes.length; guard += 1) {

@@ -242,10 +242,11 @@
 .workflow-node:hover .workflow-handle,.workflow-node.is-selected .workflow-handle { opacity: 1; } .workflow-handle:hover { transform: scale(1.18); }
 .workflow-handle--target { left: -11px; } .workflow-handle--source { right: -11px; }
 .workflow-handle__plus { display: grid; place-content: center; width: 100%; height: 100%; color: var(--wf-accent); font-size: 14px; font-weight: 700; line-height: 1; pointer-events: none; }
-.workflow-handle-zone { position: absolute; z-index: 4; top: -40px; bottom: -40px; width: 84px; cursor: crosshair; touch-action: none; }
-.workflow-handle-zone--target { left: -72px; } .workflow-handle-zone--source { right: -72px; }
+/* 吸附区伸出节点边 var(--wf-handle-zone)（鼠标 40px / 触屏 72px，由 services/workflowHandleZone 写到 :root），再伸进节点 12px。 */
+.workflow-handle-zone { position: absolute; z-index: 4; top: -40px; bottom: -40px; width: calc(var(--wf-handle-zone, 72px) + 12px); cursor: crosshair; touch-action: none; }
+.workflow-handle-zone--target { left: calc(-1 * var(--wf-handle-zone, 72px)); } .workflow-handle-zone--source { right: calc(-1 * var(--wf-handle-zone, 72px)); }
 .workflow-handle-zone .workflow-handle { right: auto; margin: -11px 0 0 -11px; top: var(--wf-handle-y, 50%); transition: opacity .15s, transform .15s, left .12s ease-out, top .12s ease-out; }
-.workflow-handle-zone--target .workflow-handle--target { left: var(--wf-handle-x, 72px); }
+.workflow-handle-zone--target .workflow-handle--target { left: var(--wf-handle-x, var(--wf-handle-zone, 72px)); }
 .workflow-handle-zone--source .workflow-handle--source { left: var(--wf-handle-x, 12px); }
 .workflow-connection-bubble { position: absolute; top: 0; left: 0; z-index: 70; display: grid; place-content: center; width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 2px solid var(--wf-accent); border-radius: 50%; background: var(--wf-strong); color: var(--wf-accent); box-shadow: var(--isl-shadow); pointer-events: none; }
 .workflow-connection-bubble[data-direction="in"] { border-color: var(--isl-violet, #8b5cf6); color: var(--isl-violet, #8b5cf6); }
@@ -1943,7 +1944,8 @@
 .workflow-editor .workflow-node .workflow-handle-zone:hover .workflow-handle,
 .workflow-editor .workflow-node.is-selected .workflow-handle,
 .workflow-editor .workflow-node .workflow-handle:focus-visible { opacity: 1; }
-.workflow-editor .workflow-handle-zone--target .workflow-handle--target { left: var(--wf-handle-x, 42px); }
+/* ⊕ 静止时离节点边 30px（中心）：入口在吸附区内的 x = 吸附区宽度 − 30，出口 = 12 + 30。 */
+.workflow-editor .workflow-handle-zone--target .workflow-handle--target { left: var(--wf-handle-x, calc(var(--wf-handle-zone, 72px) - 30px)); }
 .workflow-editor .workflow-handle-zone--source .workflow-handle--source { left: var(--wf-handle-x, 42px); }
 .workflow-editor .workflow-handle { width: 20px; height: 20px; margin-top: -10px; border-color: rgba(236, 238, 242, 0.6); background: #141416; color: rgba(236, 238, 242, 0.86); box-shadow: none; }
 .workflow-editor .workflow-handle__plus { color: inherit; font-size: 15px; font-weight: 400; }

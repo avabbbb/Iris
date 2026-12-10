@@ -3,7 +3,7 @@ import type { ProductionSkillAttachment } from './productionSkillCatalog';
 
 export interface IrisAgentMessage {
   id: string;
-  role: 'user' | 'assistant' | 'tool';
+  role: 'user' | 'assistant' | 'tool' | 'system';
   text: string;
   /** 模型的思考过程（reasoning_content），与正文分开展示。 */
   thinking?: string;
@@ -15,6 +15,10 @@ export interface IrisAgentMessage {
   error?: string;
   /** 浏览器内核的上下文压缩分隔条（role 为 system）。 */
   compaction?: { tokensBefore: number };
+  /** 工具结果：这次调用可能已经花钱（审批闸同一口径）。 */
+  spend?: boolean;
+  /** 截断恢复留痕（role 为 system）：面板按它显示一行紧凑说明。 */
+  truncation?: { outcome: 'recovered' | 'failed'; toolNames: string[]; fromMaxTokens: number; toMaxTokens?: number };
 }
 
 export interface IrisAgentSnapshot {

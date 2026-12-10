@@ -10,6 +10,7 @@ import {
   type PersistedWorkflowState,
 } from '../components/workflow/store';
 import { createWorkflowNode } from '../components/workflow/constants';
+import { migrateWorkflowProject } from '../components/workflow/migrations';
 import { beginWorkflowOperationTake, completeWorkflowOperationTake, createWorkflowOperationInputBinding, createWorkflowOperationNode, workflowOperationInputConnections } from '../components/workflow/operations';
 import type { WorkflowProject } from '../components/workflow/types';
 import { workflowMediaStorage, workflowStorage } from '../components/workflow/storage';
@@ -140,7 +141,8 @@ describe('workflow project persistence', () => {
       title: 'A',
       nodes: [{ ...videoNode(), objectVersion: 1, isVisible: true, isLocked: false }],
       connections: [],
-      selectedNodeIds: [] /* 选中不跨刷新恢复（clearRestoredSelection） */,
+      // 选中不跨刷新恢复（clearRestoredSelection）；失效 id 的过滤见下方 migrateWorkflowProject 单测。
+      selectedNodeIds: [],
       viewport: { x: 0, y: 0, k: 1 },
       backgroundMode: 'lines',
       agentSessions,
@@ -187,7 +189,8 @@ describe('workflow project persistence', () => {
 
     const restored = useWorkflowStore.getState().projects[0];
     const restoredOperation = restored.nodes.find(node => node.id === operation.id);
-    expect(restored).toMatchObject({ draftVersion: 4, selectedNodeIds: [] /* 选中不跨刷新恢复 */ });
+    // 选中不跨刷新恢复。
+    expect(restored).toMatchObject({ draftVersion: 4, selectedNodeIds: [] });
     expect(restoredOperation?.metadata.operation).toMatchObject({
       capabilityId: 'image.crop@1',
       recipe: { inputBindings: [binding], parameters: { x: .1, y: .1, width: .8, height: .8 } },
@@ -285,7 +288,14 @@ describe('workflow project persistence', () => {
     expect(getWorkflowPersistenceError()).toMatchObject({ operation: 'read' });
   });
 
-  it('removes missing node ids while rehydrating persisted projects', async () => {
+  it('migrateWorkflowProject removes missing node ids from the selection', () => {
+    const project = createWorkflowProject('A');
+    project.nodes = [{ id: 'text-1', type: 'text', title: '文本', position: { x: 0, y: 0 }, width: 340, height: 220, metadata: {} }];
+    project.selectedNodeIds = ['missing', 'text-1'];
+    expect(migrateWorkflowProject(project).selectedNodeIds).toEqual(['text-1']);
+  });
+
+  it('rehydrating migrated (v1) projects starts with no selection', async () => {
     const project = createWorkflowProject('A');
     project.nodes = [{ id: 'text-1', type: 'text', title: '文本', position: { x: 0, y: 0 }, width: 340, height: 220, metadata: {} }];
     project.selectedNodeIds = ['missing', 'text-1'];
@@ -302,7 +312,8 @@ describe('workflow project persistence', () => {
     });
     await rehydrating;
 
-    expect(useWorkflowStore.getState().projects[0].selectedNodeIds).toEqual([]) // 水合时选中整体清空（含失效 id）；迁移层的失效 id 过滤仍由 migrateWorkflowProject 负责;
+    // 页面加载的第一次水合清空选中（含失效 id）；迁移层的失效 id 过滤由上一条 migrateWorkflowProject 单测覆盖。
+    expect(useWorkflowStore.getState().projects[0].selectedNodeIds).toEqual([]);
   });
 
   it('prunes media from deleted projects without touching remaining project media', async () => {

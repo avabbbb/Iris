@@ -445,7 +445,8 @@
     transform: translateY(calc(var(--chat-rise) / 3));
     transition: opacity var(--chat-m-instant) var(--chat-ease-out), transform var(--chat-m-instant) var(--chat-ease-out);
   }
-  :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message:is(:hover, :focus-within) > .workflow-agent__message-actions { pointer-events: auto; transform: none; }
+  :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message:is(:hover, :focus-within) > .workflow-agent__message-actions,
+  :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--error > .workflow-agent__message-actions[data-retry] { pointer-events: auto; transform: none; }
 }
 :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--assistant,
 :root:root:root .iris-chat-page .agent-conversation--page .workflow-agent__message--user > p {

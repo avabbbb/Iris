@@ -1,6 +1,8 @@
 import { Check, Copy, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { copyToClipboard } from './agentTranscript';
+import { AgentActivityPanel } from './AgentActivityPanel';
+import { AgentHostPicker } from './AgentHostPicker';
 import { AgentSetupGuide } from './AgentSetupGuide';
 import { ConnectionRow } from './ConnectionRow';
 import { LiveCreativeHostsPanel } from './LiveCreativeHostsPanel';
@@ -22,7 +24,6 @@ function isHostedDemo(): boolean {
 }
 
 export function AgentConnectionsPage({ project, language = 'zho' }: { project: WorkflowProject | null; language?: 'en' | 'zho' }) {
-  void project;
   const hosted = isHostedDemo();
   const zh = language === 'zho';
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -39,7 +40,7 @@ export function AgentConnectionsPage({ project, language = 'zho' }: { project: W
           { text: '启动 DSH；启动器会准备本地工作区并打开可见 Workflow', command: 'npm run dsh:start' },
           { text: '在 DeepSeek 主会话切换到 Iris 页签，用自然语言指挥，例如“创建三个镜头的工作流”，再“只修改第二个镜头”' },
           { text: '回到本地画布查看变更；没有可见 Workflow 时 DSH 会明确提示，不会创建隐藏副本' },
-          { text: '连不上时运行诊断，并在画布右侧 Agent 面板的「连接状态」查看原因与下一步', command: 'npm --prefix dsh-plugin run profile:doctor' },
+          { text: '连不上时运行诊断，并在本页「连接状态」查看原因与下一步', command: 'npm --prefix dsh-plugin run profile:doctor' },
         ],
         status: '状态：插件已在本地完成打包与干净 Profile 安装验证；npm 发布与插件市场尚未完成；真实 DeepSeek 登录态下的对话验收待验证。',
         drawer: '不连接 DSH 也可以在画布右侧的助手面板继续工作。',
@@ -56,7 +57,7 @@ export function AgentConnectionsPage({ project, language = 'zho' }: { project: W
           { text: 'Start DSH; the launcher prepares the local workspace and opens a visible Workflow', command: 'npm run dsh:start' },
           { text: 'In the DeepSeek main conversation open the Iris tab and give instructions, e.g. "create a three-shot workflow", then "only change the second shot"' },
           { text: 'Check the change on the local canvas; with no visible Workflow DSH says so and never creates a hidden copy' },
-          { text: 'If it cannot connect, run the doctor and check the reason under Status in the Agent panel beside the canvas', command: 'npm --prefix dsh-plugin run profile:doctor' },
+          { text: 'If it cannot connect, run the doctor and check the reason under Connection status on this page', command: 'npm --prefix dsh-plugin run profile:doctor' },
         ],
         status: 'Status: packaged and installed into a clean profile locally; npm publish and marketplace listing not done yet; conversation acceptance under a real DeepSeek login still unverified.',
         drawer: 'Without DSH you can keep working in the assistant panel beside the canvas.',
@@ -173,6 +174,15 @@ For DSH: run npm run dsh:profile:install, then switch to the Iris tab in the DSH
           <h1 id="agent-connections-title">{zh ? '连接' : 'Connections'}</h1>
           <p>{zh ? '网页版独立可用。需要时，再接上本机工具或你自己的 Agent。' : 'Iris works on its own in the browser. Connect local tools or your own agent only when you need them.'}</p>
         </header>
+        {/* 2026-12-10：原来 Agent 抽屉 LOGO 菜单里的「连接状态」「连接指引」挪到这里，连接相关的事只在「连接」页一处。 */}
+        <div className="conn-page__group" role="group" aria-labelledby="agent-connections-status" data-testid="agent-connections-status">
+          <h2 id="agent-connections-status" className="conn-page__label">{zh ? '连接状态' : 'Connection status'}</h2>
+          <AgentActivityPanel language={language} view="status" />
+        </div>
+        <div className="conn-page__group" role="group" aria-labelledby="agent-connections-guide" data-testid="agent-connections-guide">
+          <h2 id="agent-connections-guide" className="conn-page__label">{zh ? '连接指引' : 'Connection guide'}</h2>
+          <AgentHostPicker projectTitle={project?.title} language={language} />
+        </div>
         <LiveCreativeHostsPanel language={language} />
         <div className="conn-page__group" role="group" aria-labelledby="agent-connections-agents">
           <h2 id="agent-connections-agents" className="conn-page__label">{zh ? '外部 Agent' : 'External agents'}</h2>

@@ -110,7 +110,7 @@ import { isAwayFromBottom, nextStickToBottom, editableTurnText, splitConversatio
 import { quotePreview, withQuote } from './agentQuote';
 import { agentSlashCommands, insertSlashCommand, type AgentSlashCommand } from './agentSlashCommands';
 import { parseCompactCommand } from '../../services/agentCompaction';
-import { errorRetryTarget } from './agentErrorRetry';
+import { attachmentFile, errorRetryTarget } from './agentErrorRetry';
 import { activityAfterConfirmation, advanceConfirmation, agentLayerReducer, blockerAfterCredentialSignal, closedLayers, enqueueConfirmation, needsCredential, rejectAllConfirmations, useAgentTurn, type ConfirmationQueue } from './agentPanelState';
 
 interface IrisAgentPanelProps {
@@ -199,8 +199,27 @@ function mergeCompactionDivider(items: WorkflowAgentDisplayMessage[], fromSnapsh
   return [...items.slice(0, at), ...fresh, ...items.slice(at)];
 }
 
+type OutputTruncationNoteLike = { outcome: 'recovered' | 'failed'; toolNames: string[]; fromMaxTokens: number; toMaxTokens?: number };
+
+/** 截断留痕（内核 iris.output_truncation）：一轮结束后留在对话里的一行紧凑说明，刷新后仍在。 */
+export function truncationNoteText(note: OutputTruncationNoteLike, language: 'en' | 'zho'): string {
+  const tools = note.toolNames.join(language === 'en' ? ', ' : '、');
+  if (language === 'en') {
+    return note.outcome === 'recovered'
+      ? `Output was cut off (${tools}); retried once with max_tokens ${note.fromMaxTokens} → ${note.toMaxTokens} and recovered.`
+      : note.toMaxTokens
+        ? `Output was cut off (${tools}); a retry with max_tokens ${note.fromMaxTokens} → ${note.toMaxTokens} was still not enough. Nothing was executed.`
+        : `Output was cut off (${tools}) at max_tokens ${note.fromMaxTokens} with no higher limit to retry. Nothing was executed.`;
+  }
+  return note.outcome === 'recovered'
+    ? `输出曾被截断（${tools}）：已把上限 ${note.fromMaxTokens} → ${note.toMaxTokens} 重试一次，已恢复。`
+    : note.toMaxTokens
+      ? `输出被截断（${tools}）：上限 ${note.fromMaxTokens} → ${note.toMaxTokens} 重试一次仍不够，未执行。`
+      : `输出被截断（${tools}）：上限 ${note.fromMaxTokens} 已到顶，没有重试，未执行。`;
+}
+
 function displayMessages(snapshot: {
-  messages: Array<{ id: string; role: string; text: string; thinking?: string; toolName?: string; toolCallId?: string; isError?: boolean; timestamp?: number; error?: string; images?: Array<{ mimeType: string; data: string }>; compaction?: { tokensBefore: number }; turnContext?: TurnContextRecord; usage?: { input: number; output: number; reasoning?: number } }>;
+  messages: Array<{ id: string; role: string; text: string; thinking?: string; toolName?: string; toolCallId?: string; isError?: boolean; timestamp?: number; error?: string; images?: Array<{ mimeType: string; data: string }>; compaction?: { tokensBefore: number }; turnContext?: TurnContextRecord; usage?: { input: number; output: number; reasoning?: number }; spend?: boolean; truncation?: OutputTruncationNoteLike }>;
   boundProductionSkill?: ProductionSkillAttachment | null;
 }, language: 'en' | 'zho'): WorkflowAgentDisplayMessage[] {
   return snapshot.messages.map(message => {
@@ -209,13 +228,13 @@ function displayMessages(snapshot: {
     id: message.id,
     // 用户停止显示为中性的「已中止」，不进红色错误卡。
     role: (message.error ? (isAbortMessage(message.error) ? 'system' : 'error') : message.role) as WorkflowAgentDisplayMessage['role'],
-    text: message.error ? (isAbortMessage(message.error) ? abortedNoticeText(language) : agentMessageText(message.error, language)) : message.role === 'user' ? (thumbs.length ? withoutAttachmentLine(displayUserTurnText(message.text)) : displayUserTurnText(message.text)) : message.text,
+    text: message.error ? (isAbortMessage(message.error) ? abortedNoticeText(language) : agentMessageText(message.error, language)) : message.role === 'user' ? (thumbs.length ? withoutAttachmentLine(displayUserTurnText(message.text)) : displayUserTurnText(message.text)) : message.truncation ? truncationNoteText(message.truncation, language) : message.text,
     // 快照里的思考都已结束：收起显示（thinkingDone）。
     ...(message.role === 'assistant' && !message.error && message.thinking ? { thinking: message.thinking, thinkingDone: true } : {}),
     title: message.role === 'tool' ? agentToolLabel(message.toolName, language) : undefined,
     status: message.role === 'tool' ? message.isError ? 'error' : 'success' : undefined,
     createdAt: message.timestamp ? new Date(message.timestamp).toISOString() : undefined,
-    ...(message.role === 'tool' ? { toolName: message.toolName, toolCallId: message.toolCallId } : {}),
+    ...(message.role === 'tool' ? { toolName: message.toolName, toolCallId: message.toolCallId, ...(typeof message.spend === 'boolean' ? { spend: message.spend } : {}) } : {}),
     // 结构化来源记录优先（P0）；旧会话没有记录时才从文本里的「引用上下文」解析。
     ...(message.role === 'user' ? (message.turnContext?.sources.length ? { references: turnContextReferences(message.turnContext) } : userReferences(message.text)) : {}),
     ...(thumbs.length ? { attachments: thumbs } : {}),
@@ -1029,6 +1048,18 @@ const userApiKeysRef = useRef(userApiKeys);
           ? (en ? 'Retry finished: the tool call is complete now.' : '重试成功：这次工具调用已完整。')
           : '';
       if (text) setMessages(items => [...items, { id: 'truncation-' + crypto.randomUUID(), role: 'system', text }]);
+      return;
+    }
+    if (event.type === 'empty_reply_retry' || event.type === 'bad_tool_call_returned') {
+      // R4 / R2：运行中的一行状态（一轮结束后由快照替换）。
+      const en = languageRef.current === 'en';
+      const attempt = `${Number(event.attempt || 1)}/${Number(event.max || 2)}`;
+      const text = event.type === 'bad_tool_call_returned'
+        ? (en ? `A tool call came back cut off or malformed and was not executed; asking the model to redo it smaller (${attempt}).` : `有工具调用的参数被截断或格式不对，没有执行；已退回给模型，让它改小后重来（${attempt}）。`)
+        : event.reason === 'length'
+          ? (en ? `The reply hit the output limit without calling a tool; reminding the model to continue (${attempt}).` : `回复在输出上限处被截断、没有调用工具；已提醒模型继续（${attempt}）。`)
+          : (en ? `The model only thought and said nothing; reminding it to continue (${attempt}).` : `模型只思考、没有给出回复；已提醒它继续（${attempt}）。`);
+      setMessages(items => [...items, { id: 'recovery-' + crypto.randomUUID(), role: 'system', text }]);
       return;
     }
     if (event.type === 'harness_circuit_breaker') {
@@ -2282,13 +2313,35 @@ const userApiKeysRef = useRef(userApiKeys);
     setPrompt(text);
     focusComposer();
   };
-  // 错误卡「重试」：最后一个实质事件是失败时，把失败那一轮的原话（连同 @ 引用）原样再发一次；运行中 / 连接中不给点。
-  const retryTarget = useMemo(() => errorRetryTarget(transcriptMessages), [transcriptMessages]);
-  const retryFailedTurn = () => {
-    if (!retryTarget || turnRef.current.phase !== 'idle' || status === 'connecting' || connectionBlocked()) return;
-    const references: AgentReference[] = retryTarget.references.map(reference => ({ id: reference.id!, type: reference.kind, label: reference.label }));
+  // 错误卡「重试」（agentErrorRetry）：最后一个实质事件是失败时，把失败那一轮的原话、引用块、@引用（去掉已不存在的）和本地图片附件
+  // 原样再发一次，走正常发送路径（付费照样弹确认卡）。这一轮已提交过付费调用时不给重试，只说明原因，避免重复扣费。
+  const retryTarget = useMemo(() => errorRetryTarget(transcriptMessages, {
+    referenceExists: reference => reference.kind === 'node'
+      ? project.nodes.some(node => node.id === reference.id)
+      : !assetLibrary || assetLibrary.items.some(item => item.id === reference.id),
+  }), [transcriptMessages, project.nodes, assetLibrary]);
+  const retryFailedTurn = async () => {
+    if (!retryTarget || retryTarget.kind !== 'retry' || turnRef.current.phase !== 'idle' || status !== 'ready' || connectionBlocked()) return;
+    const liveNodes = projectRef.current.nodes;
+    const references: AgentReference[] = retryTarget.references.map(reference => ({
+      id: reference.id!,
+      type: reference.kind,
+      label: reference.label,
+      mediaType: reference.kind === 'node' ? liveNodes.find(node => node.id === reference.id)?.type : assetLibraryRef.current?.items.find(item => item.id === reference.id)?.mimeType,
+    }));
+    let attachments: AgentComposerAttachment[] = [];
+    try {
+      const files = await Promise.all(retryTarget.attachments.map(item => attachmentFile(item)));
+      attachments = files.map(file => createComposerAttachment(file)).filter((item): item is AgentComposerAttachment => Boolean(item));
+      if (attachments.length !== retryTarget.attachments.length) throw new Error('附件取不回');
+    } catch {
+      // 附件取不回：不悄悄少图重发，把能取回的内容放回输入框，由用户补图后再发。
+      attachments.forEach(releaseComposerAttachment);
+      fillComposer({ text: retryTarget.text, quote: retryTarget.quote, references, attachments: [] });
+      return;
+    }
     stickToBottom.current = true;
-    void dispatchOutgoing(buildOutgoing({ text: retryTarget.text, quote: null, references, attachments: [] }));
+    void dispatchOutgoing(buildOutgoing({ text: retryTarget.text, quote: retryTarget.quote, references, attachments }));
   };
   const renderTurnPlans = (turnIndex: number) => {
     const done = trackedPlans.filter(plan => plan.turnIndex === turnIndex);
@@ -2431,9 +2484,10 @@ const userApiKeysRef = useRef(userApiKeys);
           renderTurnFooter={renderTurnPlans}
           compaction={compaction}
           onStop={sending ? stop : undefined}
-          retryErrorId={retryTarget?.errorId}
-          onRetryError={sampleThread.length ? undefined : retryFailedTurn}
-          retryDisabled={sending || status === 'connecting'}
+          retryErrorId={retryTarget?.kind === 'retry' ? retryTarget.errorId : undefined}
+          onRetryError={sampleThread.length ? undefined : () => { void retryFailedTurn(); }}
+          retryDisabled={sending || status !== 'ready' || Boolean(setupBlocker)}
+          retryWithheld={!sampleThread.length && retryTarget?.kind === 'paid' ? { errorId: retryTarget.errorId, tools: retryTarget.paidTools.map(tool => agentToolLabel(tool, language) || tool) } : undefined}
         /></AgentStepsVariantContext.Provider></div>
         <AgentTurnTimeline rootRef={messagesRef} turns={conversationTurns} language={uiLanguage} onJump={() => { stickToBottom.current = false; }} />
         <AgentScrollToLatest visible={awayFromBottom && hasMessages} language={uiLanguage} onClick={scrollToLatest} />

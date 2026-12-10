@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../components/agent/AgentActivityPanel', () => ({ AgentActivityPanel: ({ view }: { view: string }) => <div data-testid={`activity-${view}`} /> }));
 import { AgentConnectionsPage, AgentDrawerEmptyState } from '../components/agent/AgentWorkspace';
 import { createWorkflowProject } from '../components/workflow/store';
 
@@ -13,7 +15,9 @@ describe('Agent surfaces', () => {
     expect(screen.getByTestId('agent-connections-surface')).toHaveAttribute('aria-labelledby', 'agent-connections-title');
     expect(screen.getByRole('heading', { level: 1, name: '连接' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'DeepSeek Harness（DSH）' })).toBeInTheDocument();
-    expect(screen.queryByTestId('agent-host-picker')).not.toBeInTheDocument();
+    // 2026-12-10：连接指引（协作 Agent 选择）和连接状态从 Agent 抽屉 LOGO 菜单挪到「连接」页，这里是唯一入口。
+    expect(screen.getByTestId('agent-connections-guide')).toContainElement(screen.getByTestId('agent-host-picker'));
+    expect(screen.getByRole('heading', { level: 2, name: '连接状态' })).toBeInTheDocument();
     expect(screen.getByText('npm run dsh:profile:install')).toBeInTheDocument();
     expect(screen.getByTestId('agent-dsh-steps')).toHaveTextContent('npm run dsh:start');
     const handoff = screen.getByTestId('agent-handoff-prompt');

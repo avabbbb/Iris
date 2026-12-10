@@ -15,6 +15,8 @@ export interface WorkflowAgentDisplayAttachment {
   id: string;
   name: string;
   previewUrl: string;
+  /** 本地视频附件在气泡里只有首帧封面（取不回原视频）；没写时为图片。 */
+  kind?: 'image' | 'video';
 }
 
 export interface WorkflowAgentDisplayMessage {
@@ -45,6 +47,8 @@ export interface WorkflowAgentDisplayMessage {
   endedAt?: number;
   /** 上下文压缩分隔条（system 消息）：压缩前的 token 估算。 */
   compaction?: { tokensBefore: number };
+  /** 工具卡：这次调用可能已经花钱（内核快照按审批闸口径标注，见 services/agentPaidToolCalls）。 */
+  spend?: boolean;
   /** 助手消息的 token 用量（来自内核快照，provider 报了才有）。 */
   usage?: { input: number; output: number; reasoning?: number };
 }

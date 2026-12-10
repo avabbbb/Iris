@@ -89,7 +89,7 @@ export function activeToolSegmentIndex(segments: readonly MessageSegment[], turn
   return -1;
 }
 
-export function WorkflowAgentMessages({ messages, running, working, turnStartedAt, nodes, onOpenReference, language = 'zho', onCopyMessage, onBranchMessage, branchDisabled, onQuoteMessage, onPinMessage, pinDisabled, renderTurnFooter, compaction, onStop, retryErrorId, onRetryError, retryDisabled }: {
+export function WorkflowAgentMessages({ messages, running, working, turnStartedAt, nodes, onOpenReference, language = 'zho', onCopyMessage, onBranchMessage, branchDisabled, onQuoteMessage, onPinMessage, pinDisabled, renderTurnFooter, compaction, onStop, retryErrorId, onRetryError, retryDisabled, retryWithheld }: {
   messages: WorkflowAgentDisplayMessage[];
   running?: boolean;
   /** 运行中胶囊的状态；不给就按消息推一个（只看本轮工具 / 正文）。 */
@@ -121,6 +121,8 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
   retryErrorId?: string;
   onRetryError?: () => void;
   retryDisabled?: boolean;
+  /** 失败那一轮已提交过付费调用：这张错误卡不给「重试」，改成一行说明（避免重复扣费）。tools 为已本地化的工具名。 */
+  retryWithheld?: { errorId: string; tools: string[] };
 }) {
   const en = language === 'en';
   const compactingNow = compaction?.phase === 'running';
@@ -128,6 +130,7 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
   if (messages.length === 0 && !running && !compaction) return <div className="workflow-agent__empty">{en ? 'Describe what you want the Agent to do with this Workflow.' : '描述你希望 Agent 对当前 Workflow 做什么。'}</div>;
   const copy = translations[language].agentPanel;
   const retryable = (message: WorkflowAgentDisplayMessage) => Boolean(onRetryError && retryErrorId && message.role === 'error' && message.id === retryErrorId);
+  const withheld = (message: WorkflowAgentDisplayMessage) => Boolean(retryWithheld && message.role === 'error' && message.id === retryWithheld.errorId);
   const segments = segmentAgentMessages(messages);
   const turns = segmentTurnIndexes(segments);
   // 本轮卡在等用户（审批 / 提问）时，只有最后一张工具卡的奶蛙换成等你的姿态。
@@ -190,6 +193,9 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
             {message.role === 'user' && message.references?.length ? <AgentMediaTiles refs={message.references} nodes={nodes} language={language} onOpen={onOpenReference} testId="agent-message-refs" /> : null}
             {message.attachments?.length === 1 ? <div className="workflow-agent__message-attachments">{message.attachments.map(item => <img key={item.id} src={item.previewUrl} alt={item.name} title={item.name} />)}</div> : null}
             {message.attachments && message.attachments.length > 1 ? <ImageFan className="workflow-agent__message-fan" items={message.attachments.map(item => ({ id: item.id, src: item.previewUrl, alt: item.name }))} /> : null}
+            {withheld(message) && <p className="workflow-agent__retry-withheld" data-testid="agent-error-retry-withheld">{en
+              ? `This turn already submitted a paid step (${retryWithheld!.tools.join(', ')}). It is not retried as a whole so nothing is charged twice; check the canvas, then tell the Agent what is left.`
+              : `这一轮已提交过付费步骤（${retryWithheld!.tools.join('、')}），为避免重复扣费不提供整轮重试；请先看画布上的结果，再告诉 Agent 还差什么。`}</p>}
             {((onCopyMessage || ((onBranchMessage || onQuoteMessage || onPinMessage) && message.role === 'assistant')) && (message.role !== 'assistant' || message.text) || retryable(message)) && (
               <div className="workflow-agent__message-actions" data-retry={retryable(message) ? '' : undefined}>
                 {retryable(message) && <button type="button" className="workflow-agent__retry" data-testid="agent-error-retry" disabled={retryDisabled || running} onClick={onRetryError} aria-label={en ? 'Retry this turn' : '重试这一轮'} title={en ? 'Send the failed message again' : '把失败的那条消息重新发送一次'}><RotateCcw size={11} />{en ? 'Retry' : '重试'}</button>}
