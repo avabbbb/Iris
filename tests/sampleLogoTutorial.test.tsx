@@ -280,6 +280,22 @@ describe('新手示例 · 用奶蛙做一个 LOGO', () => {
     expect(rule).toMatch(/color:var\(--wf-text\)/);
   });
 
+  it('the sample prompt is a plain line of text in the guide card: no inner box, no mint bar, no 「」 marks (user 2026-12-10)', () => {
+    const store = useNaiFamilyChoreographyStore.getState();
+    render(<NaiFamilyHudOverlay projectId="sample-p" nodes={[]} language="zho" onAction={() => {}} />);
+    act(() => { store.setGuide({ visible: true, step: 2, totalSteps: 5, actorCharacter: 'naiwa', actorState: 'think', title: '第 3 步 · 奶蛙在出图（示例）', body: '你确认了', quote: '把奶蛙做成极简黑白 logo' }); });
+    const quote = screen.getByTestId('naifamily-guide-quote');
+    expect(quote.textContent).toBe('“把奶蛙做成极简黑白 logo”');
+    expect(quote.children).toHaveLength(0);
+    const css = readFileSync(join(root, 'styles/naiwaSprite.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = css.match(/\.nf-guide-bubble__quote\s*\{([^}]*)\}/)![1];
+    expect(rule).toMatch(/padding:\s*0;/);
+    expect(rule).toMatch(/border:\s*0;/);
+    expect(rule).toMatch(/background:\s*none;/);
+    expect(rule).toMatch(/box-shadow:\s*none;/);
+    expect(rule).not.toMatch(/--isl-mint|border-radius|inset/);
+  });
+
   it('keyboard: when the last step no longer takes Tab, focus lands on its button; closing the guide returns focus to the canvas', () => {
     const editor = document.createElement('div');
     editor.tabIndex = -1;

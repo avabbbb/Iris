@@ -179,7 +179,7 @@ export function NaiFamilyHudOverlay({
           <p className="nf-guide-bubble__body">{guide.body}</p>
           {guide.quote && (
             <p className="nf-guide-bubble__quote" data-testid="naifamily-guide-quote">
-              <span aria-hidden="true">「</span>{guide.quote}<span aria-hidden="true">」</span>
+              {`“${guide.quote}”`}
             </p>
           )}
           <div className="nf-guide-bubble__actions">
