@@ -830,7 +830,7 @@ const App: React.FC = () => {
                     { id: 'agent', label: language === 'zho' ? '对话' : 'Chat', icon: undefined },
                 ]}
             >
-                {(rightTab === 'agent' || canvasView === 'chat') && (<AgentDrawerSections projectTitle={activeWorkflowProject?.title} language={language} chatHasHeader={Boolean(activeWorkflowProject)}>{activeWorkflowProject ? (
+                {(rightTab === 'agent' || canvasView === 'chat') && (<AgentDrawerSections projectTitle={activeWorkflowProject?.title} projectId={activeWorkflowProject?.id} language={language} chatHasHeader={Boolean(activeWorkflowProject)}>{activeWorkflowProject ? (
                     <IrisAgentPanel
                         project={activeWorkflowProject}
                         onActivityChange={() => undefined}

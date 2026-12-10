@@ -40,10 +40,11 @@ describe('canvas craft', () => {
     expect(strip(read('styles/ambientGlass.css'))).toMatch(/--amb-p2: transparent;/);
   });
 
-  it('the onboarding guide never covers existing work and yields to the drawer', () => {
+  it('the onboarding guide only lives on the tutorial canvas and yields to the drawer', () => {
     const wf = read('components/workflow/InfiniteWorkflow.tsx');
-    expect(wf).toMatch(/const hasMedia = project\.nodes\.some\(node => node\.type === 'image' \|\| node\.type === 'video'\);/);
-    expect(wf).toMatch(/!hasMedia\s*&& \(project\.nodes\.length === 0/);
+    // 2026-12-10：和 TapNow 一样，只有专门的教程画布（示例 · 用奶蛙做一个 LOGO）有新手教程；普通画布不再自动弹引导卡。
+    expect(wf).not.toMatch(/armInitialNaiFamilyGuide\(/);
+    expect(wf).toMatch(/armSampleLogoTutorial\(/);
     expect(read('components/workflow/NaiFamilyHudOverlay.tsx')).toMatch(/guide\?\.visible && !hubOpen &&/);
   });
 });

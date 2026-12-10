@@ -1,24 +1,42 @@
-import { Activity, ChevronDown, Gauge, Link2, MessageSquare, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Activity, ChevronDown, MessageSquare } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMenuKeyboard } from '../../hooks/useListboxKeyboard';
 import '../../styles/agentDrawerSections.css';
 import { AgentActivityPanel } from './AgentActivityPanel';
-import { AgentHostPicker } from './AgentHostPicker';
 import { AgentHeaderLeadingContext } from './agentHeaderSlot';
+import { naiwaTeamRoster, type NaiwaRosterMember } from './naiwaTeamRoster';
 import { DrawerChromeCollapse, DrawerChromeGrip, DrawerChromeMode, DrawerChromeTabs } from '../studio/drawerChrome';
 import { brandLogoImg } from '../../utils/brandLogo';
+import { pushCanvasAgentOpen, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
 
-export type AgentDrawerSection = 'chat' | 'connect' | 'status' | 'log';
+/**
+ * 2026-12-10：LOGO 菜单从「对话 / 连接指引 / 连接状态 / 运行日志」改成奶蛙团队切换器。
+ * 连接指引、连接状态已经在顶部「连接」页（AgentConnectionsPage），这里不再重复一份。
+ * - chat：领队奶蛙的对话（会话卡成员也在这里打开它自己的会话，运行时只有面板那一份）。
+ * - member：子 Agent（iris_delegate_subagent）的一行收据：角色、在做什么、结论。不建第二份聊天记录（AGENTS.md §1.2）。
+ * - log：整个团队的运行日志。
+ */
+export type AgentDrawerSection = 'chat' | 'member' | 'log';
 
+const LOG_LABEL = { zho: '运行日志', en: 'Run log' } as const;
 
-const SECTIONS: ReadonlyArray<{ id: AgentDrawerSection; icon: LucideIcon; zho: string; en: string }> = [
-  { id: 'chat', icon: MessageSquare, zho: '对话', en: 'Chat' },
-  { id: 'connect', icon: Link2, zho: '连接指引', en: 'Connection guide' },
-  { id: 'status', icon: Gauge, zho: '连接状态', en: 'Status' },
-  { id: 'log', icon: Activity, zho: '运行日志', en: 'Run log' },
-];
+function TeamDot({ tint }: { tint: NaiwaRosterMember['tint'] }) {
+  return <span className="agent-team-dot" data-tint={tint} aria-hidden="true" />;
+}
 
-function AgentLogoMenu({ section, onSelect, zh }: { section: AgentDrawerSection; onSelect: (next: AgentDrawerSection) => void; zh: boolean }) {
+interface AgentLogoMenuProps {
+  section: AgentDrawerSection;
+  memberId: string | null;
+  roster: NaiwaRosterMember[];
+  /** 领队正在回复：这时切到别的会话卡会把请求压到回复结束后才执行，先不让点。 */
+  leaderBusy: boolean;
+  canOpenCards: boolean;
+  onPick: (member: NaiwaRosterMember) => void;
+  onLog: () => void;
+  zh: boolean;
+}
+
+function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, onPick, onLog, zh }: AgentLogoMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -32,7 +50,7 @@ function AgentLogoMenu({ section, onSelect, zh }: { section: AgentDrawerSection;
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
-  const menuLabel = zh ? '切换 Agent 页面' : 'Switch Agent page';
+  const menuLabel = zh ? '切换奶蛙团队成员' : 'Switch Naiwa team member';
   const menuKeys = useMenuKeyboard({ open, onClose: () => setOpen(false) });
   return (
     <div ref={rootRef} className="agent-logo-menu">
@@ -49,32 +67,82 @@ function AgentLogoMenu({ section, onSelect, zh }: { section: AgentDrawerSection;
         <ChevronDown size={12} aria-hidden="true" />
       </button>
       {open && (
-        <div className="agent-logo-menu__list" role="menu" aria-label={menuLabel} {...menuKeys}>
-          {SECTIONS.map(item => {
-            const Icon = item.icon;
-            const active = item.id === section;
+        <div className="agent-logo-menu__list" role="menu" aria-label={menuLabel} data-testid="agent-team-menu" {...menuKeys}>
+          <div className="agent-logo-menu__group" role="presentation">{zh ? '奶蛙团队' : 'Naiwa team'}</div>
+          {roster.map(member => {
+            const active = member.kind === 'leader'
+              ? section === 'chat'
+              : member.kind === 'sub' ? section === 'member' && memberId === member.id : false;
+            const blocked = member.kind === 'card' && (!canOpenCards || leaderBusy);
+            const hint = blocked ? (leaderBusy ? (zh ? '奶蛙正在回复，结束后再切换' : 'Naiwa is replying; switch when it finishes') : (zh ? '先打开一张画布' : 'Open a canvas first')) : undefined;
             return (
               <button
-                key={item.id}
+                key={member.id}
                 type="button"
                 role="menuitemradio"
                 aria-checked={active}
+                aria-disabled={blocked || undefined}
+                title={hint}
+                data-member-kind={member.kind}
+                data-member-state={member.state}
                 className={active ? 'is-active' : undefined}
-                onClick={() => { onSelect(item.id); setOpen(false); }}
+                onClick={() => {
+                  if (blocked) return;
+                  onPick(member);
+                  setOpen(false);
+                }}
               >
-                <Icon size={14} aria-hidden="true" />
-                <span>{zh ? item.zho : item.en}</span>
+                <TeamDot tint={member.tint} />
+                <span className="agent-team-name">{member.name}</span>
+                <span className="agent-team-status">{member.kind === 'leader' && member.state === 'idle' ? (zh ? '对话' : 'Chat') : member.status}</span>
               </button>
             );
           })}
+          <div className="agent-logo-menu__sep" role="separator" />
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={section === 'log'}
+            className={section === 'log' ? 'is-active' : undefined}
+            onClick={() => { onLog(); setOpen(false); }}
+          >
+            <Activity size={14} aria-hidden="true" />
+            <span>{zh ? LOG_LABEL.zho : LOG_LABEL.en}</span>
+          </button>
         </div>
       )}
     </div>
   );
 }
 
+function SubAgentPage({ member, zh, onBack }: { member: NaiwaRosterMember | undefined; zh: boolean; onBack: () => void }) {
+  if (!member) {
+    return (
+      <div className="agent-member-page" data-testid="agent-member-page" data-empty="true">
+        <p>{zh ? '这只奶蛙已经收工了，结论回到了领队的对话里。' : 'This Naiwa has finished; its result is back in the lead conversation.'}</p>
+        <button type="button" className="agent-new-chat-btn" onClick={onBack}><MessageSquare size={14} aria-hidden="true" />{zh ? '回到对话' : 'Back to chat'}</button>
+      </div>
+    );
+  }
+  return (
+    <div className="agent-member-page" data-testid="agent-member-page" data-member-state={member.state}>
+      <div className="agent-member-page__head">
+        <TeamDot tint={member.tint} />
+        <strong>{member.name}</strong>
+        <span className="agent-team-status">{member.status}</span>
+      </div>
+      {member.role && <p className="agent-member-page__role">{member.role}</p>}
+      {member.summary && <p className="agent-member-page__summary" role={member.state === 'error' ? 'alert' : undefined}>{member.summary}</p>}
+      <p className="agent-member-page__note">{zh ? '子 Agent 只回一句收据给领队，完整过程看「运行日志」。' : 'Sub-agents hand the lead a one-line receipt; see Run log for the full trail.'}</p>
+      <button type="button" className="agent-new-chat-btn" onClick={onBack}><MessageSquare size={14} aria-hidden="true" />{zh ? '回到对话' : 'Back to chat'}</button>
+    </div>
+  );
+}
+
 interface AgentDrawerSectionsProps {
   projectTitle?: string;
+  /** 当前画布（WorkflowProject id）：团队名单只算这张画布上的奶蛙。 */
+  projectId?: string;
   language?: 'en' | 'zho';
   /** children 自带顶栏（IrisAgentPanel）时为 true：Logo 菜单会放进它的顶栏，而不是再叠一行。 */
   chatHasHeader?: boolean;
@@ -82,18 +150,54 @@ interface AgentDrawerSectionsProps {
   children: ReactNode;
 }
 
-export function AgentDrawerSections({ projectTitle, language = 'zho', chatHasHeader = false, children }: AgentDrawerSectionsProps) {
+export function AgentDrawerSections({ projectId, language = 'zho', chatHasHeader = false, children }: AgentDrawerSectionsProps) {
   const [section, setSection] = useState<AgentDrawerSection>('chat');
+  const [memberId, setMemberId] = useState<string | null>(null);
   const zh = language === 'zho';
-  const leading = <AgentLogoMenu section={section} onSelect={setSection} zh={zh} />;
+  const live = useCanvasAgentStore(state => state.live);
+  const mainRun = useCanvasAgentStore(state => state.mainRun);
+  const subRuns = useCanvasAgentStore(state => state.subRuns);
+  const roster = useMemo(
+    () => naiwaTeamRoster({ main: mainRun, live, subs: subRuns, projectId, language }),
+    [mainRun, live, subRuns, projectId, language],
+  );
+  const leaderBusy = Boolean(mainRun && (!projectId || !mainRun.projectId || mainRun.projectId === projectId));
+  const pick = (member: NaiwaRosterMember) => {
+    if (member.kind === 'sub') {
+      setMemberId(member.id);
+      setSection('member');
+      return;
+    }
+    setMemberId(null);
+    setSection('chat');
+    if (member.kind === 'card' && projectId) {
+      // 同一张卡已经有一个「打开」在排队就不再重复塞（避免面板空闲后连开两次）。
+      const pending = useCanvasAgentStore.getState().requests.some(item => item.kind === 'open' && item.cardNodeId === member.id);
+      if (!pending) pushCanvasAgentOpen({ projectId, cardNodeId: member.id });
+    }
+  };
+  const leading = (
+    <AgentLogoMenu
+      section={section}
+      memberId={memberId}
+      roster={roster}
+      leaderBusy={leaderBusy}
+      canOpenCards={Boolean(projectId)}
+      onPick={pick}
+      onLog={() => { setMemberId(null); setSection('log'); }}
+      zh={zh}
+    />
+  );
   const leadingInChat = section === 'chat' && chatHasHeader;
-  const current = SECTIONS.find(item => item.id === section) ?? SECTIONS[0];
+  const member = memberId ? roster.find(item => item.id === memberId && item.kind === 'sub') : undefined;
+  const title = section === 'log' ? (zh ? LOG_LABEL.zho : LOG_LABEL.en) : section === 'member' ? (member?.name || (zh ? '奶蛙' : 'Naiwa')) : (zh ? '对话' : 'Chat');
+  const back = () => { setMemberId(null); setSection('chat'); };
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="agent-drawer-sections">
       {!leadingInChat && (
         <header className="agent-drawer-header">
           {leading}
-          <strong className="agent-drawer-header__title">{zh ? current.zho : current.en}</strong>
+          <strong className="agent-drawer-header__title">{title}</strong>
           <DrawerChromeTabs />
           <DrawerChromeGrip />
           <DrawerChromeMode />
@@ -106,8 +210,7 @@ export function AgentDrawerSections({ projectTitle, language = 'zho', chatHasHea
         </AgentHeaderLeadingContext.Provider>
         {section !== 'chat' && (
           <div className="h-full min-h-0 overflow-y-auto p-3">
-            {section === 'connect' && <AgentHostPicker projectTitle={projectTitle} language={language} />}
-            {section === 'status' && <AgentActivityPanel language={language} view="status" />}
+            {section === 'member' && <SubAgentPage member={member} zh={zh} onBack={back} />}
             {section === 'log' && <AgentActivityPanel language={language} view="log" />}
           </div>
         )}

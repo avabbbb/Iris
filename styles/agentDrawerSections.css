@@ -17,3 +17,23 @@
 .drawer-chrome-tabs .isl-tab { flex: 0 0 auto; min-height: 26px; padding: 3px 10px; font-size: 12px; }
 .drawer-chrome-tabs + .agent-header-actions { margin-left: 4px; }
 .drawer-chrome-collapse { flex: 0 0 auto; width: 28px; height: 28px; }
+
+/* 2026-12-10 LOGO 菜单 = 奶蛙团队切换器：身份色小点 + 名字 + 一行状态（状态靠字，不靠颜色） */
+.agent-logo-menu__list{min-width:220px;max-height:min(420px,70vh);overflow-y:auto}
+.agent-logo-menu__group{padding:6px 10px 4px;font-size:11px;font-weight:600;color:var(--isl-ink-soft)}
+.agent-logo-menu__sep{height:1px;margin:4px 6px;background:var(--isl-border)}
+.agent-logo-menu__list button[aria-disabled='true']{opacity:.5;cursor:not-allowed}
+.agent-team-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--naiwa-tint-mint,var(--isl-mint))}
+.agent-team-dot[data-tint='sky']{background:var(--naiwa-tint-sky,#5b9cf0)}
+.agent-team-dot[data-tint='violet']{background:var(--naiwa-tint-violet,#9b7bf0)}
+.agent-team-dot[data-tint='peach']{background:var(--naiwa-tint-peach,#f0a35b)}
+.agent-team-dot[data-tint='leaf']{background:var(--naiwa-tint-leaf,#6cbf5a)}
+.agent-team-dot[data-tint='rose']{background:var(--naiwa-tint-rose,#ef6f8f)}
+.agent-team-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agent-team-status{flex:0 0 auto;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--isl-ink-soft)}
+.agent-member-page{display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--isl-ink)}
+.agent-member-page__head{display:flex;align-items:center;gap:8px}
+.agent-member-page__role{margin:0;color:var(--isl-ink)}
+.agent-member-page__summary{margin:0;padding:8px 10px;border:1px solid var(--isl-border);border-radius:10px}
+.agent-member-page__note{margin:0;font-size:12px;color:var(--isl-ink-soft)}
+.agent-member-page .agent-new-chat-btn{align-self:flex-start}
