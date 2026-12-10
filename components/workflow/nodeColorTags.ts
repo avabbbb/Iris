@@ -9,3 +9,9 @@ export const WORKFLOW_TAG_SWATCHES: ReadonlyArray<{ id: WorkflowNodeColorTag; co
   { id: 'violet', color: '#8b5cf6', zho: '暮光紫', en: 'Violet' },
   { id: 'slate', color: '#64748b', zho: '石板灰', en: 'Slate' },
 ];
+
+/** 按 id 取色板项；未知 / 空标签返回 undefined（旧数据里可能存着不认识的字符串）。 */
+export function workflowTagSwatch(tag: string | undefined | null) {
+  if (!tag) return undefined;
+  return WORKFLOW_TAG_SWATCHES.find(swatch => swatch.id === tag);
+}

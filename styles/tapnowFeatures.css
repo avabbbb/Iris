@@ -350,13 +350,9 @@
   font-weight: 700;
 }
 
-/* ── Node Color Tags, Pin & Lock badges ── */
-.workflow-node[data-color-tag='rose']   { box-shadow: inset 0 3px 0 #e8615a; }
-.workflow-node[data-color-tag='amber']  { box-shadow: inset 0 3px 0 #f5b91c; }
-.workflow-node[data-color-tag='mint']   { box-shadow: inset 0 3px 0 #19c8b9; }
-.workflow-node[data-color-tag='sky']    { box-shadow: inset 0 3px 0 #3b82f6; }
-.workflow-node[data-color-tag='violet'] { box-shadow: inset 0 3px 0 #8b5cf6; }
-.workflow-node[data-color-tag='slate']  { box-shadow: inset 0 3px 0 #64748b; }
+/* ── Node Color Tags, Pin & Lock badges ──
+   颜色标签不再画 inset 彩色顶边（难看，且悬停 / 选中的 box-shadow 会把它盖掉），
+   改为标题图标前的 6px 原色圆点：.workflow-node__color-dot（WorkflowColorTagDot.tsx）。 */
 
 .workflow-node.is-locked {
   outline: 1px dashed color-mix(in srgb, var(--isl-ink-soft) 55%, transparent);
@@ -392,10 +388,13 @@
 
 .workflow-node__color-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
+  border: 0;
   border-radius: var(--isl-r-round);
   flex-shrink: 0;
+  vertical-align: middle;
+  opacity: 1;
 }
 
 /* ── Context menu swatches & submenu row ── */

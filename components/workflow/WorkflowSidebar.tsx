@@ -11,6 +11,7 @@ import type { LocalFolderEntry } from '../../services/localFolderSource';
 import type { AssetItem, AssetLibrary } from '../../types';
 import { useWorkflowMediaUrl } from './media';
 import { NaiwaSprite } from '../brand/NaiwaSprite';
+import { WorkflowColorTagDot } from './WorkflowColorTagDot';
 
 export interface WorkflowSidebarProps {
   open: boolean;
@@ -396,7 +397,7 @@ export const WorkflowSidebar: React.FC<WorkflowSidebarProps> = ({
                           />
                         ) : (
                           <span className="workflow-layer-card__name min-w-0 flex-1 truncate">
-                            {node.metadata.colorTag && <span className="workflow-node__color-dot mr-1.5" style={{ backgroundColor: ({ rose: '#e8615a', amber: '#f5b91c', mint: '#19c8b9', sky: '#3b82f6', violet: '#8b5cf6', slate: '#64748b' })[node.metadata.colorTag] }} />}
+                            <WorkflowColorTagDot tag={node.metadata.colorTag} language={language} className="mr-1.5" />
                             {node.metadata.pinned && <Pin size={10} className="mr-1 inline opacity-75" />}
                             {node.title}
                           </span>
