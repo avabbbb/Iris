@@ -9,8 +9,12 @@ describe('classifyGenerationError', () => {
   });
 
   it('版权 / 内容安全判为需改内容', () => {
-    expect(classifyGenerationError('RunningHub task failed (1519): Content processing exception')).toBe('edit-content');
+    expect(classifyGenerationError('RunningHub task failed (1519): 输出视频可能涉及版权限制')).toBe('edit-content');
     expect(classifyGenerationError('输出视频可能涉及版权限制')).toBe('edit-content');
+  });
+
+  it('1519 官方定义是「内容处理异常」：正文不是审核 / 版权拒绝时保留重试，不硬判为版权', () => {
+    expect(classifyGenerationError('RunningHub task failed (1519): Content processing exception')).toBe('retryable');
   });
 
   it('网络、限流、未知错误保留重试', () => {

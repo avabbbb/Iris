@@ -25,31 +25,18 @@ describe('rhTaskPhase', () => {
 });
 
 describe('rhRunTask', () => {
-  it('轮询耗尽后取消上游任务，并保留原超时错误', async () => {
+  it('本地等待预算耗尽：不取消上游，抛出带任务 ID 的「状态未知」，供重试续查', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => isCancel(input) ? json({ code: 0 }) : json(taskBody('RUNNING')));
     vi.stubGlobal('fetch', fetchMock);
 
-    const assertion = expect(rhRunTask('key', 'endpoint', {} as never, { resumeTaskId: 'task-1' }))
-      .rejects.toThrow('RunningHub task timed out after polling');
+    const run = rhRunTask('key', 'endpoint', {} as never, { resumeTaskId: 'task-1' });
+    const assertion = expect(run).rejects.toMatchObject({ name: 'ProviderTaskStatusUnknownError', providerTaskId: 'task-1' });
     await vi.advanceTimersByTimeAsync(5000 * 120 + 1000);
     await assertion;
 
-    const cancelCalls = fetchMock.mock.calls.filter(([input]) => isCancel(input));
-    expect(cancelCalls).toHaveLength(1);
-    expect(JSON.parse(String(cancelCalls[0][1]?.body))).toMatchObject({ taskId: 'task-1' });
-  });
-
-  it('超时后取消失败只告警，不掩盖超时错误', async () => {
-    vi.useFakeTimers();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => isCancel(input) ? json('bad', 502) : json(taskBody('QUEUED'))));
-
-    const assertion = expect(rhRunTask('key', 'endpoint', {} as never, { resumeTaskId: 'task-1' }))
-      .rejects.toThrow('RunningHub task timed out after polling');
-    await vi.advanceTimersByTimeAsync(5000 * 120 + 1000);
-    await assertion;
-    expect(warn).toHaveBeenCalledWith('[RunningHub] cancel request failed', expect.objectContaining({ taskId: 'task-1' }));
+    // 停止本地轮询 ≠ 上游已取消：已计费的任务不能被我们主动取消。
+    expect(fetchMock.mock.calls.filter(([input]) => isCancel(input))).toHaveLength(0);
   });
 
   it('上游返回取消状态时立即结束轮询，不再发起取消', async () => {
@@ -84,16 +71,36 @@ describe('rhRunTask', () => {
     expect(fetchMock.mock.calls.some(([input]) => isCancel(input))).toBe(false);
   });
 
-  it('连续多次瞬时错误后判失败并取消上游任务', async () => {
+  it('连续多次瞬时错误：查询失败 ≠ 生成失败，不取消上游，抛出带任务 ID 的「状态未知」', async () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => isCancel(input) ? json({ code: 0 }) : json('down', 503));
     vi.stubGlobal('fetch', fetchMock);
 
-    const assertion = expect(rhRunTask('key', 'endpoint', {} as never, { resumeTaskId: 'task-1' })).rejects.toThrow('503');
+    const assertion = expect(rhRunTask('key', 'endpoint', {} as never, { resumeTaskId: 'task-1' }))
+      .rejects.toMatchObject({ code: 'PROVIDER_TASK_STATUS_UNKNOWN', providerTaskId: 'task-1' });
     await vi.advanceTimersByTimeAsync(30_000);
     await assertion;
-    expect(fetchMock.mock.calls.filter(([input]) => isCancel(input))).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([input]) => isCancel(input))).toHaveLength(0);
+  });
+
+  it('提交时断网或 5xx：结果未知，禁止当作「没提交」', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    await expect(rhRunTask('key', 'endpoint', {} as never)).rejects.toMatchObject({ code: 'PROVIDER_SUBMISSION_UNKNOWN' });
+    vi.stubGlobal('fetch', vi.fn(async () => json('bad gateway', 502)));
+    await expect(rhRunTask('key', 'endpoint', {} as never)).rejects.toMatchObject({ code: 'PROVIDER_SUBMISSION_UNKNOWN' });
+  });
+
+  it('提交返回成功却没有 taskId：结果未知', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ status: 'QUEUED' })));
+    await expect(rhRunTask('key', 'endpoint', {} as never)).rejects.toMatchObject({ code: 'PROVIDER_SUBMISSION_UNKNOWN' });
+  });
+
+  it('提交被 4xx 明确拒绝：普通错误，可以改了再提', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json('bad request', 400)));
+    const error = await rhRunTask('key', 'endpoint', {} as never).catch(err => err);
+    expect(error.code).toBeUndefined();
+    expect(String(error.message)).toContain('400');
   });
 
   it('业务失败带上错误码，便于界面区分不可重试', async () => {

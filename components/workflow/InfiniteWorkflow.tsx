@@ -133,7 +133,7 @@ import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { useProductionProjectionAdapter } from './useProductionProjectionAdapter';
 import { composeImageGrid } from './gridComposer';
 import { LIGHTING_PRESETS, buildRelightPrompt } from './LightingPresets';
-import { isWorkflowGenerationActive } from '../../services/workflowGeneration';
+import { isResumableGenerationNode, isWorkflowGenerationActive } from '../../services/workflowGeneration';
 import type { WorkflowAnchorKind, WorkflowConnection, WorkflowDocumentOperation, WorkflowNode as WorkflowNodeData, WorkflowNodeColorTag, WorkflowNodeType, WorkflowPoint, WorkflowProject, WorkflowSnapshot, WorkflowViewport, ScriptShot } from './types';
 import {
   runWorkflowCropOperation,
@@ -1850,6 +1850,8 @@ export function InfiniteWorkflow({
           generationStartedAt: undefined,
           generationMessage: undefined,
           generationTransfer: undefined,
+          // 已拿到任务 ID：重试续查原任务，不重提、不重复扣费。
+          ...(isResumableGenerationNode(node) ? { generationResumePending: true } : {}),
         },
       }];
     });
@@ -1863,7 +1865,7 @@ export function InfiniteWorkflow({
     // task id gets a short grace period, because App may resume that task.
     const loading = projectRef.current.nodes.filter(node => node.metadata.status === 'loading' && !isWorkflowGenerationActive(project.id, node.id));
     if (!loading.length) return;
-    const resumable = (node: WorkflowNodeData) => node.metadata.config?.mode === 'video' && Boolean(node.metadata.generationProviderTaskId);
+    const resumable = (node: WorkflowNodeData) => isResumableGenerationNode(node);
     const immediate = loading.filter(node => !resumable(node)).map(node => node.id);
     let count = markInterrupted(immediate);
     const waiting = loading.filter(resumable).map(node => node.id);

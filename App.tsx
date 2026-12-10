@@ -37,7 +37,7 @@ import { consumeWorkflowAgentDrawerRequest, subscribeWorkflowAgentDrawer } from 
 import { useCanvasAgentStore } from './stores/useCanvasAgentStore';
 import type {  } from './components/workflow/WorkflowConfigPanel';
 import { getGenerationCapability, type GenerationMode } from './services/generationCapabilities';
-import { cancelWorkflowGeneration, findInterruptedWorkflowNodes, runWorkflowGeneration, stopOrphanedWorkflowNode, terminalGenerationPatch } from './services/workflowGeneration';
+import { cancelWorkflowGeneration, findInterruptedWorkflowNodes, isResumableGenerationNode, runWorkflowGeneration, stopOrphanedWorkflowNode, terminalGenerationPatch } from './services/workflowGeneration';
 import { loadWorkflowMediaBlob, workflowBlobToDataUrl } from './components/workflow/media';
 import { extractVideoFrame } from './services/videoFrameExtractor';
 import { setWorkflowAssetLookup, setWorkflowExecutor, setWorkflowNodeToolRunner, setWorkflowUserApiKeysProvider } from './services/workflowDispatcher';
@@ -471,7 +471,7 @@ const App: React.FC = () => {
                 if (latest) {
                     useWorkflowStore.getState().updateProject(project.id, {
                         nodes: latest.nodes.map(item => interruptedIds.has(item.id) && item.metadata.status === 'loading'
-                            ? { ...item, metadata: { ...item.metadata, ...terminalGenerationPatch({ kind: 'interrupted', error: message }) } }
+                            ? { ...item, metadata: { ...item.metadata, ...terminalGenerationPatch({ kind: 'interrupted', error: message, ...(item.metadata.generationProviderTaskId && isResumableGenerationNode(item) ? { resume: { providerTaskId: item.metadata.generationProviderTaskId } } : {}) }) } }
                             : item),
                     });
                 }
@@ -479,7 +479,7 @@ const App: React.FC = () => {
         }
         if (!canResume) return;
         project.nodes
-            .filter(node => node.metadata.status === 'loading' && node.metadata.generationProviderTaskId && node.metadata.config?.mode === 'video')
+            .filter(node => node.metadata.status === 'loading' && isResumableGenerationNode(node))
             .forEach(node => {
                 const providerTaskId = node.metadata.generationProviderTaskId;
                 if (!providerTaskId) return;
@@ -487,16 +487,18 @@ const App: React.FC = () => {
                 if (recoveryTasks.current.has(recoveryKey)) return;
                 recoveryTasks.current.add(recoveryKey);
                 void (async () => {
+                    let resumeSupported = false;
                     try {
                         const modelId = node.metadata.config?.modelId || '';
-                        const submode = node.metadata.config?.submode || 'text-to-video';
+                        const submode = node.metadata.config?.submode || (node.metadata.config?.mode === 'image' ? 'text-to-image' : 'text-to-video');
                         const route = await resolveRouteMappingForSubmit({ kind: 'product-mode', productModelId: modelId, mode: submode as any }, userApiKeys);
                         // Resume is supported for any provider whose runner honors
                         // resumeProviderTaskId: the desktop Runtime ('custom') and
                         // RunningHub both persist providerTaskId and resume the same
                         // upstream task. Gating on 'custom' alone made RunningHub
                         // restart-recovery unreachable despite the mechanism existing.
-                        if (route.key.provider !== 'custom' && route.key.provider !== 'runningHub') throw new Error('当前 AI 服务暂不支持刷新后恢复视频任务。');
+                        if (route.key.provider !== 'custom' && route.key.provider !== 'runningHub') throw new Error('当前 AI 服务暂不支持刷新后恢复生成任务。');
+                        resumeSupported = true;
                         await workflowExecutor.runNode(
                             { projectId: project.id, nodeId: node.id },
                             { surface: 'recovery', runId: 'recovery_' + providerTaskId, resumeProviderTaskId: providerTaskId },
@@ -508,7 +510,8 @@ const App: React.FC = () => {
                         const latest = useWorkflowStore.getState().projects.find(item => item.id === project.id);
                         if (latest) {
                             useWorkflowStore.getState().updateProject(project.id, {
-                                nodes: latest.nodes.map(item => item.id === node.id ? { ...item, metadata: { ...item.metadata, ...terminalGenerationPatch({ kind: 'failed', error: message }) } } : item),
+                                // 恢复失败也保留任务 ID：重试继续查原任务，不重提（未知状态下禁止盲目重复付费）。
+                                nodes: latest.nodes.map(item => item.id === node.id ? { ...item, metadata: { ...item.metadata, ...terminalGenerationPatch({ kind: 'failed', error: message, ...(resumeSupported ? { resume: { providerTaskId } } : {}) }) } } : item),
                             });
                         }
                     }

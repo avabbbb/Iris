@@ -36,8 +36,8 @@ const PHASE_COPY: Record<Language, Record<Exclude<GenerationPhase, 'generate'>, 
 };
 
 const COPY = {
-  zho: { switchModel: '模型不可用，请换一个模型', editContent: '内容未通过，请调整提示词或参考图', done: '完成', failed: '生成失败', retry: '重试', redownload: '重新下载', resumed: '续接', stale: '已等待较久，如长时间无响应可点击停止' },
-  en: { switchModel: 'Model unavailable. Pick another model', editContent: 'Content was rejected. Adjust the prompt or references', done: 'Done', failed: 'Generation failed', retry: 'Retry', redownload: 'Download again', resumed: 'Resumed', stale: 'Waiting a long time — stop it if nothing changes' },
+  zho: { switchModel: '模型不可用，请换一个模型', editContent: '内容未通过，请调整提示词或参考图', done: '完成', failed: '生成失败', retry: '重试', redownload: '重新下载', resume: '继续查询', resumed: '续接', stale: '已等待较久，如长时间无响应可点击停止' },
+  en: { switchModel: 'Model unavailable. Pick another model', editContent: 'Content was rejected. Adjust the prompt or references', done: 'Done', failed: 'Generation failed', retry: 'Retry', redownload: 'Download again', resume: 'Check again', resumed: 'Resumed', stale: 'Waiting a long time — stop it if nothing changes' },
 } as const;
 
 function formatBytes(bytes: number): string {
@@ -314,9 +314,9 @@ export function WorkflowGenerationLoader({ node, mode, language = 'zho', onRetry
 
   if (mode === 'error') {
     const errorMessage = metadata.error || '';
-    const retryLabel = metadata.generationDownloadPending ? copy.redownload : copy.retry;
-    // 停服 / 合规下线 / 版权拒绝等错误重试必然再失败：不给重试，给出下一步。下载失败永远可重新下载。
-    const errorKind = metadata.generationDownloadPending ? 'retryable' : classifyGenerationError(errorMessage);
+    const retryLabel = metadata.generationDownloadPending ? copy.redownload : metadata.generationResumePending ? copy.resume : copy.retry;
+    // 停服 / 合规下线 / 版权拒绝等错误重试必然再失败：不给重试，给出下一步。下载失败永远可重新下载；查不到状态永远可继续查询（不重提）。
+    const errorKind = metadata.generationDownloadPending || metadata.generationResumePending ? 'retryable' : classifyGenerationError(errorMessage);
     const canRetry = Boolean(onRetry) && errorKind === 'retryable';
     return (
       <motion.div
@@ -359,7 +359,7 @@ export function WorkflowGenerationLoader({ node, mode, language = 'zho', onRetry
   const lineValue = mode === 'done' ? 100 : progress !== undefined && (progress > 0 || Boolean(count)) ? progress : undefined;
   const phaseLabel = phase === 'generate' ? generatingLabel(node, language) : PHASE_COPY[language][phase];
   const statusLabel = mode === 'done' ? copy.done : transferLabel || metadata.generationMessage || phaseLabel;
-  const resumed = running && Boolean(metadata.generationDownloadPending);
+  const resumed = running && Boolean(metadata.generationDownloadPending || metadata.generationResumePending);
   const level = mode === 'done' ? 3 : run?.level ?? 0;
 
   return (

@@ -146,3 +146,20 @@ describe('compliance failure', () => {
     expect(result.nodes.find(item => item.id === 'config-1')?.metadata).toMatchObject({ status: 'error', generationRequestId: undefined });
   });
 });
+
+describe('查不到状态 ≠ 生成失败（续查，不重提）', () => {
+  it('failed + resume 保留任务 ID 并标记续查；成功与普通失败都清掉续查标记', () => {
+    const resumed = terminalGenerationPatch({ kind: 'failed', error: '网络中断', resume: { providerTaskId: 'rh-1' } });
+    expect(resumed).toMatchObject({ status: 'error', generationProviderTaskId: 'rh-1', generationResumePending: true });
+    expectInFlightCleared(resumed as Record<string, unknown>);
+    expect(terminalGenerationPatch({ kind: 'succeeded' })).toMatchObject({ generationResumePending: undefined });
+    const plain = terminalGenerationPatch({ kind: 'failed', error: 'x' });
+    expect('generationResumePending' in plain && plain.generationResumePending).toBeFalsy();
+  });
+
+  it('刷新中断时已有任务 ID：标记续查，重试不会重新提交', () => {
+    expect(terminalGenerationPatch({ kind: 'interrupted', error: '中断', resume: { providerTaskId: 'rh-2' } }))
+      .toMatchObject({ status: 'error', generationProviderTaskId: 'rh-2', generationResumePending: true });
+    expect(terminalGenerationPatch({ kind: 'interrupted', error: '中断' })).not.toHaveProperty('generationResumePending');
+  });
+});

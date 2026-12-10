@@ -6,7 +6,8 @@ import { promptIntentFromNode, type PromptIntent } from '../components/workflow/
 import { createWorkflowVideoPoster, discardWorkflowMediaRecord, fitWorkflowMediaSize, ingestWorkflowMedia, isWorkflowMediaKeyReferenced, releaseWorkflowMediaRecord, workflowDataUrlToBlob, type WorkflowMediaRecord } from '../components/workflow/media';
 import type { GenerationTransfer, WorkflowGenerationMode, WorkflowNode, WorkflowProject } from '../components/workflow/types';
 import type { ProductModelMode, UserApiKey } from '../types';
-import { executeUnifiedIgnition, generateTextWithProvider, ProviderDownloadError, ProviderSubmissionUnknownError, SeedanceSubmissionUnknownError, type UnifiedIgnitionInput, type UnifiedIgnitionResult } from './aiGateway';
+import { learnRouteAvailabilityFromError, markRouteAvailable } from './modelAvailability';
+import { executeUnifiedIgnition, generateTextWithProvider, ProviderDownloadError, ProviderSubmissionUnknownError, ProviderTaskStatusUnknownError, SeedanceSubmissionUnknownError, type UnifiedIgnitionInput, type UnifiedIgnitionResult } from './aiGateway';
 import { getGenerationCapability } from './generationCapabilities';
 import { runPreflight } from './promptPreflight';
 import { getProductModel, getRoutedImageModes, getRoutedVideoModes, sanitizeProductGenerationParams } from './productModelCatalog';
@@ -215,9 +216,9 @@ const STOPPED_BILLING_UNKNOWN = '已停止本地等待；上游可能仍在运�
 /** 生成结局：每种终态只在 terminalGenerationPatch 一处构造。 */
 export type WorkflowGenerationOutcome =
   | { readonly kind: 'succeeded' }
-  | { readonly kind: 'failed'; readonly error: string; readonly download?: { readonly providerTaskId: string | undefined } }
+  | { readonly kind: 'failed'; readonly error: string; readonly download?: { readonly providerTaskId: string | undefined }; readonly resume?: { readonly providerTaskId: string } }
   | { readonly kind: 'stopped'; readonly node: WorkflowNode | undefined }
-  | { readonly kind: 'interrupted'; readonly error: string };
+  | { readonly kind: 'interrupted'; readonly error: string; readonly resume?: { readonly providerTaskId: string } };
 
 // 在途字段：任何终态都必须清空，否则残留 requestId/文案会让节点看起来仍在跑。
 // generationProviderTaskId 不在此列：终态上的残留任务 ID 只作溯源，不会被恢复（见 resumeProviderTaskId 注释）。
@@ -226,14 +227,18 @@ const IN_FLIGHT_CLEARED = { generationRequestId: undefined, generationStartedAt:
 export function terminalGenerationPatch(outcome: WorkflowGenerationOutcome): Partial<WorkflowNode['metadata']> {
   switch (outcome.kind) {
     case 'succeeded':
-      return { ...IN_FLIGHT_CLEARED, status: 'success', error: undefined, progress: 100, generationDownloadPending: undefined };
+      return { ...IN_FLIGHT_CLEARED, status: 'success', error: undefined, progress: 100, generationDownloadPending: undefined, generationResumePending: undefined };
     case 'failed':
       // 下载失败：保留上游任务并标记待下载，重试只查询下载、不重新提交。
-      return outcome.download
-        ? { ...IN_FLIGHT_CLEARED, status: 'error', error: outcome.error, progress: undefined, generationProviderTaskId: outcome.download.providerTaskId, generationDownloadPending: true }
-        : { ...IN_FLIGHT_CLEARED, status: 'error', error: outcome.error, progress: undefined };
+      if (outcome.download) return { ...IN_FLIGHT_CLEARED, status: 'error', error: outcome.error, progress: undefined, generationProviderTaskId: outcome.download.providerTaskId, generationDownloadPending: true, generationResumePending: undefined };
+      // 查不到状态（断网、轮询预算耗尽）：上游多半仍在跑，重试只续查原任务。
+      if (outcome.resume) return { ...IN_FLIGHT_CLEARED, status: 'error', error: outcome.error, progress: undefined, generationProviderTaskId: outcome.resume.providerTaskId, generationResumePending: true, generationDownloadPending: undefined };
+      return { ...IN_FLIGHT_CLEARED, status: 'error', error: outcome.error, progress: undefined, generationDownloadPending: undefined, generationResumePending: undefined };
     case 'interrupted':
-      return { ...IN_FLIGHT_CLEARED, status: 'error', error: outcome.error, progress: undefined };
+      // 刷新 / 关页中断：已有任务 ID 的节点重试时续查原任务，不能重提（否则重复扣费）。
+      return outcome.resume
+        ? { ...IN_FLIGHT_CLEARED, status: 'error', error: outcome.error, progress: undefined, generationProviderTaskId: outcome.resume.providerTaskId, generationResumePending: true }
+        : { ...IN_FLIGHT_CLEARED, status: 'error', error: outcome.error, progress: undefined };
     case 'stopped': {
       // 停止不能掩盖可能的上游计费：已提交且未退款的任务保持可见的错误态。
       const meta = outcome.node?.metadata;
@@ -275,7 +280,13 @@ export function stopOrphanedWorkflowNode(project: WorkflowProject, nodeId: strin
 export function findInterruptedWorkflowNodes(project: WorkflowProject, options: { readonly canResume: boolean }): WorkflowNode[] {
   return project.nodes.filter(node => node.metadata.status === 'loading'
     && !activeRequests.has(requestKey(project.id, node.id))
-    && !(options.canResume && node.metadata.config?.mode === 'video' && node.metadata.generationProviderTaskId));
+    && !(options.canResume && isResumableGenerationNode(node)));
+}
+
+/** 有供应商任务 ID 的图片 / 视频节点：刷新后可续查原任务（RunningHub 与桌面 Runtime 都支持 resumeProviderTaskId）。 */
+export function isResumableGenerationNode(node: Pick<WorkflowNode, 'metadata'>): boolean {
+  const mode = node.metadata.config?.mode;
+  return (mode === 'video' || mode === 'image') && Boolean(node.metadata.generationProviderTaskId);
 }
 
 export async function runWorkflowGeneration(project: WorkflowProject, nodeId: string, runtime: WorkflowGenerationRuntime): Promise<WorkflowProject> {
@@ -665,7 +676,7 @@ export async function runWorkflowGeneration(project: WorkflowProject, nodeId: st
           // 指向已完结的上游任务，恢复它会跳过正常重跑。
           // loading 中断或仅下载失败时恢复原任务：只查询并下载，绝不重新提交。
           resumeProviderTaskId: runtime.resumeProviderTaskId
-            || (initialNode.metadata.status === 'loading' || initialNode.metadata.generationDownloadPending ? initialNode.metadata.generationProviderTaskId : undefined),
+            || (initialNode.metadata.status === 'loading' || initialNode.metadata.generationDownloadPending || initialNode.metadata.generationResumePending ? initialNode.metadata.generationProviderTaskId : undefined),
           onProgress: (progress, message, detail) => {
             if (!stillActive()) return;
             const now = Date.now();
@@ -733,9 +744,9 @@ export async function runWorkflowGeneration(project: WorkflowProject, nodeId: st
         if (usage) await updateApiUsage(usage.id, {
           // 下载失败时供应商已生成完成：计费与生成状态记为成功，与本地保存分开。
           status: error instanceof ProviderDownloadError ? 'succeeded'
-            : error instanceof SeedanceSubmissionUnknownError || error instanceof ProviderSubmissionUnknownError || (aborted && (isSeedance || submittedProviderTaskId)) ? 'submission_unknown'
+            : error instanceof SeedanceSubmissionUnknownError || error instanceof ProviderSubmissionUnknownError || error instanceof ProviderTaskStatusUnknownError || (aborted && (isSeedance || submittedProviderTaskId)) ? 'submission_unknown'
             : aborted ? 'canceled' : 'failed',
-          ...(error instanceof ProviderDownloadError ? { providerTaskId: error.providerTaskId } : submittedProviderTaskId ? { providerTaskId: submittedProviderTaskId } : {}),
+          ...(error instanceof ProviderDownloadError || error instanceof ProviderTaskStatusUnknownError ? { providerTaskId: error.providerTaskId } : submittedProviderTaskId ? { providerTaskId: submittedProviderTaskId } : {}),
           ...(usageReconciled ? {} : { billableState: 'unknown' as const }),
           error: aborted ? '生成已停止' : error instanceof Error ? error.message : '生成失败',
         });
@@ -754,11 +765,18 @@ export async function runWorkflowGeneration(project: WorkflowProject, nodeId: st
           if (usage) await updateApiUsage(usage.id, { status: 'succeeded', providerTaskId: result.downloadPendingTaskId, error: errorMessage });
           throw new ProviderDownloadError(errorMessage, result.downloadPendingTaskId, '');
         }
+        if ('statusPendingTaskId' in result && result.statusPendingTaskId) {
+          // 查不到状态 ≠ 失败：计费未知，保留任务 ID；重试只续查，不重提。
+          if (usage) await updateApiUsage(usage.id, { status: 'submission_unknown', billableState: 'unknown', providerTaskId: result.statusPendingTaskId, error: errorMessage });
+          throw new ProviderTaskStatusUnknownError(errorMessage, result.statusPendingTaskId);
+        }
         if ('submissionUnknown' in result && result.submissionUnknown) {
           if (usage) await updateApiUsage(usage.id, { status: 'submission_unknown', billableState: 'unknown', ...(submittedProviderTaskId ? { providerTaskId: submittedProviderTaskId } : {}), error: errorMessage });
           throw new ProviderSubmissionUnknownError(errorMessage);
         }
         if (usage) await updateApiUsage(usage.id, { status: 'failed', billableState: 'unknown', error: errorMessage });
+        // 渠道线路明确不可用（停服 / 区域不可用）：记到这条线路上，默认推荐暂时跳过它；不影响别的渠道和用户手动选择。
+        learnRouteAvailabilityFromError({ provider: resolved.key.provider, keyId: resolved.key.id, routeId: resolved.routeId, error: errorMessage });
         // 「我的模型」：供应商明确拒绝某项能力/参数时收缩这张卡，下次不再给出这个选项。
         const learnedNote = providerRequest.productModelId && isKeyDirectModelId(providerRequest.productModelId)
           ? learnFromKeyDirectRejection(providerRequest.productModelId, {
@@ -772,6 +790,7 @@ export async function runWorkflowGeneration(project: WorkflowProject, nodeId: st
         throw new Error(learnedNote ? `${errorMessage}\n${learnedNote}` : errorMessage);
       }
       if (usage) await updateApiUsage(usage.id, { status: 'succeeded' });
+      markRouteAvailable({ provider: resolved.key.provider, keyId: resolved.key.id, routeId: resolved.routeId });
       if (!stillActive()) throw abortError();
       const { blob, record } = await raceAbort(mediaResult(result, mode, runtime, controller.signal), controller.signal);
       if (!stillActive()) {
@@ -1004,7 +1023,9 @@ export async function runWorkflowGeneration(project: WorkflowProject, nodeId: st
       ? { kind: 'stopped', node: latest.nodes.find(node => node.id === nodeId) }
       : error instanceof ProviderDownloadError
         ? { kind: 'failed', error: displayError(error, '视频已生成，但下载失败，可重试下载。'), download: { providerTaskId: error.providerTaskId } }
-        : { kind: 'failed', error: displayError(error, '生成失败，请重试。') }));
+        : error instanceof ProviderTaskStatusUnknownError
+          ? { kind: 'failed', error: error.message, resume: { providerTaskId: error.providerTaskId } }
+          : { kind: 'failed', error: displayError(error, '生成失败，请重试。') }));
     return publish(runtime, current);
   } finally {
     temporaryUrls.forEach(url => URL.revokeObjectURL(url));

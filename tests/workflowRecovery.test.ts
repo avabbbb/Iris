@@ -18,8 +18,8 @@ const project = {
 const ids = (canResume: boolean) => findInterruptedWorkflowNodes(project, { canResume }).map(item => item.id);
 
 describe('reload 后的 loading 节点恢复', () => {
-  it('有 key 时只保留可续接的视频任务，其余 persisted loading 节点都判为中断', () => {
-    expect(ids(true)).toEqual(['video-no-task', 'image-loading']);
+  it('有 key 时带任务 ID 的图片 / 视频都可续接（不重提），没有任务 ID 的判为中断', () => {
+    expect(ids(true)).toEqual(['video-no-task']);
   });
 
   it('零 key 时带 task ID 的视频也无法续接，不能永远转圈', () => {
