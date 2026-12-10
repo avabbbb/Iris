@@ -63,7 +63,60 @@ type PendingPersistWrite = {
   name: string;
   value: StorageValue<PersistedWorkflowState>;
   waiters: Array<() => void>;
+  /** 最近一次 setItem 的时间；用来判断卸载日志是否已被这次写入覆盖。 */
+  queuedAt: number;
 };
+
+/**
+ * 卸载日志（F4）：刷新/关闭标签页时，pagehide 里发起的 IndexedDB 写入会随文档销毁被浏览器中止，
+ * 400ms 防抖窗口内的最后一次编辑就丢了。所以在 pagehide / 切后台时，同步把“还没确认落盘的最新快照”
+ * 记进 localStorage；下次启动水合时优先用它，并走正常写入路径补写回 IndexedDB。
+ * 任何一次比日志更晚排队的写入成功后即删除日志。localStorage 写不下（配额/隐私模式）就退回旧行为。
+ */
+export const WORKFLOW_UNLOAD_JOURNAL_KEY = 'iris:workflow:projects:unload-journal';
+type UnloadJournal = { name: string; value: StorageValue<PersistedWorkflowState>; at: number };
+/** 最新一份还没确认写进 IndexedDB 的快照（排队中、写入中或写入失败）。 */
+let unsavedWrite: { name: string; value: StorageValue<PersistedWorkflowState> } | null = null;
+/** 本标签页最近一次写进卸载日志的那份快照（同一对象写入成功即可删日志）。 */
+let journaledValue: StorageValue<PersistedWorkflowState> | null = null;
+
+function readUnloadJournal(name: string): UnloadJournal | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(WORKFLOW_UNLOAD_JOURNAL_KEY);
+    if (!raw) return null;
+    const journal = JSON.parse(raw) as UnloadJournal;
+    return journal && journal.name === name && journal.value && typeof journal.at === 'number' ? journal : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeUnloadJournal() {
+  if (!unsavedWrite || !isWorkflowWriter()) return;
+  try {
+    const journal: UnloadJournal = { name: unsavedWrite.name, value: unsavedWrite.value, at: Date.now() };
+    localStorage.setItem(WORKFLOW_UNLOAD_JOURNAL_KEY, JSON.stringify(journal));
+    journaledValue = unsavedWrite.value;
+  } catch {
+    // 配额不够或存储不可用：保持原有行为（只靠 IndexedDB）。
+  }
+}
+
+function clearUnloadJournal(writtenQueuedAt?: number) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (writtenQueuedAt !== undefined) {
+      const raw = localStorage.getItem(WORKFLOW_UNLOAD_JOURNAL_KEY);
+      if (!raw) return;
+      const journal = JSON.parse(raw) as Partial<UnloadJournal>;
+      if (typeof journal.at === 'number' && journal.at > writtenQueuedAt) return;
+    }
+    localStorage.removeItem(WORKFLOW_UNLOAD_JOURNAL_KEY);
+  } catch {
+    // ignore
+  }
+}
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingWrite: PendingPersistWrite | null = null;
 let activeWrite: Promise<void> | null = null;
@@ -95,6 +148,8 @@ function cancelPendingWrite() {
   writeTimer = null;
   const write = pendingWrite;
   pendingWrite = null;
+  unsavedWrite = null;
+  clearUnloadJournal();
   write?.waiters.forEach(resolve => resolve());
 }
 
@@ -108,6 +163,13 @@ function persistWrite(write: PendingPersistWrite): Promise<void> {
     }
     try {
       await workflowStorage.set(write.name, write.value);
+      if (unsavedWrite?.value === write.value) unsavedWrite = null;
+      if (journaledValue === write.value) {
+        journaledValue = null;
+        clearUnloadJournal();
+      } else {
+        clearUnloadJournal(write.queuedAt);
+      }
       lastFailedWrite = null;
       setWorkflowPersistenceError(null);
       notifyWorkflowPersisted();
@@ -145,7 +207,11 @@ export async function retryWorkflowPersistence(): Promise<void> {
 
 // 关闭/刷新标签页或切到后台时立即落盘，避免丢失 400ms 防抖窗口内的最后一次编辑。
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  const flushOnHide = () => { if (pendingWrite) void flushWorkflowPersistence(); };
+  // IndexedDB 写入在文档卸载时会被中止，所以先同步记一份卸载日志，再照常发起写入。
+  const flushOnHide = () => {
+    writeUnloadJournal();
+    if (pendingWrite) void flushWorkflowPersistence();
+  };
   window.addEventListener('pagehide', flushOnHide);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushOnHide(); });
 }
@@ -156,6 +222,13 @@ export function normalizeWorkflowProject(project: WorkflowProject): WorkflowProj
 
 export const workflowPersistStorage: PersistStorage<PersistedWorkflowState, Promise<void>> = {
   async getItem(name) {
+    const journal = readUnloadJournal(name);
+    if (journal) {
+      // 上次卸载前没来得及落盘的最新快照：先用它水合，再走正常写入路径补写回 IndexedDB。
+      setWorkflowPersistenceError(null);
+      void workflowPersistStorage.setItem(name, journal.value);
+      return journal.value;
+    }
     try {
       const value = await workflowStorage.get<StorageValue<PersistedWorkflowState>>(name);
       setWorkflowPersistenceError(null);
@@ -180,12 +253,15 @@ export const workflowPersistStorage: PersistStorage<PersistedWorkflowState, Prom
   },
   setItem(name, value) {
     return new Promise<void>(resolve => {
+      const queuedAt = Date.now();
+      unsavedWrite = { name, value };
       if (pendingWrite) {
         pendingWrite.name = name;
         pendingWrite.value = value;
+        pendingWrite.queuedAt = queuedAt;
         pendingWrite.waiters.push(resolve);
       } else {
-        pendingWrite = { name, value, waiters: [resolve] };
+        pendingWrite = { name, value, waiters: [resolve], queuedAt };
       }
       if (writeTimer) clearTimeout(writeTimer);
       writeTimer = setTimeout(() => { void flushWorkflowPersistence(); }, 400);
