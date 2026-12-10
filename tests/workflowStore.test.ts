@@ -7,6 +7,7 @@ import {
   useWorkflowStore,
   workflowPersistStorage,
   WORKFLOW_STORE_KEY,
+  WORKFLOW_UNLOAD_JOURNAL_KEY,
   type PersistedWorkflowState,
 } from '../components/workflow/store';
 import { createWorkflowNode } from '../components/workflow/constants';
@@ -75,6 +76,7 @@ describe('workflow project persistence', () => {
   beforeEach(async () => {
     // 只模拟 debounce 和系统时间；fake-indexeddb 依赖 setImmediate 投递事务事件。
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    localStorage.removeItem(WORKFLOW_UNLOAD_JOURNAL_KEY);
     useWorkflowStore.setState({ hydrated: true, projects: [], activeProjectId: null });
     const resetWrite = workflowPersistStorage.setItem(WORKFLOW_STORE_KEY, {
       state: { projects: [], activeProjectId: null },
@@ -332,5 +334,70 @@ describe('workflow project persistence', () => {
     await vi.waitFor(async () => expect(await workflowMediaStorage.get('deleted-media')).toBeNull());
 
     expect(await workflowMediaStorage.get('kept-media')).not.toBeNull();
+  });
+
+  // F4（保存后重开）：刷新/关标签页时 IndexedDB 写入会被浏览器中止，防抖窗口内的最后一次编辑必须靠卸载日志保住。
+  it('journals the unsaved snapshot on pagehide and hydrates from it after an aborted write', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const aborted = vi.spyOn(workflowStorage, 'set').mockRejectedValue(new Error('transaction aborted by unload'));
+    const project = createWorkflowProject('最后一次编辑');
+    const value: { state: PersistedWorkflowState } = { state: { projects: [project], activeProjectId: project.id } };
+    const pending = workflowPersistStorage.setItem(WORKFLOW_STORE_KEY, value);
+
+    window.dispatchEvent(new Event('pagehide'));
+    await pending;
+
+    expect(aborted).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(localStorage.getItem(WORKFLOW_UNLOAD_JOURNAL_KEY) || 'null')).toMatchObject({ name: WORKFLOW_STORE_KEY, value });
+
+    aborted.mockRestore();
+    const set = vi.spyOn(workflowStorage, 'set').mockResolvedValue();
+    await expect(workflowPersistStorage.getItem(WORKFLOW_STORE_KEY)).resolves.toEqual(value);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(set).toHaveBeenCalledWith(WORKFLOW_STORE_KEY, value);
+    expect(localStorage.getItem(WORKFLOW_UNLOAD_JOURNAL_KEY)).toBeNull();
+  });
+
+  it('removes the journal once the same snapshot reaches IndexedDB', async () => {
+    const set = vi.spyOn(workflowStorage, 'set').mockResolvedValue();
+    const project = createWorkflowProject('切后台');
+    const value: { state: PersistedWorkflowState } = { state: { projects: [project], activeProjectId: project.id } };
+    const pending = workflowPersistStorage.setItem(WORKFLOW_STORE_KEY, value);
+    await vi.advanceTimersByTimeAsync(50);
+
+    window.dispatchEvent(new Event('pagehide'));
+    await pending;
+
+    expect(set).toHaveBeenCalledWith(WORKFLOW_STORE_KEY, value);
+    expect(localStorage.getItem(WORKFLOW_UNLOAD_JOURNAL_KEY)).toBeNull();
+  });
+
+  it('drops an older journal when a newer write lands and never lets it shadow IndexedDB', async () => {
+    const stale = createWorkflowProject('旧日志');
+    localStorage.setItem(WORKFLOW_UNLOAD_JOURNAL_KEY, JSON.stringify({
+      name: WORKFLOW_STORE_KEY,
+      value: { state: { projects: [stale], activeProjectId: stale.id } },
+      at: Date.now() - 1000,
+    }));
+    const fresh = createWorkflowProject('新写入');
+    const freshValue = { state: { projects: [fresh], activeProjectId: fresh.id }, version: 1 };
+    const pending = workflowPersistStorage.setItem(WORKFLOW_STORE_KEY, freshValue);
+    await vi.advanceTimersByTimeAsync(400);
+    await pending;
+
+    expect(localStorage.getItem(WORKFLOW_UNLOAD_JOURNAL_KEY)).toBeNull();
+    await expect(workflowPersistStorage.getItem(WORKFLOW_STORE_KEY)).resolves.toEqual(freshValue);
+  });
+
+  it('ignores a journal for another key or a malformed journal', async () => {
+    localStorage.setItem(WORKFLOW_UNLOAD_JOURNAL_KEY, '{not json');
+    const project = createWorkflowProject('正常');
+    const value = { state: { projects: [project], activeProjectId: project.id }, version: 1 };
+    const pending = workflowPersistStorage.setItem(WORKFLOW_STORE_KEY, value);
+    await vi.advanceTimersByTimeAsync(400);
+    await pending;
+    await expect(workflowPersistStorage.getItem(WORKFLOW_STORE_KEY)).resolves.toEqual(value);
+    localStorage.setItem(WORKFLOW_UNLOAD_JOURNAL_KEY, JSON.stringify({ name: 'other-key', value: { state: {} }, at: Date.now() }));
+    await expect(workflowPersistStorage.getItem(WORKFLOW_STORE_KEY)).resolves.toEqual(value);
   });
 });
