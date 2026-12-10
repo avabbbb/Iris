@@ -1,0 +1,8 @@
+{
+  "threw": true,
+  "code": "EXTERNAL_AGENT_TIMEOUT",
+  "message": "外部 Agent codex 超过 30000ms 时限。",
+  "wallMs": 30077,
+  "label": "main-c634e2b3-before",
+  "binary": "codex-cli 0.175.0 (real, not signed in)"
+}

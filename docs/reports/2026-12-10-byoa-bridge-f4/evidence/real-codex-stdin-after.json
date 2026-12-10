@@ -1,0 +1,21 @@
+{
+  "threw": false,
+  "ok": false,
+  "exitCode": 1,
+  "lastEvents": [
+    {
+      "type": "error",
+      "message": "unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a67ba366cdb5147f-PDX, request id: req_3d6c73c1f42b4b4db93677770601a23a"
+    },
+    {
+      "type": "turn.failed",
+      "error": {
+        "message": "unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a67ba366cdb5147f-PDX, request id: req_3d6c73c1f42b4b4db93677770601a23a"
+      }
+    }
+  ],
+  "stderrTail": " to Responses WebSocket stage=Unknown\n2026-12-10T10:41:28.682471Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n2026-12-10T10:41:31.620636Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown\n",
+  "wallMs": 13858,
+  "label": "fix-after",
+  "binary": "codex-cli 0.175.0 (real, not signed in)"
+}

@@ -1,0 +1,33 @@
+{
+  "threw": true,
+  "error": {
+    "name": "LocalExecError",
+    "code": "EXTERNAL_AGENT_TIMEOUT",
+    "status": 504,
+    "message": "外部 Agent codex 超过 8000ms 时限。",
+    "details": {
+      "elapsedMs": 8020
+    }
+  },
+  "wallMs": 8172,
+  "projectFilesAfter": [
+    "./.iris-task-context.json"
+  ],
+  "contextSidecar": {
+    "schemaVersion": "iris.delegation-context/1",
+    "projectId": "stub-proj",
+    "goal": "写一个 hello 文件到 iris-outputs（STUB 测试）",
+    "outputDirectory": "iris-outputs",
+    "lineage": null,
+    "sharedConversation": [
+      {
+        "role": "user",
+        "text": "上一轮对话样例"
+      }
+    ],
+    "createdAt": "2026-12-10T10:35:06.956Z"
+  },
+  "STUB": true,
+  "repo": "/workspace/work/iris-byoa",
+  "case": "stdin"
+}

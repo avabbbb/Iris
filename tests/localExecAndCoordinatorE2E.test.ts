@@ -216,8 +216,9 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
         approved: true,
       },
       {
-        spawnImpl: (_bin: string, _argv: string[], opts: SpawnOptions) => {
+        spawnImpl: (_bin: string, argv: string[], opts: SpawnOptions) => {
           expect(opts.stdio).toEqual(['ignore', 'pipe', 'pipe']);
+          expect(argv.slice(0, 7)).toEqual(['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-C', opts.cwd]);
           return spawn(process.execPath, [
             '-e',
             'process.stdin.resume(); process.stdin.on("end", () => { const fs=require("fs"); const ctx=JSON.parse(fs.readFileSync(".iris-task-context.json","utf8")); fs.writeFileSync("iris-outputs/storyboard.json", JSON.stringify({ projectId: ctx.projectId, scenes: 5 })); console.log(JSON.stringify({ type: "agent_message", message: "Completed 5-scene storyboard" })); });',

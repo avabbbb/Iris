@@ -1,0 +1,5 @@
+delay=0ms visibleAfterReload=false text="Text\nNote 1\nWrite a script, note or brief. This text is not added to generation prompts." nodes=1
+delay=100ms visibleAfterReload=false text="Text\nNote 1\nWrite a script, note or brief. This text is not added to generation prompts." nodes=1
+delay=300ms visibleAfterReload=true text="Text\nNote 1\nd300" nodes=1
+delay=450ms visibleAfterReload=true text="Text\nNote 1\nd300 d450" nodes=1
+delay=1200ms visibleAfterReload=true text="Text\nNote 1\nd300 d450 d1200" nodes=1

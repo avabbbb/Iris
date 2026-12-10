@@ -2,9 +2,13 @@
 
 ## Unreleased
 
-- fix(agent): 子 Agent 的 write_note 把正文写进 `metadata.content`（画布文字节点读的字段），修复「工具成功、标题有字、正文为空」；旧节点只有 `metadata.text` 时画布兜底读回。回归测试 tests/subagentWorker.test.ts。
+- fix(byoa): 外部 Agent 启动参数——codex 加 `--sandbox workspace-write`（能往授权目录写产物；对照 codex-cli 0.175.0 `exec --help`），claude 加 `--verbose --permission-mode acceptEdits`（2.1.337 的 `--print` + `stream-json` 不带 `--verbose` 直接报错退出）；给外部 Agent 的说明里 `./iris-outputs/` 产物类型补上 Markdown / CSV。单测 tests/externalAgentBridgeArgv.test.ts。报告 docs/reports/2026-12-10-byoa-bridge-f4/
 
-- fix(byoa): 启动外部 Agent 时关闭标准输入，修复 Codex 在命令行已收到任务后仍等待输入结束、最终超时的问题。保留标准输出和错误输出用于收集事件。
+- fix(workflow): 刷新 / 关页时保住 0.4 秒自动保存窗口内的最后一次编辑（F4）——pagehide 时同步记一份卸载日志到 localStorage，下次启动优先用它并补写回 IndexedDB。移植自 fix/sv-f3-f4 @91217ebd，单测 tests/workflowStore.test.ts
+
+- fix(agent): （移植自 release ccd83198）子 Agent 的 write_note 把正文写进 `metadata.content`（画布文字节点读的字段），修复「工具成功、标题有字、正文为空」；旧节点只有 `metadata.text` 时画布兜底读回。回归测试 tests/subagentWorker.test.ts。
+
+- fix(byoa): （移植自 release 6c79faae）启动外部 Agent 时关闭标准输入，修复 Codex 在命令行已收到任务后仍等待输入结束、最终超时的问题。保留标准输出和错误输出用于收集事件。
 
 - docs(reports): 报告模板区标题横幅加动效——侧条英文口号 CSS 无缝循环滚动（左右反向），进入视口时 clip-path 一次性展开（IntersectionObserver 内联小脚本）；减弱动效 / 无脚本 / `#static` / 打印时不动直接显示；REPORT_STYLE.md 视觉标准加「横幅动效」一条
 - docs(reports): 报告 HTML 规范 `docs/reports/REPORT_STYLE.md`（开场愿景 → 体验短句 → 体验图景 → 分区：定位 / #编号 + 标签 / 核心表现 + 截图角标 → 技术方案 → 下一步 / 待决定；只深色、单文件自包含）+ 可复制模板 `docs/reports/_template/report.html`（纯 CSS 等距积木总览、无外链字体）；AGENTS.md §3、project-rules §5、docs/index.md 指向它（2026-12-09 用户定）

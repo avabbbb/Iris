@@ -1,0 +1,105 @@
+{
+  "threw": false,
+  "result": {
+    "ok": true,
+    "agent": "codex",
+    "protocol": "codex-exec-jsonl",
+    "exitCode": 0,
+    "elapsedMs": 50,
+    "summary": "codex 任务已完成，回收 1 件产物。",
+    "events": [
+      {
+        "type": "thread.started",
+        "thread_id": "STUB-thread"
+      },
+      {
+        "type": "turn.started"
+      },
+      {
+        "type": "item.completed",
+        "item": {
+          "id": "i1",
+          "type": "command_execution",
+          "command": "echo ... > iris-outputs/hello.md",
+          "exit_code": 0
+        }
+      },
+      {
+        "type": "item.completed",
+        "item": {
+          "id": "i2",
+          "type": "file_change",
+          "changes": [
+            {
+              "path": "iris-outputs/hello.md",
+              "kind": "add"
+            },
+            {
+              "path": "iris-outputs/hello.txt",
+              "kind": "add"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item.completed",
+        "item": {
+          "id": "i3",
+          "type": "agent_message",
+          "text": "STUB: wrote iris-outputs/hello.md"
+        }
+      },
+      {
+        "type": "turn.completed",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    ],
+    "artifacts": [
+      {
+        "assetId": "asset_2fb850ad4ccecf90",
+        "partition": "agent",
+        "origin": "codex",
+        "projectId": "stub-proj",
+        "kind": "document",
+        "filename": "hello.md",
+        "mimeType": "text/markdown",
+        "bytes": 38,
+        "sha256": "2fb850ad4ccecf90d1e44d89992bcd481e0a287aa34e4cf07476be69e171592b",
+        "relativePath": "iris-outputs/hello.md",
+        "lineage": {
+          "prompt": "写一个 hello 文件到 iris-outputs（STUB 测试）",
+          "agentId": "codex"
+        },
+        "createdAt": "2026-12-10T10:41:08.499Z",
+        "_localFilePath": "<PROJ>/iris-outputs/hello.md"
+      }
+    ]
+  },
+  "wallMs": 216,
+  "projectFilesAfter": [
+    "./.iris-task-context.json",
+    "./iris-outputs/hello.md",
+    "./iris-outputs/hello.txt",
+    "./outside-outputs.md"
+  ],
+  "contextSidecar": {
+    "schemaVersion": "iris.delegation-context/1",
+    "projectId": "stub-proj",
+    "goal": "写一个 hello 文件到 iris-outputs（STUB 测试）",
+    "outputDirectory": "iris-outputs",
+    "lineage": null,
+    "sharedConversation": [
+      {
+        "role": "user",
+        "text": "上一轮对话样例"
+      }
+    ],
+    "createdAt": "2026-12-10T10:41:08.443Z"
+  },
+  "STUB": true,
+  "repo": "/workspace/work/iris-byoa",
+  "case": "stdin"
+}

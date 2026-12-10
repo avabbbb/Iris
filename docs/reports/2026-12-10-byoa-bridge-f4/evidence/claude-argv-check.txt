@@ -1,0 +1,9 @@
+$ claude 2.1.337 -p hi --output-format stream-json   (old argv, stdin=/dev/null)
+Error: When using --print, --output-format=stream-json requires --verbose
+[exit 1]
+
+$ claude 2.1.337 -p hi --output-format stream-json --verbose --permission-mode acceptEdits   (new argv; no account signed in)
+{"type":"system","subtype":"init","cwd":"/tmp/cx","session_id":"d3ac1537-73da-4cae-ba9e-3e3fd75d41bb","tools":["Task","Bash","CronCreate","CronDelete","CronList","DesignSync","Edit","EnterWorktree","ExitWorktree","ListAgents","Monitor","NotebookEdit","Read","ReportFindings","ScheduleWakeup","SendMessage","Skill","TaskStop","ToolSearch","WebFetch","WebSearch","Workflow","Write"],"mcp_servers":[],"m
+{"type":"assistant","message":{"diagnostics":null,"id":"d5915989-1857-47cb-9a37-8f3541061b19","container":null,"model":"<synthetic>","role":"assistant","stop_details":null,"stop_reason":"stop_sequence","stop_sequence":"","type":"message","usage":{"output_tokens_details":null,"input_tokens":0,"output_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"server_tool_use":{"web_searc
+{"duration_api_ms":0,"stop_reason":"stop_sequence","session_id":"d3ac1537-73da-4cae-ba9e-3e3fd75d41bb","total_cost_usd":0,"usage":{"output_tokens_details":{"thinking_tokens":0},"input_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0,"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_inp
+[exit 1]

@@ -377,7 +377,7 @@ export async function delegateToExternalAgent(input, options = {}) {
   const augmentedPrompt = [
     prompt,
     '',
-    '[Iris Workspace Context] Read `.iris-task-context.json` for project lineage. Write all deliverable images/videos/JSON outputs into `./iris-outputs/` so Iris automatically ingests them into Agent Assets.',
+    '[Iris Workspace Context] Read `.iris-task-context.json` for project lineage. Write all deliverable images/videos/JSON/Markdown (.md)/CSV outputs into `./iris-outputs/` so Iris automatically ingests them into Agent Assets.',
   ].join('\n');
 
   const binary = agentInfo?.binary || agent;
@@ -385,9 +385,11 @@ export async function delegateToExternalAgent(input, options = {}) {
     ? { command: binary, prefixArgs: [] }
     : resolveExternalCliCommand(binary);
   const protocol = agent === 'codex' ? 'codex-exec-jsonl' : 'claude-print-stream-json';
+  // codex: workspace-write lets it write inside the authorized dir (-C) and nowhere else (codex-cli 0.175 `exec --sandbox`).
+  // claude: --print + stream-json is rejected without --verbose (2.1.337); acceptEdits lets it write files unattended.
   const argv = agent === 'codex'
-    ? ['exec', '--json', '--skip-git-repo-check', '-C', resolvedRoot, augmentedPrompt]
-    : ['-p', augmentedPrompt, '--output-format', 'stream-json'];
+    ? ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-C', resolvedRoot, augmentedPrompt]
+    : ['-p', augmentedPrompt, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits'];
 
   const timeoutMs = Math.max(5000, Math.min(MAX_DELEGATION_TIMEOUT_MS, Number(input.timeoutMs) || DEFAULT_DELEGATION_TIMEOUT_MS));
   const t0 = performance.now();

@@ -1,0 +1,5 @@
+delay=0ms visibleAfterReload=true text="Text\nNote 1\nd0" nodes=1
+delay=100ms visibleAfterReload=true text="Text\nNote 1\nd0 d100" nodes=1
+delay=300ms visibleAfterReload=true text="Text\nNote 1\nd0 d100 d300" nodes=1
+delay=450ms visibleAfterReload=true text="Text\nNote 1\nd0 d100 d300 d450" nodes=1
+delay=1200ms visibleAfterReload=true text="Text\nNote 1\nd0 d100 d300 d450 d1200" nodes=1

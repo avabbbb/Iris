@@ -1,0 +1,37 @@
+$ codex-cli 0.175.0 exec --json --skip-git-repo-check --sandbox workspace-write -C <PROJ> hi  (stdin=/dev/null, no account)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<HOME>/.codex"))
+Reading additional input from stdin...
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+{"type":"thread.started","thread_id":"01a25f85-15d7-7133-a75d-ca8500b7bd80"}
+{"type":"turn.started"}
+2026-12-10T10:34:47.185015Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown
+2026-12-10T10:34:47.252490Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown
+2026-12-10T10:34:47.506064Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown
+{"type":"error","message":"Reconnecting... 2/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: wss://api.openai.com/v1/responses, cf-ray: a67b995fec30a096-PDX)"}
+2026-12-10T10:34:47.979337Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown
+{"type":"error","message":"Reconnecting... 3/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: wss://api.openai.com/v1/responses, cf-ray: a67b9962e861ef67-PDX)"}
+2026-12-10T10:34:48.899446Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown
+{"type":"error","message":"Reconnecting... 4/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: wss://api.openai.com/v1/responses, cf-ray: a67b9968aa6e5509-PDX)"}
+2026-12-10T10:34:50.566612Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown
+{"type":"error","message":"Reconnecting... 5/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: wss://api.openai.com/v1/responses, cf-ray: a67b99730e60ca84-PDX)"}
+2026-12-10T10:34:53.993425Z ERROR codex_api::endpoint::responses_websocket: failed to connect to Responses WebSocket stage=Unknown
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Falling back from WebSockets to HTTPS transport. unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: wss://api.openai.com/v1/responses, cf-ray: a67b998879953d1b-PDX"}}
+{"type":"error","message":"Reconnecting... 1/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a67b9988c997b8b9-PDX, request id: req_8132faddbd3e4865a3ce0f5188b3c2f9)"}
+{"type":"error","message":"Reconnecting... 2/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a67b998b0b713592-PDX, request id: req_df6e806cf3764edfa44a36a71be28503)"}
+{"type":"error","message":"Reconnecting... 3/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a67b998eae2aff19-PDX, request id: req_2b540e02646840e994f3f10eec9e70ca)"}
+{"type":"error","message":"Reconnecting... 4/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a67b9994bb3c6c17-PDX, request id: req_3c10b13bf7034b459883333ca8e9eadb)"}
+{"type":"error","message":"Reconnecting... 5/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a67b99a03f1511c8-PDX, request id: req_0f8741568fab44e3bcabd15916e0067b)"}
+{"type":"error","message":"unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a67b99b5ddff1d57-PDX, request id: req_c09d5767065c41c9b8e13d489a9e74ca"}
+{"type":"turn.failed","error":{"message":"unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a67b99b5ddff1d57-PDX, request id: req_c09d5767065c41c9b8e13d489a9e74ca"}}
+[exit 1]
+
+$ codex exec --sandbox bogus hi
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<HOME>/.codex"))
+error: invalid value 'bogus' for '--sandbox <SANDBOX_MODE>'
+  [possible values: read-only, workspace-write, danger-full-access]
+
+For more information, try '--help'.
+[exit 2]
