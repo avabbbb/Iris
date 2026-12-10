@@ -319,6 +319,8 @@ export interface WorkflowNodeMetadata {
   sourceType?: 'assetLibrary' | 'localFolder';
   // 节点由谁创建：外部 Agent / CLI 新建为 'agent'，画布 UI 为 'user'；旧数据缺省视为 'user'。资产区据此分组。
   origin?: 'agent' | 'user';
+  /** Agent 工具产物的稳定 key（<toolCallId>:<镜头 id>@<时间秒> / <toolCallId>:contact-sheet）：同一次调用重放时按它复用已落盘节点，不重复生成。 */
+  agentResultKey?: string;
   /** 当 sourceType='assetLibrary' 时，对应 AssetItem.id，用于按 storageKey 反查 dataUrl */
   assetId?: string;
   href?: string;

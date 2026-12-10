@@ -284,11 +284,28 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
       fps: Type.Optional(Type.Number({ description: '视频帧率（用于时间码与帧号），默认 30' })),
       createKeyframeNodes: Type.Optional(Type.Boolean({ description: '是否为每个镜头新建独立关键帧图片节点，默认 true' })),
     }),
-    execute: async (_id, rawParams, signal) => {
+    execute: async (toolCallId, rawParams, signal) => {
       const params = rawParams as { nodeId: string; threshold?: number; minSegmentSec?: number; fps?: number; createKeyframeNodes?: boolean };
       const project = requireProject(projectId);
       const source = project.nodes.find(n => n.id === params.nodeId && n.type === 'video');
       if (!source) throw new Error(`找不到视频节点：${params.nodeId}`);
+      // 幂等：同一次工具调用（toolCallId）重放时，画布上已有它落下的节点就原样返回，不再抽帧、不再新建。
+      const keyPrefix = toolCallId ? `${toolCallId}:` : '';
+      const reused = keyPrefix ? project.nodes.filter(n => n.metadata.agentResultKey?.startsWith(keyPrefix)) : [];
+      if (reused.length > 0) {
+        const sheet = reused.find(n => n.metadata.agentResultKey === `${keyPrefix}contact-sheet`);
+        const keyframes = reused.filter(n => n !== sheet);
+        let manifest: unknown = null;
+        try { manifest = sheet?.metadata.content ? JSON.parse(String(sheet.metadata.content)) : null; } catch { manifest = null; }
+        return jsonText({
+          ok: true,
+          reused: true,
+          contactSheetNodeId: sheet?.id ?? null,
+          keyframeNodeIds: keyframes.map(n => n.id),
+          createdNodeIds: [...(sheet ? [sheet.id] : []), ...keyframes.map(n => n.id)],
+          manifest,
+        });
+      }
 
       const blob = await loadWorkflowMediaBlob(source.metadata.storageKey, source.metadata.href, source.metadata.artifactRef);
       const mediaUrl = URL.createObjectURL(blob);
@@ -333,7 +350,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
             shot.keyframeFileName,
             frameBlob,
             { x: basePos.x + (i % 4) * 340, y: basePos.y + Math.floor(i / 4) * 260 },
-            { content: shot.label },
+            { content: shot.label, ...(keyPrefix ? { agentResultKey: `${keyPrefix}${shot.id}@${shot.representativeTimeSec.toFixed(3)}` } : {}) },
           );
           gridSources.push({ storageKey: node.metadata.storageKey });
           if (wantIndividual) {
@@ -356,7 +373,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
             'contact_sheet.png',
             sheetBlob,
             { x: basePos.x, y: basePos.y - 310 },
-            { content: JSON.stringify(manifest) },
+            { content: JSON.stringify(manifest), ...(keyPrefix ? { agentResultKey: `${keyPrefix}contact-sheet` } : {}) },
           );
           contactSheetNodeId = sheetNode.id;
           createdNodes.unshift(sheetNode);
@@ -368,6 +385,8 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
           ok: true,
           contactSheetNodeId,
           keyframeNodeIds: createdNodes.filter(n => n.id !== contactSheetNodeId).map(n => n.id),
+          // 通用回执字段（对话里的「✓ 已放到画布」卡只读 createdNodeIds）：联系表在前，关键帧按镜头顺序。
+          createdNodeIds: createdNodes.map(n => n.id),
           manifest,
         });
       } finally {

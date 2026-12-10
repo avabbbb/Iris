@@ -28,6 +28,15 @@ function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
 
+/** 刷新 / 重开会话后，快照恢复的工具卡只有结果文字（text），没有 detail；结果是 JSON 文本（jsonText）时从文字里回读。 */
+function detailsOf(tool: WorkflowAgentDisplayMessage): Record<string, unknown> | undefined {
+  const live = record(record(tool.detail)?.details);
+  if (live) return live;
+  const text = typeof tool.text === 'string' ? tool.text.trim() : '';
+  if (!text.startsWith('{')) return undefined;
+  try { return record(JSON.parse(text)); } catch { return undefined; }
+}
+
 function ids(value: unknown): string[] {
   if (typeof value === 'string' && value.trim()) return [value.trim()];
   if (!Array.isArray(value)) return [];
@@ -51,7 +60,7 @@ export function canvasResultFromTools(
   };
   for (const tool of tools) {
     if (tool.role !== 'tool' || tool.status !== 'success' || READ_ONLY_TOOLS.has(String(tool.toolName || ''))) continue;
-    const details = record(record(tool.detail)?.details);
+    const details = detailsOf(tool);
     if (!details || details.isError) continue;
     const args = record(tool.args);
     // iris_generate 不带 nodeId 参数 = 新建了生成节点；带了 = 改写已有节点。
