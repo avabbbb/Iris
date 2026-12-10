@@ -1,7 +1,7 @@
 // A1 方案 A：MagicOS「真实素材第一分钟」扩展到视频 & 杂乱素材文件夹（100% 本机 $0 确定性算法）
 // - 视频：本机 <video> + <canvas> 真实按 4 个时间点（12% / 38% / 64% / 88%）抽取关键帧 PNG，自动归进折叠候选/镜头栈，零画布垃圾场。
 // - 杂乱多文件 / 文件夹：支持 webkitGetAsEntry 递归拖入文件夹，直连既有 services/assetTriage.ts 去重、隔离坏文件、修复异常 JSON 与奇数尺寸！
-import { triageAssetBatch, type AssetTriageManifest, type TriageInputFile } from './assetTriage';
+import { triageAssetBatch, type AssetTriageManifest, type TriagedAssetEntry, type TriageInputFile } from './assetTriage';
 
 export interface ExtractedVideoKeyframe {
   index: number;
@@ -227,11 +227,25 @@ async function readFileBytes(file: File): Promise<Uint8Array> {
   });
 }
 
+/** 回执里的「已修复」说明按真实修复内容写，不能把所有修复都叫「修复语法」。 */
+export function describeRepair(entry: TriagedAssetEntry, zh: boolean): string {
+  if (entry.repairedJsonText) return zh ? '已生成去掉尾逗号的 JSON 修复版（原文件不动）' : 'Trailing-comma JSON repaired (original kept)';
+  if (entry.ffmpegNormalizeFilter) {
+    return zh
+      ? `奇数宽高，转视频前需补齐偶数边（${entry.ffmpegNormalizeFilter}）；图片本身照常可用`
+      : `Odd dimensions: pad to even before H.264 encoding (${entry.ffmpegNormalizeFilter}); the image itself is fine`;
+  }
+  return zh ? '已自动修复' : 'Auto-repaired';
+}
+
 /**
  * 对用户拖入的杂乱多文件 / 文件夹执行真实本地 $0 分诊（复用既有 services/assetTriage.ts）：
  * - 按真实文件头识别伪装扩展名与空/截断损坏文件
  * - 按 SHA-256 指纹自动去重，只把唯一有效媒体放进画布
- * - 修复尾逗号坏 JSON，检测 H.264 奇数尺寸
+ * - 修复尾逗号坏 JSON
+ * - 导入图片不做 H.264 偶数边检查：那条规则只适用于用 libx264 (yuv420p) 编码视频，
+ *   奇数宽高的图片照常导入（2026-12-10 修：此前奇数尺寸图被标成 repaired 后被丢掉，
+ *   回执还误写「已自动修复语法」）
  */
 export async function triageDroppedFilesBatch(
   files: readonly File[],
@@ -251,14 +265,16 @@ export async function triageDroppedFilesBatch(
 
   const manifest = await triageAssetBatch(inputs, {
     quarantineExtensionMismatch: true,
-    checkH264EvenDimensions: true,
+    // 偶数边约束属于视频编码，不属于图片导入；画布里的奇数尺寸图片完全合法。
+    checkH264EvenDimensions: false,
   });
 
   const keptMediaFiles: File[] = [];
   const mediaMimePrefix = /^(image|video|audio)\//;
 
   for (const entry of manifest.assets) {
-    if (entry.status !== 'valid' || entry.duplicateOf) continue;
+    // 'repaired' 也保留：修复的是附带问题（例如配置 JSON），媒体本身可用；只有隔离项和重复项不进画布。
+    if (entry.status === 'quarantined' || entry.duplicateOf) continue;
     const orig = fileByPath.get(entry.originalPath);
     if (!orig) continue;
     if (mediaMimePrefix.test(entry.trueMime) || mediaMimePrefix.test(orig.type)) {
@@ -274,7 +290,7 @@ export async function triageDroppedFilesBatch(
   const repairedLines = manifest.assets
     .filter(a => a.status === 'repaired')
     .slice(0, 4)
-    .map(a => `- \`${a.fileName}\`：${zh ? '已自动修复语法' : 'Auto-repaired'}`);
+    .map(a => `- \`${a.fileName}\`：${describeRepair(a, zh)}`);
 
   const summaryMarkdown = zh
     ? [

@@ -103,6 +103,7 @@ import { draftHasContent, draftIsEmpty, draftPreview, mergeDrafts, moveToFront, 
 import { AgentRunPlanCard } from './AgentRunPlanCard';
 import { isRunPlanRequest, runPlanApproved, runPlanNodeIds, type RunPlanDecision } from './agentRunPlan';
 import { clearRunPlans, readRunPlans, saveRunPlan } from './agentRunPlanStore';
+import { clearPendingConfirm, interruptedAnswerMessage, interruptedResumeMessage, readPendingConfirm, restoreInterruptedCard, savePendingConfirm, DROP_CHOICE, RESUME_CHOICE, type InterruptedCard, type InterruptedToolCallLike } from './agentInterruptedCard';
 import { readConfirmVerdict, runPlanDenialNote, type AgentConfirmVerdict } from '../../services/runApproval';
 import { AgentScrollToLatest, AgentTurnTimeline, activeMessageScroller, messageScrollers, smoothScrollTo } from './AgentConversationNav';
 import { isAwayFromBottom, nextStickToBottom, editableTurnText, splitConversationTurns } from './agentConversationNavModel';
@@ -336,6 +337,8 @@ const userApiKeysRef = useRef(userApiKeys);
   const [turnStartedAt, setTurnStartedAt] = useState<number>();
   const [confirmation, setConfirmation] = useState<PendingConfirmation>();
   const [pendingAsk, setPendingAsk] = useState<PendingAsk>();
+  // 刷新 / 重开前被打断的提问卡、确认卡（内核快照 interrupted + 本机记录找回；见 agentInterruptedCard）。
+  const [interruptedCard, setInterruptedCard] = useState<InterruptedCard | null>(null);
   const [mandate, setMandate] = useState<AgentSpendMandate | null>(null);
   const [mandateTasks, setMandateTasks] = useState(10);
   const [mode, setMode] = useState<ApprovalMode>(initialMode);
@@ -429,6 +432,8 @@ const userApiKeysRef = useRef(userApiKeys);
     const shown = enqueueConfirmation(confirmationRef.current, pending);
     setQueuedConfirmations(confirmationRef.current.waiting.length);
     if (!shown) return;
+    // 记下这张待确认的卡：刷新 / 关页后能找回「刚才在等你确认什么」（不会自动重跑）。
+    savePendingConfirm(projectRef.current.id, activeSessionIdRef.current, { summary: pending.summary, request: pending.request });
     setConfirmation(pending);
     dispatchTurn({ type: 'confirmRequested' });
     activity.current('waiting');
@@ -444,7 +449,11 @@ const userApiKeysRef = useRef(userApiKeys);
     });
     setQueuedConfirmations(confirmationRef.current.waiting.length);
     setConfirmation(following);
-    if (following) return;
+    if (following) {
+      savePendingConfirm(projectRef.current.id, activeSessionIdRef.current, { summary: following.summary, request: following.request });
+      return;
+    }
+    clearPendingConfirm(projectRef.current.id, activeSessionIdRef.current);
     dispatchTurn({ type: 'confirmResolved' });
     if (nextActivity) activity.current(nextActivity);
   };
@@ -452,6 +461,7 @@ const userApiKeysRef = useRef(userApiKeys);
     rejectAllConfirmations(confirmationRef.current);
     setQueuedConfirmations(0);
     setConfirmation(undefined);
+    clearPendingConfirm(projectRef.current.id, activeSessionIdRef.current);
   };
   const presentAsk = (request: AgentAskRequest): Promise<AgentAskResult> => {
     // 结构化提问已在内核里校验成表单；旧的 html 契约仍按受控字段解析。
@@ -799,6 +809,7 @@ const userApiKeysRef = useRef(userApiKeys);
       setMessages(displayMessages(snapshot, language));
       if (snapshot.contextUsage) setContextUsage(snapshot.contextUsage);
       if (snapshot.boundProductionSkill) setSkillAttachment(snapshot.boundProductionSkill);
+      restoreInterruptedRef.current(snapshot);
       setStatus('ready');
       setWorkspaceStatus('ready');
       setSetupBlocker(null);
@@ -905,6 +916,13 @@ const userApiKeysRef = useRef(userApiKeys);
   }, [project]);
 
   const handleEventRef = useRef<(event: IrisAgentTurnEvent, assistantId: string) => void>(() => undefined);
+  /** 打开 / 切换会话后：会话停在一个没有结果的提问或确认上，就把卡片找回来（只在空闲时，内核才给 interrupted）。 */
+  const restoreInterruptedRef = useRef((snapshot: unknown) => {
+    const snap = snapshot as { sessionId?: string; interrupted?: InterruptedToolCallLike | null };
+    const sessionId = String(snap?.sessionId || activeSessionIdRef.current || '');
+    const lang = languageRef.current === 'en' ? 'en' : 'zho';
+    setInterruptedCard(restoreInterruptedCard(snap?.interrupted, readPendingConfirm(projectRef.current.id, sessionId), lang));
+  });
   // 一条助手消息对应一个流式气泡：message_start 时换新 id，同一消息的 text_delta 共用。
   const streamIdRef = useRef('stream-' + crypto.randomUUID());
   // 回复正文正在流式输出（可能就是最终回复）：此时 Enter 排队而不插话（codex #12569 的竞态）。
@@ -998,6 +1016,20 @@ const userApiKeysRef = useRef(userApiKeys);
       setContextUsage({ usedTokens, maxTokens, ratio });
       return;
     }
+    if (event.type === 'output_truncation') {
+      // 截断恢复（内核 createBrowserAgentStream）：重试 / 恢复 / 失败各给一行系统提示，截断的工具参数从不执行。
+      const en = languageRef.current === 'en';
+      const tools = Array.isArray(event.toolNames) ? (event.toolNames as unknown[]).map(String).join(', ') : '';
+      const text = event.phase === 'retrying'
+        ? (en
+          ? `Output was cut off mid tool call (${tools}). Retrying once with max_tokens ${event.fromMaxTokens} → ${event.toMaxTokens}${event.thinkingDisabled ? ', thinking off' : ''}. Nothing was executed.`
+          : `输出在工具调用中途被截断（${tools}），正在把输出上限 ${event.fromMaxTokens} → ${event.toMaxTokens}${event.thinkingDisabled ? '、关闭思考' : ''}重试一次；截断的部分没有执行。`)
+        : event.phase === 'recovered'
+          ? (en ? 'Retry finished: the tool call is complete now.' : '重试成功：这次工具调用已完整。')
+          : '';
+      if (text) setMessages(items => [...items, { id: 'truncation-' + crypto.randomUUID(), role: 'system', text }]);
+      return;
+    }
     if (event.type === 'harness_circuit_breaker') {
       const text = String(event.message || (languageRef.current === 'en' ? 'Loop guard triggered.' : '已触发防空转熔断，请更换方案或继续。'));
       setMessages(items => [...items, { id: 'guard-' + crypto.randomUUID(), role: 'system', text }]);
@@ -1009,6 +1041,7 @@ const userApiKeysRef = useRef(userApiKeys);
         const snap = snapshot as IrisAgentSnapshot;
         setMessages(displayMessages(snap, languageRef.current));
         if (snap.contextUsage) setContextUsage(snap.contextUsage);
+        restoreInterruptedRef.current(snap);
       });
       return;
     }
@@ -1519,6 +1552,25 @@ const userApiKeysRef = useRef(userApiKeys);
     focusComposer();
   };
 
+  /** 找回的卡片：回答 / 重新发起 = 发一条新消息（付费照常重新弹卡）；不用了 = 记进会话，之后不再显示。 */
+  const settleInterrupted = async (card: InterruptedCard, data: Record<string, unknown> | null) => {
+    setInterruptedCard(null);
+    const lang = language === 'en' ? 'en' : 'zho';
+    const kernel = kernelRef.current;
+    if (card.kind === 'confirm') clearPendingConfirm(projectRef.current.id, activeSessionIdRef.current);
+    const decision = data ? data.decision : undefined;
+    const drop = !data || (card.kind === 'confirm' && decision === DROP_CHOICE);
+    if (drop) {
+      await kernel?.dismissPendingAsk(card.toolCallId).catch(() => undefined);
+      return;
+    }
+    const text = card.kind === 'ask'
+      ? interruptedAnswerMessage(card.form, data!, lang)
+      : decision === RESUME_CHOICE ? interruptedResumeMessage(card.stored, lang) : String(decision || '');
+    if (!text.trim() || turnRef.current.phase !== 'idle' || connectionBlocked()) return;
+    await dispatchOutgoing(buildOutgoing({ text, quote: null, references: [], attachments: [] }));
+  };
+
   const send = async (key: RunningSubmitKey = 'enter') => {
     const draft = composerDraft();
     if (draftIsEmpty(draft)) return;
@@ -1549,6 +1601,8 @@ const userApiKeysRef = useRef(userApiKeys);
   /** 空闲时发出一轮：显示用户消息并开跑。不碰输入框。 */
   const dispatchOutgoing = async (outgoing: OutgoingTurn) => {
     stickToBottom.current = true;
+    // 用户已经往下说了：找回的卡片作废（内核那边对话也往下走了，不会再算「被打断」）。
+    setInterruptedCard(null);
     setMessages(items => [...items, { id: outgoing.id, role: 'user', text: outgoing.displayText, ...(outgoing.messageReferences.length ? { references: outgoing.messageReferences } : {}), ...(outgoing.displayAttachments.length ? { attachments: outgoing.displayAttachments } : {}) }]);
     await runTurn(outgoing);
   };
@@ -2435,6 +2489,14 @@ const userApiKeysRef = useRef(userApiKeys);
           variant={variant === 'page' ? 'chat' : 'canvas'}
           onSubmit={data => settleAsk(pendingAsk, { ok: true, data })}
           onCancel={() => settleAsk(pendingAsk, { ok: false, cancelled: true })}
+        />}
+        {!pendingAsk && interruptedCard && <AgentAskCard
+          key={'interrupted-' + interruptedCard.toolCallId}
+          form={interruptedCard.form}
+          language={language === 'zho' ? 'zho' : 'en'}
+          variant={variant === 'page' ? 'chat' : 'canvas'}
+          onSubmit={data => void settleInterrupted(interruptedCard, data)}
+          onCancel={() => void settleInterrupted(interruptedCard, null)}
         />}
         {pendingPlan && !pendingPlanInline && pendingPlanCard}
         {confirmation && !isRunPlanRequest(confirmation.request) && <AgentConfirmCard

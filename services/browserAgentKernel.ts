@@ -93,6 +93,7 @@ import {
   type IrisCompactionDetails,
 } from './agentCompaction';
 import {
+  escalatedMaxOutputTokens,
   learnedModelLimits,
   MIN_MAX_OUTPUT_TOKENS,
   modelContextWindow,
@@ -102,7 +103,7 @@ import {
   resolveMaxOutputTokens,
 } from './agentContextLimits';
 import { agentMemoryStoreBackend } from '../stores/useAgentMemoryStore';
-import { availableThinkingLevels, buildReasoningParams, effectiveAgentThinkingLevel, normalizeThinkingLevel, resolveRequestThinkingLevel, thinkingLevelAfterRejection, type AgentThinkingLevel } from './agentThinking';
+import { availableThinkingLevels, buildReasoningParams, effectiveAgentThinkingLevel, isReasoningRejection, normalizeThinkingLevel, resolveRequestThinkingLevel, thinkingLevelAfterRejection, type AgentThinkingLevel } from './agentThinking';
 import { loadThinkingRegistry, type ModelThinkingInput } from './modelThinkingLevels';
 import {
   applyDeepSeekExtensions,
@@ -544,9 +545,12 @@ export function buildBrowserAgentRequestBody(
   route: Pick<BrowserAgentTextRoute, 'provider' | 'model' | 'baseUrl' | 'modelInfo'>,
   context: { systemPrompt?: string; messages: AgentMessage[]; tools?: Array<{ name: string; description: string; parameters: unknown }> },
   thinkingLevel: AgentThinkingLevel = 'off',
-  options: { textOnly?: boolean; maxTokens?: number; deepseek?: DeepSeekExtensionPlan; promptCacheKey?: string } = {},
+  options: { textOnly?: boolean; maxTokens?: number; deepseek?: DeepSeekExtensionPlan; promptCacheKey?: string; disableThinking?: boolean } = {},
 ): Record<string, unknown> {
   const reasoning = buildReasoningParams(thinkingLevel, route, availableThinkingLevels(route.modelInfo ?? route.model));
+  // 截断重试：DeepSeek V4 系不带思考参数时**默认开思考**（官方 Thinking Mode 文档），要关必须显式发 thinking.disabled。
+  // 其它服务不带参数即不思考，不额外发字段。
+  const explicitThinkingOff = Boolean(options.disableThinking) && thinkingLevel === 'off' && isDeepSeekFamilyModel(route.model);
   const messages = toOpenAIMessages(context.messages, {
     reasoningEcho: reasoningEchoFor(route),
     emptyReasoningContent: requiresEmptyReasoningContent(route),
@@ -571,11 +575,40 @@ export function buildBrowserAgentRequestBody(
     ...(reasoning.dropTemperature ? {} : { temperature: 0.2 }),
     max_tokens: options.maxTokens ?? 16384,
     ...reasoning.params,
+    ...(explicitThinkingOff ? { thinking: { type: 'disabled' } } : {}),
   };
   // DeepSeek 服务端扩展（title / deepseek_web_search / safety_check），字段见 deepseekExtensions.applyDeepSeekExtensions。
   return options.deepseek ? applyDeepSeekExtensions(body, options.deepseek) : body;
 }
 
+
+/** DeepSeek V4 系模型（含网关前缀 deepseek/…）：不带思考参数时服务端默认开思考。 */
+export function isDeepSeekFamilyModel(model: string): boolean {
+  return /(^|\/)deepseek-(v4|flash|pro|chat|reasoner)/i.test(String(model || ''));
+}
+
+/** 截断重试的状态（面板显示一行系统提示）。 */
+export interface OutputTruncationEvent {
+  phase: 'retrying' | 'recovered' | 'failed';
+  /** 被截断的工具名。 */
+  toolNames: string[];
+  fromMaxTokens: number;
+  toMaxTokens?: number;
+  /** 重试是否关闭了思考（只在服务支持时）。 */
+  thinkingDisabled?: boolean;
+}
+
+export interface BrowserAgentStreamHooks extends DeepSeekStreamHooks {
+  onOutputTruncation?: (event: OutputTruncationEvent) => void;
+}
+
+/** 截断且无法恢复时写进会话的错误文案（不执行任何工具）。 */
+export function outputTruncatedMessage(toolNames: string[], maxTokens: number, retried: boolean): string {
+  const tools = toolNames.join('、') || '工具调用';
+  return retried
+    ? `模型输出超过上限被截断（${tools}，已把输出上限提到 ${maxTokens} 重试一次仍不够），未执行任何工具，画布未改动。大段 HTML / Shader 请写成「一个共享渲染器 + 每个节点的参数」或分块写入。`
+    : `模型返回的工具参数不完整（${tools}，输出被 max_tokens=${maxTokens} 截断，且该模型没有更高的输出上限可用），未执行任何工具，画布未改动。`;
+}
 
 /** 流式卡住检测与瞬时失败重试的默认值；route.timeouts 可覆盖（基准与测试用）。 */
 export const BROWSER_AGENT_STREAM_DEFAULTS = {
@@ -642,7 +675,7 @@ function withSystemPrompt(messages: Array<Record<string, unknown>>, systemPrompt
 
 export function createBrowserAgentStream(
   route: BrowserAgentTextRoute,
-  deepseekHooks: DeepSeekStreamHooks = {},
+  deepseekHooks: BrowserAgentStreamHooks = {},
   getPromptCacheKey?: () => string | undefined,
 ): StreamFn {
   const limits = { ...BROWSER_AGENT_STREAM_DEFAULTS, ...(route.timeouts || {}) };
@@ -676,7 +709,13 @@ export function createBrowserAgentStream(
       // 一旦向面板推过任何增量就不再重试，避免同一条回复出现两遍。
       let emitted = false;
       let started = false;
-      const usage = createStreamUsageAccumulator('openai');
+      // 截断恢复：finish_reason=length 且工具参数没写完 → 提高 max_tokens、关思考，静默重试一次（不再向面板推增量，
+      // 结束时用重试的完整消息替换）。截断的参数绝不执行。
+      let truncationRetried = false;
+      let silent = false;
+      let disableThinking = false;
+      let truncatedTools: string[] = [];
+      let usage = createStreamUsageAccumulator('openai');
       const usageMeta = { provider: String(route.provider), model: route.model, source: 'browser-agent' };
       try {
         for (let attempt = 0; ; attempt += 1) {
@@ -705,6 +744,7 @@ export function createBrowserAgentStream(
               const body = buildBrowserAgentRequestBody(route, context as never, level, {
                 textOnly,
                 maxTokens,
+                disableThinking,
                 deepseek,
                 ...(promptCacheKey ? { promptCacheKey } : {}),
               });
@@ -719,6 +759,14 @@ export function createBrowserAgentStream(
               }, body, route.streamUsage);
             };
             let response = await request(thinkingLevel);
+            if (!response.ok && disableThinking) {
+              const body = await response.clone().text().catch(() => '');
+              // 线路不认 thinking.disabled：去掉这个字段，只靠更高的 max_tokens 重试。
+              if (isReasoningRejection(response.status, body)) {
+                disableThinking = false;
+                response = await request(thinkingLevel);
+              }
+            }
             if (!response.ok && sentExtensions) {
               const body = await response.clone().text().catch(() => '');
               const mode = classifyDeepSeekExtensionRejection(response.status, body);
@@ -833,20 +881,20 @@ export function createBrowserAgentStream(
                 emitted = true;
                 if (!thinkingOpen && !thinking) {
                   thinkingOpen = true;
-                  stream.push({ type: 'thinking_start', contentIndex: 0, partial: partial() });
+                  if (!silent) stream.push({ type: 'thinking_start', contentIndex: 0, partial: partial() });
                 }
                 thinking += reasoningDelta;
-                stream.push({ type: 'thinking_delta', contentIndex: 0, delta: reasoningDelta, partial: partial() });
+                if (!silent) stream.push({ type: 'thinking_delta', contentIndex: 0, delta: reasoningDelta, partial: partial() });
               }
               if (typeof delta.content === 'string' && delta.content) {
                 ensureStarted();
                 emitted = true;
                 if (thinkingOpen) {
                   thinkingOpen = false;
-                  stream.push({ type: 'thinking_end', contentIndex: 0, content: thinking, partial: partial() });
+                  if (!silent) stream.push({ type: 'thinking_end', contentIndex: 0, content: thinking, partial: partial() });
                 }
                 text += delta.content;
-                stream.push({ type: 'text_delta', contentIndex: thinking ? 1 : 0, delta: delta.content, partial: partial() });
+                if (!silent) stream.push({ type: 'text_delta', contentIndex: thinking ? 1 : 0, delta: delta.content, partial: partial() });
               }
               const toolCallsDelta = delta.tool_calls;
               if (Array.isArray(toolCallsDelta)) {
@@ -867,13 +915,38 @@ export function createBrowserAgentStream(
             commitStreamUsage(usageMeta, usage, 'ok');
             if (thinkingOpen) {
               thinkingOpen = false;
-              stream.push({ type: 'thinking_end', contentIndex: 0, content: thinking, partial: partial() });
+              if (!silent) stream.push({ type: 'thinking_end', contentIndex: 0, content: thinking, partial: partial() });
             }
             const finalMessage = partial(true);
             if (invalidToolCalls.length) {
-              const truncated = finishReason === 'length' ? '，输出被 max_tokens 截断' : '';
-              throw new Error('模型返回的工具参数不完整或不是合法 JSON（' + invalidToolCalls.join('、') + truncated + '），未执行任何工具，画布未改动。');
+              if (finishReason === 'length') {
+                // 输出被截断：先试一次更高的 max_tokens（+ 关思考），仍不行才报错。截断的参数永远不执行。
+                const learned = learnedModelLimits(route);
+                const next = truncationRetried ? null : escalatedMaxOutputTokens({
+                  current: maxTokens,
+                  route,
+                  contextWindow: learned?.contextWindow ?? declaredWindow ?? route.contextWindow,
+                  learnedMaxOutput: learned?.maxOutputTokens,
+                });
+                if (next !== null && !userSignal?.aborted) {
+                  truncationRetried = true;
+                  truncatedTools = [...invalidToolCalls];
+                  const from = maxTokens;
+                  maxTokens = next;
+                  // 思考 token 也算在 max_tokens 里：这次调用关掉思考（只在 DeepSeek 系显式发 disabled；其它服务 off 即不发参数）。
+                  disableThinking = true;
+                  thinkingLevel = 'off';
+                  silent = true;
+                  usage = createStreamUsageAccumulator('openai');
+                  deepseekHooks.onOutputTruncation?.({ phase: 'retrying', toolNames: truncatedTools, fromMaxTokens: from, toMaxTokens: next, thinkingDisabled: isDeepSeekFamilyModel(route.model) });
+                  continue;
+                }
+                deepseekHooks.onOutputTruncation?.({ phase: 'failed', toolNames: [...invalidToolCalls], fromMaxTokens: maxTokens });
+                throw new Error(outputTruncatedMessage(invalidToolCalls, maxTokens, truncationRetried));
+              }
+              throw new Error('模型返回的工具参数不完整或不是合法 JSON（' + invalidToolCalls.join('、') + '），未执行任何工具，画布未改动。');
             }
+            if (truncationRetried) deepseekHooks.onOutputTruncation?.({ phase: 'recovered', toolNames: truncatedTools, fromMaxTokens: maxTokens, toMaxTokens: maxTokens });
             const tokens = usage.result();
             const settled: AssistantMessage = {
               ...finalMessage,
@@ -1532,6 +1605,7 @@ const BROWSER_DEFAULT_SYSTEM_PROMPT = `你是 Iris Agent，Iris 生成式 AI 图
   - iris_video_shot_breakdown：视频硬切点检测、避开黑场/转场模糊的稳定关键帧提取与联系表落盘（$0）。
   - iris_asset_triage：杂乱素材包魔数嗅探（识别伪装 MP4 / 空文件 / 截断文件）、SHA-256 去重、非破坏性隔离与坏 JSON / 奇数 H.264 尺寸预检（$0）。
   - iris_code_project：创建/修订严格沙箱（sandbox="allow-scripts"，禁用 allow-same-origin）的 HTML/JS 动效工程（plugin:code-project），支持 seekToFrame 逐帧预览、版本无损回滚与浏览器内 WebCodecs H.264 MP4 导出（$0）。
+    多个相似的 HTML / Shader 节点：共享一个渲染器、每个节点只传参数（或分块写入），不要把整份源码复制 N 遍——单次回复有输出上限，超了会被截断。
   - iris_media_compatibility：检测 10-bit / 4:2:2 视频并输出 8-bit 4:2:0 H.264 兼容转码计划、超大 RAW/JPEG 压缩计划、以及干跑校验/登记 BYOK 模型适配脚本（iris.adapter/1）。
   - iris_canvas_lineage：导出画布节点历史提示词/版本血缘与操作回退记忆、读写双分区 Agent 资产库，或对画布圈选坐标做 O(1) 命中检测（圈在空白处时自动返回结构化多选澄清选项）。
   - iris_tool_search / iris_skill_search：按需渐进式检索 4 层工具目录（atomic/composite/skill/app）、使用示例、模型工艺能力卡（原地保真、首尾帧、全能参考、白模控制）与已安装 Skill。
@@ -1609,6 +1683,7 @@ export const BROWSER_CORE_SYSTEM_PROMPT = `你是 Iris Agent，Iris 生成式图
 - 付费生成、删除一律走确认卡，不得绕过；用户拒绝就停在那一步并说明，不重试、不换线路偷偷跑。普通可逆的布局与节点编辑不用逐次确认。
 - 生成只用 iris_generate / iris_workflow_node_run；多张互不依赖的图先全部建好（不传 run），再把 nodeIds 一次交给 iris_workflow_node_run，用户确认一次。模型 id 只能用真实 id（不确定时展开 generate 族查 iris_models_list）。
 - 文本节点是给人看的备注，不承载提示词、不连线。Context Card 与 Agent 会话卡只读。
+- 大段 HTML / Shader：单次回复有输出上限，超了工具参数会被截断。要做多个相似节点时，写一个共享渲染器（一次）+ 每个节点只传参数，不要把整份 HTML 复制 N 遍；单个文件特别长就先建骨架、再分块 revise。
 - 工具 ok:false 时读 error.code 决定改写、重试或停下说明；预算不足或会话暂停时不重试。
 - 用户插话（补充要求）时，在下一步就体现，并在汇报里确认已照做。
 - 汇报按节点标题说清成功 / 失败；可逆的创意默认单列「我替你定的（说一句就换）」。`;
@@ -1801,6 +1876,42 @@ function compactionNotice(entry: { id: string; tokensBefore?: number; timestamp?
       ...(iris.reason ? { reason: iris.reason } : {}),
     },
   };
+}
+
+const INTERRUPTED_DISMISSED_ENTRY = 'iris.interrupted_dismissed';
+
+/**
+ * 刷新 / 重开前被打断、还在等用户的那一步（2026-12-10 修：刷新后提问卡、确认卡直接消失）：
+ * 会话最后一条有意义的消息是带工具调用的助手消息，且调用没有工具结果（等提问回答 / 等确认卡时页面被关掉）。
+ * 用户之后又发过消息、或点过「不用了」就不算。面板据此把卡片找回来；付费 / 删除类绝不自动重跑，只能由用户重新发起。
+ */
+export interface InterruptedToolCall {
+  toolCallId: string;
+  toolName: string;
+  args: Record<string, unknown>;
+}
+
+export function findInterruptedToolCall(entries: ReadonlyArray<{ type: string; customType?: string; data?: unknown; message?: AgentMessage }>): InterruptedToolCall | null {
+  const dismissed = new Set(entries
+    .filter(entry => entry.type === 'custom' && entry.customType === INTERRUPTED_DISMISSED_ENTRY)
+    .map(entry => String((entry.data as { toolCallId?: unknown } | undefined)?.toolCallId || '')));
+  const messages = entries.filter(entry => entry.type === 'message' && entry.message).map(entry => entry.message as AgentMessage & { role: string });
+  // 从末尾往前：收集已有结果的调用，遇到用户消息说明对话已经往下走了。
+  const answered = new Set<string>();
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index] as { role: string; toolCallId?: string; content?: unknown; stopReason?: string };
+    if (message.role === 'toolResult') { answered.add(String(message.toolCallId || '')); continue; }
+    if (message.role === 'user') return null;
+    if (message.role === 'assistant') {
+      const calls = (Array.isArray(message.content) ? message.content : [])
+        .filter(block => (block as { type?: string }).type === 'toolCall') as Array<{ id?: string; name?: string; arguments?: Record<string, unknown> }>;
+      // 提问优先（一轮里同时有提问和别的调用时，先把问题找回来）。
+      const open = calls.filter(call => call.id && !answered.has(call.id) && !dismissed.has(call.id));
+      const pick = open.find(call => call.name === ASK_TOOL_NAME) ?? open[0];
+      return pick ? { toolCallId: pick.id!, toolName: String(pick.name || ''), args: pick.arguments || {} } : null;
+    }
+  }
+  return null;
 }
 
 /** pi-agent-core prepareNextTurn 的上下文（只用到这几个字段）。 */
@@ -2060,7 +2171,11 @@ export class BrowserAgentKernel {
     this.unsubscribe?.();
     this.unsubscribe = null;
     const thinkingLevel = this.currentThinkingLevel();
-    const baseStream = createBrowserAgentStream(this.route, this.titler.hooks(), () => this.lastPromptCacheKey || undefined);
+    const baseStream = createBrowserAgentStream(this.route, {
+      ...this.titler.hooks(),
+      // 截断恢复的状态交给面板显示一行系统提示（「输出被截断，正在用更高上限重试…」）。
+      onOutputTruncation: event => this.emit({ type: 'output_truncation', ...event }),
+    }, () => this.lastPromptCacheKey || undefined);
     // lazy：每次请求只带核心工具 + 已展开族（由本次上下文里的调用推出，见 agentToolLoading.visibleTools）。
     this.streamFn = this.toolLoading === 'lazy'
       ? ((model, context, options) => baseStream(model, { ...context, tools: context.tools ? visibleTools(context.tools, context.messages) : context.tools }, options)) as StreamFn
@@ -2700,6 +2815,13 @@ export class BrowserAgentKernel {
     return this.snapshot();
   }
 
+  /** 刷新前被打断的提问 / 确认：用户点了「不用了」后不再显示（只追加一条记录，不进模型上下文）。 */
+  async dismissPendingAsk(toolCallId: string): Promise<void> {
+    if (!this.session || !toolCallId) return;
+    await this.session.appendCustomEntry(INTERRUPTED_DISMISSED_ENTRY, { toolCallId });
+    await this.repo?.persist(this.session);
+  }
+
   async snapshot(): Promise<{
     sessionId: string;
     projectId: string;
@@ -2708,6 +2830,8 @@ export class BrowserAgentKernel {
     messages: Array<ReturnType<typeof snapshotMessage> & { compaction?: CompactionNoticeInfo; turnContext?: TurnContextRecord }>;
     running: boolean;
     contextUsage: { usedTokens: number; maxTokens: number; ratio: number };
+    /** 刷新 / 重开前被打断、还在等用户的那一步（空闲时才有）。 */
+    interrupted: InterruptedToolCall | null;
   }> {
     if (!this.session) throw new Error('Iris Agent session is not open');
     const metadata = await this.session.getMetadata();
@@ -2730,6 +2854,8 @@ export class BrowserAgentKernel {
         maxTokens,
         ratio: Number(Math.min(1, usedTokens / maxTokens).toFixed(4)),
       },
+      // 运行中的提问 / 确认由面板自己显示；只有空闲时（刷新 / 重开后）才从会话里找回被打断的那一步。
+      interrupted: this.agent?.state.isStreaming || this.turnActive ? null : findInterruptedToolCall(entries as ReadonlyArray<{ type: string; customType?: string; data?: unknown; message?: AgentMessage }>),
     };
   }
 

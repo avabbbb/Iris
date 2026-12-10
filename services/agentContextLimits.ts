@@ -193,3 +193,71 @@ export function resolveMaxOutputTokens(input: { contextWindow?: number; learnedM
   }
   return Math.max(MIN_MAX_OUTPUT_TOKENS, Math.floor(value));
 }
+
+// ---------------------------------------------------------------------------
+// 每个模型的输出上限表 + 截断后的一次性提升（2026-12-10）
+// ---------------------------------------------------------------------------
+// 默认请求仍用 DEFAULT_MAX_OUTPUT_TOKENS（16384，保守、省钱）；只有当一次回复因 finish_reason=length
+// 把工具参数截断时，才按下表把 max_tokens 提到更高的值重试**一次**。表里只放查到出处的数字。
+
+export interface ModelOutputLimitEntry {
+  /** 匹配模型 id（不含大小写；网关前缀如 `deepseek/` 也能匹配）。 */
+  match: RegExp;
+  /** 该模型单次回复的输出上限（token，含思考 token）。 */
+  maxOutput: number;
+  /** 出处，写进报告与测试，方便以后核对。 */
+  source: string;
+}
+
+/** 已知模型的输出上限。查不到的模型返回 null，走「保守翻倍」规则。 */
+export const MODEL_OUTPUT_LIMITS: readonly ModelOutputLimitEntry[] = [
+  // DeepSeek 官方「Models & Pricing」：deepseek-flash（旧名 deepseek-v4-flash 仍可用，由 V4.1-Flash 服务）与
+  // deepseek-v4-pro：上下文 1M，MAX OUTPUT 384K。https://api-docs.deepseek.com/quick_start/pricing （2026-12-10 读取）
+  { match: /(^|\/)deepseek-(v4(\.\d+)?-)?(flash|pro)(-[\w.-]+)?$/i, maxOutput: 384_000, source: 'api-docs.deepseek.com/quick_start/pricing' },
+];
+
+/**
+ * 网关自己的 max_tokens 上限（比模型上限更紧时生效）。
+ * Command Code Provider API：第三方客户端 OmniRoute 记录「网关拒绝 max_tokens > 200000」，未经 Iris 实测，当作上限而非目标。
+ * https://github.com/cheaper-inference/OmniRoute/blob/release/v3.8.55/open-sse/config/providers/registry/command-code/index.ts
+ */
+export const GATEWAY_OUTPUT_CEILINGS: readonly { match: RegExp; maxOutput: number; source: string }[] = [
+  { match: /commandcode\.ai/i, maxOutput: 200_000, source: 'OmniRoute command-code registry (unverified)' },
+];
+
+/** 截断重试一次最多提到多少：再大也不会让一个工具调用写得完，只会更贵更慢。 */
+export const TRUNCATION_RETRY_MAX_OUTPUT_TOKENS = 65_536;
+/** 不认识的模型：只翻倍到这个值（服务商若拒绝，原有「学习上限」逻辑会记住真实值）。 */
+export const UNKNOWN_MODEL_RETRY_MAX_OUTPUT_TOKENS = 32_768;
+
+/** 查表：模型（与网关）的输出上限；都不认识时返回 null。 */
+export function modelOutputCeiling(route: { baseUrl?: string; model: string }): { maxOutput: number; source: string } | null {
+  const model = String(route.model || '').trim();
+  const entry = MODEL_OUTPUT_LIMITS.find(item => item.match.test(model));
+  const gateway = GATEWAY_OUTPUT_CEILINGS.find(item => item.match.test(String(route.baseUrl || '')));
+  if (entry && gateway) return gateway.maxOutput < entry.maxOutput ? gateway : entry;
+  return entry ?? null;
+}
+
+/**
+ * 截断后重试用的 max_tokens：比当前值大才返回，否则 null（没有可提升的空间，不重试）。
+ * 已知模型：min(表上限, 学到的上限, 窗口/4, 65536)；未知模型：min(当前×2, 32768, …)。
+ */
+export function escalatedMaxOutputTokens(input: {
+  current: number;
+  route: { baseUrl?: string; model: string };
+  contextWindow?: number;
+  learnedMaxOutput?: number | null;
+}): number | null {
+  const current = Math.max(1, Math.floor(input.current));
+  const ceiling = modelOutputCeiling(input.route);
+  let target = ceiling
+    ? Math.min(ceiling.maxOutput, TRUNCATION_RETRY_MAX_OUTPUT_TOKENS)
+    : Math.min(current * 2, UNKNOWN_MODEL_RETRY_MAX_OUTPUT_TOKENS);
+  const learned = positive(input.learnedMaxOutput ?? undefined);
+  if (learned) target = Math.min(target, learned);
+  const window = positive(input.contextWindow);
+  if (window) target = Math.min(target, Math.floor(window / 4));
+  target = Math.floor(target);
+  return target > current ? target : null;
+}

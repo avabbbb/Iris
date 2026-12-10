@@ -61,6 +61,8 @@ export interface RuntimeKernel {
   branchSession(fromSessionId: string, upto: string | readonly string[]): Promise<unknown>;
   /** 手动压缩上下文（可带 /compact 的聚焦说明）；旧替身可不实现。 */
   compactContext?(focus?: string): Promise<CompactContextResult>;
+  /** 刷新前没回答的提问：用户点「不回答」后不再显示（浏览器内置内核实现）。 */
+  dismissPendingAsk?(toolCallId: string): Promise<void>;
 }
 
 export interface CompactContextResult {
@@ -296,6 +298,11 @@ export class BrowserAgentRuntime {
 
   branchSession(fromSessionId: string, upto: string | readonly string[]): Promise<unknown> {
     return this.kernel.branchSession(fromSessionId, upto);
+  }
+
+  /** 刷新前没回答的提问：用户点「不回答」后记进会话，之后不再显示。 */
+  dismissPendingAsk(toolCallId: string): Promise<void> {
+    return this.kernel.dismissPendingAsk ? this.kernel.dismissPendingAsk(toolCallId) : Promise.resolve();
   }
 
   /** 手动压缩当前会话的上下文（/compact [聚焦说明]，或会话菜单「压缩上下文」）。 */
