@@ -88,7 +88,6 @@ import {
 } from './naiFamilySampleLogoTrack';
 import {
   advanceNaiFamilyZeroKeyStep,
-  armInitialNaiFamilyGuide,
   dispatchDroppedBuddyOnCanvas,
   presentTriagedBatchOutcome,
   reactToUserDroppedImageNode,
@@ -3117,17 +3116,9 @@ export function InfiniteWorkflow({
       return;
     }
     if (sampleLogoTutorialProjectId()) resetSampleLogoTutorial();
-    // 只在还没有作品的画布上出现：已有图片 / 视频的画布（包括带素材的示例）不再盖一张引导卡在作品上。
-    const hasMedia = project.nodes.some(node => node.type === 'image' || node.type === 'video');
-    const isFreshOrSample =
-      !hasMedia
-      && (project.nodes.length === 0
-        || project.title.startsWith('示例')
-        || project.title.startsWith('Sample'));
-    if (isFreshOrSample) {
-      armInitialNaiFamilyGuide(language);
-    }
-  }, [project.id, project.nodes, project.title, language]);
+    // 新手教程只在专门的教程画布（示例 · 用奶蛙做一个 LOGO）上出现，和 TapNow 一样；
+    // 普通画布（空白 / 用户自己的）不再弹「从你正在创作的素材开始」引导卡。
+  }, [project.id, project.nodes]);
 
   // 向导被关掉（× 或「关闭」）时，示例轨收走在场的奶蛙和它的确认卡；离开画布时也收走。
   useEffect(() => useNaiFamilyChoreographyStore.subscribe((state, previous) => {
