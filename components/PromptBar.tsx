@@ -1691,11 +1691,14 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                                 return null;
                             })()}
 
-                            {/* 模型按钮不被挤成「选择…」（TapNow 对照 #16）：未选模型时写短的「视频模型 / 图片模型」，最窄 6.5rem 正好放下圆点 + 四个字 + 下拉箭头。 */}
-                            {!hideGenerationOptions && <div className="relative min-w-[6.5rem] shrink-[2]">
+                            {/* 模型按钮宽度跟随内容（2026-12-10 用户：「自动判断这些模型还是挺不错的，但 UI 不够响应式布局」）：
+                                外层不写固定宽度 / min-width，短名（GPT）后面不再空出一截，「文生图 · 1:1 · 1K」紧跟按钮、间距统一由行的 gap 决定。
+                                长名由文字 span 的 max-w + truncate 截断，title 给全名；行太窄时只有这颗按钮会收缩。
+                                未选模型的占位「视频模型 / 图片模型」不截断（shrink-0），保持 TapNow 对照 #16「不被挤成『选择…』」。 */}
+                            {!hideGenerationOptions && <div className="prompt-model-trigger relative inline-flex min-w-0 shrink">
                                 <button type="button" aria-haspopup="dialog" aria-expanded={expandedPanel === 'model'} onClick={event => togglePanel('model', event.currentTarget)} className={triggerClass + ' min-w-0 max-w-full ' + (expandedPanel === 'model' ? activeTriggerClass : '')} title={policy.modelLabelForMode() || (videoLikeMode ? ui('选择视频模型', 'Choose video model') : ui('选择图片模型', 'Choose image model'))}>
                                     <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: activeRoute ? 'var(--isl-mint)' : 'var(--isl-ink-ghost)' }} />
-                                    <span className="min-w-0 max-w-[150px] truncate font-semibold text-[var(--isl-ink)]">{policy.modelShortLabelForMode() || (videoLikeMode ? ui('视频模型', 'Video model') : ui('图片模型', 'Image model'))}</span>
+                                    <span className={'max-w-[150px] truncate font-semibold text-[var(--isl-ink)] ' + (policy.modelShortLabelForMode() ? 'min-w-0' : 'shrink-0')}>{policy.modelShortLabelForMode() || (videoLikeMode ? ui('视频模型', 'Video model') : ui('图片模型', 'Image model'))}</span>
                                     <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 opacity-60"><path d="m6 9 6 6 6-6" /></svg>
                                 </button>
                             </div>}

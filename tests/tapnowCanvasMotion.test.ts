@@ -86,10 +86,13 @@ describe('no dashed outside drag (2026-12-05 leftovers)', () => {
 
 describe('TapNow leftovers #16 (2026-12-05 v2)', () => {
   const bar = readFileSync('components/PromptBar.tsx', 'utf8');
-  it('the model button is never squeezed to 「选择…」: short placeholder + 6.5rem floor', () => {
-    expect(bar).toContain('<div className="relative min-w-[6.5rem] shrink-[2]">');
+  // 2026-12-10：原来靠外层 min-w-[6.5rem] 保底，短名（GPT）时按钮后空出约 30px、「文生图」错位。
+  // 改为宽度跟随内容；「不被挤成『选择…』」改由占位文字 shrink-0 保证（见 promptBarModelWidth.test.ts）。
+  it('the model button is never squeezed to 「选择…」: short placeholder that never truncates', () => {
     expect(bar).toContain("ui('视频模型', 'Video model') : ui('图片模型', 'Image model')");
+    expect(bar).toContain("(policy.modelShortLabelForMode() ? 'min-w-0' : 'shrink-0')");
     expect(bar).not.toContain('min-w-[5.5rem] shrink-[2]');
+    expect(bar).not.toContain('min-w-[6.5rem] shrink-[2]');
   });
   it('the 📖 prompt-library button lives inside the prompt bar row, not 30px above it over the fanned alternates', () => {
     expect(css).toMatch(/\.workflow-node-prompt__library-button \{ top: 10px; right: 44px; width: 28px; height: 28px; border-color: transparent; background: transparent; \}/);
