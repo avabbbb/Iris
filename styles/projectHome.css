@@ -1230,32 +1230,24 @@ button.iris-home__new:focus-visible { outline: none; box-shadow: inset var(--cra
   margin-top: 44px;
   isolation: isolate;
 }
-.iris-home__shelf::before { /* 暖白光带：贴着地平线最亮，往上淡成一层薄雾 */
-  content: '';
+/* 背景（2026-12-10）：奶蛙点阵（components/home/HomeNaiwaBackdrop.tsx），替换原来的透视点阵地面 + 暖白聚光。
+   居中、头顶落在操作行下面（不压标题和输入），只露上半身，往下淡出；低不透明度，作品、标题、输入区仍是最显眼的。 */
+.iris-home__naiwa {
   position: absolute;
   left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: min(1200px, 96cqw);
-  height: 220px;
-  transform: translate(-50%, -62%);
-  background:
-    radial-gradient(50% 12% at 50% 80%, rgba(255, 244, 228, 0.5), rgba(255, 244, 228, 0) 100%),
-    radial-gradient(46% 60% at 50% 80%, rgba(200, 190, 175, 0.22), rgba(200, 190, 175, 0) 100%);
-  pointer-events: none;
-}
-.iris-home__ground {
-  position: absolute;
-  left: 50%;
-  top: calc(50% + 14px);
+  top: calc(50% + 184px);
   z-index: -2;
-  width: min(1400px, 100cqw);
-  height: 46cqh;
+  width: auto;
+  height: clamp(300px, 56cqh, 540px);
+  max-width: none;
   transform: translateX(-50%);
+  opacity: 0.22;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
-  mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  user-select: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 24%, transparent 60%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 24%, transparent 60%);
 }
+.iris-home__naiwa[data-variant='halftone'] { opacity: 0.18; }
 .iris-home__zone {
   position: absolute;
   top: 50%;
