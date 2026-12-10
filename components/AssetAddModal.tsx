@@ -70,7 +70,7 @@ export const AssetAddModal: React.FC<AssetAddModalProps> = ({ isOpen, onClose, p
     };
 
     return (
-        <div className="adaptive-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm" onClick={onClose}>
+        <div className="adaptive-modal-overlay fixed inset-0 z-100 flex items-center justify-center bg-black/30 backdrop-blur-sm" onClick={onClose}>
             <div role="dialog" aria-modal="true" aria-labelledby="asset-add-modal-title" className="adaptive-modal isl-panel isl-bounce-in overflow-hidden" onClick={(e) => e.stopPropagation()}>
                 <div className="adaptive-modal__header flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--isl-border)' }}>
                     <strong id="asset-add-modal-title" style={{ color: 'var(--isl-ink)' }}>加入素材库</strong>
