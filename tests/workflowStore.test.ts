@@ -140,7 +140,7 @@ describe('workflow project persistence', () => {
       title: 'A',
       nodes: [{ ...videoNode(), objectVersion: 1, isVisible: true, isLocked: false }],
       connections: [],
-      selectedNodeIds: ['video-1'],
+      selectedNodeIds: [] /* 选中不跨刷新恢复（clearRestoredSelection） */,
       viewport: { x: 0, y: 0, k: 1 },
       backgroundMode: 'lines',
       agentSessions,
@@ -187,7 +187,7 @@ describe('workflow project persistence', () => {
 
     const restored = useWorkflowStore.getState().projects[0];
     const restoredOperation = restored.nodes.find(node => node.id === operation.id);
-    expect(restored).toMatchObject({ draftVersion: 4, selectedNodeIds: [operation.id] });
+    expect(restored).toMatchObject({ draftVersion: 4, selectedNodeIds: [] /* 选中不跨刷新恢复 */ });
     expect(restoredOperation?.metadata.operation).toMatchObject({
       capabilityId: 'image.crop@1',
       recipe: { inputBindings: [binding], parameters: { x: .1, y: .1, width: .8, height: .8 } },
@@ -302,7 +302,7 @@ describe('workflow project persistence', () => {
     });
     await rehydrating;
 
-    expect(useWorkflowStore.getState().projects[0].selectedNodeIds).toEqual(['text-1']);
+    expect(useWorkflowStore.getState().projects[0].selectedNodeIds).toEqual([]) // 水合时选中整体清空（含失效 id）；迁移层的失效 id 过滤仍由 migrateWorkflowProject 负责;
   });
 
   it('prunes media from deleted projects without touching remaining project media', async () => {
