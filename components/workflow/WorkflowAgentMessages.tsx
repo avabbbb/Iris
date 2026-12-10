@@ -1,5 +1,5 @@
 import { ImageFan } from '../ui/ImageFan';
-import { Copy, GitBranch, Pin, Quote } from 'lucide-react';
+import { Copy, GitBranch, Pin, Quote, RotateCcw } from 'lucide-react';
 import { AgentMarkdown } from './AgentMarkdown';
 import { ChatLinkStack } from './ChatLinkStack';
 import { AgentWorkingOrb } from '../agent/AgentWorkingOrb';
@@ -89,7 +89,7 @@ export function activeToolSegmentIndex(segments: readonly MessageSegment[], turn
   return -1;
 }
 
-export function WorkflowAgentMessages({ messages, running, working, turnStartedAt, nodes, onOpenReference, language = 'zho', onCopyMessage, onBranchMessage, branchDisabled, onQuoteMessage, onPinMessage, pinDisabled, renderTurnFooter, compaction, onStop }: {
+export function WorkflowAgentMessages({ messages, running, working, turnStartedAt, nodes, onOpenReference, language = 'zho', onCopyMessage, onBranchMessage, branchDisabled, onQuoteMessage, onPinMessage, pinDisabled, renderTurnFooter, compaction, onStop, retryErrorId, onRetryError, retryDisabled }: {
   messages: WorkflowAgentDisplayMessage[];
   running?: boolean;
   /** 运行中胶囊的状态；不给就按消息推一个（只看本轮工具 / 正文）。 */
@@ -117,12 +117,17 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
   compaction?: AgentCompactionLive | null;
   /** 停止当前这一轮（现有 stop / abort）；多步清单运行中在头部给一个停止按钮。 */
   onStop?: () => void;
+  /** 可重试的那张错误卡（agentErrorRetry.errorRetryTarget）：卡上常显「重试」，重发失败那一轮的原话。 */
+  retryErrorId?: string;
+  onRetryError?: () => void;
+  retryDisabled?: boolean;
 }) {
   const en = language === 'en';
   const compactingNow = compaction?.phase === 'running';
   const pill = running && !compactingNow ? working ?? agentWorkingPhase({ turnPhase: 'sending', messages, language }) : undefined;
   if (messages.length === 0 && !running && !compaction) return <div className="workflow-agent__empty">{en ? 'Describe what you want the Agent to do with this Workflow.' : '描述你希望 Agent 对当前 Workflow 做什么。'}</div>;
   const copy = translations[language].agentPanel;
+  const retryable = (message: WorkflowAgentDisplayMessage) => Boolean(onRetryError && retryErrorId && message.role === 'error' && message.id === retryErrorId);
   const segments = segmentAgentMessages(messages);
   const turns = segmentTurnIndexes(segments);
   // 本轮卡在等用户（审批 / 提问）时，只有最后一张工具卡的奶蛙换成等你的姿态。
@@ -185,8 +190,9 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
             {message.role === 'user' && message.references?.length ? <AgentMediaTiles refs={message.references} nodes={nodes} language={language} onOpen={onOpenReference} testId="agent-message-refs" /> : null}
             {message.attachments?.length === 1 ? <div className="workflow-agent__message-attachments">{message.attachments.map(item => <img key={item.id} src={item.previewUrl} alt={item.name} title={item.name} />)}</div> : null}
             {message.attachments && message.attachments.length > 1 ? <ImageFan className="workflow-agent__message-fan" items={message.attachments.map(item => ({ id: item.id, src: item.previewUrl, alt: item.name }))} /> : null}
-            {(onCopyMessage || ((onBranchMessage || onQuoteMessage || onPinMessage) && message.role === 'assistant')) && (message.role !== 'assistant' || message.text) && (
-              <div className="workflow-agent__message-actions">
+            {((onCopyMessage || ((onBranchMessage || onQuoteMessage || onPinMessage) && message.role === 'assistant')) && (message.role !== 'assistant' || message.text) || retryable(message)) && (
+              <div className="workflow-agent__message-actions" data-retry={retryable(message) ? '' : undefined}>
+                {retryable(message) && <button type="button" className="workflow-agent__retry" data-testid="agent-error-retry" disabled={retryDisabled || running} onClick={onRetryError} aria-label={en ? 'Retry this turn' : '重试这一轮'} title={en ? 'Send the failed message again' : '把失败的那条消息重新发送一次'}><RotateCcw size={11} />{en ? 'Retry' : '重试'}</button>}
                 {onCopyMessage && <button type="button" onClick={() => onCopyMessage(message)} aria-label={`${en ? 'Copy message' : '复制这条消息'}`} title={en ? 'Copy message' : '复制这条消息'}><Copy size={11} />{en ? 'Copy' : '复制'}</button>}
                 {onQuoteMessage && message.role === 'assistant' && <button type="button" onClick={() => onQuoteMessage(message)} aria-label={copy.quoteReply} title={copy.quoteReply}><Quote size={11} />{copy.quoteMessage}</button>}
                 {onPinMessage && message.role === 'assistant' && <button type="button" disabled={pinDisabled} onClick={() => onPinMessage(message)} aria-label={en ? 'Pin to canvas' : '钉到画布'} title={en ? 'Review and commit this reply as a Context Card' : '审查后把这条回复定稿为画布上的 Context Card'}><Pin size={11} />{en ? 'Pin' : '钉到画布'}</button>}

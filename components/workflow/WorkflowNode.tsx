@@ -1,4 +1,5 @@
 import { setVideoPlayhead } from './videoPlayhead';
+import { WORKFLOW_HANDLE_ZONE_OUTER } from './layoutAlgorithm';
 import { localizeWorkflowNodeTitle } from './constants';
 import { TextNodeBody } from './TextNodeBody';
 import { ArrowLeftRight, AudioLines, Bot, Camera, Check, ChevronsDown, Clapperboard, FileText, Gauge, Image as ImageIcon, Lock, Music2, Pause, Pencil, Pin, Play, Plus, RefreshCw, Scissors, Sparkles, Star, Upload, Video, Volume2, VolumeX, X } from 'lucide-react';
@@ -98,7 +99,7 @@ function DesignNodeSurface({ language }: { node: WorkflowNodeData; language?: 'e
 // 朝光标方向偏移（半径封顶），可出框并上下左右任意方向跟随。直接写吸附区上的 CSS 变量，不触发 React 重渲染。
 // 几何常量须与 styles/workflow.css 中 .workflow-handle-zone 保持一致。
 const handleMagnetRadius = 56;
-const handleZoneOuter = 72;
+const handleZoneOuter = WORKFLOW_HANDLE_ZONE_OUTER;
 const handleZonePadY = 40;
 const handleHalf = 11;
 

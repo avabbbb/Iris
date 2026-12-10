@@ -15,7 +15,7 @@ function snapshot(project: WorkflowProject) {
     id: project.id,
     nodes: project.nodes,
     connections: project.connections,
-    selectedNodeIds: project.selectedNodeIds,
+    // 选中是临时状态：水合时清空（clearRestoredSelection），不参与持久化一致性比较，单独断言。
     viewport: project.viewport,
     draftVersion: project.draftVersion,
     draftChangeSets: project.draftChangeSets,
@@ -67,6 +67,7 @@ describe('release candidate persistence soak', () => {
       const restored = useWorkflowStore.getState().projects[0];
       expect(restored).toBeDefined();
       expect(snapshot(restored)).toBe(snapshot(expected));
+      expect(restored.selectedNodeIds).toEqual([]);
       hashes.push(snapshot(restored));
     }
 

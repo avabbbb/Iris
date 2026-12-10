@@ -150,6 +150,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushOnHide(); });
 }
 
+/**
+ * 刷新 / 重开后不恢复画布选中：选中是这一次操作的临时状态。以前它随项目一起持久化，刷新后仍有节点被选中，
+ * 工具箱导出默认变成「导出 PNG（所选）」只导出那几个节点（基线 S3）。只在从存储水合时清空，运行中切换画布不受影响。
+ */
+export function clearRestoredSelection(projects: WorkflowProject[]): WorkflowProject[] {
+  return projects.map(project => (project.selectedNodeIds?.length ? { ...project, selectedNodeIds: [] } : project));
+}
+
 export function normalizeWorkflowProject(project: WorkflowProject): WorkflowProject {
   return migrateWorkflowProject(project);
 }
@@ -287,7 +295,7 @@ export const useWorkflowStore = create<WorkflowStore>()(
       merge: (persisted, current) => {
         const state = persisted as Partial<PersistedWorkflowState> | undefined;
         // 逐项目容错：单个坏项目被隔离，不让整个 store 水合失败（否则所有工作流都停在「正在加载」）。
-        const projects = Array.isArray(state?.projects) ? migrateWorkflowProjectsSafely(state.projects) : current.projects;
+        const projects = Array.isArray(state?.projects) ? clearRestoredSelection(migrateWorkflowProjectsSafely(state.projects)) : current.projects;
         setWorkflowMediaCanonicalProjects(projects);
         return {
           ...current,

@@ -73,3 +73,9 @@
 /* ── composer 底栏（C4）：项目 / 连接芯片交给标题与「素材与连接」；手动 / 智能 / 自动三段与框内的审批按钮
    （同一份 ApprovalMode，图标随模式变化）重复——两处都收起，审批从框内按钮切换（键盘可达）。 ── */
 .agent-conversation .agent-composer > .agent-composer-context { display: none; }
+
+/* 错误卡上的「重试」常显（不是悬停操作）：失败后用户第一眼就能看到下一步。 */
+.workflow-agent__messages .workflow-agent__message--error > .workflow-agent__message-actions[data-retry] { opacity: 1; }
+.workflow-agent__message-actions > button.workflow-agent__retry { color: var(--isl-coral-deep, #c2410c); font-weight: 600; }
+.workflow-agent__message-actions > button.workflow-agent__retry:disabled { opacity: .45; cursor: default; }
+:root:root:root .workflow-agent__messages .workflow-agent__message--error > .workflow-agent__message-actions[data-retry] { opacity: 1; pointer-events: auto; transform: none; }

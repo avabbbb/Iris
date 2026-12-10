@@ -110,6 +110,7 @@ import { isAwayFromBottom, nextStickToBottom, editableTurnText, splitConversatio
 import { quotePreview, withQuote } from './agentQuote';
 import { agentSlashCommands, insertSlashCommand, type AgentSlashCommand } from './agentSlashCommands';
 import { parseCompactCommand } from '../../services/agentCompaction';
+import { errorRetryTarget } from './agentErrorRetry';
 import { activityAfterConfirmation, advanceConfirmation, agentLayerReducer, blockerAfterCredentialSignal, closedLayers, enqueueConfirmation, needsCredential, rejectAllConfirmations, useAgentTurn, type ConfirmationQueue } from './agentPanelState';
 
 interface IrisAgentPanelProps {
@@ -2281,6 +2282,14 @@ const userApiKeysRef = useRef(userApiKeys);
     setPrompt(text);
     focusComposer();
   };
+  // 错误卡「重试」：最后一个实质事件是失败时，把失败那一轮的原话（连同 @ 引用）原样再发一次；运行中 / 连接中不给点。
+  const retryTarget = useMemo(() => errorRetryTarget(transcriptMessages), [transcriptMessages]);
+  const retryFailedTurn = () => {
+    if (!retryTarget || turnRef.current.phase !== 'idle' || status === 'connecting' || connectionBlocked()) return;
+    const references: AgentReference[] = retryTarget.references.map(reference => ({ id: reference.id!, type: reference.kind, label: reference.label }));
+    stickToBottom.current = true;
+    void dispatchOutgoing(buildOutgoing({ text: retryTarget.text, quote: null, references, attachments: [] }));
+  };
   const renderTurnPlans = (turnIndex: number) => {
     const done = trackedPlans.filter(plan => plan.turnIndex === turnIndex);
     const pendingHere = pendingPlanInline && (pendingPlan?.turnIndex ?? 0) === turnIndex;
@@ -2422,6 +2431,9 @@ const userApiKeysRef = useRef(userApiKeys);
           renderTurnFooter={renderTurnPlans}
           compaction={compaction}
           onStop={sending ? stop : undefined}
+          retryErrorId={retryTarget?.errorId}
+          onRetryError={sampleThread.length ? undefined : retryFailedTurn}
+          retryDisabled={sending || status === 'connecting'}
         /></AgentStepsVariantContext.Provider></div>
         <AgentTurnTimeline rootRef={messagesRef} turns={conversationTurns} language={uiLanguage} onJump={() => { stickToBottom.current = false; }} />
         <AgentScrollToLatest visible={awayFromBottom && hasMessages} language={uiLanguage} onClick={scrollToLatest} />

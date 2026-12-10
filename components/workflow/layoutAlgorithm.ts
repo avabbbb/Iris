@@ -1,7 +1,13 @@
 import { WORKFLOW_NODE_SPECS } from './constants';
 import type { WorkflowConnection, WorkflowNode } from './types';
 
-const AUTO_LAYOUT_GAP_X = 96;
+/**
+ * 连接吸附区伸出节点左右各 72px（styles/workflow.css .workflow-handle-zone，WorkflowNode.tsx handleZoneOuter）。
+ * 横向间距必须大于两侧吸附区之和，否则左节点的出口区压在右节点的入口区上：从出口拖线会被右节点的入口截走，
+ * 提示「不能连接节点自身」（基线 S3，一键整理后备注 → 图片）。留 24px 空隙。
+ */
+export const WORKFLOW_HANDLE_ZONE_OUTER = 72;
+export const AUTO_LAYOUT_GAP_X = WORKFLOW_HANDLE_ZONE_OUTER * 2 + 24;
 const AUTO_LAYOUT_GAP_Y = 32;
 const AUTO_LAYOUT_PADDING = 40;
 const AUTO_LAYOUT_ISOLATED_COLS = 2;
