@@ -35,7 +35,8 @@ export function extensionInstallUrl(
   urls: { chrome: string; edge: string } = EXTENSION_STORE_URLS,
 ): string {
   const isEdge = /\bEdg\//.test(userAgent);
-  const preferred = isEdge ? urls.edge || urls.chrome : urls.chrome || urls.edge;
+  // Edge 能装 Chrome 商店的扩展，反过来不行：非 Edge 浏览器只认 Chrome 商店，没有就回退到旁加载说明。
+  const preferred = isEdge ? urls.edge || urls.chrome : urls.chrome;
   return /^https:\/\//.test(preferred) ? preferred : EXTENSION_INSTALL_FALLBACK_URL;
 }
 
