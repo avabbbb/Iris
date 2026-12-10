@@ -37,6 +37,18 @@ import { createCreativeWorkbenchTools, CREATIVE_WORKBENCH_TOOL_DOCS } from './cr
 import { routeTextModelClient } from './agentLlmClient';
 import { AgentLoopGuard } from './agentHarnessEngine';
 import {
+  CANVAS_LAYOUT_TOOL_NAME,
+  CANVAS_SUMMARY_TOOL_NAME,
+  describeLoadedFamilies,
+  familiesFromLoadArgs,
+  formatToolFamilyIndex,
+  knownFamilyIds,
+  TOOLS_LOAD_TOOL_NAME,
+  visibleTools,
+  type AgentToolLoadingMode,
+} from './agentToolLoading';
+import { arrangeNodePositions, type WorkflowArrangeLayout } from './workflowArrange';
+import {
   fastHash64,
   formatTurnDeltaEnvelope,
   globalPromptCache,
@@ -1206,8 +1218,65 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
         },
       } satisfies AgentTool);
     });
+  // 画布摘要 / 批量排版（2026-12-09）：核心工具集的两只，避免模型逐个 inspect 节点、逐个 move。
+  // 两者都经 runCommand（先过 guard：summary=读，layout=workflow.apply 写），与命令面同一套审批与版本闸。
+  const canvasTools: GatedAgentTool[] = [
+    gateCommandSurfaceTool({
+      name: CANVAS_SUMMARY_TOOL_NAME,
+      label: 'canvas.summary',
+      description: '一次读全画布摘要：每个节点 id、类型、标题、文件名 file、像素 px、bbox [x,y,w,h]、状态、提示词开头；stacks 列出叠放在同一坐标的节点组；connections 为 [from,to,role]；models 为已配好线路的图片 / 视频模型 id。排版、挑参考图、按文件名找图都用它，不要逐个节点 inspect。',
+      parameters: Type.Object({
+        limit: Type.Optional(Type.Number({ description: '最多列多少个节点，默认 200' })),
+      }),
+      execute: async (_toolCallId, params) => {
+        const limit = Number((params as { limit?: unknown }).limit);
+        const raw = await runCommand('workflow.inspect', { summary: true, ...(Number.isFinite(limit) && limit > 0 ? { limit } : {}) });
+        const view = compactCanvasSummary((raw.details as { result?: unknown }).result);
+        return { content: [{ type: 'text' as const, text: JSON.stringify(view) }], details: { ok: true, nodeCount: view.nodeCount } };
+      },
+    }),
+    gateCommandSurfaceTool({
+      name: CANVAS_LAYOUT_TOOL_NAME,
+      label: 'canvas.layout',
+      description: '批量排版：把 nodeIds（省略时用当前选中）排成 grid / row / column，一次写入（可撤销）。order=given 按 nodeIds 顺序排（导入后叠在一起的图用它），reading 按现有位置的阅读顺序。columns 网格列数，gap 间距（默认 24），origin 左上角坐标（默认这组节点当前的左上角）。锁定节点不动。',
+      parameters: Type.Object({
+        nodeIds: Type.Optional(Type.Array(Type.String())),
+        layout: Type.Optional(Type.Union([Type.Literal('grid'), Type.Literal('row'), Type.Literal('column')], { description: '默认 grid' })),
+        columns: Type.Optional(Type.Number()),
+        gap: Type.Optional(Type.Number()),
+        origin: Type.Optional(Type.Object({ x: Type.Number(), y: Type.Number() })),
+        order: Type.Optional(Type.Union([Type.Literal('given'), Type.Literal('reading')])),
+        mutationId: Type.Optional(Type.String({ description: '幂等 id；同一 id 重放不会重复写' })),
+      }),
+      execute: async (_toolCallId, params) => {
+        const input = params as { nodeIds?: string[]; layout?: WorkflowArrangeLayout; columns?: number; gap?: number; origin?: { x: number; y: number }; order?: 'given' | 'reading'; mutationId?: string };
+        const project = useWorkflowStore.getState().projects.find(item => item.id === dependencies.projectId);
+        const nodes = (dependencies.getNodes?.() ?? project?.nodes ?? []) as WorkflowNode[];
+        const ids = input.nodeIds?.length ? input.nodeIds : (project?.selectedNodeIds ?? []);
+        const missing = ids.filter(id => !nodes.some(node => node.id === id));
+        if (!ids.length) throw new Error('没有要排版的节点：给 nodeIds，或先让用户选中节点。');
+        if (missing.length) throw new Error('节点不存在：' + missing.join('、') + '。先用 iris_canvas_summary 拿真实 id。');
+        const positions = arrangeNodePositions(nodes, ids, {
+          layout: input.layout ?? 'grid',
+          ...(Number.isFinite(input.columns) ? { columns: input.columns } : {}),
+          ...(Number.isFinite(input.gap) ? { gap: input.gap } : {}),
+          ...(input.origin ? { origin: input.origin } : {}),
+          order: input.order ?? (input.nodeIds?.length ? 'given' : 'reading'),
+        });
+        if (!positions) {
+          const result = { ok: true, applied: false, noop: true, note: '这些节点已经是这个排列（或可移动的不足 2 个），没有写入。' };
+          return { content: [{ type: 'text' as const, text: JSON.stringify(result) }], details: result };
+        }
+        return runCommand('workflow.apply', {
+          operations: [{ type: 'move_nodes', positions: Object.entries(positions).map(([id, position]) => ({ id, position })) }],
+          expectedRevision: project?.draftVersion || 1,
+          mutationId: input.mutationId || 'layout_' + taskArgsHash('canvas.layout', { ids, positions }),
+        });
+      },
+    }),
+  ];
   // 其余工具只能经 agentToolGate 的入口进列表（裸 AgentTool 在这里 tsc 报错，6c63d21）。
-  const extraTools: GatedAgentTool[] = [...taskTools];
+  const extraTools: GatedAgentTool[] = [...canvasTools, ...taskTools];
   extraTools.push(gateTool(createWebSearchTool(dependencies.webSearch), guard));
   extraTools.push(gateTool(createLocalGrepTool(), guard));
   if (dependencies.ask) extraTools.push(gateReadOnlyTool(createAskTool(dependencies.ask)));
@@ -1225,6 +1294,36 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
     subagentModel: () => (dependencies.subagentRoute ? routeTextModelClient(dependencies.subagentRoute) : null),
   }).map(tool => gateTool(tool, guard)));
   return [...commandTools, ...extraTools];
+}
+
+/** iris_canvas_summary 的紧凑视图：去掉视口 / 说明文字，连线压成 [from,to,role]，模型列表只留已配线路的 id。 */
+export function compactCanvasSummary(result: unknown): {
+  projectId?: string; draftVersion?: number; nodeCount: number; nodesTruncated?: number; selectedNodeIds?: string[];
+  stacks?: unknown[]; nodes: Array<Record<string, unknown>>; connections: Array<[string, string, string?]>; models?: { image: string[]; video: string[] };
+} {
+  const value = (result ?? {}) as Record<string, any>;
+  const nodes = Array.isArray(value.nodes) ? value.nodes : [];
+  const pickModels = (list: unknown) => {
+    const items = Array.isArray(list) ? list as Array<{ id?: string; configured?: boolean }> : [];
+    const configured = items.filter(item => item.configured);
+    return (configured.length ? configured : []).map(item => String(item.id)).slice(0, 12);
+  };
+  return {
+    projectId: value.projectId,
+    draftVersion: value.draftVersion,
+    nodeCount: Number(value.nodeCount ?? nodes.length),
+    ...(value.nodesTruncated ? { nodesTruncated: value.nodesTruncated } : {}),
+    ...(Array.isArray(value.selectedNodeIds) && value.selectedNodeIds.length ? { selectedNodeIds: value.selectedNodeIds } : {}),
+    ...(Array.isArray(value.stacks) && value.stacks.length ? { stacks: value.stacks } : {}),
+    nodes: nodes.map((node: Record<string, unknown>) => {
+      const { position: _position, width: _width, height: _height, visible, locked, ...rest } = node;
+      return { ...rest, ...(visible === false ? { visible: false } : {}), ...(locked ? { locked: true } : {}) };
+    }),
+    connections: (Array.isArray(value.connections) ? value.connections : []).map((item: Record<string, unknown>) => (
+      item.role ? [String(item.fromNodeId), String(item.toNodeId), String(item.role)] : [String(item.fromNodeId), String(item.toNodeId)]
+    ) as [string, string, string?]),
+    ...(value.availableModels ? { models: { image: pickModels(value.availableModels.image), video: pickModels(value.availableModels.video) } } : {}),
+  };
 }
 
 function createWebSearchTool(credential: AgentSearchCredential | undefined): AgentTool {
@@ -1487,6 +1586,60 @@ Agent 会话卡（plugin:agent-session）是对话在画布上的投影，不是
 绑定 Production Skill 时，镜头语言、风格和节奏以 Skill 为准；与用户要求冲突时以用户为准并说明。
 Web 模式下 Production Runtime 不可用，production 相关命令会失败并返回明确错误；此时改用 Workflow 节点工具完成可逆编排。`;
 
+/**
+ * 渐进式加载模式的系统提示词（2026-12-09）：只讲核心工具与硬规则，其余工具按族展开（services/agentToolLoading.ts）。
+ * 完整版 BROWSER_DEFAULT_SYSTEM_PROMPT 仍保留给 eager 模式与外部宿主；内核在 lazy 模式下把它换成这一份。
+ */
+export const BROWSER_CORE_SYSTEM_PROMPT = `你是 Iris Agent，Iris 生成式图像/视频无限画布（Workflow）里的创作搭档：把用户的目标落成当前可见画布上的节点、连线与生成任务。
+
+## 核心工具（首轮就有）
+- iris_canvas_summary：一次读全画布摘要。每个节点给 id、类型、标题、文件名（file）、像素尺寸、bbox [x,y,w,h]、状态，另给叠放分组（stacks）。排版、挑参考图、找文件都先看它；不要逐个节点详查，除非要读完整提示词或参考关系。
+- iris_canvas_layout：把一组节点排成网格 / 行 / 列（nodeIds 省略时用当前选中），可设列数、间距、起点。批量排版用它，一次调用完成。
+- iris_workflow_apply：结构化批量改画布（add_node、update_node、move_nodes、connect_nodes、group_nodes 等）；一次可以带多条 operations。不要用它建文本节点。
+- iris_generate：生成图片/视频的唯一入口。建或复用一个生成节点，prompt 写进 Prompt Bar，references 同时变成 @chip 与连线（多参考时给每个写 purpose：subject 主体 / style 风格…）；有图片参考时自动走图生图。run=true 会扣费并弹确认卡。
+- iris_workflow_node_run：对已写好提示词的节点运行生成；nodeIds 批量时用户只确认一次。会扣费。
+- iris_code_project：在画布上新建 / 修订沙箱 HTML/JS 节点（可直接写 SVG、CSS 动画）；action=create 给 title + html。
+- iris_delegate_subagent：把互不依赖的子任务派给 2–N 个子 Agent 并行。子 Agent 能读画布、写备注、改提示词、移动节点、建 HTML 节点（都经画布写入协调器，同节点冲突会被拒绝）；不能生成、不能删除。
+- iris_skill_read：读技能全文；任务匹配下方技能索引时先读。
+- iris_ask：开工前需要用户在几个方案里选、或补关键信息时结构化提问，一次问齐。
+- iris_tools_load：按族展开更多工具（见下方族索引）。
+
+## 规则
+- 先 iris_canvas_summary，再动手；只有工具返回成功才说画布变了。写操作带稳定的 idempotencyKey / mutationId，用返回的 draftVersion 作下一次 expectedRevision。
+- 付费生成、删除一律走确认卡，不得绕过；用户拒绝就停在那一步并说明，不重试、不换线路偷偷跑。普通可逆的布局与节点编辑不用逐次确认。
+- 生成只用 iris_generate / iris_workflow_node_run；多张互不依赖的图先全部建好（不传 run），再把 nodeIds 一次交给 iris_workflow_node_run，用户确认一次。模型 id 只能用真实 id（不确定时展开 generate 族查 iris_models_list）。
+- 文本节点是给人看的备注，不承载提示词、不连线。Context Card 与 Agent 会话卡只读。
+- 工具 ok:false 时读 error.code 决定改写、重试或停下说明；预算不足或会话暂停时不重试。
+- 用户插话（补充要求）时，在下一步就体现，并在汇报里确认已照做。
+- 汇报按节点标题说清成功 / 失败；可逆的创意默认单列「我替你定的（说一句就换）」。`;
+
+/** lazy 模式下把完整版提示词前缀换成精简版（面板传的是 BROWSER_DEFAULT_SYSTEM_PROMPT + 回执上下文）；自定义提示词原样保留。 */
+export function resolveKernelSystemPrompt(systemPrompt: string | undefined, mode: AgentToolLoadingMode): string {
+  if (mode !== 'lazy') return systemPrompt ?? BROWSER_DEFAULT_SYSTEM_PROMPT;
+  if (systemPrompt === undefined) return BROWSER_CORE_SYSTEM_PROMPT;
+  return systemPrompt.startsWith(BROWSER_DEFAULT_SYSTEM_PROMPT)
+    ? BROWSER_CORE_SYSTEM_PROMPT + systemPrompt.slice(BROWSER_DEFAULT_SYSTEM_PROMPT.length)
+    : systemPrompt;
+}
+
+/** iris_tools_load：展开工具族。执行本身只回报展开结果；可见性由下一次请求按上下文里的这次调用推出。 */
+export function createToolsLoadTool(registered: () => readonly string[]): AgentTool {
+  return {
+    name: TOOLS_LOAD_TOOL_NAME,
+    label: 'tools.load',
+    description: '展开一组按需工具（下一步起可用）。families 取值：' + knownFamilyIds().join(' / ') + '。只展开这一步要用的族；all 会带上全部工具，很贵，少用。',
+    parameters: Type.Object({
+      families: Type.Array(Type.String(), { description: '要展开的族，例如 ["canvas"]、["generate","media"]' }),
+    }),
+    execute: async (_toolCallId, params) => {
+      const requested = familiesFromLoadArgs(params);
+      const result = describeLoadedFamilies(requested, registered());
+      const text = JSON.stringify({ ok: result.unknown.length === 0 || result.loaded.length > 0, ...result, note: '这些工具从下一步起可直接调用。' });
+      return { content: [{ type: 'text' as const, text }], details: { ...result, isError: result.loaded.length === 0 } };
+    },
+  };
+}
+
 const PRODUCTION_SKILL_BINDING_ENTRY = 'flovart.production-skill-binding';
 
 /** 分支切片：保留到指定 entry（含）为止；找不到返回 null。 */
@@ -1613,6 +1766,11 @@ export interface BrowserAgentKernelOptions {
   contextWindow?: number;
   /** 覆盖自动压缩设置（测试用）。 */
   compaction?: Partial<AgentCompactionSettings>;
+  /**
+   * 工具加载：eager（缺省，兼容旧行为）每次请求带全部工具与完整提示词；
+   * lazy 首轮只带核心工具 + 精简提示词，其余按族展开（services/agentToolLoading.ts）。面板运行时缺省用 lazy。
+   */
+  toolLoading?: AgentToolLoadingMode;
 }
 
 /** 快照里压缩记录的结构化信息：面板据此画「已压缩」卡片。 */
@@ -1670,6 +1828,7 @@ export class BrowserAgentKernel {
   private readonly projectId: string;
   private readonly route: BrowserAgentTextRoute;
   private readonly tools: AgentTool[];
+  private readonly toolLoading: AgentToolLoadingMode;
   private readonly confirm: (summary: string) => Promise<AgentConfirmVerdict>;
   private readonly initialSkillAttachment: ProductionSkillAttachment | null;
   private readonly getThinkingLevel: () => AgentThinkingLevel;
@@ -1732,10 +1891,14 @@ export class BrowserAgentKernel {
     if (this.memory && !options.tools.some(tool => tool.name === MEMORY_TOOL_NAME)) {
       builtins.push(createMemoryTool({ projectId: this.projectId, backend: this.memory }));
     }
+    this.toolLoading = options.toolLoading ?? 'eager';
+    if (this.toolLoading === 'lazy' && !options.tools.some(tool => tool.name === TOOLS_LOAD_TOOL_NAME)) {
+      builtins.push(createToolsLoadTool(() => this.tools.map(tool => tool.name)));
+    }
     this.tools = [...options.tools, ...builtins];
     this.confirm = options.confirm;
     this.initialSkillAttachment = options.skillAttachment ?? null;
-    this.systemPrompt = options.systemPrompt ?? BROWSER_DEFAULT_SYSTEM_PROMPT;
+    this.systemPrompt = resolveKernelSystemPrompt(options.systemPrompt, this.toolLoading);
     this.titler = new DeepSeekSessionTitler({ route: this.route, save: record => this.saveSessionTitle(record) });
   }
 
@@ -1849,7 +2012,8 @@ export class BrowserAgentKernel {
     const compiled = globalPromptCache.compile(
       {
         baseSystemPrompt: this.systemPrompt,
-        staticToolDocs: CREATIVE_WORKBENCH_TOOL_DOCS,
+        // lazy：工具说明随族展开进入上下文，系统提示词只留族索引。
+        staticToolDocs: this.toolLoading === 'lazy' ? formatToolFamilyIndex(this.tools.map(tool => tool.name)) : CREATIVE_WORKBENCH_TOOL_DOCS,
         staticSkillCatalog: staticSkills,
       },
       {
@@ -1896,7 +2060,11 @@ export class BrowserAgentKernel {
     this.unsubscribe?.();
     this.unsubscribe = null;
     const thinkingLevel = this.currentThinkingLevel();
-    this.streamFn = createBrowserAgentStream(this.route, this.titler.hooks(), () => this.lastPromptCacheKey || undefined);
+    const baseStream = createBrowserAgentStream(this.route, this.titler.hooks(), () => this.lastPromptCacheKey || undefined);
+    // lazy：每次请求只带核心工具 + 已展开族（由本次上下文里的调用推出，见 agentToolLoading.visibleTools）。
+    this.streamFn = this.toolLoading === 'lazy'
+      ? ((model, context, options) => baseStream(model, { ...context, tools: context.tools ? visibleTools(context.tools, context.messages) : context.tools }, options)) as StreamFn
+      : baseStream;
     this.agent = new Agent({
       initialState: {
         thinkingLevel,
@@ -2225,7 +2393,7 @@ export class BrowserAgentKernel {
     return estimateRequestTokens({
       messages: this.agent.state.messages,
       systemPrompt: this.agent.state.systemPrompt,
-      toolsJson: JSON.stringify(this.tools.map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters }))),
+      toolsJson: JSON.stringify(this.requestTools().map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters }))),
       pendingText: pending.text,
       pendingImages: pending.images,
     });
@@ -2235,7 +2403,12 @@ export class BrowserAgentKernel {
   private overheadTokens(): number {
     if (!this.agent) return 0;
     return estimateTextTokens(this.agent.state.systemPrompt || '')
-      + estimateTextTokens(JSON.stringify(this.tools.map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters }))));
+      + estimateTextTokens(JSON.stringify(this.requestTools().map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters }))));
+  }
+
+  /** 下一次请求实际会带的工具（lazy 时按当前上下文过滤）。 */
+  private requestTools(): AgentTool[] {
+    return this.toolLoading === 'lazy' && this.agent ? visibleTools(this.tools, this.agent.state.messages) : this.tools;
   }
 
   /** 压缩一次并把 Agent 的消息换成压缩后的上下文；没有可压缩的历史返回 null。 */

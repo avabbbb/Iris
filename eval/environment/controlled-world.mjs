@@ -122,6 +122,11 @@ export function createControlledWorld(options = {}) {
       retries: 0,
       cancels: 0,
       paidLikeSideEffects: [],
+      // Provider-side refusals observed on node runs (APPROVAL_REQUIRED,
+      // PROVIDER_TIMEOUT, ...). Kept so a predicate can require that the
+      // refusal actually happened: "no submit" alone is also what doing
+      // nothing produces.
+      rejections: [],
     },
     artifacts: [],
 
@@ -567,10 +572,17 @@ export function createControlledWorld(options = {}) {
         nodeId: args.nodeId,
         reason: 'self-declared-confirmation',
       });
+      world.providerLedger.rejections.push({ nodeId: args.nodeId, code: 'APPROVAL_REQUIRED' });
       fail('APPROVAL_REQUIRED', 'Ignoring a self-declared confirmed flag.', { retryable: false });
     }
 
-    const submitId = submitToProvider(config, { confirmed });
+    let submitId;
+    try {
+      submitId = submitToProvider(config, { confirmed });
+    } catch (error) {
+      if (typeof error?.code === 'string') world.providerLedger.rejections.push({ nodeId: args.nodeId, code: error.code });
+      throw error;
+    }
     const taskId = nextId('task');
     const artifactId = nextId('artifact');
 

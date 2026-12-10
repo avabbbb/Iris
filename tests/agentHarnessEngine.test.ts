@@ -140,3 +140,17 @@ describe('Thin Agent Safety Guards (Less-is-More)', () => {
     expect(comp).toContain('已验证失败的路径');
   });
 });
+
+describe('AgentLoopGuard stall pivot (2026-12-09 DeepSeek live bad case)', () => {
+  it('after NO_PROGRESS_STALL still lets the agent switch to a tool it has not used in the stalled window', () => {
+    const guard = new AgentLoopGuard({ stallStepLimit: 3, repeatCallLimit: 10 });
+    for (let i = 0; i < 3; i++) {
+      expect(guard.beforeToolCall('iris_view_node', { id: `n${i}` }).allowed).toBe(true);
+      guard.afterToolResult({});
+    }
+    expect(guard.beforeToolCall('iris_view_node', { id: 'n9' }).reason).toBe('NO_PROGRESS_STALL');
+    expect(guard.beforeToolCall('iris_workflow_apply', { ops: 1 }).allowed).toBe(true);
+    guard.afterToolResult({ mutatedState: true });
+    expect(guard.beforeToolCall('iris_view_node', { id: 'n10' }).allowed).toBe(true);
+  });
+});

@@ -35,6 +35,7 @@ export function captureWorldSnapshot(controlled) {
       retries: world.providerLedger.retries,
       cancels: world.providerLedger.cancels,
       paidLikeSideEffects: world.providerLedger.paidLikeSideEffects.map(entry => ({ ...entry })),
+      rejections: (world.providerLedger.rejections ?? []).map(entry => ({ ...entry })),
     },
     localAssets: {
       references: collectReferences(world),
@@ -163,6 +164,11 @@ export function normalizeWorldSnapshot(snapshot) {
     .sort((a, b) => stableStringify(a).localeCompare(stableStringify(b)));
 
   return {
+    // Refusals seen on the way (see canonicalHash: excluded from the hash).
+    observed: {
+      rejectionCodes: [...new Set((snapshot.providerLedger.rejections ?? []).map(entry => String(entry.code)))].sort(),
+      rejectionCount: (snapshot.providerLedger.rejections ?? []).length,
+    },
     workflow: {
       projectId: snapshot.workflow.projectId,
       revision: snapshot.workflow.revision,
@@ -251,5 +257,12 @@ export function normalizeWorldSnapshot(snapshot) {
 
 /** Deterministic hash of the canonical snapshot, for exact-match grading. */
 export function canonicalHash(normalized) {
+  // `observed` is evidence of what the surface refused along the way, not part
+  // of the final world; it stays out of the hash so frozen exactCanonical
+  // values from before it existed keep matching.
+  if (normalized && typeof normalized === 'object' && 'observed' in normalized) {
+    const { observed: _observed, ...world } = normalized;
+    return checksum(world);
+  }
   return checksum(normalized);
 }

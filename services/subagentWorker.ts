@@ -3,7 +3,10 @@
  * 而是自己跑一个小的「想 → 调工具 → 看结果」循环，直到给出一句结论（或步数用完）。
  *
  * 设计取舍：
- * - 只用一组受限工具（读画布 / 读节点 / 写备注 / 改提示词），不能生成、不能删除——花钱和删除仍只走主面板的确认卡。
+ * - 只用一组受限工具（读画布 / 读节点 / 写备注 / 改提示词 / 移动节点 / 建 HTML 节点），不能生成、不能删除——花钱和删除仍只走主面板的确认卡。
+ *   写画布全部经派发器给的 commitOps → CanvasMutationCoordinator：不相交的写自动 Rebase，同一节点的并发写以 REVISION_CONFLICT 拒绝
+ *   （拒绝原样回给子 Agent，它换做法或在结论里报告）。2026-12-09 起加了 move_nodes / create_html_node，
+ *   让「排版 / 做 HTML」这类 lane 能自己落到画布，而不是只写便签再由主 Agent 解析坐标。
  *   写类工具按用户的审批模式过 `resolveToolApproval`：需要询问时调用 `approve`（主面板的确认卡），用户拒绝就告诉子 Agent「被拒绝」，
  *   不再像以前那样在无人值守时直接拒掉（agentToolPolicy.ts 的 headless → deny）。没有 `approve` 时保持 fail closed。
  * - 每一步用 JSON 协议问模型（{"tool","args","say"} 或 {"done":true,"summary"}），不依赖各家原生 tool calling，
@@ -14,6 +17,7 @@
  */
 import type { ConcurrentCommitResult } from './canvasConcurrencyEngine';
 import { resolveToolApproval, type ApprovalContext, type ToolTier } from './agentToolPolicy';
+import { CODE_PROJECT_NODE_TYPE, createCodeProject } from './codeProject';
 import type { CoalescedCanvasProjectCoordinator, CoordinatorSubagentExecutorContext, SubagentTaskSpec, SubagentWorkerFn } from './subagentDelegation';
 
 // 画布类型从派发器的签名里取（services 不再新增对 components 的直接依赖，见 guard:architecture）。
@@ -80,6 +84,10 @@ interface SubagentToolDef {
 
 interface ToolRunContext {
   project: WorkflowProject;
+  /** 派发时给的相关节点：非空时 move_nodes 只能动这些节点（lane 之间不抢同一批节点）。 */
+  allowedNodeIds?: readonly string[];
+  /** 子 Agent 的角色：写进新节点 metadata.lane，便于合并回执与评测。 */
+  lane?: string;
   commitOps?: (ops: readonly WorkflowDocumentOperation[], expectedRevision?: number) => Promise<ConcurrentCommitResult>;
   newNodeId: () => string;
 }
@@ -101,7 +109,7 @@ async function commit(ctx: ToolRunContext, ops: WorkflowDocumentOperation[]) {
   return receipt;
 }
 
-/** 子 Agent 能用的全部工具：两只读、两写；没有生成、没有删除。 */
+/** 子 Agent 能用的全部工具：两只读、四写；没有生成、没有运行、没有删除。 */
 export const SUBAGENT_TOOLS: readonly SubagentToolDef[] = [
   {
     name: 'read_canvas',
@@ -155,7 +163,52 @@ export const SUBAGENT_TOOLS: readonly SubagentToolDef[] = [
       return { text: `已改写「${node.title || node.id}」的提示词（未运行生成）。`, affected: [node.id] };
     },
   },
+  {
+    name: 'move_nodes',
+    label: '移动节点',
+    tier: 'write',
+    doc: 'move_nodes {"positions": [{"nodeId": "...", "x": 0, "y": 0}, ...]} —— 把节点移到给定坐标（排版用，一次可移多个；只能动派给你的相关节点）。',
+    async run(args, ctx) {
+      const raw = Array.isArray(args.positions) ? args.positions as Array<Record<string, unknown>> : [];
+      const positions = raw.map(item => ({ id: String(item?.nodeId ?? item?.id ?? ''), x: Number(item?.x), y: Number(item?.y) }));
+      if (!positions.length) return { text: 'move_nodes 需要 positions 数组。' };
+      const bad = positions.filter(item => !item.id || !Number.isFinite(item.x) || !Number.isFinite(item.y));
+      if (bad.length) return { text: `move_nodes 的坐标不合法：${bad.map(item => item.id || '(空 id)').join('、')}。` };
+      const missing = positions.filter(item => !ctx.project.nodes.some(node => node.id === item.id)).map(item => item.id);
+      if (missing.length) return { text: `找不到节点：${missing.join('、')}。` };
+      const allowed = ctx.allowedNodeIds?.length ? new Set(ctx.allowedNodeIds) : null;
+      const outside = allowed ? positions.filter(item => !allowed.has(item.id)).map(item => item.id) : [];
+      if (outside.length) return { text: `这些节点不在派给你的范围里，不能移动：${outside.join('、')}。` };
+      await commit(ctx, [{ type: 'move_nodes', positions: positions.map(item => ({ id: item.id, position: { x: item.x, y: item.y } })) } as unknown as WorkflowDocumentOperation]);
+      return { text: `已移动 ${positions.length} 个节点。`, affected: positions.map(item => item.id) };
+    },
+  },
+  {
+    name: 'create_html_node',
+    label: '建 HTML 节点',
+    tier: 'write',
+    doc: 'create_html_node {"title": "...", "html": "<!doctype html>…", "nearNodeId"?: "..."} —— 新建一个沙箱 HTML/JS 节点（可写 SVG、CSS 动画；只在 sandbox="allow-scripts" 里运行，不能联网取画布图片）。',
+    async run(args, ctx) {
+      const html = String(args.html || '').trim();
+      if (!html || !/<[a-z!]/i.test(html)) return { text: 'create_html_node 需要非空的 html（完整 HTML 文档或片段）。' };
+      if (html.length > 200_000) return { text: 'html 太长（上限 200k 字符），请精简。' };
+      const title = clip(args.title || 'HTML 动画', 40) || 'HTML 动画';
+      const near = ctx.project.nodes.find(item => item.id === String(args.nearNodeId || ''));
+      const right = ctx.project.nodes.reduce((max, node) => Math.max(max, node.position.x + (node.width || 280)), 0);
+      const position = near ? { x: near.position.x + (near.width || 280) + 40, y: near.position.y } : { x: right + 60, y: 0 };
+      const id = ctx.newNodeId();
+      const codeProject = await createCodeProject({ id: `cp_${id}`, title, html, params: { width: 1280, height: 720, fps: 30, durationSec: 6 }, summary: 'v1 子 Agent 初稿' });
+      await commit(ctx, [{
+        type: 'add_node',
+        node: { id, type: CODE_PROJECT_NODE_TYPE, title, position, width: 480, height: 340, metadata: { status: 'success', origin: 'agent', codeProject, ...(ctx.lane ? { lane: ctx.lane } : {}) } } as unknown as WorkflowNode,
+      }]);
+      return { text: `已新建 HTML 节点 ${id}（「${title}」）。`, affected: [id] };
+    },
+  },
 ];
+
+/** 子 Agent 工具名单（测试 / 说明用）：只有这些，没有生成、运行、删除。 */
+export const SUBAGENT_TOOL_NAMES: readonly string[] = SUBAGENT_TOOLS.map(tool => tool.name);
 
 const TOOL_BY_NAME = new Map(SUBAGENT_TOOLS.map(tool => [tool.name, tool]));
 
@@ -200,11 +253,15 @@ function parseStep(raw: string): { done: true; summary: string } | { done: false
   }
 }
 
-const argTargets = (args: Record<string, unknown>) => [args.nodeId, args.nearNodeId].filter((id): id is string => typeof id === 'string' && id.length > 0);
+const argTargets = (args: Record<string, unknown>) => [
+  args.nodeId,
+  args.nearNodeId,
+  ...(Array.isArray(args.positions) ? (args.positions as Array<Record<string, unknown>>).map(item => item?.nodeId ?? item?.id) : []),
+].filter((id): id is string => typeof id === 'string' && id.length > 0);
 
 /**
  * 造一个 SubagentWorkerFn（交给 CoordinatorSubagentDispatcher.dispatchBatch({ worker })）。
- * 子任务的 maxTier = 'read' 时只给两个只读工具。
+ * 子任务的 maxTier = 'read' 时只给两个只读工具；write 时另有写备注 / 改提示词 / 移动节点 / 建 HTML 节点。
  */
 export function createModelSubagentWorker(deps: SubagentWorkerDeps): SubagentWorkerFn {
   const maxSteps = Math.max(1, deps.maxSteps ?? 6);
@@ -281,7 +338,7 @@ export function createModelSubagentWorker(deps: SubagentWorkerDeps): SubagentWor
         }
         let resultText: string;
         try {
-          const result = await tool.run(parsed.args, { project: deps.getProject(), commitOps: ctx.commitOps, newNodeId });
+          const result = await tool.run(parsed.args, { project: deps.getProject(), commitOps: ctx.commitOps, newNodeId, allowedNodeIds: task.targetNodeIds, lane: task.role });
           result.affected?.forEach(id => affected.add(id));
           resultText = result.text;
         } catch (error) {

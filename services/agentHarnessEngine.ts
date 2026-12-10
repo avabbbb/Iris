@@ -75,6 +75,8 @@ export class AgentLoopGuard {
   private startedAt: number;
   private stepCount = 0;
   private stepsSinceProgress = 0;
+  /** 停滞窗口里用过的工具：停滞后仍放行「换一个没用过的工具」（提示词说的切换方案，比如读完改写画布）。 */
+  private stallWindowTools = new Set<string>();
   private callCounts = new Map<string, number>();
   private lastToolName = '';
   private lastErrorTool = '';
@@ -96,6 +98,7 @@ export class AgentLoopGuard {
     this.startedAt = this.nowFn();
     this.stepCount = 0;
     this.stepsSinceProgress = 0;
+    this.stallWindowTools.clear();
     this.callCounts.clear();
     this.lastToolName = '';
     this.lastErrorTool = '';
@@ -155,7 +158,7 @@ export class AgentLoopGuard {
         stepCount: this.stepCount,
       };
     }
-    if (this.stepsSinceProgress >= this.stallStepLimit) {
+    if (this.stepsSinceProgress >= this.stallStepLimit && this.stallWindowTools.has(toolName)) {
       this.trippedReason = 'NO_PROGRESS_STALL';
       return {
         allowed: false,
@@ -167,6 +170,7 @@ export class AgentLoopGuard {
 
     this.stepCount += 1;
     this.lastToolName = toolName;
+    this.stallWindowTools.add(toolName);
     this.callCounts.set(sig, nextRepeat);
     return { allowed: true, stepCount: this.stepCount };
   }
@@ -189,6 +193,7 @@ export class AgentLoopGuard {
     this.consecutiveErrorCount = 0;
     if (outcome.producedArtifact || outcome.mutatedState) {
       this.stepsSinceProgress = 0;
+      this.stallWindowTools.clear();
     } else {
       this.stepsSinceProgress += 1;
     }

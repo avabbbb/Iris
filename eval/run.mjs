@@ -41,12 +41,14 @@ const GROUPS = {
   core: ['workflow', 'references', 'provider', 'production-task', 'local-assets'],
   agent: ['agent'],
   environment: ['environment'],
+  naiwa: ['naiwa'],
 };
 
 const GROUP_RUNNERS = {
   core: ['oracle', 'cli', 'mcp'],
   agent: ['oracle', 'cli', 'mcp', 'codex'],
   environment: ['environment'],
+  naiwa: ['oracle', 'cli', 'mcp'],
 };
 
 const WRITE_COMMANDS = new Set(['workflow.apply', 'workflow.node.run', 'task.resume']);

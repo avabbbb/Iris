@@ -35,6 +35,8 @@ export interface BrowserAgentRuntimeDeps {
   getThinkingLevel?: () => AgentThinkingLevel;
   /** 模型上下文窗口；缺省读 route.contextWindow（模型对象的可选字段），再没有按 128K。 */
   contextWindow?: number;
+  /** 工具加载模式；面板运行时缺省 lazy（首轮只带核心工具，见 agentToolLoading.ts）。 */
+  toolLoading?: 'lazy' | 'eager';
 }
 
 /** 只依赖运行时实际用到的内核方法，测试可注入替身。 */
@@ -205,6 +207,7 @@ export class BrowserAgentRuntime {
       skillCatalog,
       ...(deps.getThinkingLevel ? { getThinkingLevel: deps.getThinkingLevel } : {}),
       ...(deps.contextWindow ? { contextWindow: deps.contextWindow } : {}),
+      toolLoading: deps.toolLoading ?? 'lazy',
     });
     await kernel.openSession();
     const runtime = new BrowserAgentRuntime(deps.projectId, kernel, policyState, deps.getDraftVersion);

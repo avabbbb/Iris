@@ -19,6 +19,7 @@ const TASK_DIRS = {
   recovery: 'recovery',
   'local-assets': 'local-assets',
   environment: 'environment',
+  naiwa: 'naiwa',
 };
 
 export const SPLITS = ['dev', 'regression', 'holdout'];

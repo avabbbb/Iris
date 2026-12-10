@@ -97,7 +97,11 @@ export function extractOperationWriteSets(ops: readonly WorkflowDocumentOperatio
           ? op.nodeIds
           : Array.isArray(op.moves)
             ? (op.moves as Array<{ id?: string; nodeId?: string }>).map(m => m.id || m.nodeId)
-            : [];
+            // move_nodes 的真实形状是 positions: [{ id, position }]（components/workflow/types.ts）；
+            // 2026-12-09 之前这里漏了它，子 Agent 的移动写集为空，同节点并发移动不会被判冲突。
+            : Array.isArray(op.positions)
+              ? (op.positions as Array<{ id?: string; nodeId?: string }>).map(m => m.id || m.nodeId)
+              : [];
       for (const id of ids) {
         if (typeof id === 'string' && id) touch.add(id);
       }

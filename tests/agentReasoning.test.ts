@@ -8,5 +8,8 @@ describe('agentReasoning echo rules', () => {
     expect(reasoningEchoFor({ provider: 'openai', baseUrl: 'https://api.openai.com/v1' })).toBe('none');
     expect(requiresEmptyReasoningContent({ provider: 'custom', baseUrl: 'https://api.deepseek.com' })).toBe(true);
     expect(requiresEmptyReasoningContent({ provider: 'moonshot' })).toBe(false);
+    expect(reasoningEchoFor({ provider: 'custom', baseUrl: 'https://api.commandcode.ai/provider/v1', model: 'deepseek/deepseek-v4-flash' })).toBe('reasoning_content');
+    expect(requiresEmptyReasoningContent({ provider: 'openai_compatible', baseUrl: 'https://api.commandcode.ai/provider/v1', model: 'deepseek/deepseek-v4-flash' })).toBe(true);
+    expect(reasoningEchoFor({ provider: 'openrouter', model: 'anthropic/claude-opus-4-6' })).toBe('none');
   });
 });

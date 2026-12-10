@@ -201,6 +201,9 @@ const READ_COMMANDS = new Set([
   // 内核自带：读技能只读包内文本；项目记忆只写本机记忆，不触达画布、不计费。
   'iris_skill_read',
   'iris_memory',
+  // 渐进式工具加载（agentToolLoading.ts）：画布摘要只读；展开工具族只改下一次请求带哪些 schema。
+  'iris_canvas_summary',
+  'iris_tools_load',
   // 停止 / 选中 / 视口 / 聚焦不改文档；停止只会减少花费，不在手动模式里拦。
   'workflow.node.stop',
   'workflow.select',

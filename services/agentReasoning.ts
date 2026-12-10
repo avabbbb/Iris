@@ -11,16 +11,21 @@
  */
 export type ReasoningEcho = 'reasoning_content' | 'none';
 
-export function reasoningEchoFor(route: { provider?: string; baseUrl?: string }): ReasoningEcho {
+/** 经聚合网关（OpenRouter / Command Code 等）转发的 DeepSeek 模型：模型 id 形如 deepseek/xxx 或 deepseek-xxx。 */
+function isDeepSeekModelId(model: unknown): boolean {
+  return /(^|\/)deepseek[-/]/i.test(String(model || ''));
+}
+
+export function reasoningEchoFor(route: { provider?: string; baseUrl?: string; model?: string }): ReasoningEcho {
   const provider = String(route.provider || '').toLowerCase();
   const baseUrl = String(route.baseUrl || '').toLowerCase();
-  if (provider === 'deepseek' || baseUrl.includes('deepseek.com')) return 'reasoning_content';
+  if (provider === 'deepseek' || baseUrl.includes('deepseek.com') || isDeepSeekModelId(route.model)) return 'reasoning_content';
   if (provider === 'moonshot' || provider === 'kimi' || baseUrl.includes('moonshot.')) return 'reasoning_content';
   return 'none';
 }
 
 /** 回传时是否给没有思考的旧 assistant 消息补空 reasoning_content（只对 DeepSeek）。 */
-export function requiresEmptyReasoningContent(route: { provider?: string; baseUrl?: string }): boolean {
+export function requiresEmptyReasoningContent(route: { provider?: string; baseUrl?: string; model?: string }): boolean {
   const provider = String(route.provider || '').toLowerCase();
-  return provider === 'deepseek' || String(route.baseUrl || '').toLowerCase().includes('deepseek.com');
+  return provider === 'deepseek' || String(route.baseUrl || '').toLowerCase().includes('deepseek.com') || isDeepSeekModelId(route.model);
 }

@@ -268,14 +268,46 @@ const inspectProject = (project: WorkflowProject) => {
   };
 };
 
-/** 轻量图：只给 id/type/title/位置/尺寸，避免 Agent 每次拉全量 metadata。 */
-const inspectSummary = (project: WorkflowProject) => ({
+/** inspect summary 默认最多列多少个节点（超出时 nodesTruncated 给出总数，Agent 再用 search_nodes 分页）。 */
+export const INSPECT_SUMMARY_NODE_LIMIT = 200;
+
+/** 媒体节点的文件事实：文件名（导入时的原名）、像素尺寸、MIME；没有媒体的节点返回空对象。 */
+function summaryMediaFacts(node: WorkflowNode): { file?: string; px?: [number, number]; mime?: string } {
+  const metadata = node.metadata;
+  const name = typeof metadata.name === 'string' ? metadata.name.trim() : '';
+  const width = typeof metadata.naturalWidth === 'number' && metadata.naturalWidth > 0 ? metadata.naturalWidth : 0;
+  const height = typeof metadata.naturalHeight === 'number' && metadata.naturalHeight > 0 ? metadata.naturalHeight : 0;
+  return {
+    ...(name ? { file: redactWorkflowAgentValue(name, 'name') } : {}),
+    ...(width && height ? { px: [width, height] as [number, number] } : {}),
+    ...(typeof metadata.mimeType === 'string' && metadata.mimeType ? { mime: metadata.mimeType } : {}),
+  };
+}
+
+/** 叠放分组：同一坐标（取整）上的 ≥2 个节点——导入多文件后常见，Agent 据此知道要排版。 */
+export function summaryStacks(nodes: readonly WorkflowNode[]): Array<{ at: [number, number]; nodeIds: string[] }> {
+  const groups = new Map<string, string[]>();
+  for (const node of nodes) {
+    const key = `${Math.round(node.position.x)},${Math.round(node.position.y)}`;
+    groups.set(key, [...(groups.get(key) || []), node.id]);
+  }
+  return [...groups.entries()].filter(([, ids]) => ids.length > 1).map(([key, nodeIds]) => {
+    const [x, y] = key.split(',').map(Number);
+    return { at: [x, y] as [number, number], nodeIds };
+  });
+}
+
+/** 轻量图：只给 id/type/title/位置/尺寸/文件名/像素/bbox，避免 Agent 每次拉全量 metadata 或逐个 inspect。 */
+const inspectSummary = (project: WorkflowProject, limit = INSPECT_SUMMARY_NODE_LIMIT) => ({
   projectId: project.id,
   title: project.title,
   draftVersion: project.draftVersion || 1,
   selectedNodeIds: project.selectedNodeIds,
   viewport: project.viewport,
-  nodes: project.nodes.map(node => ({
+  nodeCount: project.nodes.length,
+  ...(project.nodes.length > limit ? { nodesTruncated: project.nodes.length } : {}),
+  stacks: summaryStacks(project.nodes),
+  nodes: project.nodes.slice(0, limit).map(node => ({
     id: node.id,
     type: node.type,
     title: node.title,
@@ -285,6 +317,9 @@ const inspectSummary = (project: WorkflowProject) => ({
     visible: node.isVisible !== false,
     locked: node.isLocked === true,
     status: node.metadata.status || 'idle',
+    bbox: [Math.round(node.position.x), Math.round(node.position.y), Math.round(node.width), Math.round(node.height)] as [number, number, number, number],
+    ...summaryMediaFacts(node),
+    ...(typeof node.metadata.prompt === 'string' && node.metadata.prompt.trim() ? { prompt: clipSummaryText(redactWorkflowAgentValue(node.metadata.prompt, 'prompt'), 80) } : {}),
     ...(node.type === 'video' && typeof node.metadata.durationMs === 'number' && node.metadata.durationMs > 0 ? { durationSec: Math.round(node.metadata.durationMs / 100) / 10 } : {}),
     // Context Card：用户定稿的结论，只读；正文用 inspect nodeId 读 metadata.content。
     ...(node.type === CONTEXT_CARD_TYPE ? { contextCard: { readOnly: true, sourceCount: node.metadata.contextCard?.sources.length || 0 } } : {}),
@@ -303,6 +338,11 @@ const inspectSummary = (project: WorkflowProject) => ({
     order: connection.order,
   })),
 });
+
+function clipSummaryText(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > max ? clean.slice(0, max - 1) + '…' : clean;
+}
 
 /** 单节点详查：含直接入/出边与邻居 id，足够 Agent 做局部修改而不用整图 inspect。 */
 const inspectNode = (project: WorkflowProject, nodeId: string) => {
@@ -926,7 +966,8 @@ export function createWorkflowDispatcher(dependencies: WorkflowDispatcherDepende
               },
             };
         } else if (summary) {
-          result = { ok: true, commandId: envelope.id, result: { ...inspectSummary(project), availableModels: agentModelCatalogSummary() } };
+          const limit = Number.isFinite(Number(args.limit)) && Number(args.limit) > 0 ? Math.min(1000, Math.floor(Number(args.limit))) : INSPECT_SUMMARY_NODE_LIMIT;
+          result = { ok: true, commandId: envelope.id, result: { ...inspectSummary(project, limit), ...(args.models === false ? {} : { availableModels: agentModelCatalogSummary() }) } };
         } else {
           // 制作圣经：结构化的锚点 / 镜头表 / 一致性问题，让 Agent 不必自己从节点里拼项目状态。
           result = { ok: true, commandId: envelope.id, result: { ...inspectProject(project), productionBible: buildProductionBible(project), availableModels: agentModelCatalogSummary() } };
