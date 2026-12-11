@@ -1,5 +1,5 @@
 // 守卫：首页入场（照 TapNow 首页）——水合前只有居中的点阵 loader；水合后整页一次淡入上移、侧栏项目列表最后到；
-// 标题末尾闪烁光标；底部抖动像素地平线一直轻轻闪；减弱动效 = 静止；首页没有奶蛙角色（背景奶蛙点阵是静态图）。
+// 标题末尾闪烁光标；底部抖动像素地平线一直轻轻闪；减弱动效 = 静止；首页没有奶蛙。
 import { render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -38,7 +38,7 @@ describe('home entrance', () => {
     expect(caret.getAttribute('aria-hidden')).toBe('true');
     expect(caret.parentElement?.tagName).toBe('H1');
     expect(getByTestId('home-horizon').getAttribute('aria-hidden')).toBe('true');
-    // 首页没有奶蛙角色（logo 是静态图标，不是 NaiwaAgent / 像素精灵）；背景里的奶蛙点阵是一张静态图，见 homeNaiwaBackdrop.test.tsx。
+    // 首页没有奶蛙（logo 是静态图标，不是 NaiwaAgent / 像素精灵）。
     expect(container.querySelector('.naiwa, .naiq, [data-testid=naiwa-presence]')).toBeNull();
   });
 
