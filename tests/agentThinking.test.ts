@@ -29,7 +29,8 @@ const userMessage = { role: 'user', content: [{ type: 'text', text: 'hi' }], tim
 describe('agent thinking settings', () => {
   it('remembers a level per model and uses the last choice as the global default', () => {
     const storage = memoryStorage();
-    expect(readAgentThinkingLevel('m1', storage)).toBe('off');
+    // 默认 auto（按步骤选 low / high），不再是「不发参数」的 off。
+    expect(readAgentThinkingLevel('m1', storage)).toBe('auto');
     writeAgentThinkingLevel('m1', 'high', storage);
     expect(readAgentThinkingLevel('m1', storage)).toBe('high');
     expect(readAgentThinkingLevel('m2', storage)).toBe('high');
@@ -59,7 +60,7 @@ describe('agent thinking settings', () => {
   it('survives corrupt storage', () => {
     const storage = memoryStorage();
     storage.setItem('iris.agent.thinking', '{not json');
-    expect(readAgentThinkingLevel('m', storage)).toBe('off');
+    expect(readAgentThinkingLevel('m', storage)).toBe('auto');
     expect(normalizeThinkingLevel('xhigh')).toBe('xhigh');
     expect(normalizeThinkingLevel('max')).toBe('max');
     expect(normalizeThinkingLevel('none')).toBe('off');

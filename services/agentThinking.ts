@@ -23,7 +23,19 @@ import {
 
 export type AgentThinkingLevel = ModelThinkingLevel;
 export const AGENT_THINKING_LEVELS: readonly AgentThinkingLevel[] = THINKING_LEVEL_ORDER;
-export const DEFAULT_AGENT_THINKING_LEVEL: AgentThinkingLevel = 'off';
+
+/**
+ * 用户可选的思考设置：具体档位，或 'auto'（2026-12-10，省 token）。
+ * auto = 按步骤自动：常规工具步骤用 low，规划（新一轮开始 / 读完技能 / 用户回答了提问）、写代码、出错恢复用 high。
+ * 每次请求前由 resolveAutoThinkingLevel 换成具体档位，发出去的永远是具体档位。
+ */
+export type AgentThinkingChoice = AgentThinkingLevel | 'auto';
+export const AUTO_THINKING: 'auto' = 'auto';
+/**
+ * 默认 auto。以前默认 'off' 却不发任何参数，DeepSeek V4 系不带参数时**默认开思考、强度 high**（官方 Thinking Mode 文档），
+ * 所以「关」其实没关；现在 off 对 DeepSeek 显式发 thinking.disabled，默认改成按步骤自动。
+ */
+export const DEFAULT_AGENT_THINKING_LEVEL: AgentThinkingChoice = AUTO_THINKING;
 
 /** Anthropic（预算型）/ Qwen 这类按 token 预算的服务：预算必须小于请求的 max_tokens（16384）。 */
 export const THINKING_BUDGET_TOKENS: Record<Exclude<AgentThinkingLevel, 'off'>, number> = {
@@ -41,8 +53,8 @@ export const LEARNED_LEVELS_TTL_MS = 60 * 60 * 1000;
 const STORAGE_KEY = 'iris.agent.thinking';
 
 interface ThinkingState {
-  default: AgentThinkingLevel;
-  models: Record<string, AgentThinkingLevel>;
+  default: AgentThinkingChoice;
+  models: Record<string, AgentThinkingChoice>;
   unsupported: Record<string, true>;
   /** 报错「Supported values are …」学到的档位，带学习时间，过期即忽略。 */
   learned: Record<string, { levels: AgentThinkingLevel[]; at: number }>;
@@ -57,6 +69,10 @@ export function isAgentThinkingLevel(value: unknown): value is AgentThinkingLeve
   return AGENT_THINKING_LEVELS.includes(value as AgentThinkingLevel);
 }
 
+export function isAgentThinkingChoice(value: unknown): value is AgentThinkingChoice {
+  return value === AUTO_THINKING || isAgentThinkingLevel(value);
+}
+
 function emptyState(): ThinkingState {
   return { default: DEFAULT_AGENT_THINKING_LEVEL, models: {}, unsupported: {}, learned: {} };
 }
@@ -65,8 +81,8 @@ function readState(storage: RWStorage | undefined): ThinkingState {
   try {
     const parsed = JSON.parse(storage?.getItem(STORAGE_KEY) || 'null') as Partial<ThinkingState> | null;
     if (!parsed || typeof parsed !== 'object') return emptyState();
-    const models: Record<string, AgentThinkingLevel> = {};
-    for (const [model, level] of Object.entries(parsed.models || {})) if (isAgentThinkingLevel(level)) models[model] = level;
+    const models: Record<string, AgentThinkingChoice> = {};
+    for (const [model, level] of Object.entries(parsed.models || {})) if (isAgentThinkingChoice(level)) models[model] = level;
     const unsupported: Record<string, true> = {};
     for (const [model, flag] of Object.entries(parsed.unsupported || {})) if (flag === true) unsupported[model] = true;
     const learned: ThinkingState['learned'] = {};
@@ -74,7 +90,7 @@ function readState(storage: RWStorage | undefined): ThinkingState {
       const levels = sortThinkingLevels(Array.isArray(entry?.levels) ? entry.levels : []);
       if (levels.length && typeof entry?.at === 'number') learned[model] = { levels, at: entry.at };
     }
-    return { default: isAgentThinkingLevel(parsed.default) ? parsed.default : DEFAULT_AGENT_THINKING_LEVEL, models, unsupported, learned };
+    return { default: isAgentThinkingChoice(parsed.default) ? parsed.default : DEFAULT_AGENT_THINKING_LEVEL, models, unsupported, learned };
   } catch {
     return emptyState();
   }
@@ -97,19 +113,19 @@ export function subscribeAgentThinking(listener: () => void): () => void {
 export const agentThinkingVersion = () => version;
 
 /** 用户为该模型选的强度：按模型记住的优先，其次全局默认。 */
-export function readAgentThinkingLevel(model: string, storage: RWStorage | undefined = defaultStorage()): AgentThinkingLevel {
+export function readAgentThinkingLevel(model: string, storage: RWStorage | undefined = defaultStorage()): AgentThinkingChoice {
   const state = readState(storage);
   return state.models[model] ?? state.default;
 }
 
 /** 实际发送的强度：已知不支持思考参数的模型一律 off。 */
-export function effectiveAgentThinkingLevel(model: string, storage: RWStorage | undefined = defaultStorage()): AgentThinkingLevel {
+export function effectiveAgentThinkingLevel(model: string, storage: RWStorage | undefined = defaultStorage()): AgentThinkingChoice {
   return isReasoningUnsupported(model, storage) ? 'off' : readAgentThinkingLevel(model, storage);
 }
 
 /** 选择即记住：写入该模型，并作为新的全局默认（其他没选过的模型跟随）。 */
-export function writeAgentThinkingLevel(model: string, level: AgentThinkingLevel, storage: RWStorage | undefined = defaultStorage()): void {
-  if (!isAgentThinkingLevel(level)) return;
+export function writeAgentThinkingLevel(model: string, level: AgentThinkingChoice, storage: RWStorage | undefined = defaultStorage()): void {
+  if (!isAgentThinkingChoice(level)) return;
   const state = readState(storage);
   if (model) state.models[model] = level;
   state.default = level;
@@ -141,6 +157,63 @@ export function normalizeThinkingLevel(value: unknown): AgentThinkingLevel {
   if (isAgentThinkingLevel(value)) return value;
   if (value === 'none') return 'off';
   return 'off';
+}
+
+/** 同上，但保留 'auto'（内核 → pi-agent-core → 流函数一路透传 'auto'，到发请求前才换成具体档位）。 */
+export function normalizeThinkingChoice(value: unknown): AgentThinkingChoice {
+  return value === AUTO_THINKING ? AUTO_THINKING : normalizeThinkingLevel(value);
+}
+
+// ── auto：按步骤选档位 ────────────────────────────────────
+
+export type AutoThinkingStep = 'planning' | 'code' | 'recovery' | 'routine';
+
+/** 结果回来后下一步多半要重新规划的工具：读了技能原文、用户回答了提问、刚展开了工具。 */
+const PLANNING_TOOLS = new Set(['iris_skill_read', 'iris_ask', 'iris_tools_load']);
+/** 写代码的工具：本轮还没成功调用过时，按「要写代码」用 high。 */
+const CODE_TOOLS = new Set(['iris_code_project', 'iris_ts_sandbox']);
+/** 用户这一轮要的是代码类产物（HTML / Shader / 脚本…）。 */
+const CODE_INTENT = /html|css|javascript|\bjs\b|typescript|shader|glsl|webgl|three\.?js|p5|canvas ?api|svg 动画|代码|脚本|网页|小游戏|交互动画|着色器/i;
+
+interface StepMessageLike { role?: string; content?: unknown; toolName?: string; isError?: boolean }
+
+function textOfMessage(message: StepMessageLike): string {
+  const content = message.content;
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content.map(part => (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string' ? (part as { text: string }).text : '')).join('\n');
+}
+
+/**
+ * auto 档：根据这次请求的上下文判断这一步是哪类（纯函数，只看消息）。
+ * - planning：上下文最后一条不是工具结果（新一轮开始、压缩摘要之后），或刚拿到技能原文 / 用户回答 / 新工具；
+ * - recovery：最近这批工具结果里有报错；
+ * - code：用户这一轮要代码类产物，且本轮还没有写代码工具成功过（写之前多想，写完后的收尾步骤用 low）；
+ * - routine：其余（拿到普通工具结果后继续执行）。
+ */
+export function classifyAutoThinkingStep(messages: readonly unknown[]): AutoThinkingStep {
+  const list = messages as readonly StepMessageLike[];
+  const last = list[list.length - 1];
+  if (!last || last.role !== 'toolResult') return 'planning';
+  // 最近这批（连续的）工具结果。
+  const batch: StepMessageLike[] = [];
+  for (let i = list.length - 1; i >= 0 && list[i]?.role === 'toolResult'; i -= 1) batch.push(list[i]);
+  if (batch.some(result => result.isError === true)) return 'recovery';
+  if (batch.some(result => PLANNING_TOOLS.has(String(result.toolName || '')))) return 'planning';
+  // 本轮：从最后一条用户消息开始。
+  let turnStart = -1;
+  for (let i = list.length - 1; i >= 0; i -= 1) if (list[i]?.role === 'user') { turnStart = i; break; }
+  if (turnStart >= 0 && CODE_INTENT.test(textOfMessage(list[turnStart]).replace(/<iris_turn_context>[\s\S]*?<\/iris_turn_context>/g, ''))) {
+    const codeDone = list.slice(turnStart + 1).some(message => message?.role === 'toolResult' && CODE_TOOLS.has(String(message.toolName || '')) && message.isError !== true);
+    if (!codeDone) return 'code';
+  }
+  return 'routine';
+}
+
+/** auto 档这一步的具体档位：routine 用 low，其余 high。 */
+export function resolveAutoThinkingLevel(messages: readonly unknown[]): { step: AutoThinkingStep; level: AgentThinkingLevel } {
+  const step = classifyAutoThinkingStep(messages);
+  return { step, level: step === 'routine' ? 'low' : 'high' };
 }
 
 // ── 按模型的可用档位 ────────────────────────────────────

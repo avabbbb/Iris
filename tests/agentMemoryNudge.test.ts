@@ -1,4 +1,4 @@
-// P1-E：确认决定 / 接近压缩 / 刚压缩时提醒写项目记忆；压缩后项目记忆仍在系统提示词里。
+// P1-E：确认决定 / 接近压缩 / 刚压缩时提醒写项目记忆；压缩后项目记忆随本轮用户消息重新注入（2026-12-10 起不在系统提示词里）。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import localforage from 'localforage';
 import { BrowserAgentKernel } from '../services/browserAgentKernel';
@@ -52,10 +52,14 @@ describe('memory nudges', () => {
     await kernel.send('就用第二个');
     // L0–L3 Prompt Cache：易变的单轮记忆提醒在尾部 <iris_turn_context>，不污染 systemPrompt 前缀
     expect(lastUserOf(bodies.at(-1)!)).toContain('用户这条消息像是在确认一个决定');
-    // 把上下文撑过压缩阈值：压缩后的那一轮仍带项目记忆（L1 systemPrompt），并在当轮尾包说明刚压缩过。
+    // 把上下文撑过压缩阈值：压缩后的那一轮在当轮消息里重新带上项目记忆，并在当轮尾包说明刚压缩过；系统提示词里没有记忆。
     for (let index = 0; index < 4; index += 1) await kernel.send(`第 ${index + 1} 段 ` + 'z'.repeat(18_000));
     const postCompactBodies = bodies.filter(body => lastUserOf(body).includes('上下文刚被压缩') || systemOf(body).includes('上下文刚被压缩'));
     expect(postCompactBodies.length).toBeGreaterThan(0);
-    expect(postCompactBodies.every(body => systemOf(body).includes('画幅统一 9:16'))).toBe(true);
+    // 每次压缩后的请求里记忆都在用户消息里（被摘要替换了就当轮重新注入，还在保留区里就不重复注入）。
+    const userTextOf = (body: Body) => JSON.stringify(body.messages.filter(message => message.role === 'user'));
+    expect(postCompactBodies.every(body => userTextOf(body).includes('画幅统一 9:16'))).toBe(true);
+    expect(postCompactBodies.some(body => lastUserOf(body).includes('画幅统一 9:16'))).toBe(true);
+    expect(bodies.every(body => !systemOf(body).includes('画幅统一 9:16'))).toBe(true);
   });
 });

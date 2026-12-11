@@ -266,8 +266,9 @@ async function createPersistedImageNode(
   return node;
 }
 
-function jsonText(payload: unknown) {
-  return { content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }], details: payload };
+/** 工具结果给模型的文字：紧凑 JSON（缩进版多约 47% token，2026-12-10 实测），完整对象另放 details 给面板。 */
+export function jsonText(payload: unknown) {
+  return { content: [{ type: 'text' as const, text: JSON.stringify(payload) }], details: payload };
 }
 
 export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDependencies): AgentTool[] {

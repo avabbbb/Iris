@@ -4,12 +4,13 @@
  * 为什么：DeepSeek 实跑每次调用固定带 ~27k prompt token（14k 字系统提示 + 43–46 个工具 schema），
  * 一条「排版 + HTML」任务 8 次调用就是 200k+。核心集 + 按族展开把首轮压到 ≤10k。
  *
- * 规则（纯函数，状态从会话消息里推出来，不另存一份）：
- * - 每次请求可见 = 核心工具 ∪ 已展开族的工具。
- * - 一个族算「已展开」：本会话上下文里出现过 iris_tools_load({ families }) 点名它，或模型已经调用过该族的某个工具
- *   （例如技能文档里写了工具名，模型直接调用——内核照常执行，下一次请求起该族的 schema 自动出现）。
- * - 压缩把旧调用摘掉后族会收回；模型再 load 一次即可。
- * - 工具顺序保持注册顺序，展开只在尾部追加同一批工具，前缀缓存在展开前一直命中。
+ * 规则（2026-12-10 起：工具列表在会话内只变一次，保住前缀缓存）：
+ * - 首轮只给核心工具。
+ * - 一旦任何族被展开（本会话出现过 iris_tools_load，或模型直接调用了某个按需工具），从下一次请求起
+ *   **一次性给全部工具**，并在整个会话里保持不变：不再按请求重新筛选，压缩把旧调用摘掉后也不收回。
+ *   DeepSeek 文档：改顶层 tools 会改变前缀、之前的缓存可能匹配不上；按族逐个展开、压缩后收回都会让
+ *   整段历史按未命中重算。现在每个会话最多打断一次。
+ * - 工具顺序由 promptCacheEngine.getCanonicalTools 按名字排序固定，同一组工具每次请求逐字节相同。
  * - 没登记进任何族的工具归入 misc 族（不会因为漏登记而永远看不见）。
  */
 
@@ -120,13 +121,31 @@ export function loadedFamiliesFromMessages(messages: readonly unknown[]): Set<st
   return loaded;
 }
 
-/** 本次请求可见的工具（保持原顺序）：核心 + 已展开族。 */
+/** 按族筛选（保持原顺序）：核心 + 已展开族。内核不再按请求用它筛选（见 sessionVisibleTools），保留给工具检索等只读场景。 */
 export function visibleTools<T extends { name: string }>(tools: readonly T[], messages: readonly unknown[]): T[] {
   const loaded = loadedFamiliesFromMessages(messages);
   return tools.filter(tool => {
     const family = toolFamilyOf(tool.name);
     return family === null || loaded.has(family);
   });
+}
+
+/** 会话里是否已经展开过按需工具：上下文里有展开记录，或会话之前已经展开过（压缩不会让它收回）。 */
+export function hasExpandedTools(messages: readonly unknown[], alreadyExpanded = false): boolean {
+  return alreadyExpanded || loadedFamiliesFromMessages(messages).size > 0;
+}
+
+/**
+ * 本次请求的工具（会话内固定）：没展开过 → 只有核心工具；展开过 → 全部工具，此后整个会话不变。
+ * 返回 expanded，调用方把它记成会话状态（压缩、刷新、切回会话都不会收回）。
+ */
+export function sessionVisibleTools<T extends { name: string }>(
+  tools: readonly T[],
+  messages: readonly unknown[],
+  alreadyExpanded = false,
+): { tools: T[]; expanded: boolean } {
+  const expanded = hasExpandedTools(messages, alreadyExpanded);
+  return { tools: expanded ? [...tools] : tools.filter(tool => toolFamilyOf(tool.name) === null), expanded };
 }
 
 /** 系统提示词里的族索引（每族一行，不列 schema）。 */
@@ -136,7 +155,7 @@ export function formatToolFamilyIndex(registered?: readonly string[]): string {
     const names = has ? family.tools.filter(name => has.has(name)) : family.tools;
     return names.length ? `- ${family.id}：${family.summary}（${names.join('、')}）` : '';
   }).filter(Boolean);
-  return ['## 按需工具族（iris_tools_load({"families":["族名"]}) 展开，下一步可用）', ...lines].join('\n');
+  return ['## 按需工具族（iris_tools_load({"families":["族名"]}) 展开；第一次展开即带上全部按需工具，本会话一直可用）', ...lines].join('\n');
 }
 
 /** iris_tools_load 的执行结果：本次展开的族与各自的工具名。 */

@@ -15,7 +15,7 @@ const REFERENCE_ITEM = Object.freeze({
   additionalProperties: false,
   required: ['nodeId'],
   properties: {
-    nodeId: { type: 'string', minLength: 1, description: '上游素材节点：节点 id、锚点编号（A01/S01/P01/T01）、shot:N 或节点名（重名报 AMBIGUOUS_NODE_NAME）；image / video / audio，备注不能当参考' },
+    nodeId: { type: 'string', minLength: 1, description: '上游素材节点：节点 id、锚点编号（角色 A01 / 场景 S01 / 产品道具 P01 / 风格 T01）、shot:N 或节点名（重名报 AMBIGUOUS_NODE_NAME 和候选）；image / video / audio，备注不能当参考' },
     role: {
       type: 'string',
       enum: ['first_frame', 'last_frame', 'reference', 'character', 'style', 'mask', 'source_video', 'source_audio'],
@@ -56,8 +56,8 @@ const GENERATE_DESCRIPTION = [
   '不传 nodeId 时按 type=image|video 新建；传 nodeId 时复用该生成节点（不能是文本备注、脚本或音频）。',
   'prompt 里可用 @ref:<节点id>、已批准锚点的编号 @A01 / @S01、@shot:3 或 @"节点名"（名字须唯一，否则 AMBIGUOUS_NODE_NAME 并列候选）精确指代参考，也可写 @图片1 / @视频1；没写到的 references 会自动追加 chip；',
   'prompt 引用了没连线的节点会自动连上并在 autoLinked 里回报（linkPolicy=reject 时改为报 REFERENCE_NOT_LINKED）。断开连线/删节点时下游 Prompt Bar 的对应 chip 会被清掉，结果里有 prunedMentions。',
-  'references[].region={x,y,w,h}（0-1）只引用图片的一块区域，例如只取人脸或产品局部；运行前自动裁剪，画布上不建裁剪节点。',
-  'nodeId 与 references 同样接受节点 id、锚点编号（角色 A、场景 S、产品道具 P、风格 T）、shot:N 或节点名；名字重名时返回 AMBIGUOUS_NODE_NAME 和候选，改用 id 或编号。',
+  // 2026-12-10 省 token：region 的用法、nodeId / references 接受的写法已在对应参数说明里，这里不再重复。
+  'references[].region 可只引用图片的一块区域（例如人脸、产品局部）。nodeId 与 references 的写法见参数说明，重名时改用 id 或编号。',
   '生成方式按引用自动推导（无参考=文生，有图=图生图/图生视频，首尾帧=first-last-frame，多参考/视频/音频=reference-to-video），',
   '模型不传时用与 Prompt Bar 相同的默认策略；不兼容时返回 MODE_UNSUPPORTED / REFERENCE_COUNT_OUT_OF_RANGE（含 min/max/got 与 candidates:[{modelId,mode}]）/ REFERENCE_LIMIT，直接换 candidates 里的模型或模式，不要盲试，先 iris_models_list。',
   'run 默认 false（只写节点，不花钱）；多个镜头/节点时都用 run=false 建好，再用 iris_workflow_node_run 的 nodeIds 一次审批运行；单个节点才用 run=true（会扣费并请用户确认），结果原位替换，count>1 折叠成同一批次，返回 run.batch 与每张 takes。',
@@ -137,7 +137,8 @@ const DEFINITIONS = [
     surfaces: ALL,
     description: '原子地对一个可见 Workflow 应用带版本与幂等的文档操作（移动、连线、分组、改标题、调整参考顺序等）。生成请用 iris_generate；写备注请用 iris_note_write。' + WORKFLOW_APPLY_GUIDE,
     fields: {
-      operations: { ...WORKFLOW_OPERATIONS_SCHEMA, description: WORKFLOW_APPLY_GUIDE },
+      // 用法与示例只在工具 description 里写一次（以前 operations.description 再抄一遍）。
+      operations: { ...WORKFLOW_OPERATIONS_SCHEMA, description: '要执行的操作；用法与示例见工具说明。' },
       expectedRevision: { type: 'number', description: '先 inspect 拿到 draftVersion' },
       mutationId: { type: 'string', minLength: 1, description: '本次写入的幂等 id；重试保持不变' },
     },

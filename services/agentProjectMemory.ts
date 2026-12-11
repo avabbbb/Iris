@@ -433,6 +433,61 @@ export function buildGovernedContextPrompt(input: {
   };
 }
 
+// ---------------------------------------------------------------------------
+// 记忆随消息注入（2026-12-10，省 token）：记忆不进系统提示词，否则每个项目、每次写入记忆都会改变
+// system 前缀，DeepSeek 前缀缓存整段未命中。改为在用户消息的 <iris_turn_context> 里放一块，
+// 上下文里已经有同一版就不再重复放；压缩把那条消息摘掉后自动重新放。
+// ---------------------------------------------------------------------------
+
+export const MEMORY_BLOCK_TITLE = '## 项目记忆';
+const MEMORY_VERSION_RE = /## 项目记忆（版本 ([0-9a-z]+)）/g;
+
+/** 记忆文字的版本号（空记忆为 'empty'）。 */
+export function memoryVersionOf(summary: string): string {
+  const text = String(summary || '').trim();
+  if (!text) return 'empty';
+  // FNV-1a 32 位 ×2，和 promptCacheEngine.fastHash64 同法；这里内联避免循环依赖。
+  let h1 = 0x811c9dc5;
+  let h2 = 0x050c5d1f;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ ((c + i) & 0xffff), 0x01000193);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+function messageText(message: unknown): string {
+  const content = (message as { content?: unknown } | null)?.content;
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content.map(part => (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string' ? (part as { text: string }).text : '')).join('\n');
+}
+
+/** 上下文里最近一次注入的记忆版本（没有返回 null）。只看用户消息。 */
+export function latestInjectedMemoryVersion(messages: readonly unknown[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i] as { role?: string } | null;
+    if (message?.role !== 'user') continue;
+    const hits = [...messageText(message).matchAll(MEMORY_VERSION_RE)];
+    if (hits.length) return hits[hits.length - 1][1];
+  }
+  return null;
+}
+
+/**
+ * 本轮要注入的记忆块：上下文里已经有这一版 → ''；没有记忆、上下文里也从没注入过 → ''；
+ * 记忆被清空但上下文里还有旧版本 → 注入一句「已清空」，免得模型继续按旧记忆做。
+ */
+export function memoryTurnBlock(input: { summary: string; messages: readonly unknown[] }): string {
+  const summary = String(input.summary || '').trim();
+  const version = memoryVersionOf(summary);
+  const injected = latestInjectedMemoryVersion(input.messages);
+  if (injected === version) return '';
+  if (!summary) return injected ? `${MEMORY_BLOCK_TITLE}（版本 ${version}）\n项目记忆已清空，之前注入的记忆不再适用。` : '';
+  return `${MEMORY_BLOCK_TITLE}（版本 ${version}）\n以下是本项目与创作者的长期记忆，后续轮次以最新注入的这一版为准。\n\n${summary}`;
+}
+
 /** 分层记忆汇总：跨项目创作者个人记忆 + 当前项目记忆（底层统一走 6 级优先级编译器）。 */
 export function formatHierarchicalMemorySummary(input: {
   personal?: readonly AgentMemoryEntry[];
@@ -619,10 +674,10 @@ export function formatMemoryNudge(input: MemoryNudgeInput): string {
     lines.push(`- 用户这条消息像是在确认一个决定。如果确认的是本项目以后还要沿用的事实（风格、角色/产品设定、画幅、时长、选定的模型或费用档位、命名），先用 ${MEMORY_TOOL_NAME} add 记一句再继续；已有相同内容就不用重复写。`);
   }
   if (input.nearCompaction) {
-    lines.push(`- 上下文快满了，很快会被压缩成摘要：把此前用户已确认、还没写进项目记忆的事实用 ${MEMORY_TOOL_NAME} add 记下来，压缩后它们仍会出现在系统提示词里。`);
+    lines.push(`- 上下文快满了，很快会被压缩成摘要：把此前用户已确认、还没写进项目记忆的事实用 ${MEMORY_TOOL_NAME} add 记下来，压缩后项目记忆会重新注入上下文，没写进去的就丢了。`);
   }
   if (input.justCompacted) {
-    lines.push(`- 上下文刚被压缩：上面的「项目记忆」已重新注入，以它和摘要为准继续。摘要里提到、但记忆里没有的已确认事实，用 ${MEMORY_TOOL_NAME} add 补上。`);
+    lines.push(`- 上下文刚被压缩：「项目记忆」已在上下文里（被压缩掉时会随本轮消息重新注入），以它和摘要为准继续。摘要里提到、但记忆里没有的已确认事实，用 ${MEMORY_TOOL_NAME} add 补上。`);
   }
   return lines.length ? ['## 记忆提醒', ...lines].join('\n') : '';
 }

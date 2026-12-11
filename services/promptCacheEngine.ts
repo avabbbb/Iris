@@ -15,6 +15,8 @@
  *   L1 (Project Stable)    : Project Brief + User Norms + Confirmed Project/Personal Memories
  *                            + Bound User Skill (ZERO currentTask / timestamps / nudges).
  *                            -> memoized by `(projectId, versionKey)`, shared across all 100 agents.
+ *                            (2026-12-10: the browser kernel no longer passes memories here; they ride in the
+ *                            L3 tail via `projectMemory`, so system + tools are byte-identical across projects.)
  *   L2 (Canonical Tools)   : Alphabetically sorted, deep-canonicalized, frozen tool schema array
  *                            -> memoized once per tool-set fingerprint, O(1) reference reuse.
  *   L3 (Volatile Turn Tail): Per-turn deltas (`currentTask` conflict alerts, read-skill ledger,
@@ -38,6 +40,8 @@ export interface PromptCacheL1Input {
 }
 
 export interface PromptCacheTurnDelta {
+  /** 项目 / 个人记忆块（只在上下文里没有这一版时给；见 agentProjectMemory.memoryTurnBlock）。 */
+  projectMemory?: string;
   hostContext?: string;
   readSkillIds?: readonly string[];
   forcedSkillId?: string | null;
@@ -492,16 +496,18 @@ export function supportsOpenAiPromptCacheKey(route: { provider?: string; model?:
  */
 export function formatTurnDeltaEnvelope(delta?: PromptCacheTurnDelta): string {
   if (!delta) return '';
+  const hasMemory = Boolean(delta.projectMemory);
   const hasHost = Boolean(delta.hostContext);
   const hasRegion = Boolean(delta.canvasRegionContext);
   const hasForced = Boolean(delta.forcedSkillId);
   const readLen = delta.readSkillIds ? delta.readSkillIds.length : 0;
   const hasConflict = Boolean(delta.memoryConflictNote);
   const hasNudge = Boolean(delta.memoryNudge);
-  if (!hasHost && !hasRegion && !hasForced && readLen === 0 && !hasConflict && !hasNudge) return '';
+  if (!hasMemory && !hasHost && !hasRegion && !hasForced && readLen === 0 && !hasConflict && !hasNudge) return '';
 
   let body = '';
   const push = (line: string) => { body = body ? `${body}\n${line}` : line; };
+  if (hasMemory) push(delta.projectMemory!.trim());
   if (hasHost) push(delta.hostContext!.trim());
   if (hasRegion) push(delta.canvasRegionContext!.trim());
   if (hasForced) push(`[本轮指定技能] ${delta.forcedSkillId}`);

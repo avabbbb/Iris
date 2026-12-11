@@ -49,7 +49,7 @@ describe('browser agent harness', () => {
     skillCatalog: catalog, memory: createInMemoryMemoryBackend(), ...options,
   });
 
-  it('pins a bound skill: full SKILL.md read once on the first turn, index + memory in the system prompt', async () => {
+  it('pins a bound skill: full SKILL.md read once on the first turn, index in the system prompt, memory in the turn message', async () => {
     const bodies: Body[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => { bodies.push(JSON.parse(String(init.body))); return reply('好的'); }));
     const memory = createInMemoryMemoryBackend();
@@ -64,7 +64,9 @@ describe('browser agent harness', () => {
     expect(system).toContain('- demo：演示技能');
     expect(system).not.toContain('- iris：');
     expect(lastUserOf(bodies[0])).toContain('[本轮指定技能] demo');
-    expect(system).toContain('主角叫小林');
+    // 项目记忆不进系统提示词（跨项目前缀逐字节相同），随本轮用户消息的 <iris_turn_context> 注入一次。
+    expect(system).not.toContain('主角叫小林');
+    expect(lastUserOf(bodies[0])).toContain('主角叫小林');
     expect(system).not.toContain('规则 1：');
     const request = JSON.stringify(bodies[0].messages);
     expect(request).toContain('最后一行：结尾用品牌色。'); // 完整原文，没有 2000 字截断

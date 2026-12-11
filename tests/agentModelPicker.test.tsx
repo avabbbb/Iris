@@ -161,8 +161,9 @@ describe('AgentModelPicker', () => {
     // 悬停展开；只列该模型支持的档（非 OpenAI / OpenRouter 不单列「极简」）。
     fireEvent.mouseEnter(screen.getByRole('option', { name: /chat-think/ }));
     const submenu = screen.getByRole('menu', { name: '思考强度 · chat-think' });
-    expect(within(submenu).getAllByRole('menuitemradio').map(item => item.textContent)).toEqual(['不思考', '低', '中', '高']);
-    expect(within(submenu).getByRole('menuitemradio', { name: '不思考' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(submenu).getAllByRole('menuitemradio').map(item => item.textContent)).toEqual(['自动', '不思考', '低', '中', '高']);
+    // 默认是「自动」（常规步骤低、规划 / 写代码 / 出错恢复高）。
+    expect(within(submenu).getByRole('menuitemradio', { name: '自动' })).toHaveAttribute('aria-checked', 'true');
     // 不支持思考参数的模型没有子菜单，点它直接选中。
     fireEvent.mouseEnter(screen.getByRole('option', { name: /chat-plain/ }));
     expect(screen.queryByRole('menu', { name: /思考强度/ })).not.toBeInTheDocument();
@@ -173,7 +174,7 @@ describe('AgentModelPicker', () => {
     fireEvent.keyDown(search, { key: 'ArrowRight' });
     expect(screen.getByRole('menu', { name: '思考强度 · chat-think' }).contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    expect(document.activeElement).toHaveTextContent('低');
+    expect(document.activeElement).toHaveTextContent('不思考');
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
     expect(screen.queryByRole('menu', { name: /思考强度/ })).not.toBeInTheDocument();
     expect(document.activeElement).toBe(search);
@@ -189,12 +190,14 @@ describe('AgentModelPicker', () => {
     expect(screen.getByTestId('agent-model-effort')).toHaveTextContent('· 高');
     expect(screen.getByRole('button', { name: '选择模型' })).toHaveAttribute('title', 'chat-think · 思考强度 高');
     act(() => writeAgentThinkingLevel('chat-think', 'off'));
+    expect(screen.getByTestId('agent-model-effort')).toHaveTextContent('· 不思考');
+    act(() => writeAgentThinkingLevel('chat-think', 'auto'));
     expect(screen.queryByTestId('agent-model-effort')).not.toBeInTheDocument();
   });
 
   it('lists 极简 only for providers that accept it and nothing for models that rejected the parameter', () => {
     localStorage.removeItem('iris.agent.thinking');
-    expect(supportedThinkingLevels('gpt', { provider: 'openai', baseUrl: '' })).toEqual(['off', 'minimal', 'low', 'medium', 'high']);
+    expect(supportedThinkingLevels('gpt', { provider: 'openai', baseUrl: '' })).toEqual(['auto', 'off', 'minimal', 'low', 'medium', 'high']);
     expect(supportedThinkingLevels('x', { provider: 'openai_compatible', baseUrl: 'https://openrouter.ai/api/v1' })).toContain('minimal');
     expect(supportedThinkingLevels('ds', { provider: 'openai_compatible', baseUrl: 'https://api.deepseek.com/v1' })).not.toContain('minimal');
     act(() => markReasoningUnsupported('ds'));
@@ -205,9 +208,9 @@ describe('AgentModelPicker', () => {
     localStorage.removeItem('iris.agent.thinking');
     const info = { id: 'deepseek-v4-pro', name: 'deepseek-v4-pro', capability: 'text' as const, thinkingLevels: ['off', 'high', 'max'] as AgentThinkingLevel[], thinkingSource: 'api' as const };
     const key = { provider: 'openai_compatible' as const, baseUrl: 'https://api.deepseek.com/v1' };
-    expect(supportedThinkingLevels(info, key)).toEqual(['off', 'high', 'max']);
+    expect(supportedThinkingLevels(info, key)).toEqual(['auto', 'off', 'high', 'max']);
     // API 字段优先于「极简只给 OpenAI / OpenRouter」的规则。
-    expect(supportedThinkingLevels({ ...info, thinkingLevels: ['minimal', 'low'] }, key)).toEqual(['minimal', 'low']);
+    expect(supportedThinkingLevels({ ...info, thinkingLevels: ['minimal', 'low'] }, key)).toEqual(['auto', 'minimal', 'low']);
     // 存的「中」就近夹到「高」，胶囊后缀与实际发送一致。
     act(() => writeAgentThinkingLevel('deepseek-v4-pro', 'medium'));
     expect(thinkingChipSuffix(info, 'zho')).toBe('· 高');

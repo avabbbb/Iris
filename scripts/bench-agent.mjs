@@ -10,6 +10,7 @@
 // 并按 DeepSeek 规则（64 token 块、按请求前缀）模拟前缀缓存，用来衡量请求结构是否「稳定前缀」。
 // mock 数字只反映本仓库代码的开销与容错行为，不代表真实模型延迟。
 import { build } from 'esbuild';
+import { viteShimPlugins } from './bench/esbuild-vite-shims.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -97,14 +98,8 @@ await build({
   banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
   loader: { '.md': 'text' },
   define: { 'import.meta.env': '{}' },
-  plugins: [{
-    // Vite 的 ?raw 导入：按文本读入
-    name: 'vite-raw',
-    setup(b) {
-      b.onResolve({ filter: /\?raw$/ }, a => ({ path: path.resolve(a.resolveDir, a.path.replace(/\?raw$/, '')), namespace: 'raw' }));
-      b.onLoad({ filter: /.*/, namespace: 'raw' }, a => ({ contents: fs.readFileSync(a.path, 'utf8'), loader: 'text' }));
-    },
-  }],
+  // ?raw 与 import.meta.glob 在打包时展开（与 measure-agent-prompt 共用 scripts/bench/esbuild-vite-shims.mjs）。
+  plugins: viteShimPlugins(),
 });
 const entry = await import(pathToFileURL(bundle).href + '?t=' + Date.now());
 entry.installFetchProbe();

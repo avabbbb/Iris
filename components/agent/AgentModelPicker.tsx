@@ -15,7 +15,8 @@ import {
   readAgentThinkingLevel,
   subscribeAgentThinking,
   writeAgentThinkingLevel,
-  type AgentThinkingLevel,
+  AUTO_THINKING,
+  type AgentThinkingChoice,
 } from '../../services/agentThinking';
 import {
   clampThinkingLevel,
@@ -40,15 +41,15 @@ function keyModels(key: UserApiKey): ModelItem[] {
   return text.length ? text : items;
 }
 
-export function thinkingLevelLabel(level: AgentThinkingLevel, language: Lang, mode: ResolvedModelThinking['mode'] = 'effort'): string {
+export function thinkingLevelLabel(level: AgentThinkingChoice, language: Lang, mode: ResolvedModelThinking['mode'] = 'effort'): string {
   return thinkingLevelText(level, language, mode);
 }
 
-/** 存的档位就近夹到该模型可用档位（off 仍是 off）。 */
-function displayedThinkingLevel(model: string | ModelThinkingInput): AgentThinkingLevel {
+/** 存的档位就近夹到该模型可用档位（off 仍是 off，auto 仍是 auto）。 */
+function displayedThinkingLevel(model: string | ModelThinkingInput): AgentThinkingChoice {
   const id = typeof model === 'string' ? model : model.id;
   const stored = readAgentThinkingLevel(id);
-  if (stored === 'off') return 'off';
+  if (stored === 'off' || stored === AUTO_THINKING) return stored;
   const { levels } = availableThinkingLevels(model);
   const on = levels.filter(level => level !== 'off');
   return clampThinkingLevel(stored, on.length ? on : levels);
@@ -70,16 +71,18 @@ export function thinkingChipSuffix(model: string | ModelThinkingInput, language:
  * 该模型可选的思考强度，按模型数据决定（services/modelThinkingLevels：报错学到的 1 小时内 → /models API 字段 → pi-ai 注册表 → id 规则表）：
  * - 已被服务拒绝过思考参数（不支持名单）或模型不思考 → 没有可选强度，点模型直接选中；
  * - 必须思考的模型不列「不思考」；
- * - 档位只来自规则表 / 默认值时，「极简」只对 OpenAI / OpenRouter 列出（其余服务会被降成「低」）。
+ * - 档位只来自规则表 / 默认值时，「极简」只对 OpenAI / OpenRouter 列出（其余服务会被降成「低」）；
+ * - 有可选强度时最前面是「自动」（默认）：常规工具步骤低、规划 / 写代码 / 出错恢复高。
  */
-export function supportedThinkingLevels(model: string | ModelThinkingInput, key: Pick<UserApiKey, 'provider' | 'baseUrl'>): AgentThinkingLevel[] {
+export function supportedThinkingLevels(model: string | ModelThinkingInput, key: Pick<UserApiKey, 'provider' | 'baseUrl'>): AgentThinkingChoice[] {
   const id = typeof model === 'string' ? model : model.id;
   if (!id || isReasoningUnsupported(id)) return [];
   const thinking = availableThinkingLevels(model);
   if (!thinking.mandatory && thinking.levels.every(level => level === 'off')) return [];
   const heuristic = thinking.source === 'rules' || thinking.source === 'default';
   const acceptsMinimal = !heuristic || key.provider === 'openai' || reasoningFormatFor(String(key.provider || ''), key.baseUrl || '') === 'openrouter';
-  return thinking.levels.filter(level => level !== 'minimal' || acceptsMinimal);
+  const levels = thinking.levels.filter(level => level !== 'minimal' || acceptsMinimal);
+  return levels.some(level => level !== 'off') ? [AUTO_THINKING, ...levels] : levels;
 }
 
 /**
@@ -88,9 +91,9 @@ export function supportedThinkingLevels(model: string | ModelThinkingInput, key:
  */
 function ThinkingSubmenu({ model, levels, language, onPick, onClose }: {
   model: ModelItem;
-  levels: AgentThinkingLevel[];
+  levels: AgentThinkingChoice[];
   language: Lang;
-  onPick: (level: AgentThinkingLevel) => void;
+  onPick: (level: AgentThinkingChoice) => void;
   onClose: () => void;
 }) {
   const thinking = availableThinkingLevels(model);

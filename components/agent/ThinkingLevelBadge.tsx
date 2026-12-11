@@ -30,8 +30,9 @@ const SOURCE_LABEL: Record<ThinkingLevelSource, [string, string]> = {
   default: ['默认', 'default'],
 };
 
-/** 档位文字：开关型模型的「开」显示为「开启」。 */
-export function thinkingLevelText(level: ModelThinkingLevel, language: Lang, mode: ResolvedModelThinking['mode'] = 'effort'): string {
+/** 档位文字：开关型模型的「开」显示为「开启」；auto 显示「自动」（常规步骤低、规划 / 写代码 / 出错恢复高）。 */
+export function thinkingLevelText(level: ModelThinkingLevel | 'auto', language: Lang, mode: ResolvedModelThinking['mode'] = 'effort'): string {
+  if (level === 'auto') return ui(language, '自动', 'Auto');
   if (mode === 'toggle' && level !== 'off') return ui(language, '开启', 'On');
   const [zho, en] = THINKING_LEVEL_LABEL[level];
   return ui(language, zho, en);

@@ -9,7 +9,7 @@ import type { AgentConfirmVerdict } from './runApproval';
 import type { AgentSearchCredential } from './agentWebSearch';
 import type { ApprovalContext, ApprovalMode } from './agentToolPolicy';
 import type { ProductionSkillAttachment } from './productionSkillCatalog';
-import type { AgentThinkingLevel } from './agentThinking';
+import type { AgentThinkingChoice } from './agentThinking';
 import {
   BrowserAgentKernel,
   createBrowserAgentTools,
@@ -32,7 +32,7 @@ export interface BrowserAgentRuntimeDeps {
   webSearch?: AgentSearchCredential;
   getDraftVersion?: () => number | undefined;
   /** 当前思考强度；缺省由内核读本机为该模型保存的设置。 */
-  getThinkingLevel?: () => AgentThinkingLevel;
+  getThinkingLevel?: () => AgentThinkingChoice;
   /** 模型上下文窗口；缺省读 route.contextWindow（模型对象的可选字段），再没有按 128K。 */
   contextWindow?: number;
   /** 工具加载模式；面板运行时缺省 lazy（首轮只带核心工具，见 agentToolLoading.ts）。 */

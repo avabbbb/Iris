@@ -44,7 +44,8 @@ import {
   formatToolFamilyIndex,
   knownFamilyIds,
   TOOLS_LOAD_TOOL_NAME,
-  visibleTools,
+  hasExpandedTools,
+  sessionVisibleTools,
   type AgentToolLoadingMode,
 } from './agentToolLoading';
 import { arrangeNodePositions, type WorkflowArrangeLayout } from './workflowArrange';
@@ -78,7 +79,7 @@ import {
   type SkillReadRecord,
 } from './agentSkills';
 import { MergedSkillCatalog } from './agentSkillCatalog';
-import { createMemoryTool, formatHierarchicalMemorySummary, formatMemoryNudge, looksLikeDecisionConfirmation, MEMORY_TOOL_NAME, type AgentMemoryBackend, type MemoryNudgeInput } from './agentProjectMemory';
+import { createMemoryTool, formatHierarchicalMemorySummary, formatMemoryNudge, looksLikeDecisionConfirmation, memoryTurnBlock, MEMORY_TOOL_NAME, type AgentMemoryBackend, type MemoryNudgeInput } from './agentProjectMemory';
 import {
   BROWSER_AGENT_CONTEXT_WINDOW,
   classifyAgentRequestFailure,
@@ -105,7 +106,7 @@ import {
   resolveMaxOutputTokens,
 } from './agentContextLimits';
 import { agentMemoryStoreBackend } from '../stores/useAgentMemoryStore';
-import { availableThinkingLevels, buildReasoningParams, effectiveAgentThinkingLevel, isReasoningRejection, normalizeThinkingLevel, resolveRequestThinkingLevel, thinkingLevelAfterRejection, type AgentThinkingLevel } from './agentThinking';
+import { availableThinkingLevels, buildReasoningParams, effectiveAgentThinkingLevel, isReasoningRejection, isReasoningUnsupported, normalizeThinkingChoice, reasoningFormatFor, resolveAutoThinkingLevel, resolveRequestThinkingLevel, thinkingLevelAfterRejection, AUTO_THINKING, type AgentThinkingChoice, type AgentThinkingLevel, type AutoThinkingStep } from './agentThinking';
 import { loadThinkingRegistry, type ModelThinkingInput } from './modelThinkingLevels';
 import {
   applyDeepSeekExtensions,
@@ -539,20 +540,65 @@ export function stripImageParts(messages: Array<Record<string, unknown>>): Array
   });
 }
 
+// ---------------------------------------------------------------------------
+// DeepSeek 思考开关（2026-12-10）：DeepSeek V4 系不带思考参数时**默认开思考、强度 high**
+// （https://api-docs.deepseek.com/guides/thinking_mode）。OpenAI 格式下：
+//   开关  {"thinking":{"type":"enabled"|"disabled"}}；强度 {"reasoning_effort":"low"|"high"|"max"}
+//   （minimal→low、medium→high、xhigh→high 由服务端映射）。
+// 所以 off 必须显式发 thinking.disabled 才是真的关。线路（代理）不认这个字段时记住该线路，之后 off 不再发。
+// ---------------------------------------------------------------------------
+
+const THINKING_TOGGLE_REJECTED = new Set<string>();
+
+export function isThinkingToggleRejected(route: Pick<BrowserAgentTextRoute, 'baseUrl' | 'model'>): boolean {
+  return THINKING_TOGGLE_REJECTED.has(textOnlyKey(route));
+}
+
+export function markThinkingToggleRejected(route: Pick<BrowserAgentTextRoute, 'baseUrl' | 'model'>, rejected = true): void {
+  if (rejected) THINKING_TOGGLE_REJECTED.add(textOnlyKey(route));
+  else THINKING_TOGGLE_REJECTED.delete(textOnlyKey(route));
+}
+
+/** 这条线路按 DeepSeek 的 OpenAI 格式发思考参数（DeepSeek 系模型，且不是 OpenRouter / Anthropic / Qwen 格式的网关）。 */
+export function usesDeepSeekThinkingParams(route: Pick<BrowserAgentTextRoute, 'provider' | 'model' | 'baseUrl'>): boolean {
+  return isDeepSeekFamilyModel(route.model) && reasoningFormatFor(String(route.provider || ''), route.baseUrl || '') === 'openai';
+}
+
+/** DeepSeek 的 reasoning_effort 只有 low / high / max 三档。 */
+export function deepSeekReasoningEffort(level: Exclude<AgentThinkingLevel, 'off'>): 'low' | 'high' | 'max' {
+  if (level === 'minimal' || level === 'low') return 'low';
+  if (level === 'max') return 'max';
+  return 'high';
+}
+
 /**
- * /chat/completions 请求体。思考强度为 off 时不带任何思考参数；
- * 其余按服务映射（见 agentThinking.buildReasoningParams）。
+ * /chat/completions 请求体。思考参数按服务映射（见 agentThinking.buildReasoningParams）；
+ * DeepSeek 系（OpenAI 格式）单独处理：off → thinking.disabled（线路不认时不发），其余 → reasoning_effort。
+ * 传进来的必须是具体档位（auto 在流函数里已按步骤换成 low / high）。
  */
 export function buildBrowserAgentRequestBody(
   route: Pick<BrowserAgentTextRoute, 'provider' | 'model' | 'baseUrl' | 'modelInfo'>,
   context: { systemPrompt?: string; messages: AgentMessage[]; tools?: Array<{ name: string; description: string; parameters: unknown }> },
   thinkingLevel: AgentThinkingLevel = 'off',
-  options: { textOnly?: boolean; maxTokens?: number; deepseek?: DeepSeekExtensionPlan; promptCacheKey?: string; disableThinking?: boolean } = {},
+  options: { textOnly?: boolean; maxTokens?: number; deepseek?: DeepSeekExtensionPlan; promptCacheKey?: string; disableThinking?: boolean; omitThinkingToggle?: boolean } = {},
 ): Record<string, unknown> {
-  const reasoning = buildReasoningParams(thinkingLevel, route, availableThinkingLevels(route.modelInfo ?? route.model));
-  // 截断重试：DeepSeek V4 系不带思考参数时**默认开思考**（官方 Thinking Mode 文档），要关必须显式发 thinking.disabled。
-  // 其它服务不带参数即不思考，不额外发字段。
-  const explicitThinkingOff = Boolean(options.disableThinking) && thinkingLevel === 'off' && isDeepSeekFamilyModel(route.model);
+  const hints = availableThinkingLevels(route.modelInfo ?? route.model);
+  let reasoning: { params: Record<string, unknown>; dropTemperature: boolean };
+  if (usesDeepSeekThinkingParams(route)) {
+    const omitToggle = Boolean(options.omitThinkingToggle) || isThinkingToggleRejected(route);
+    reasoning = thinkingLevel === 'off'
+      ? { params: omitToggle ? {} : { thinking: { type: 'disabled' } }, dropTemperature: false }
+      : {
+        params: {
+          // 开关型规则（deepseek-chat / reasoner）显式开；V4 系不带开关默认就开，只发强度。
+          ...(hints.mode === 'toggle' && !omitToggle ? { thinking: { type: 'enabled' } } : {}),
+          reasoning_effort: deepSeekReasoningEffort(thinkingLevel),
+        },
+        dropTemperature: false,
+      };
+  } else {
+    reasoning = buildReasoningParams(thinkingLevel, route, hints);
+  }
   const messages = toOpenAIMessages(context.messages, {
     reasoningEcho: reasoningEchoFor(route),
     emptyReasoningContent: requiresEmptyReasoningContent(route),
@@ -577,12 +623,10 @@ export function buildBrowserAgentRequestBody(
     ...(reasoning.dropTemperature ? {} : { temperature: 0.2 }),
     max_tokens: options.maxTokens ?? 16384,
     ...reasoning.params,
-    ...(explicitThinkingOff ? { thinking: { type: 'disabled' } } : {}),
   };
   // DeepSeek 服务端扩展（title / deepseek_web_search / safety_check），字段见 deepseekExtensions.applyDeepSeekExtensions。
   return options.deepseek ? applyDeepSeekExtensions(body, options.deepseek) : body;
 }
-
 
 /** DeepSeek V4 系模型（含网关前缀 deepseek/…）：不带思考参数时服务端默认开思考。 */
 export function isDeepSeekFamilyModel(model: string): boolean {
@@ -602,6 +646,8 @@ export interface OutputTruncationEvent {
 
 export interface BrowserAgentStreamHooks extends DeepSeekStreamHooks {
   onOutputTruncation?: (event: OutputTruncationEvent) => void;
+  /** 每次请求实际用的思考档位（auto 时带上判出的步骤类型），供调试 / 测试。 */
+  onThinkingResolved?: (event: { requested: AgentThinkingChoice; level: AgentThinkingLevel; step?: AutoThinkingStep }) => void;
   /**
    * R2：工具参数截断 / 不是合法 JSON 时，能否把坏调用交还给模型（返回 true 并记一次）。内核按轮计数，最多 2 次；
    * 不给这个钩子（或返回 false）时维持原行为：这一轮以明确的错误结束。
@@ -746,8 +792,9 @@ export function createBrowserAgentStream(
       timestamp: Date.now(),
     };
     // pi-agent-core 把 state.thinkingLevel 作为 options.reasoning 传进来（off 时为 undefined）。
-    const requested = normalizeThinkingLevel((options as { reasoning?: unknown } | undefined)?.reasoning);
+    const requested: AgentThinkingChoice = normalizeThinkingChoice((options as { reasoning?: unknown } | undefined)?.reasoning);
     let thinkingLevel: AgentThinkingLevel = 'off';
+    let autoStep: AutoThinkingStep | undefined;
     // max_tokens：默认 16384，学到真实窗口 / 输出上限后下调（模型对象的 contextWindow 由内核放在 model 上）。
     const declaredWindow = modelContextWindow(model);
     let maxTokens = routeMaxOutputTokens(route, declaredWindow);
@@ -755,7 +802,17 @@ export function createBrowserAgentStream(
     void (async () => {
       // 就近夹到该模型可用的档位（平局往高）；已知不支持时为 off。没有 /models 数据时先等注册表（只加载一次）。
       if (requested !== 'off' && !route.modelInfo?.thinkingLevels?.length) await loadThinkingRegistry().catch(() => undefined);
-      thinkingLevel = resolveRequestThinkingLevel(route.modelInfo ?? route.model, requested);
+      if (requested === AUTO_THINKING) {
+        // auto：按这一步的上下文选 low / high。DeepSeek 文档接受 low/high/max，直接发；其它服务就近夹到模型支持的档位。
+        const auto = resolveAutoThinkingLevel((context as { messages?: unknown[] }).messages ?? []);
+        autoStep = auto.step;
+        thinkingLevel = usesDeepSeekThinkingParams(route)
+          ? (isReasoningUnsupported(route.model) ? 'off' : auto.level)
+          : resolveRequestThinkingLevel(route.modelInfo ?? route.model, auto.level);
+      } else {
+        thinkingLevel = resolveRequestThinkingLevel(route.modelInfo ?? route.model, requested);
+      }
+      deepseekHooks.onThinkingResolved?.({ requested, level: thinkingLevel, ...(autoStep ? { step: autoStep } : {}) });
       // 每次尝试一个新的 AbortController（不复用已 abort 的控制器）；用户停止通过 userSignal 级联。
       let attemptController: AbortController | undefined;
       const onUserAbort = () => attemptController?.abort(userSignal?.reason);
@@ -813,10 +870,11 @@ export function createBrowserAgentStream(
               }, body, route.streamUsage);
             };
             let response = await request(thinkingLevel);
-            if (!response.ok && disableThinking) {
+            if (!response.ok && thinkingLevel === 'off' && usesDeepSeekThinkingParams(route) && !isThinkingToggleRejected(route)) {
               const body = await response.clone().text().catch(() => '');
-              // 线路不认 thinking.disabled：去掉这个字段，只靠更高的 max_tokens 重试。
+              // 线路（多半是代理）不认 thinking.disabled：记住这条线路，去掉这个字段重试（截断重试时只靠更高的 max_tokens）。
               if (isReasoningRejection(response.status, body)) {
+                markThinkingToggleRejected(route);
                 disableThinking = false;
                 response = await request(thinkingLevel);
               }
@@ -1780,19 +1838,22 @@ export function resolveKernelSystemPrompt(systemPrompt: string | undefined, mode
     : systemPrompt;
 }
 
-/** iris_tools_load：展开工具族。执行本身只回报展开结果；可见性由下一次请求按上下文里的这次调用推出。 */
+/**
+ * iris_tools_load：展开按需工具。为了不反复打断前缀缓存，第一次展开就带上全部按需工具并保持到会话结束
+ * （agentToolLoading.sessionVisibleTools）；结果里仍按点名的族列出工具，方便模型找到要用的那几个。
+ */
 export function createToolsLoadTool(registered: () => readonly string[]): AgentTool {
   return {
     name: TOOLS_LOAD_TOOL_NAME,
     label: 'tools.load',
-    description: '展开一组按需工具（下一步起可用）。families 取值：' + knownFamilyIds().join(' / ') + '。只展开这一步要用的族；all 会带上全部工具，很贵，少用。',
+    description: '展开按需工具（下一步起可用）。families 取值：' + knownFamilyIds().join(' / ') + '。第一次调用就会带上全部按需工具，之后本会话一直可用，不用再调。',
     parameters: Type.Object({
-      families: Type.Array(Type.String(), { description: '要展开的族，例如 ["canvas"]、["generate","media"]' }),
+      families: Type.Array(Type.String(), { description: '这一步要用的族，例如 ["canvas"]、["generate","media"]' }),
     }),
     execute: async (_toolCallId, params) => {
       const requested = familiesFromLoadArgs(params);
       const result = describeLoadedFamilies(requested, registered());
-      const text = JSON.stringify({ ok: result.unknown.length === 0 || result.loaded.length > 0, ...result, note: '这些工具从下一步起可直接调用。' });
+      const text = JSON.stringify({ ok: result.unknown.length === 0 || result.loaded.length > 0, ...result, note: '全部按需工具从下一步起都可直接调用，本会话不用再展开。' });
       return { content: [{ type: 'text' as const, text }], details: { ...result, isError: result.loaded.length === 0 } };
     },
   };
@@ -1915,7 +1976,7 @@ export interface BrowserAgentKernelOptions {
   systemPrompt?: string;
   skillAttachment?: ProductionSkillAttachment | null;
   /** 当前思考强度；每轮发送前读取，缺省读本机为该模型保存的设置。 */
-  getThinkingLevel?: () => AgentThinkingLevel;
+  getThinkingLevel?: () => AgentThinkingChoice;
   /** 技能来源；缺省为打包的 .agents/skills（运行时可再接本机注册表）。 */
   skillCatalog?: AgentSkillCatalog;
   /** 项目记忆；缺省用 useAgentMemoryStore（localforage），null 表示关闭。 */
@@ -2114,9 +2175,11 @@ export class BrowserAgentKernel {
   private readonly route: BrowserAgentTextRoute;
   private readonly tools: AgentTool[];
   private readonly toolLoading: AgentToolLoadingMode;
+  /** lazy：本会话是否已展开过按需工具。展开后整个会话都带全部工具（会话切换时按全部 entry 重算，压缩不收回）。 */
+  private toolsExpanded = false;
   private readonly confirm: (summary: string) => Promise<AgentConfirmVerdict>;
   private readonly initialSkillAttachment: ProductionSkillAttachment | null;
-  private readonly getThinkingLevel: () => AgentThinkingLevel;
+  private readonly getThinkingLevel: () => AgentThinkingChoice;
   private readonly skillCatalog: AgentSkillCatalog;
   private readonly skillLedger = new SkillReadLedger();
   /** 当前分支里的压缩次数；技能已读记录按它判断原文是否还在上下文里。 */
@@ -2271,6 +2334,10 @@ export class BrowserAgentKernel {
       .filter(entry => entry.type === 'custom' && entry.customType === SKILL_READ_ENTRY && entry.data)
       .map(entry => entry.data as SkillReadRecord));
     this.compactionEpoch = entries.filter(entry => entry.type === 'compaction').length;
+    // 按会话的全部 entry（含已被压缩摘掉的旧消息）判断是否展开过：压缩、刷新后工具列表不收回。
+    this.toolsExpanded = hasExpandedTools(entries
+      .filter(entry => entry.type === 'message')
+      .map(entry => (entry as { message?: unknown }).message));
     this.titler.reset(entries);
   }
 
@@ -2290,32 +2357,16 @@ export class BrowserAgentKernel {
   }
 
   /**
-   * 严格前缀稳定系统提示词（L0 全局不可变 + L1 项目稳定记忆/规范，经 globalPromptCache O(1) 缓存）。
-   * 刻意不把 currentTask / hostContext / readSkillIds / memoryNudge 塞进系统提示词前缀，
-   * 保证同一项目下跨轮次、以及 100 个并发 Agent 共享 100% 字节一致的 Prompt Cache 前缀。
+   * 严格前缀稳定系统提示词（L0 全局不可变 + L1 绑定的用户技能，经 globalPromptCache O(1) 缓存）。
+   * 刻意不把 currentTask / hostContext / readSkillIds / memoryNudge 塞进系统提示词前缀。
+   * 2026-12-10：项目 / 个人记忆也不再放进系统提示词（每个项目、每次写入记忆都会让前缀不同，冷启动整段未命中），
+   * 改成在本轮用户消息的 <iris_turn_context> 里注入（composeMemoryTurnBlock），
+   * 所以不同项目、不同会话的 system + tools 前缀逐字节相同。
    */
   private async composeSystemPrompt(): Promise<string> {
     const entries = this.skillCatalog.list();
     // 静态技能目录（不含动态 read/forced 列表，避免读一个技能就击穿整条前缀缓存）
     const staticSkills = formatSkillIndexPrompt(buildSkillIndex(entries), { read: [], forced: null });
-    let stableMemory = '';
-    let memVersion = 'none';
-    if (this.memory) {
-      try {
-        const [projectEntries, personalEntries] = await Promise.all([
-          this.memory.list(this.projectId),
-          this.memory.listPersonal ? this.memory.listPersonal().catch(() => []) : Promise.resolve([]),
-        ]);
-        memVersion = fastHash64(JSON.stringify([
-          personalEntries.map(e => `${e.id}:${e.updatedAt || e.createdAt}:${e.status || ''}:${e.text}`),
-          projectEntries.map(e => `${e.id}:${e.updatedAt || e.createdAt}:${e.status || ''}:${e.text}`),
-        ]));
-        // 不传 currentTask -> 记忆前缀保持跨轮次与跨并发 Agent 100% 稳定！
-        stableMemory = formatHierarchicalMemorySummary({ personal: personalEntries, project: projectEntries });
-      } catch {
-        stableMemory = '';
-      }
-    }
     const bound = this.boundProductionSkill;
     const userSkill = bound && isUserSkillAttachment(bound) && !resolveSkillEntry(entries, bound.id) ? skillSystemContext(bound) : '';
     const compiled = globalPromptCache.compile(
@@ -2327,8 +2378,7 @@ export class BrowserAgentKernel {
       },
       {
         projectId: this.projectId,
-        versionKey: `${memVersion}:${fastHash64(userSkill)}`,
-        stableMemoriesSummary: stableMemory,
+        versionKey: `skill:${fastHash64(userSkill)}`,
         boundUserSkill: userSkill,
       },
     );
@@ -2336,8 +2386,28 @@ export class BrowserAgentKernel {
     return compiled.stableSystemPrompt;
   }
 
+  /**
+   * 项目 / 个人记忆块：当前上下文里还没有这一版记忆时才返回（新会话第一轮、记忆被写入 / 改过、压缩把上次注入摘掉之后），
+   * 其余轮次返回空串，不重复占 token。版本号是记忆文字的哈希，写在块的第一行，靠它判断上下文里是不是已经有这一版。
+   */
+  private async composeMemoryTurnBlock(messages: readonly unknown[]): Promise<string> {
+    if (!this.memory) return '';
+    let summary = '';
+    try {
+      const [projectEntries, personalEntries] = await Promise.all([
+        this.memory.list(this.projectId),
+        this.memory.listPersonal ? this.memory.listPersonal().catch(() => []) : Promise.resolve([]),
+      ]);
+      // 不传 currentTask：同一份记忆每轮生成的文字逐字相同。
+      summary = formatHierarchicalMemorySummary({ personal: personalEntries, project: projectEntries });
+    } catch {
+      return '';
+    }
+    return memoryTurnBlock({ summary, messages });
+  }
+
   /** 易变单轮上下文（宿主状态、已读技能、记忆提醒）严格放在当轮消息尾部，永不击穿 L0/L1 缓存前缀。 */
-  private composeVolatileTurnDelta(): string {
+  private composeVolatileTurnDelta(projectMemory = ''): string {
     const entries = this.skillCatalog.list();
     const forced = this.boundProductionSkill
       ? (resolveSkillEntry(entries, this.boundProductionSkill.id)?.id || this.boundProductionSkill.displayName)
@@ -2346,6 +2416,7 @@ export class BrowserAgentKernel {
     const hostContext = activeProject ? formatStudioHostContextSummary(activeProject) : '';
     const nudge = this.memory ? formatMemoryNudge(this.memoryNudge) : '';
     return formatTurnDeltaEnvelope({
+      projectMemory,
       hostContext,
       readSkillIds: this.skillLedger.skillIds(),
       forcedSkillId: forced,
@@ -2386,13 +2457,13 @@ export class BrowserAgentKernel {
         return true;
       },
     }, () => this.lastPromptCacheKey || undefined);
-    // lazy：每次请求只带核心工具 + 已展开族（由本次上下文里的调用推出，见 agentToolLoading.visibleTools）。
+    // lazy：没展开过只带核心工具；展开过就带全部工具，整个会话不再变（见 agentToolLoading.sessionVisibleTools）。
     this.streamFn = this.toolLoading === 'lazy'
-      ? ((model, context, options) => baseStream(model, { ...context, tools: context.tools ? visibleTools(context.tools, context.messages) : context.tools }, options)) as StreamFn
+      ? ((model, context, options) => baseStream(model, { ...context, tools: context.tools ? this.sessionTools(context.tools, context.messages) : context.tools }, options)) as StreamFn
       : baseStream;
     this.agent = new Agent({
       initialState: {
-        thinkingLevel,
+        thinkingLevel: thinkingLevel as never,
         // 绑定的强制技能不再塞进系统提示词（以前只截前 2000 字）：首轮以一次完整的 iris_skill_read 注入原文。
         systemPrompt: await this.composeSystemPrompt(),
         model: {
@@ -2521,9 +2592,9 @@ export class BrowserAgentKernel {
     this.steerBuffer = [];
   }
 
-  private currentThinkingLevel(): AgentThinkingLevel {
+  private currentThinkingLevel(): AgentThinkingChoice {
     try {
-      return normalizeThinkingLevel(this.getThinkingLevel());
+      return normalizeThinkingChoice(this.getThinkingLevel());
     } catch {
       return 'off';
     }
@@ -2533,7 +2604,8 @@ export class BrowserAgentKernel {
   private syncThinkingLevel(): void {
     if (!this.agent) return;
     const level = this.currentThinkingLevel();
-    this.agent.state.thinkingLevel = level;
+    // pi-agent-core 原样把它作为 options.reasoning 交给流函数；'auto' 在流函数里按步骤换成具体档位。
+    this.agent.state.thinkingLevel = level as never;
     const current = this.agent.state.model as unknown as { reasoning?: boolean; contextWindow?: number; maxTokens?: number };
     const contextWindow = this.contextWindow;
     const maxTokens = this.maxOutputTokens;
@@ -2734,9 +2806,22 @@ export class BrowserAgentKernel {
       + estimateTextTokens(JSON.stringify(this.requestTools().map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters }))));
   }
 
-  /** 下一次请求实际会带的工具（lazy 时按当前上下文过滤）。 */
+  /** 下一次请求实际会带的工具（lazy：核心工具，或展开过之后的全部工具）。 */
   private requestTools(): AgentTool[] {
-    return this.toolLoading === 'lazy' && this.agent ? visibleTools(this.tools, this.agent.state.messages) : this.tools;
+    if (this.toolLoading !== 'lazy' || !this.agent) return this.tools;
+    return sessionVisibleTools(this.tools, this.agent.state.messages, this.toolsExpanded).tools;
+  }
+
+  /** lazy 模式这次请求的工具；第一次看到展开记录就把会话标成已展开（压缩后也不收回）。 */
+  private sessionTools<T extends { name: string }>(tools: readonly T[], messages: readonly unknown[]): T[] {
+    const next = sessionVisibleTools(tools, messages, this.toolsExpanded);
+    this.toolsExpanded = next.expanded;
+    return next.tools;
+  }
+
+  /** 本会话是否已经展开过按需工具（lazy）。 */
+  get toolsExpandedForSession(): boolean {
+    return this.toolsExpanded;
   }
 
   /** 压缩一次并把 Agent 的消息换成压缩后的上下文；没有可压缩的历史返回 null。 */
@@ -2776,7 +2861,7 @@ export class BrowserAgentKernel {
         this.compactionEpoch += 1;
         await this.repo?.persist(this.session);
         this.agent.state.messages = (await this.session.buildContext()).messages;
-        // 压缩后系统提示词重算：项目记忆重新注入，并提醒以记忆 + 摘要为准（P1-E）。
+        // 压缩后系统提示词重算；项目记忆下一轮随用户消息重新注入，并提醒以记忆 + 摘要为准（P1-E）。
         this.memoryNudge = { ...this.memoryNudge, nearCompaction: false, justCompacted: true };
         this.agent.state.systemPrompt = await this.composeSystemPrompt();
       }
@@ -2981,14 +3066,16 @@ export class BrowserAgentKernel {
     const epochBefore = this.compactionEpoch;
     await this.compactIfNeeded({ text: prompt, images: images.length });
     if (this.compactionEpoch !== epochBefore) {
-      // 刚压缩完：记忆已随系统提示词重新注入，提醒以它为准并补齐摘要里的已确认事实。
+      // 刚压缩完：上一次注入的记忆已被摘要替换，本轮随用户消息重新注入；提醒以它为准并补齐摘要里的已确认事实。
       this.memoryNudge = { ...this.memoryNudge, nearCompaction: false, justCompacted: true };
       agent.state.systemPrompt = await this.composeSystemPrompt();
     }
     // 压缩期间用户点了停止：这一轮不再发送（用户消息也不写入会话）。
     if (this.cancelEpoch !== cancelEpoch) throw new Error(AGENT_ABORTED_MESSAGE);
     const forced = await this.forcedSkillMessages();
-    const volatileDelta = this.composeVolatileTurnDelta();
+    // 项目记忆跟着本轮用户消息走（只在上下文里还没有这一版时注入），不进系统提示词。
+    const memoryBlock = await this.composeMemoryTurnBlock(agent.state.messages);
+    const volatileDelta = this.composeVolatileTurnDelta(memoryBlock);
     const turnText = volatileDelta ? `${volatileDelta}\n\n${prompt}` : prompt;
     const userMessage = {
       role: 'user',

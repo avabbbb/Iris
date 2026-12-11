@@ -40,7 +40,10 @@ const METADATA_DESCRIPTION = [
   'replaceMetadata=true 时整个 metadata 被替换，慎用。',
 ].join('');
 
+// 合并规则全文只写一次（update_node 的 patch.metadata）；其余位置只给一句指向它，
+// 以前同一段在 schema 里重复 4 次（每次约 160 DeepSeek token，2026-12-10 省 token）。
 const metadata = { type: 'object', additionalProperties: true, description: METADATA_DESCRIPTION };
+const newNodeMetadata = { type: 'object', additionalProperties: true, description: '初始 metadata（prompt、config 等），写法同 update_node 的 patch.metadata。' };
 
 const nodePatch = {
   type: 'object',
@@ -78,7 +81,7 @@ const newNode = {
     position: point,
     width: { type: 'number' },
     height: { type: 'number' },
-    metadata,
+    metadata: newNodeMetadata,
   },
 };
 
@@ -97,11 +100,11 @@ export const WORKFLOW_OPERATION_ITEM_SCHEMA = Object.freeze({
       id: { ...nonEmptyString, description: '要修改的节点 id（必填；nodeId 是它的别名，二选一）。' },
       nodeId: { ...nonEmptyString, description: 'id 的别名。' },
       patch: nodePatch,
-      metadata: { ...metadata, description: '等价于 patch.metadata。' + METADATA_DESCRIPTION },
+      metadata: { ...metadata, description: '等价于 patch.metadata（合并规则见 patch.metadata）。' },
       replaceMetadata: { type: 'boolean' },
     }, '修改已有节点。patch 或 metadata 至少给一个。'),
     op('add_node', ['node'], { node: newNode }, '新增节点。'),
-    op('create_connected_node', ['fromNodeId', 'node'], { fromNodeId: nonEmptyString, node: newNode }, '新增节点并从 fromNodeId 连线到它。'),
+    op('create_connected_node', ['fromNodeId', 'node'], { fromNodeId: nonEmptyString, node: { ...newNode, description: '新节点，字段同 add_node 的 node。' } }, '新增节点并从 fromNodeId 连线到它。'),
     op('connect_nodes', ['fromNodeId', 'toNodeId'], {
       id: nonEmptyString,
       fromNodeId: nonEmptyString,
