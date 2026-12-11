@@ -13,7 +13,7 @@ popup（1.6 起）视觉按 docs/design/DESIGN.md：`--isl-*` token、奶蛙 log
 
 ## 网页画布通道
 
-允许连接的网页 origin 由 background/web-origins.js 生成并写入 manifest：正式站 iris.avabbbb.com（更名过渡期另放行旧站 flovart.avabbbb.com），以及本地 127.0.0.1:37522 与 localhost:37522。manifest 带固定 key，旁加载 ID 恒为 gjfggdmfhdlklpimckjgeolgfoanfaka，网页端已内置该 ID；商店 ID 另用环境变量 VITE_IRIS_EXTENSION_IDS 追加（32 位 a-p，逗号分隔）。上架商店时提交包需去掉 key 字段。
+允许连接的网页 origin 由 background/web-origins.js 生成并写入 manifest：正式站 iris.avabbbb.com（更名过渡期另放行旧站 flovart.avabbbb.com），以及本地 127.0.0.1:37522 与 localhost:37522。manifest 带固定 key，旁加载 ID 恒为 gjfggdmfhdlklpimckjgeolgfoanfaka；Edge Add-ons 商店 ID 为 ooamcofegnmpkjjnhcakpgecjihopjib（商店页 https://microsoftedge.microsoft.com/addons/detail/iris/ooamcofegnmpkjjnhcakpgecjihopjib）。两者都已内置在网页端（services/extensionBridge.ts 的 IRIS_SIDELOAD_EXTENSION_ID / IRIS_STORE_EXTENSION_IDS），其他 ID 可用环境变量 VITE_IRIS_EXTENSION_IDS 追加（32 位 a-p，逗号分隔）。上架商店时提交包需去掉 key 字段。
 
 1. 配对：在画布「设置 → 安全」的浏览器插件区申请配对，再在扩展 popup 的「网页画布」区点击允许。未批准前不收发任何业务消息；拒绝或断开会删除配对条目，网页可以重新申请。
 2. 发送媒体：右键「发送图片到网页画布」或「发送视频到网页画布」。单个媒体上限 64 MiB，分块传输并校验大小与 SHA-256，落到画布当前 Workflow；画布没有打开的项目时只保存媒体。
@@ -42,10 +42,12 @@ popup（1.6 起）视觉按 docs/design/DESIGN.md：`--isl-*` token、奶蛙 log
 
         powershell -ExecutionPolicy Bypass -File extension/register-native-host.ps1 -ExtensionId <EDGE_EXTENSION_ID> -Browser Edge
 
+   不传 -ExtensionId 时默认放行 Edge 商店 ID（ooamcofegnmpkjjnhcakpgecjihopjib）与旁加载 ID（gjfggdmfhdlklpimckjgeolgfoanfaka）。
+
 4. 启动 Iris Desktop，重新加载扩展。在任意网页图片上右键选择“添加图片到 Iris”；首次连接需要在 Desktop 明确批准。视频导入需要 Desktop 侧的 browser.import.video 能力。
 
 ## 升级与发布
 
 从旧版扩展升级到 1.3 时，扩展会删除旧 chrome.storage.local 中的 Provider 凭证、Base64 待导入图、反推结果和整页采集数据；Desktop Keyring 与 Workflow 数据不受影响。
 
-发布到 Edge Add-ons / Chrome Web Store 后，商店 ID 可能与本地旁加载 ID 不同。正式安装器必须把真实商店 ID 写进 Native Host 的 allowed_origins，网页端也要把它加入 VITE_IRIS_EXTENSION_IDS；不能用占位 ID 或通配符。
+商店 ID 与本地旁加载 ID 不同。Edge Add-ons 的真实 ID ooamcofegnmpkjjnhcakpgecjihopjib 已写进网页端默认 ID 与 register-native-host.ps1 的默认 allowed_origins；上架 Chrome Web Store 后同样把那边的 ID 加到 IRIS_STORE_EXTENSION_IDS 和该脚本。正式安装器（目前 NSIS 还不注册 Native Host）也必须写真实 ID；不能用占位 ID 或通配符。

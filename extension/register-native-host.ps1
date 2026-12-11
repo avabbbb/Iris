@@ -1,8 +1,8 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
-  [Parameter(Mandatory = $true)]
+  # 默认放行 Edge Add-ons 商店 ID 与 manifest key 固定的旁加载 ID（不用通配符）。
   [ValidateScript({ $_ -match '^[a-p]{32}$' })]
-  [string[]]$ExtensionId,
+  [string[]]$ExtensionId = @('ooamcofegnmpkjjnhcakpgecjihopjib', 'gjfggdmfhdlklpimckjgeolgfoanfaka'),
 
   [ValidateSet('Edge', 'Chrome', 'Both')]
   [string]$Browser = 'Edge',

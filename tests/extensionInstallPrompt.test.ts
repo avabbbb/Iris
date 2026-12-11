@@ -2,7 +2,16 @@
 // 何时提示安装 / 配对插件：检测逻辑、"不再提醒"、代理与 429 触发（请求仍经代理照常完成）。
 import { describe, expect, it, vi } from 'vitest';
 import {
+  IRIS_SIDELOAD_EXTENSION_ID,
+  IRIS_STORE_EXTENSION_IDS,
+  createExtensionBridge,
+  defaultExtensionIds,
+  type ChromePortLike,
+} from '../services/extensionBridge';
+import {
   EXTENSION_INSTALL_FALLBACK_URL,
+  EXTENSION_STORE_URLS,
+  IRIS_EDGE_STORE_URL,
   PROMPT_DISMISS_KEY,
   createExtensionPromptStore,
   decideExtensionPrompt,
@@ -95,17 +104,81 @@ describe('extension prompt store', () => {
 });
 
 describe('install URL', () => {
-  it('picks the store for the browser and falls back to the README until published', () => {
-    const chromeUa = 'Mozilla/5.0 Chrome/131.0 Safari/537.36';
-    const edgeUa = 'Mozilla/5.0 Chrome/131.0 Safari/537.36 Edg/131.0';
+  const chromeUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const edgeUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0';
+  const STORE_ID = 'ooamcofegnmpkjjnhcakpgecjihopjib';
+
+  it('defaults to the published Edge Add-ons page when no env var is set', () => {
+    expect(IRIS_EDGE_STORE_URL).toBe(`https://microsoftedge.microsoft.com/addons/detail/iris/${STORE_ID}`);
+    expect(EXTENSION_STORE_URLS.edge).toBe(IRIS_EDGE_STORE_URL);
+    expect(EXTENSION_STORE_URLS.chrome).toBe('');
+  });
+
+  it('Edge UA opens the Edge store by default', () => {
+    expect(extensionInstallUrl(edgeUa)).toBe(IRIS_EDGE_STORE_URL);
+  });
+
+  it('Chrome UA opens the Edge store page while there is no Chrome Web Store listing', () => {
+    expect(extensionInstallUrl(chromeUa)).toBe(IRIS_EDGE_STORE_URL);
+    expect(extensionInstallUrl(chromeUa)).not.toBe(EXTENSION_INSTALL_FALLBACK_URL);
+  });
+
+  it('prefers each browser\'s own store when both are configured, and env URLs override the default', () => {
     const urls = { chrome: 'https://chromewebstore.google.com/detail/x', edge: 'https://microsoftedge.microsoft.com/addons/detail/y' };
     expect(extensionInstallUrl(chromeUa, urls)).toBe(urls.chrome);
     expect(extensionInstallUrl(edgeUa, urls)).toBe(urls.edge);
     expect(extensionInstallUrl(edgeUa, { chrome: urls.chrome, edge: '' })).toBe(urls.chrome);
-    expect(extensionInstallUrl(chromeUa, { chrome: '', edge: '' })).toBe(EXTENSION_INSTALL_FALLBACK_URL);
-    expect(extensionInstallUrl(chromeUa, { chrome: '', edge: urls.edge })).toBe(EXTENSION_INSTALL_FALLBACK_URL);
+    expect(extensionInstallUrl(chromeUa, { chrome: '', edge: urls.edge })).toBe(urls.edge);
     expect(extensionInstallUrl(edgeUa, { chrome: '', edge: urls.edge })).toBe(urls.edge);
-    expect(extensionInstallUrl(chromeUa, { chrome: 'javascript:alert(1)', edge: '' })).toBe(EXTENSION_INSTALL_FALLBACK_URL);
+  });
+
+  it('falls back to the README only when neither store URL is usable', () => {
+    expect(extensionInstallUrl(chromeUa, { chrome: '', edge: '' })).toBe(EXTENSION_INSTALL_FALLBACK_URL);
+    expect(extensionInstallUrl(edgeUa, { chrome: '', edge: '' })).toBe(EXTENSION_INSTALL_FALLBACK_URL);
+    expect(extensionInstallUrl(chromeUa, { chrome: 'javascript:alert(1)', edge: 'http://insecure' })).toBe(EXTENSION_INSTALL_FALLBACK_URL);
+  });
+});
+
+describe('default extension ids', () => {
+  const STORE_ID = 'ooamcofegnmpkjjnhcakpgecjihopjib';
+
+  it('allows the Edge store id and the sideload id without any env var, never a wildcard', () => {
+    expect(IRIS_STORE_EXTENSION_IDS).toEqual([STORE_ID]);
+    expect(defaultExtensionIds(undefined)).toEqual([STORE_ID, IRIS_SIDELOAD_EXTENSION_ID]);
+    expect(defaultExtensionIds('')).toEqual([STORE_ID, IRIS_SIDELOAD_EXTENSION_ID]);
+    for (const id of defaultExtensionIds(undefined)) expect(id).toMatch(/^[a-p]{32}$/);
+  });
+
+  it('keeps env ids, de-duplicates, and drops invalid entries', () => {
+    const extra = 'c'.repeat(32);
+    expect(defaultExtensionIds(`${extra}, ${STORE_ID}, *`)).toEqual([extra, STORE_ID, IRIS_SIDELOAD_EXTENSION_ID]);
+  });
+
+  it('recognises an extension installed from the Edge store on recheck', async () => {
+    const contacted: string[] = [];
+    const runtime = {
+      connect(id: string): ChromePortLike {
+        contacted.push(id);
+        const onMessage: Array<(message: unknown) => void> = [];
+        const onDisconnect: Array<() => void> = [];
+        if (id !== STORE_ID) queueMicrotask(() => onDisconnect.forEach(listener => listener()));
+        return {
+          postMessage(message) {
+            if (id === STORE_ID && (message as { type?: string }).type === 'hello') {
+              queueMicrotask(() => onMessage.forEach(listener => listener({ type: 'hello.result', status: 'none', extensionVersion: '1.9.0', capabilities: [] })));
+            }
+          },
+          disconnect() {},
+          onMessage: { addListener: listener => onMessage.push(listener as (message: unknown) => void) },
+          onDisconnect: { addListener: listener => onDisconnect.push(listener) },
+        };
+      },
+    };
+    const bridge = createExtensionBridge({ runtime, extensionIds: defaultExtensionIds(undefined), helloTimeoutMs: 200 });
+    const state = await bridge.connect();
+    expect(contacted[0]).toBe(STORE_ID);
+    expect(state).toMatchObject({ status: 'none', extensionId: STORE_ID, extensionVersion: '1.9.0' });
+    expect(decideExtensionPrompt({ ...base, status: state.status }).action).toBe('pair');
   });
 });
 

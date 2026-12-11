@@ -16,12 +16,18 @@ import { toProxiedUrl } from './llmCorsProxy';
 export type ExtensionNeedReason = 'configured' | 'proxy' | 'quota';
 export type ExtensionPromptAction = 'install' | 'pair' | 'approve' | 'update';
 
-/** 商店上架前为空：构建时用 VITE_IRIS_EXTENSION_CHROME_URL / VITE_IRIS_EXTENSION_EDGE_URL 填真实地址（旧名 VITE_FLOVART_* 作回退）。 */
+/** Edge Add-ons 上的 Iris（扩展 ID ooamcofegnmpkjjnhcakpgecjihopjib）。 */
+export const IRIS_EDGE_STORE_URL = 'https://microsoftedge.microsoft.com/addons/detail/iris/ooamcofegnmpkjjnhcakpgecjihopjib';
+
+/**
+ * 商店地址：Edge 默认指向已上架的 Edge Add-ons 页；Chrome Web Store 尚未上架，默认为空。
+ * 构建时的 VITE_IRIS_EXTENSION_EDGE_URL / VITE_IRIS_EXTENSION_CHROME_URL（旧名 VITE_FLOVART_* 作回退）仍可覆盖。
+ */
 export const EXTENSION_STORE_URLS = {
   chrome: String(import.meta.env?.VITE_IRIS_EXTENSION_CHROME_URL || import.meta.env?.VITE_FLOVART_EXTENSION_CHROME_URL || ''),
-  edge: String(import.meta.env?.VITE_IRIS_EXTENSION_EDGE_URL || import.meta.env?.VITE_FLOVART_EXTENSION_EDGE_URL || ''),
+  edge: String(import.meta.env?.VITE_IRIS_EXTENSION_EDGE_URL || import.meta.env?.VITE_FLOVART_EXTENSION_EDGE_URL || IRIS_EDGE_STORE_URL),
 };
-/** 商店地址未配置时的安装说明（旁加载步骤）。 */
+/** 两个商店地址都不可用时的安装说明（旁加载步骤）。 */
 export const EXTENSION_INSTALL_FALLBACK_URL = 'https://github.com/avabbbb/Iris/blob/main/extension/README.md';
 
 export const PROMPT_DISMISS_KEY = 'iris.extensionPrompt.dismissed';
@@ -30,14 +36,22 @@ export const PROMPT_SNOOZE_KEY = 'iris.extensionPrompt.snooze';
 export const PROMPT_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
 export const PROMPT_QUOTA_SNOOZE_MS = 24 * 60 * 60 * 1000;
 
+const isHttpsUrl = (url: string) => /^https:\/\//.test(url);
+
+/**
+ * 「安装插件」打开哪里：
+ * - Edge：Edge 商店；没有时用 Chrome 商店（Edge 能装 Chrome 商店的扩展）。
+ * - 其他 Chromium（Chrome 等）：有 Chrome 商店就去 Chrome 商店；还没有时仍打开 Edge 商店页——
+ *   Chrome 不能直接从 Edge 商店安装，但那一页会提示改用 Edge，比让普通用户去 GitHub 从源码构建旁加载更走得通。
+ * - 两个都不是 https 地址时才回退到 GitHub 上的旁加载说明。
+ */
 export function extensionInstallUrl(
   userAgent: string = typeof navigator !== 'undefined' ? navigator.userAgent : '',
   urls: { chrome: string; edge: string } = EXTENSION_STORE_URLS,
 ): string {
   const isEdge = /\bEdg\//.test(userAgent);
-  // Edge 能装 Chrome 商店的扩展，反过来不行：非 Edge 浏览器只认 Chrome 商店，没有就回退到旁加载说明。
-  const preferred = isEdge ? urls.edge || urls.chrome : urls.chrome;
-  return /^https:\/\//.test(preferred) ? preferred : EXTENSION_INSTALL_FALLBACK_URL;
+  const order = isEdge ? [urls.edge, urls.chrome] : [urls.chrome, urls.edge];
+  return order.find(isHttpsUrl) ?? EXTENSION_INSTALL_FALLBACK_URL;
 }
 
 /** 该 Base URL 是否只能经代理（或插件直连）访问。 */

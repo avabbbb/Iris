@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix(extension): 「安装插件」默认打开已上架的 Edge Add-ons 页（https://microsoftedge.microsoft.com/addons/detail/iris/ooamcofegnmpkjjnhcakpgecjihopjib），地址写成代码默认值，VITE_IRIS_EXTENSION_EDGE_URL / CHROME_URL 仍可覆盖；Chrome 在没有 Chrome 商店地址时也打开 Edge 商店页（不再回退到 GitHub 的旁加载说明），两个地址都不可用时才回退。商店 ID ooamcofegnmpkjjnhcakpgecjihopjib 成为网页端默认允许的扩展 ID（IRIS_STORE_EXTENSION_IDS，与旁加载 ID 并列，VITE_IRIS_EXTENSION_IDS 仍可追加），商店装好后点「重新检测」能认出来；register-native-host.ps1 不传 -ExtensionId 时默认放行商店 ID 与旁加载 ID。单测 tests/extensionInstallPrompt.test.ts。报告 docs/reports/2026-12-11-extension-edge-store/
+
 - fix(byoa): 外部 Agent 启动参数——codex 加 `--sandbox workspace-write`（能往授权目录写产物；对照 codex-cli 0.175.0 `exec --help`），claude 加 `--verbose --permission-mode acceptEdits`（2.1.337 的 `--print` + `stream-json` 不带 `--verbose` 直接报错退出）；给外部 Agent 的说明里 `./iris-outputs/` 产物类型补上 Markdown / CSV。单测 tests/externalAgentBridgeArgv.test.ts。报告 docs/reports/2026-12-10-byoa-bridge-f4/
 
 - fix(workflow): 刷新 / 关页时保住 0.4 秒自动保存窗口内的最后一次编辑（F4）——pagehide 时同步记一份卸载日志到 localStorage，下次启动优先用它并补写回 IndexedDB。移植自 fix/sv-f3-f4 @91217ebd，单测 tests/workflowStore.test.ts

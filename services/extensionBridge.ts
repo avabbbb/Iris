@@ -79,8 +79,14 @@ const HELLO_STATUSES: Record<string, ExtensionBridgeStatus> = {
 const EXTENSION_ID_PATTERN = /^[a-p]{32}$/;
 
 // 旁加载（加载解压缩的扩展）固定 ID：由 extension/manifest.json 的 key 字段决定，
-// 任何机器、任何目录加载 dist-extension 都是这个 ID。商店 ID 另经 VITE_IRIS_EXTENSION_IDS 追加。
+// 任何机器、任何目录加载 dist-extension 都是这个 ID。
 export const IRIS_SIDELOAD_EXTENSION_ID = 'gjfggdmfhdlklpimckjgeolgfoanfaka';
+
+// 已上架商店的扩展 ID（逐个写死，不用通配符）。Edge Add-ons「Iris」（开发者 avabbbb）：
+// https://microsoftedge.microsoft.com/addons/detail/iris/ooamcofegnmpkjjnhcakpgecjihopjib
+// 以前只靠构建时的 VITE_IRIS_EXTENSION_IDS 注入；漏设时从商店装好的扩展点「重新检测」也认不出来。
+// 上架 Chrome Web Store 后把那边的 ID 加到这里。
+export const IRIS_STORE_EXTENSION_IDS: readonly string[] = ['ooamcofegnmpkjjnhcakpgecjihopjib'];
 
 function helloStatus(value: unknown): ExtensionBridgeStatus {
   return typeof value === 'string' && Object.hasOwn(HELLO_STATUSES, value) ? HELLO_STATUSES[value] : 'unsupported';
@@ -306,6 +312,11 @@ function browserRuntime(): ChromeRuntimeLike | null {
   return chromeRuntime;
 }
 
+/** 网页端认的扩展 ID：VITE_IRIS_EXTENSION_IDS（旧名回退）追加的 ID ∪ 商店 ID ∪ 旁加载 ID，去重、只留 32 位 a-p。 */
+export function defaultExtensionIds(envIds: string | undefined | null): string[] {
+  return parseExtensionIds([envIds, ...IRIS_STORE_EXTENSION_IDS, IRIS_SIDELOAD_EXTENSION_ID].filter(Boolean).join(','));
+}
+
 let sharedBridge: ExtensionBridge | null = null;
 
 // 页面级单例。chrome.runtime.connect 只在某个扩展的 externally_connectable 匹配本页时才存在。
@@ -313,10 +324,7 @@ export function getExtensionBridge(): ExtensionBridge {
   if (!sharedBridge) {
     sharedBridge = createExtensionBridge({
       runtime: browserRuntime(),
-      extensionIds: parseExtensionIds([
-        import.meta.env.VITE_IRIS_EXTENSION_IDS || import.meta.env.VITE_FLOVART_EXTENSION_IDS,
-        IRIS_SIDELOAD_EXTENSION_ID,
-      ].filter(Boolean).join(',')),
+      extensionIds: defaultExtensionIds(import.meta.env.VITE_IRIS_EXTENSION_IDS || import.meta.env.VITE_FLOVART_EXTENSION_IDS),
     });
   }
   return sharedBridge;
