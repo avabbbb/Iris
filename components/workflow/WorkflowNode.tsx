@@ -30,6 +30,7 @@ import type { WorkflowLayerPreview } from './layerPreview';
 import { WorkflowLayerCandidates } from './WorkflowLayerCandidates';
 import { WorkflowVideoTrimBar, type WorkflowVideoTrimConfirmOptions } from './WorkflowVideoTrimBar';
 import { NaiwaSprite } from '../brand/NaiwaSprite';
+import { WorkflowColorTagDot } from './WorkflowColorTagDot';
 import { naiwaTintVar } from '../brand/naiwaAgentModel';
 import { agentNodeBadgeFor, agentNodeBadgeText, agentRunsFrom, type AgentNodeBadge } from '../agent/agentRuns';
 import { useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
@@ -568,6 +569,7 @@ export function WorkflowNode({
       {!isContextCard && !plugin && !isMedia && <span className="workflow-node__type-badge" aria-hidden="true" data-testid="workflow-node-type-badge">{workflowNodeTypeBadge(node, language)}</span>}
       {isContextCard ? null : (isEditingTitle || titleField) && onChangeTitle ? (
         <div className={'workflow-node__title is-editing' + (isEditingTitle ? '' : ' is-field')} data-workflow-overlay data-testid="workflow-node-title-field">
+          <WorkflowColorTagDot tag={node.metadata.colorTag} language={language} />
           <TitleIcon size={12} aria-hidden="true" />
           <input
             value={titleDraft}
@@ -598,6 +600,7 @@ export function WorkflowNode({
           }}
           title={onChangeTitle ? (language === 'en' ? 'Double-click to rename' : '双击重命名') : undefined}
         >
+          <WorkflowColorTagDot tag={node.metadata.colorTag} language={language} />
           <TitleIcon size={12} />
           {node.metadata.pinned && <span className="workflow-node__status-pill workflow-node__status-pill--pin" data-testid="workflow-node-pinned" title={language === 'en' ? 'Pinned' : '已钉选'}><Pin size={9} /></span>}
           {node.isLocked && <span className="workflow-node__status-pill workflow-node__status-pill--lock" data-testid="workflow-node-locked" title={language === 'en' ? 'Locked (right-click to unlock)' : '已锁定（右键可解锁）'}><Lock size={9} /></span>}

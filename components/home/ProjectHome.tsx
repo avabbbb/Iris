@@ -38,7 +38,7 @@ import {
 } from './homeModel';
 import { PixelScatter, useFlyingMenu } from './FlyingMenu';
 import { HomePixelHorizon } from './HomePixelHorizon';
-import { HomeDotGround } from './HomeDotGround';
+import { HomeNaiwaBackdrop } from './HomeNaiwaBackdrop';
 import { BrailleLoader } from '../ui/BrailleLoader';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
 import { brandLogoImg } from '../../utils/brandLogo';
@@ -692,7 +692,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
 
   return (
     // 入场（照 TapNow 首页）：水合前只有一个居中的小点阵 loader（120ms 后才出现，快的时候不闪）；水合后整页一次淡入上移，
-    // 侧栏项目列表最后到；标题末尾一个闪烁的光标，底部像素地平线一直轻轻闪。减弱动效：全部静止、直接出现。首页没有奶蛙。
+    // 侧栏项目列表最后到；标题末尾一个闪烁的光标，底部像素地平线一直轻轻闪。减弱动效：全部静止、直接出现。首页没有奶蛙角色（货架下方的奶蛙点阵只是一张静态背景图，HomeNaiwaBackdrop）。
     <div className={'iris-home'} lang={zh ? 'zh' : 'en'} data-testid={'project-home'} data-entrance={hydrated ? 'in' : 'boot'} data-sidebar={sidebarOpen ? 'open' : 'closed'} data-narrow={narrow ? 'true' : 'false'} data-dragover={dragOver ? 'true' : undefined} ref={rootRef} {...dragHandlers}>
       {!hydrated && (
         <div className={'iris-home__boot'} role={'status'} data-testid={'home-boot'}>
@@ -786,7 +786,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
             </svg>
           )}
           <div className={'iris-home__shelf'} ref={shelfRef}>
-            <HomeDotGround />
+            <HomeNaiwaBackdrop />
             <span className={'iris-home__zone is-left'} aria-hidden={'true'}>{hasProjects ? (zh ? '最近项目' : 'Recent') : (zh ? '开始' : 'Start')}</span>
             <div className={'iris-home__shelf-clip'}>
             <div
