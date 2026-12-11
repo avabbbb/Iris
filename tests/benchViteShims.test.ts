@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error 纯 JS 脚本模块，没有类型声明
+// @ts-ignore 纯 JS 脚本模块；有无类型声明取决于 tsconfig 的 allowJs，两种情况都不报错
 import { expandBraces, inlineImportMetaGlob, resolveGlob } from '../scripts/bench/esbuild-vite-shims.mjs';
 
 describe('esbuild vite shims for the Node bench / measure scripts', () => {
