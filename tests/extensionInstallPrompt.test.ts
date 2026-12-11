@@ -103,7 +103,7 @@ describe('install URL', () => {
     expect(extensionInstallUrl(edgeUa, urls)).toBe(urls.edge);
     expect(extensionInstallUrl(edgeUa, { chrome: urls.chrome, edge: '' })).toBe(urls.chrome);
     expect(extensionInstallUrl(chromeUa, { chrome: '', edge: '' })).toBe(EXTENSION_INSTALL_FALLBACK_URL);
-    expect(extensionInstallUrl(chromeUa, { chrome: '', edge: urls.edge })).toBe(EXTENSION_INSTALL_FALLBACK_URL);
+    expect(extensionInstallUrl(chromeUa, { chrome: '', edge: urls.edge })).toBe(urls.edge);
     expect(extensionInstallUrl(edgeUa, { chrome: '', edge: urls.edge })).toBe(urls.edge);
     expect(extensionInstallUrl(chromeUa, { chrome: 'javascript:alert(1)', edge: '' })).toBe(EXTENSION_INSTALL_FALLBACK_URL);
   });
