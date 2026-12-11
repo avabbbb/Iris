@@ -1234,21 +1234,18 @@ button.iris-home__new:focus-visible { outline: none; box-shadow: inset var(--cra
    2026-12-11 调亮一档、整只上移并放大：头顶贴在标题下面、落在两侧按钮之间（不压标题、输入和按钮），
    1440×900 首屏里大笑的脸和嘴完整可见，下半身才开始淡出；作品、标题、输入区仍是最显眼的。 */
 .iris-home__naiwa {
+  /* 2026-12-11：奶蛙大笑 ASCII 动画（canvas）。顶边 = 货架顶 + 188px（操作行底 + 16px），
+     高度由 HomeNaiwaBackdrop 按视口剩余空间算（120–340px），不压标题、输入、按钮。 */
   position: absolute;
   left: 50%;
-  top: calc(50% + 140px);
+  top: 188px;
   z-index: -2;
-  width: auto;
-  height: clamp(340px, 68cqh, 640px);
-  max-width: none;
   transform: translateX(-50%);
-  opacity: 0.32;
+  line-height: 0;
   pointer-events: none;
   user-select: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 58%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 58%);
 }
-.iris-home__naiwa[data-variant='halftone'] { opacity: 0.18; }
+.iris-home__naiwa canvas { display: block; pointer-events: none; }
 .iris-home__zone {
   position: absolute;
   top: 50%;

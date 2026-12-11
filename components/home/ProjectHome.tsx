@@ -692,7 +692,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
 
   return (
     // 入场（照 TapNow 首页）：水合前只有一个居中的小点阵 loader（120ms 后才出现，快的时候不闪）；水合后整页一次淡入上移，
-    // 侧栏项目列表最后到；标题末尾一个闪烁的光标，底部像素地平线一直轻轻闪。减弱动效：全部静止、直接出现。首页没有奶蛙角色（货架下方的奶蛙点阵只是一张静态背景图，HomeNaiwaBackdrop）。
+    // 侧栏项目列表最后到；标题末尾一个闪烁的光标，底部像素地平线一直轻轻闪。减弱动效：全部静止、直接出现。首页没有奶蛙角色（操作行下方的奶蛙大笑 ASCII 点阵只是背景动画，HomeNaiwaBackdrop；减弱动效时静止）。
     <div className={'iris-home'} lang={zh ? 'zh' : 'en'} data-testid={'project-home'} data-entrance={hydrated ? 'in' : 'boot'} data-sidebar={sidebarOpen ? 'open' : 'closed'} data-narrow={narrow ? 'true' : 'false'} data-dragover={dragOver ? 'true' : undefined} ref={rootRef} {...dragHandlers}>
       {!hydrated && (
         <div className={'iris-home__boot'} role={'status'} data-testid={'home-boot'}>
