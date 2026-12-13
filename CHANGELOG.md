@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix(byoa): 外部 Agent 委派按运行隔离——每次委派建 `.iris/runs/<runId>/`（`context.json` + `outputs/`，`.iris/.gitignore` 写 `*`），子进程拿到 `IRIS_RUN_ID` / `IRIS_TASK_CONTEXT` / `IRIS_OUTPUT_DIR`，结果带 `runId`。修复同一授权目录并发两个外部 Agent 时互相覆盖 `.iris-task-context.json`、收走对方 `iris-outputs/` 产物（旧代码沙箱复现：A 读到 B 的任务并收了 2 件 B 的产物）。单测 tests/externalAgentBridgeRunIsolation.test.ts
+
 - fix(byoa): 外部 Agent 启动参数——codex 加 `--sandbox workspace-write`（能往授权目录写产物；对照 codex-cli 0.175.0 `exec --help`），claude 加 `--verbose --permission-mode acceptEdits`（2.1.337 的 `--print` + `stream-json` 不带 `--verbose` 直接报错退出）；给外部 Agent 的说明里 `./iris-outputs/` 产物类型补上 Markdown / CSV。单测 tests/externalAgentBridgeArgv.test.ts。报告 docs/reports/2026-12-10-byoa-bridge-f4/
 
 - fix(workflow): 刷新 / 关页时保住 0.4 秒自动保存窗口内的最后一次编辑（F4）——pagehide 时同步记一份卸载日志到 localStorage，下次启动优先用它并补写回 IndexedDB。移植自 fix/sv-f3-f4 @91217ebd，单测 tests/workflowStore.test.ts
