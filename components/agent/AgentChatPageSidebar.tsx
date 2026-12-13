@@ -35,7 +35,7 @@ import type { WorkflowNode, WorkflowProject } from '../workflow/types';
 import { useWorkflowStore } from '../workflow/store';
 import { useWorkflowMediaUrl } from '../workflow/media';
 import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
-import { buildByoaContinuationPrompt, promoteByoaAssetToCanvas } from './byoaCanvasSync';
+import { buildByoaContinuationPrompt, promoteByoaAssetToCanvas, undoByoaPlacement } from './byoaCanvasSync';
 import '../../styles/agentChatPage.css';
 
 type Lang = 'zho' | 'en';
@@ -149,6 +149,8 @@ export function AgentChatPageSidebar({
   const [syncingInbox, setSyncingInbox] = useState(false);
   const [promotingId, setPromotingId] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  /** 最近一次落位（撤销用）；画布之后又改过时撤销会被拒绝并提示。 */
+  const [lastPlacement, setLastPlacement] = useState<{ projectId: string; changeSetId: string } | null>(null);
 
   const agentAssets = useMemo(() => {
     const pid = project?.id;
@@ -232,6 +234,7 @@ export function AgentChatPageSidebar({
     if (syncingInbox) return;
     setSyncingInbox(true);
     setStatusNote(null);
+    setLastPlacement(null);
     try {
       const [inboxRes, turnsRes] = await Promise.all([
         syncByoaInboxAssets(project?.id),
@@ -255,14 +258,28 @@ export function AgentChatPageSidebar({
     try {
       const res = await promoteByoaAssetToCanvas(project.id, asset, { attachToChat: true });
       if (res.ok === true) {
-        setStatusNote(L(`已收入画布并连接对话：${asset.filename}`, `Added to canvas & chat: ${asset.filename}`));
+        const where = res.placement === 'fill'
+          ? L('填进了选中的节点', 'filled the selected node')
+          : res.placement === 'beside'
+            ? (res.connected ? L('放在来源节点右边并连线', 'placed right of its source, connected') : L('放在来源节点右边', 'placed right of its source'))
+            : L('放在画布最右侧', 'placed at the right edge of the canvas');
+        setStatusNote(L(`${asset.filename}：${where}`, `${asset.filename}: ${where}`));
+        setLastPlacement({ projectId: project.id, changeSetId: res.changeSetId });
       } else {
         setStatusNote(res.error);
+        setLastPlacement(null);
       }
     } finally {
       setPromotingId(null);
     }
   }, [L, project, promotingId]);
+
+  const handleUndoPlacement = useCallback(() => {
+    if (!lastPlacement) return;
+    const res = undoByoaPlacement(lastPlacement.projectId, lastPlacement.changeSetId);
+    setStatusNote(res.ok === true ? L('已撤销这次落位', 'Placement undone') : res.error);
+    setLastPlacement(null);
+  }, [L, lastPlacement]);
 
   const handleContinueByoaTurn = useCallback((turn: ByoaSharedTurn) => {
     pushAgentGroup({
@@ -409,7 +426,19 @@ export function AgentChatPageSidebar({
         ) : (
           <p className="chat-side__hint">{L('Agent 资产库尚未接入，Agent 的产出暂时只在画布上。', 'The Agent asset library is not connected yet; Agent outputs live on the canvas for now.')}</p>
         )}
-        {statusNote && <p className="chat-side__meta" role="status">{statusNote}</p>}
+        {statusNote && (
+          <p className="chat-side__meta" role="status">
+            {statusNote}
+            {lastPlacement && (
+              <>
+                {' '}
+                <button type="button" className="chat-side__asset-pull" data-testid="chat-undo-placement" onClick={handleUndoPlacement}>
+                  {L('撤销', 'Undo')}
+                </button>
+              </>
+            )}
+          </p>
+        )}
       </section>
 
       <section className="chat-side__card" data-testid="chat-side-connections" aria-label={L('连接', 'Connections')}>

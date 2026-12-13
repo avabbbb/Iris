@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat(byoa): 对话里的外部 Agent 产物「入画布」一键落位——选中同类型空节点就填进去；否则放在选中节点或血缘上游的右边（右边被占就往下挪，不动用户节点），类型能连就自动连线；都没有就追加到画布最右。状态行写清放在哪、连没连，旁边一个「撤销」（只撤这一次、且之后没有别的改动时才可撤）。单测 tests/byoaPlacement.test.ts（8）。
+
 - fix(byoa): 外部 Agent 启动参数——codex 加 `--sandbox workspace-write`（能往授权目录写产物；对照 codex-cli 0.175.0 `exec --help`），claude 加 `--verbose --permission-mode acceptEdits`（2.1.337 的 `--print` + `stream-json` 不带 `--verbose` 直接报错退出）；给外部 Agent 的说明里 `./iris-outputs/` 产物类型补上 Markdown / CSV。单测 tests/externalAgentBridgeArgv.test.ts。报告 docs/reports/2026-12-10-byoa-bridge-f4/
 
 - fix(workflow): 刷新 / 关页时保住 0.4 秒自动保存窗口内的最后一次编辑（F4）——pagehide 时同步记一份卸载日志到 localStorage，下次启动优先用它并补写回 IndexedDB。移植自 fix/sv-f3-f4 @91217ebd，单测 tests/workflowStore.test.ts
