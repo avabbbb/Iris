@@ -2793,7 +2793,7 @@ export class BrowserAgentKernel {
     return estimateRequestTokens({
       messages: this.agent.state.messages,
       systemPrompt: this.agent.state.systemPrompt,
-      toolsJson: JSON.stringify(this.requestTools().map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters }))),
+      toolsJson: () => JSON.stringify(this.requestTools().map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters }))),
       pendingText: pending.text,
       pendingImages: pending.images,
     });
