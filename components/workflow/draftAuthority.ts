@@ -48,7 +48,14 @@ export type WorkflowDraftAuthorityResult = {
   error: { code: 'PRECONDITION_FAILED' | 'BAD_REQUEST' | 'NOT_FOUND'; message: string; objectId?: string; currentVersion?: number };
 };
 
-const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
+// 同一个对象引用必然相等：先比引用，省掉大画布上成千上万次 JSON.stringify。
+const same = (left: unknown, right: unknown) => left === right || JSON.stringify(left) === JSON.stringify(right);
+/** 按 id 建索引；重复 id 保留第一个，与原来的 Array.find 语义一致。 */
+function firstById<T extends { id: string }>(items: readonly T[]): Map<string, T> {
+  const byId = new Map<string, T>();
+  for (const item of items) if (!byId.has(item.id)) byId.set(item.id, item);
+  return byId;
+}
 const snapshot = (project: WorkflowProject): WorkflowSnapshot => ({
   projectId: project.id,
   title: project.title,
@@ -110,10 +117,10 @@ function appendChangeSet(
   after: WorkflowDraftFrame,
   request: Pick<WorkflowDraftChangeSetRequest, 'id' | 'actor' | 'intent'>,
 ) {
-  const nodes = after.nodes.map(node => versionNode(before.nodes.find(item => item.id === node.id), node));
-  const connections = after.connections.map(connection => (
-    versionConnection(before.connections.find(item => item.id === connection.id), connection)
-  ));
+  const beforeNodes = firstById(before.nodes);
+  const beforeConnections = firstById(before.connections);
+  const nodes = after.nodes.map(node => versionNode(beforeNodes.get(node.id), node));
+  const connections = after.connections.map(connection => versionConnection(beforeConnections.get(connection.id), connection));
   const nodeChanges = changes(before.nodes, nodes);
   const connectionChanges = changes(before.connections, connections);
   const nodeOrderBefore = before.nodes.map(node => node.id);
@@ -359,9 +366,9 @@ export function workflowDocumentOperationsFromFrames(
   const afterNodes = new Map(after.nodes.map(node => [node.id, node]));
   const beforeConnections = new Map(before.connections.map(connection => [connection.id, connection]));
   const afterConnections = new Map(after.connections.map(connection => [connection.id, connection]));
-  const changedConnectionIds = before.connections
+  const changedConnectionIds = new Set(before.connections
     .filter(connection => afterConnections.has(connection.id) && !same(connection, afterConnections.get(connection.id)))
-    .map(connection => connection.id);
+    .map(connection => connection.id));
   const deletedConnectionIds = before.connections
     .filter(connection => !afterConnections.has(connection.id))
     .map(connection => connection.id);
@@ -376,7 +383,7 @@ export function workflowDocumentOperationsFromFrames(
     operations.push({ type: 'update_node', id, patch, replaceMetadata: true });
   });
   after.connections
-    .filter(connection => !beforeConnections.has(connection.id) || changedConnectionIds.includes(connection.id))
+    .filter(connection => !beforeConnections.has(connection.id) || changedConnectionIds.has(connection.id))
     .forEach(connection => operations.push({ type: 'connect_nodes', ...connection }));
   const beforeOrder = before.nodes.map(node => node.id).filter(id => afterNodes.has(id));
   const afterOrder = after.nodes.map(node => node.id);

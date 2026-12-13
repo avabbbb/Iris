@@ -119,7 +119,8 @@ function usageTokens(message: AgentMessage): number {
 export function estimateRequestTokens(input: {
   messages: readonly AgentMessage[];
   systemPrompt?: string;
-  toolsJson?: string;
+  /** 工具定义 JSON；传函数时只在没有可信 usage、需要从头估算时才序列化。 */
+  toolsJson?: string | (() => string);
   pendingText?: string;
   pendingImages?: number;
 }): number {
@@ -143,7 +144,7 @@ export function estimateRequestTokens(input: {
     for (let index = usageIndex + 1; index < messages.length; index += 1) trailing += estimateMessageTokens(messages[index]);
     return usage + trailing + pending;
   }
-  let total = estimateTextTokens(input.systemPrompt || '') + estimateTextTokens(input.toolsJson || '');
+  let total = estimateTextTokens(input.systemPrompt || '') + estimateTextTokens((typeof input.toolsJson === 'function' ? input.toolsJson() : input.toolsJson) || '');
   for (const message of messages) total += estimateMessageTokens(message);
   return total + pending;
 }
