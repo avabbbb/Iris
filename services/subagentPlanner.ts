@@ -50,6 +50,8 @@ export function subRunProgressReporter(projectId: string, linger = 8000) {
 export async function runPlannedDelegation(input: {
   projectId: string;
   goal?: string;
+  /** 批级共享背景：没写 context 的子任务都带上它（学 oh-my-pi task 的 context）。 */
+  context?: string;
   tasks: ReadonlyArray<SubagentTaskSpec & { dependsOn?: readonly string[] }>;
   signal?: AbortSignal;
   confirm: (summary: string, request?: AgentConfirmRequest) => Promise<AgentConfirmVerdict>;
@@ -75,6 +77,7 @@ export async function runPlannedDelegation(input: {
   const plan = planDynamicConcurrency(steps.map(step => ({ taskId: step.id, dependsOn: step.dependsOn })), { quotaCap: input.quotaCap ?? 3 });
   if (!plan.valid) return { ok: false, isError: true, message: plan.error || '计划有循环依赖，没有派发。' };
 
+  const sharedContext = String(input.context || '').trim();
   const goal = String(input.goal || '').trim() || steps.map(step => step.intent).join('；').slice(0, 40);
   const planArgs: SubagentPlanArgs = { goal, steps, layers: plan.dagLayers, concurrency: plan.recommendedConcurrency };
   const verdict = readConfirmVerdict(await input.confirm(`按计划派 ${steps.length} 个子 Agent：${goal}`, {
@@ -82,7 +85,7 @@ export async function runPlannedDelegation(input: {
     command: 'iris_delegate_subagent',
     tool: 'iris_delegate_subagent',
     args: { plan: planArgs },
-    reason: `${plan.dagLayers.length} 步 · 最多同时 ${plan.recommendedConcurrency} 个 · 子 Agent 不会生成、不会删除`,
+    reason: `${plan.dagLayers.length} 步 · 最多同时 ${plan.recommendedConcurrency} 个 · 子 Agent 不会生成、不会删除${sharedContext ? ` · 共享背景：${sharedContext.slice(0, 60)}${sharedContext.length > 60 ? '…' : ''}` : ''}`,
   }));
   if (!verdict.approved) {
     return { ok: false, cancelled: true, message: verdict.message || '用户没有开始这个计划，没有派发任何子 Agent。', plan: planArgs };
@@ -104,6 +107,7 @@ export async function runPlannedDelegation(input: {
     onProgress: subRunProgressReporter(input.projectId),
   });
   const summaries = new Map<string, string>();
+  const partial = new Set<string>();
   const coordinatorTasks: CoordinatorSubTaskSpec[] = steps.map(step => {
     const source = input.tasks.find(task => (task.id || '') === step.id) || input.tasks[steps.indexOf(step)];
     return {
@@ -123,6 +127,7 @@ export async function runPlannedDelegation(input: {
             role: step.role,
             intent: upstream.length ? `${step.intent}\n上游已经做完：\n${upstream.map(line => `- ${line}`).join('\n')}` : step.intent,
             maxTier: step.maxTier,
+            ...(source?.context || sharedContext ? { context: source?.context || sharedContext } : {}),
           };
           try {
             const outcome = await worker({
@@ -137,7 +142,8 @@ export async function runPlannedDelegation(input: {
                 ops,
               }),
             });
-            summaries.set(step.id, `${step.role}：${outcome.summary}`);
+            if (outcome.incomplete) partial.add(step.id);
+            summaries.set(step.id, `${step.role}：${outcome.incomplete ? '（未完成）' : ''}${outcome.summary}`);
             return { ok: true, output: outcome.summary, producedAssetIds: [...(outcome.affectedNodeIds || [])] };
           } catch (error) {
             return { ok: false, recoverable: false, error: error instanceof Error ? error.message : String(error) };
@@ -149,12 +155,12 @@ export async function runPlannedDelegation(input: {
   const run = await defaultAgentCoordinator.runGoal({ projectId: input.projectId, title: goal, tasks: coordinatorTasks, budgetCapUsd: input.budgetCapUsd, quotaCap: plan.recommendedConcurrency });
   const results = steps.map(step => {
     const record = run.tasks.find(item => item.taskId === step.id);
-    const status = record?.status === 'completed' ? 'done' : record?.status === 'cancelled' ? 'cancelled' : 'error';
-    const summary = status === 'done' ? String(run.outputs[step.id] ?? '已完成') : record?.error || '没有完成';
+    const status = record?.status === 'completed' ? (partial.has(step.id) ? 'partial' : 'done') : record?.status === 'cancelled' ? 'cancelled' : 'error';
+    const summary = status === 'done' || status === 'partial' ? String(run.outputs[step.id] ?? '已完成') : record?.error || '没有完成';
     return { id: step.id, role: step.role, status, summary, affectedNodeIds: record?.producedAssetIds || [] };
   });
   return {
-    ok: run.ok && results.every(item => item.status === 'done'),
+    ok: run.ok && results.every(item => item.status === 'done' || item.status === 'partial'),
     goalId: run.goal.goalId,
     plan: { layers: plan.dagLayers, concurrency: plan.recommendedConcurrency, rationale: plan.rationale },
     collapsedReceipts: results.map(item => `[${item.status.toUpperCase()}] ${item.role} · ${item.summary.replace(/\s+/g, ' ').slice(0, 140)}`),

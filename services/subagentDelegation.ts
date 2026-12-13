@@ -34,13 +34,16 @@ export interface SubagentTaskSpec {
   readonly priority?: AgentPriorityLane;
   readonly estimatedCostUsd?: number;
   readonly operations?: readonly WorkflowDocumentOperation[];
+  /** 这批子任务共享的背景（目标 / 约束 / 风格 / 不要做的事）；进每个子 Agent 的提示词，截到 1500 字。不 fork 父对话。 */
+  readonly context?: string;
   readonly metadata?: Record<string, unknown>;
 }
 
 export interface SubagentCollapsedReceipt {
   readonly subagentId: string;
   readonly role: string;
-  readonly status: 'done' | 'blocked' | 'error' | 'aborted';
+  /** partial = 步数用完还没做完，交了一句收尾结论（2026-12-14，不再冒充 done）。 */
+  readonly status: 'done' | 'partial' | 'blocked' | 'error' | 'aborted';
   readonly oneLineReceipt: string;
   readonly affectedNodeIds: readonly string[];
   readonly commitRevision?: number;
@@ -54,6 +57,8 @@ export interface SubagentDelegationBatchReport {
   readonly batchId: string;
   readonly totalTasks: number;
   readonly succeededCount: number;
+  /** 没做完、但交了收尾结论的子 Agent 数（不算失败，也不算成功）。 */
+  readonly partialCount: number;
   readonly blockedCount: number;
   readonly failedCount: number;
   readonly totalElapsedMs: number;
@@ -222,6 +227,8 @@ export type SubagentWorkerFn = (
   affectedNodeIds?: readonly string[];
   commitRevision?: number;
   rebased?: boolean;
+  /** 步数用完还没结论：dispatcher 记成 partial。 */
+  incomplete?: boolean;
 }>;
 
 /**
@@ -253,6 +260,8 @@ export class CoordinatorSubagentDispatcher {
   async dispatchBatch(options: {
     batchId?: string;
     tasks: readonly SubagentTaskSpec[];
+    /** 批级共享背景（学 oh-my-pi task 的 context）：没写 context 的子任务都带上它。 */
+    context?: string;
     signal?: AbortSignal;
     projectCoordinator?: CoalescedCanvasProjectCoordinator;
     worker?: SubagentWorkerFn;
@@ -266,15 +275,19 @@ export class CoordinatorSubagentDispatcher {
     const batchId = options.batchId || `subbatch_${Date.now().toString(36)}`;
     const baseRevision = options.projectCoordinator?.getLatestProject().draftVersion || 1;
 
+    const shared = String(options.context ?? '').trim();
+    const tasks = shared ? options.tasks.map(task => (task.context ? task : { ...task, context: shared })) : options.tasks;
     const results = await Promise.all(
-      options.tasks.map((task, idx) => this.runOne(batchId, idx, task, baseRevision, options)),
+      tasks.map((task, idx) => this.runOne(batchId, idx, task, baseRevision, options)),
     );
 
     let succeededCount = 0;
+    let partialCount = 0;
     let blockedCount = 0;
     let failedCount = 0;
     for (let i = 0; i < results.length; i++) {
       if (results[i].status === 'done') succeededCount++;
+      else if (results[i].status === 'partial') partialCount++;
       else if (results[i].status === 'blocked') blockedCount++;
       else failedCount++;
     }
@@ -283,6 +296,7 @@ export class CoordinatorSubagentDispatcher {
       batchId,
       totalTasks: options.tasks.length,
       succeededCount,
+      partialCount,
       blockedCount,
       failedCount,
       totalElapsedMs: Number((performance.now() - t0).toFixed(2)),
@@ -398,11 +412,12 @@ export class CoordinatorSubagentDispatcher {
 
       const elapsedMs = Number((performance.now() - tStart).toFixed(2));
       const cleanSummary = String(outcome.summary || '已完成').replace(/\s+/g, ' ').slice(0, 140);
+      const status = outcome.incomplete ? 'partial' : 'done';
       return {
         subagentId,
         role: task.role,
-        status: 'done',
-        oneLineReceipt: `[DONE] ${task.role} (${elapsedMs}ms) · ${cleanSummary}`,
+        status,
+        oneLineReceipt: `[${status.toUpperCase()}] ${task.role} (${elapsedMs}ms) · ${cleanSummary}`,
         affectedNodeIds: outcome.affectedNodeIds ?? [],
         commitRevision: outcome.commitRevision,
         rebased: outcome.rebased,

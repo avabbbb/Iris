@@ -67,10 +67,22 @@ export interface SubagentWorkerDeps {
   getApproval?: () => ApprovalContext;
   approve?: SubagentApproveFn;
   onProgress?: (update: SubagentProgress) => void;
-  /** 每个子 Agent 最多几步（一步 = 一次模型调用）；缺省 6。 */
+  /** 每个子 Agent 最多几步（一步 = 一次模型调用）；缺省 6。用完还没结论时，再多问一次「只汇报、不调工具」的收尾。 */
   maxSteps?: number;
+  /**
+   * 单个子 Agent 的运行时间上限（毫秒，缺省 120_000；0 = 不限）。等用户点确认卡的时间不算在内。
+   * 到点即停（模型客户端不理 signal 也能退出），回执记为 error · SUBAGENT_TIMEOUT，与用户手动停止（aborted）分开。
+   * 学 oh-my-pi `task.maxRuntimeMs`：一条挂住的线路不该拖住整批。
+   */
+  timeoutMs?: number;
   newNodeId?: () => string;
 }
+
+/** 连续几次回复不是约定的 JSON 就提前收尾（学 oh-my-pi MAX_YIELD_TOOL_ERRORS）。 */
+export const SUBAGENT_MAX_INVALID_REPLIES = 3;
+export const SUBAGENT_DEFAULT_TIMEOUT_MS = 120_000;
+/** 批级共享背景进提示词的上限（字）。 */
+export const SUBAGENT_CONTEXT_MAX_CHARS = 1500;
 
 export const SUBAGENT_NO_MODEL_MESSAGE = '没有可用的对话模型（在「设置 → 模型服务」里配一个 Agent 文本模型的 Key 后再试），子 Agent 没有运行。';
 
@@ -224,13 +236,53 @@ function systemPrompt(task: SubagentTaskSpec, tools: readonly SubagentToolDef[])
   ].join('\n');
 }
 
+function contextLine(task: SubagentTaskSpec) {
+  const raw = String(task.context ?? '').trim();
+  if (!raw) return '';
+  return `背景（这批子任务共享）：${raw.length > SUBAGENT_CONTEXT_MAX_CHARS ? `${raw.slice(0, SUBAGENT_CONTEXT_MAX_CHARS - 1)}…` : raw}`;
+}
+
 function userPrompt(task: SubagentTaskSpec, transcript: string[]) {
   return [
+    contextLine(task),
     `任务：${task.intent}`,
     task.targetNodeIds?.length ? `相关节点：${task.targetNodeIds.join(', ')}` : '',
     transcript.length ? `已经做过的步骤：\n${transcript.join('\n')}` : '',
     '下一步？',
   ].filter(Boolean).join('\n\n');
+}
+
+/** 步数用完（或连续答非所问）时的收尾提示：不许再调工具，只交一句结论，说清做了什么、还差什么。 */
+function finalizePrompt(task: SubagentTaskSpec, transcript: string[]) {
+  return [
+    contextLine(task),
+    `任务：${task.intent}`,
+    transcript.length ? `已经做过的步骤：\n${transcript.join('\n')}` : '',
+    '步数已经用完。现在不许再调工具，只回一个 JSON：{"done": true, "summary": "一句话：做了什么、还差什么"}',
+  ].filter(Boolean).join('\n\n');
+}
+
+function timeoutError(ms: number) {
+  return Object.assign(new Error(`子 Agent 超时（${Math.round(ms / 1000)}s）已停下`), { code: 'SUBAGENT_TIMEOUT' });
+}
+
+/**
+ * 在剩余时间内跑一步；到点先拒绝（SUBAGENT_TIMEOUT）再中止这一步的 signal，所以不理 signal 的客户端也拖不住。
+ * 外部停止（用户点停）照常以 AbortError 结束。
+ */
+function withDeadline<T>(remainingMs: number, totalMs: number, outer: AbortSignal, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  if (!Number.isFinite(remainingMs)) return run(outer);
+  if (remainingMs <= 0) return Promise.reject(timeoutError(totalMs));
+  const controller = new AbortController();
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const finish = (fn: () => void) => { if (settled) return; settled = true; clearTimeout(timer); outer.removeEventListener('abort', onOuter); fn(); };
+    const onOuter = () => finish(() => { controller.abort(); reject(Object.assign(new Error('已停止'), { name: 'AbortError' })); });
+    const timer = setTimeout(() => finish(() => { reject(timeoutError(totalMs)); controller.abort(); }), remainingMs);
+    if (outer.aborted) { onOuter(); return; }
+    outer.addEventListener('abort', onOuter, { once: true });
+    run(controller.signal).then(value => finish(() => resolve(value)), error => finish(() => reject(error)));
+  });
 }
 
 function parseStep(raw: string): { done: true; summary: string } | { done: false; tool: string; args: Record<string, unknown>; say: string } | null {
@@ -265,6 +317,7 @@ const argTargets = (args: Record<string, unknown>) => [
  */
 export function createModelSubagentWorker(deps: SubagentWorkerDeps): SubagentWorkerFn {
   const maxSteps = Math.max(1, deps.maxSteps ?? 6);
+  const timeoutMs = deps.timeoutMs === 0 ? Number.POSITIVE_INFINITY : Math.max(1, deps.timeoutMs ?? SUBAGENT_DEFAULT_TIMEOUT_MS);
   let counter = 0;
   const newNodeId = deps.newNodeId ?? (() => `sub_note_${Date.now().toString(36)}_${(counter += 1)}`);
   return async (ctx: CoordinatorSubagentExecutorContext) => {
@@ -277,11 +330,23 @@ export function createModelSubagentWorker(deps: SubagentWorkerDeps): SubagentWor
     const tools = SUBAGENT_TOOLS.filter(tool => task.maxTier === 'write' || tool.tier === 'read');
     const transcript: string[] = [];
     const affected = new Set<string>();
+    const model = deps.model;
+    // 计时只算子 Agent 自己在跑的时间；等用户点确认卡的那段不算。
+    let usedMs = 0;
+    const timed = async <T>(run: (stepSignal: AbortSignal) => Promise<T>): Promise<T> => {
+      const t0 = Date.now();
+      try {
+        return await withDeadline(timeoutMs - usedMs, timeoutMs, signal, run);
+      } finally {
+        usedMs += Date.now() - t0;
+      }
+    };
+    let invalidStreak = 0;
     report({ phase: 'running', tool: '思考', ...(task.targetNodeIds?.length ? { targetNodeIds: [...task.targetNodeIds] } : {}) });
     try {
       for (let step = 0; step < maxSteps; step += 1) {
         if (signal.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' });
-        const reply = await deps.model({ system: systemPrompt(task, tools), prompt: userPrompt(task, transcript), signal });
+        const reply = await timed(stepSignal => model({ system: systemPrompt(task, tools), prompt: userPrompt(task, transcript), signal: stepSignal }));
         if (reply.ok === false) {
           const message = reply.reason === 'no_route' ? SUBAGENT_NO_MODEL_MESSAGE : `模型调用失败：${clip(reply.error, 120)}`;
           throw Object.assign(new Error(message), { code: reply.reason === 'no_route' ? 'SUBAGENT_NO_MODEL' : 'SUBAGENT_MODEL_ERROR' });
@@ -289,8 +354,11 @@ export function createModelSubagentWorker(deps: SubagentWorkerDeps): SubagentWor
         const parsed = parseStep(reply.text);
         if (!parsed) {
           transcript.push(`${step + 1}. （你的回复不是约定的 JSON，请只回一个 JSON 对象）`);
+          invalidStreak += 1;
+          if (invalidStreak >= SUBAGENT_MAX_INVALID_REPLIES) break;
           continue;
         }
+        invalidStreak = 0;
         if (parsed.done === true) {
           const summary = parsed.summary || '已完成';
           report({ phase: 'done', summary });
@@ -338,18 +406,27 @@ export function createModelSubagentWorker(deps: SubagentWorkerDeps): SubagentWor
         }
         let resultText: string;
         try {
-          const result = await tool.run(parsed.args, { project: deps.getProject(), commitOps: ctx.commitOps, newNodeId, allowedNodeIds: task.targetNodeIds, lane: task.role });
+          const result = await timed(() => tool.run(parsed.args, { project: deps.getProject(), commitOps: ctx.commitOps, newNodeId, allowedNodeIds: task.targetNodeIds, lane: task.role }));
           result.affected?.forEach(id => affected.add(id));
           resultText = result.text;
         } catch (error) {
+          if ((error as { code?: string })?.code === 'SUBAGENT_TIMEOUT' || (error as Error)?.name === 'AbortError') throw error;
           resultText = `出错：${error instanceof Error ? error.message : String(error)}`;
         }
         ctx.loopGuard.afterToolResult({ isError: resultText.startsWith('出错'), ...(resultText.startsWith('出错') ? { errorText: resultText } : {}), mutatedState: tool.tier !== 'read' && !resultText.startsWith('出错') });
         transcript.push(`${step + 1}. ${tool.name} ${JSON.stringify(parsed.args)} → ${clip(resultText, 600)}`);
       }
-      const summary = `步数用完（${maxSteps} 步）还没结论；已做：${transcript.length} 步`;
-      report({ phase: 'done', summary });
-      return { summary, affectedNodeIds: [...affected] };
+      // 步数用完 / 连续答非所问：再问一次只汇报（学 oh-my-pi forced final yield），结果如实标成未完成，不冒充 [DONE]。
+      if (signal.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' });
+      const fallback = `步数用完（${maxSteps} 步）还没结论；已做：${transcript.length} 步`;
+      let summary = fallback;
+      const final = await timed(stepSignal => model({ system: systemPrompt(task, []), prompt: finalizePrompt(task, transcript), signal: stepSignal }));
+      if (final.ok) {
+        const parsed = parseStep(final.text);
+        if (parsed?.done === true && parsed.summary) summary = parsed.summary;
+      }
+      report({ phase: 'done', summary: `未完成：${summary}` });
+      return { summary, affectedNodeIds: [...affected], incomplete: true };
     } catch (error) {
       report({ phase: 'error', summary: error instanceof Error ? error.message : String(error) });
       throw error;

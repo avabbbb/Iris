@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat(agent): 子 Agent 学 oh-my-pi / Codex 三件事——① 步数用完（或连续 3 次答非所问）时再问一次「不许调工具、只交结论」，回执记为新状态 `[PARTIAL]`（批报告加 `partialCount`，不算失败也不再冒充 `[DONE]`），下游拿到「（未完成）」前缀；② 单个子 Agent 运行上限 `timeoutMs`（缺省 120 秒，0 关闭，等用户确认卡的时间不算），模型客户端不理 signal 也能退出，记为 `[ERROR]` · `SUBAGENT_TIMEOUT`，与用户手动停止（aborted）分开；③ `iris_delegate_subagent` 新增批级 `context`（≤1500 字），放进每个子 Agent 提示词「任务」之前，计划卡显示前 60 字，不 fork 父对话。单测 tests/subagentWorker.test.ts（+7）、tests/subagentPlanner.test.tsx（+1）。
+
 - fix(byoa): 外部 Agent 启动参数——codex 加 `--sandbox workspace-write`（能往授权目录写产物；对照 codex-cli 0.175.0 `exec --help`），claude 加 `--verbose --permission-mode acceptEdits`（2.1.337 的 `--print` + `stream-json` 不带 `--verbose` 直接报错退出）；给外部 Agent 的说明里 `./iris-outputs/` 产物类型补上 Markdown / CSV。单测 tests/externalAgentBridgeArgv.test.ts。报告 docs/reports/2026-12-10-byoa-bridge-f4/
 
 - fix(workflow): 刷新 / 关页时保住 0.4 秒自动保存窗口内的最后一次编辑（F4）——pagehide 时同步记一份卸载日志到 localStorage，下次启动优先用它并补写回 IndexedDB。移植自 fix/sv-f3-f4 @91217ebd，单测 tests/workflowStore.test.ts

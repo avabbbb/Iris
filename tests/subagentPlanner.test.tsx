@@ -95,4 +95,26 @@ describe('coordinator plan → dispatch → collect', () => {
     expect(screen.getByTestId('agent-confirm-plan').textContent).toBe('① 分镜 · 拆镜头② 文案 · 写旁白（等 ①）');
     expect(screen.getByRole('button', { name: /^开始/ })).toBeInTheDocument();
   });
+
+  // 2026-12-14：计划路径也要带共享背景，并把步数用完的子任务如实标成 partial。
+  it('plan path passes the shared context to every step and marks a step that ran out of steps as partial', async () => {
+    const id = seed();
+    const prompts: string[] = [];
+    const model: SubagentModelClient = async ({ system, prompt }) => {
+      prompts.push(prompt);
+      if (system.includes('角色：分镜') && !prompt.includes('不许再调工具')) return { ok: true, text: '我先想想' }; // 连续答非所问 → 提前收尾
+      if (prompt.includes('不许再调工具')) return { ok: true, text: '{"done": true, "summary": "只拆了 1 镜"}' };
+      return { ok: true, text: '{"done": true, "summary": "旁白写好了"}' };
+    };
+    const confirm = vi.fn(async (_summary: string, _request?: AgentConfirmRequest) => true as never);
+    const tool = createCreativeWorkbenchTools({ projectId: id, confirm, getApproval: () => ({ mode: 'write' }), subagentModel: () => model }).find(item => item.name === 'iris_delegate_subagent')!;
+    const payload = payloadOf(await tool.execute('call-ctx', { goal: '咖啡短片', context: '暖色、胶片颗粒、18 秒', tasks }, new AbortController().signal));
+
+    expect(confirm.mock.calls[0][1]?.reason).toContain('共享背景：暖色、胶片颗粒、18 秒');
+    expect(prompts.every(p => p.startsWith('背景（这批子任务共享）：暖色、胶片颗粒、18 秒'))).toBe(true);
+    expect(payload.results[0]).toMatchObject({ id: 'a', status: 'partial', summary: '只拆了 1 镜' });
+    expect(payload.collapsedReceipts[0]).toMatch(/^\[PARTIAL\] 分镜 · 只拆了 1 镜$/);
+    expect(prompts.find(p => p.includes('任务：写旁白'))).toContain('分镜：（未完成）只拆了 1 镜');
+    expect(payload.results[1].status).toBe('done');
+  });
 });
