@@ -33,6 +33,8 @@ import {
   type CodexThreadSummary,
 } from '../../services/localExecBridgeClient';
 import { resumeCodexThreadFromIris } from '../../services/byoaExternalRuns';
+import { skillDraftFromExternalRun } from '../../services/skillDistillation';
+import { useUserSkillsStore, type UserSkillDraft } from '../../stores/useUserSkillsStore';
 import { pushAgentGroup } from '../../stores/useAgentGroupInboxStore';
 import type { UserApiKey } from '../../types';
 import type { WorkflowNode, WorkflowProject } from '../workflow/types';
@@ -59,6 +61,9 @@ export interface AgentChatPageSidebarProps {
   loadCodexThreads?: typeof fetchCodexThreads;
   loadCodexThread?: typeof fetchCodexThread;
   resumeCodex?: typeof resumeCodexThreadFromIris;
+  /** 测试注入：把做成的外部任务存成 Skill / 撤销。 */
+  saveSkill?: (draft: UserSkillDraft) => Promise<{ id: string; name: string }>;
+  removeSkill?: (id: string) => Promise<unknown>;
 }
 
 /** 本机 Codex 会话（BYOA 路线 C 第 ② 步）：只读看最近几条，用户写一句、点确认才让 Codex 在原会话里接着做。 */
@@ -68,6 +73,8 @@ function CodexThreadsBlock({
   loadThreads,
   loadThread,
   resume,
+  saveSkill,
+  removeSkill,
   onContinueInChat,
   onDone,
 }: {
@@ -76,6 +83,8 @@ function CodexThreadsBlock({
   loadThreads: typeof fetchCodexThreads;
   loadThread: typeof fetchCodexThread;
   resume: typeof resumeCodexThreadFromIris;
+  saveSkill: (draft: UserSkillDraft) => Promise<{ id: string; name: string }>;
+  removeSkill: (id: string) => Promise<unknown>;
   onContinueInChat: (thread: CodexThreadSummary, messages: Array<{ role: 'user' | 'assistant'; text: string }>) => void;
   onDone: (note: string) => void;
 }) {
@@ -87,6 +96,9 @@ function CodexThreadsBlock({
   const [composeId, setComposeId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [runningId, setRunningId] = useState<string | null>(null);
+  /** 刚做成的一次：可以存成 Skill。只留最近一次，存过就变成「撤销」。 */
+  const [lastDone, setLastDone] = useState<{ draft: UserSkillDraft; saved?: { id: string; name: string } } | null>(null);
+  const [skillNote, setSkillNote] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -115,9 +127,37 @@ function CodexThreadsBlock({
     setRunningId(null);
     setComposeId(null);
     setDraft('');
+    setSkillNote(null);
+    setLastDone(res.ok ? {
+      draft: skillDraftFromExternalRun({
+        agent: 'codex',
+        prompt,
+        summary: res.summary,
+        steps: res.sharedTurn?.steps,
+        artifacts: res.artifacts.map(a => ({ kind: a.kind, filename: a.filename })),
+        language: language === 'zho' ? 'zho' : 'en',
+      }),
+    } : null);
     onDone(res.ok
       ? L(`Codex 接着做完了，回收 ${res.artifacts.length} 件产物`, `Codex finished; ${res.artifacts.length} asset(s) collected`)
       : L(`Codex 没做成：${res.error?.message || '未知原因'}`, `Codex failed: ${res.error?.message || 'unknown error'}`));
+  };
+
+  const saveLast = async () => {
+    if (!lastDone || lastDone.saved) return;
+    try {
+      const saved = await saveSkill(lastDone.draft);
+      setLastDone({ ...lastDone, saved: { id: saved.id, name: saved.name } });
+      setSkillNote(L(`已存进我的技能库：「${saved.name}」`, `Saved to My Skills: “${saved.name}”`));
+    } catch (err) {
+      setSkillNote(err instanceof Error ? err.message : L('存失败了', 'Could not save'));
+    }
+  };
+  const undoSave = async () => {
+    if (!lastDone?.saved) return;
+    await removeSkill(lastDone.saved.id);
+    setLastDone({ draft: lastDone.draft });
+    setSkillNote(L('已撤销，没存', 'Undone'));
   };
 
   if (threads === null) return null;
@@ -128,6 +168,14 @@ function CodexThreadsBlock({
         <span>{L(`本机 Codex 会话 (${threads.length})`, `Local Codex sessions (${threads.length})`)}</span>
       </div>
       {threads.length === 0 && <p className="chat-side__meta">{error || L('还没有 Codex 会话', 'No Codex sessions yet')}</p>}
+      {lastDone && (
+        <div className="chat-side__byoa-skill" data-testid="chat-codex-save-skill">
+          <p className="chat-side__meta">{skillNote || L('这次做成了，下次同类任务想照做吗？', 'That worked. Reuse it next time?')}</p>
+          {lastDone.saved
+            ? <button type="button" className="chat-side__action" data-testid="chat-codex-undo-skill" onClick={() => void undoSave()}>{L('撤销', 'Undo')}</button>
+            : <button type="button" className="chat-side__action" data-testid="chat-codex-save-skill-btn" title={lastDone.draft.name} onClick={() => void saveLast()}>{L('存成 Skill', 'Save as Skill')}</button>}
+        </div>
+      )}
       {threads.map(thread => {
         const when = thread.updatedAt ? relativeTime(new Date(thread.updatedAt * 1000).toISOString(), language) : null;
         return (
@@ -275,7 +323,11 @@ export function AgentChatPageSidebar({
   loadCodexThreads = fetchCodexThreads,
   loadCodexThread = fetchCodexThread,
   resumeCodex = resumeCodexThreadFromIris,
+  saveSkill,
+  removeSkill,
 }: AgentChatPageSidebarProps) {
+  const createUserSkill = useUserSkillsStore(state => state.create);
+  const removeUserSkill = useUserSkillsStore(state => state.remove);
   const zh = language === 'zho';
   const L = (zho: string, en: string) => (zh ? zho : en);
   const route = useMemo(() => resolveBrowserAgentTextRoute(userApiKeys), [userApiKeys]);
@@ -637,6 +689,8 @@ export function AgentChatPageSidebar({
             loadThreads={loadCodexThreads}
             loadThread={loadCodexThread}
             resume={resumeCodex}
+            saveSkill={saveSkill ?? createUserSkill}
+            removeSkill={removeSkill ?? removeUserSkill}
             onContinueInChat={handleBringCodexThread}
             onDone={handleCodexDone}
           />

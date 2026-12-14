@@ -543,6 +543,16 @@
   border-radius: var(--craft-r-sm, 10px);
   background: var(--craft-hover);
 }
+.chat-side__byoa-skill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--craft-r-sm, 10px);
+  background: var(--craft-hover);
+}
+.chat-side__byoa-skill .chat-side__meta { margin: 0; min-width: 0; }
 .chat-side__byoa-turn-head {
   display: flex;
   align-items: center;
