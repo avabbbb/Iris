@@ -560,6 +560,53 @@
   line-height: 1.45;
 }
 
+/* 本机 Codex 会话（BYOA 路线 C ②）：只读最近几条 + 写一句让 Codex 接着做。 */
+.chat-side__codex-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.chat-side__codex-messages li {
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-side__codex-messages li b {
+  margin-right: 6px;
+  color: var(--isl-ink);
+  font-weight: 600;
+}
+.chat-side__codex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-side__codex-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chat-side__codex-compose textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid color-mix(in srgb, var(--isl-ink) 12%, transparent);
+  border-radius: var(--craft-r-sm, 10px);
+  padding: 6px 8px;
+  color: var(--isl-ink);
+  background: var(--isl-card);
+  font: inherit;
+  font-size: 12px;
+}
+.chat-side__codex-compose textarea:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.chat-side__action:disabled { opacity: 0.5; cursor: default; }
+
 /* ── Craft · 空会话：奶蛙 + 一句话 + 居中的 composer（Hark 式），四个快捷入口退成一排安静的文字建议 ── */
 .iris-chat-page .agent-conversation--page[data-empty] .workflow-agent__body { justify-content: center; }
 .iris-chat-page .agent-conversation--page[data-empty] .agent-conversation__viewport { flex: 0 0 auto; min-height: 0; }

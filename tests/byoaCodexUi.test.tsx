@@ -1,0 +1,144 @@
+// BYOA 路线 C ②③（2026-12-14）：侧栏「本机 Codex 会话」只读 + 接着做；奶家人名单显示「外部」成员。
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AgentChatPageSidebar } from '../components/agent/AgentChatPageSidebar';
+import { naiwaTeamRoster } from '../components/agent/naiwaTeamRoster';
+import { byoaExternalRunsStore, resumeCodexThreadFromIris } from '../services/byoaExternalRuns';
+import { useAgentGroupInboxStore } from '../stores/useAgentGroupInboxStore';
+
+const THREAD = {
+  id: '019b0000-aaaa-7000-8000-000000000001',
+  preview: '帮我把分镜整理成表格',
+  cwd: '/work/film',
+  model: 'gpt-5.5',
+  createdAt: 1765600000,
+  updatedAt: Math.floor(Date.now() / 1000) - 120,
+  status: 'notLoaded',
+  parentThreadId: null,
+};
+
+afterEach(() => { byoaExternalRunsStore.reset(); });
+
+describe('sidebar: local Codex sessions', () => {
+  it('lists, views read-only, brings to chat, and only resumes after the user writes a line and confirms', async () => {
+    const loadThread = vi.fn(async () => ({ ok: true, messages: [{ role: 'user' as const, text: '整理分镜' }, { role: 'assistant' as const, text: '好了，3 镜' }] }));
+    const resume = vi.fn(async () => ({ ok: true, summary: '加好了', artifacts: [] }));
+    render(
+      <AgentChatPageSidebar
+        language="zho"
+        project={null}
+        userApiKeys={[]}
+        onOpenSettings={vi.fn()}
+        onOpenCanvas={vi.fn()}
+        onOpenConnections={vi.fn()}
+        probeBridge={async () => ({ bridgeOnline: true, hosts: [] })}
+        loadByoaTurns={async () => ({ bridgeOnline: true, turns: [] })}
+        loadCodexThreads={async () => ({ ok: true, threads: [THREAD], nextCursor: null })}
+        loadCodexThread={loadThread}
+        resumeCodex={resume}
+      />,
+    );
+    const row = await screen.findByTestId(`chat-codex-thread-${THREAD.id}`);
+    expect(row).toHaveTextContent('帮我把分镜整理成表格');
+    expect(screen.getByTestId('chat-side-codex-threads')).toHaveTextContent('本机 Codex 会话 (1)');
+
+    fireEvent.click(screen.getByTestId(`chat-codex-open-${THREAD.id}`));
+    await waitFor(() => expect(screen.getByTestId(`chat-codex-messages-${THREAD.id}`)).toHaveTextContent('好了，3 镜'));
+    expect(loadThread).toHaveBeenCalledWith(THREAD.id);
+
+    fireEvent.click(screen.getByTestId(`chat-codex-bring-${THREAD.id}`));
+    expect(useAgentGroupInboxStore.getState().pendingGroup?.prompt).toContain('好了，3 镜');
+
+    fireEvent.click(screen.getByTestId(`chat-codex-resume-${THREAD.id}`));
+    const confirm = screen.getByTestId(`chat-codex-confirm-${THREAD.id}`);
+    expect(confirm).toBeDisabled();
+    expect(resume).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId(`chat-codex-draft-${THREAD.id}`), { target: { value: '再加一镜雨天' } });
+    fireEvent.click(screen.getByTestId(`chat-codex-confirm-${THREAD.id}`));
+    await waitFor(() => expect(resume).toHaveBeenCalledWith({ threadId: THREAD.id, cwd: '/work/film', prompt: '再加一镜雨天', projectId: undefined }));
+    await screen.findByText(/Codex 接着做完了，回收 0 件产物/);
+  });
+
+  it('says so honestly when Codex is not available', async () => {
+    render(
+      <AgentChatPageSidebar
+        language="zho" project={null} userApiKeys={[]} onOpenSettings={vi.fn()} onOpenCanvas={vi.fn()} onOpenConnections={vi.fn()}
+        probeBridge={async () => ({ bridgeOnline: true, hosts: [] })}
+        loadByoaTurns={async () => ({ bridgeOnline: true, turns: [] })}
+        loadCodexThreads={async () => ({ ok: false, threads: [], error: { code: 'CAPABILITY_UNAVAILABLE', message: 'x' } })}
+      />,
+    );
+    expect(await screen.findByText('本机没有可用的 Codex')).toBeInTheDocument();
+  });
+
+  it('is hidden while the bridge is offline', async () => {
+    const loadThreads = vi.fn(async () => ({ ok: true, threads: [THREAD], nextCursor: null }));
+    render(
+      <AgentChatPageSidebar
+        language="zho" project={null} userApiKeys={[]} onOpenSettings={vi.fn()} onOpenCanvas={vi.fn()} onOpenConnections={vi.fn()}
+        probeBridge={async () => ({ bridgeOnline: false, hosts: [] })}
+        loadCodexThreads={loadThreads}
+      />,
+    );
+    await screen.findByText('离线');
+    expect(screen.queryByTestId('chat-side-codex-threads')).toBeNull();
+    expect(loadThreads).not.toHaveBeenCalled();
+  });
+});
+
+describe('external runs → roster', () => {
+  it('resumeCodexThreadFromIris marks the run working, then done with summary; delegate gets approved + resumeThreadId + cwd', async () => {
+    let seenWorking = false;
+    const delegate = vi.fn(async (req: Record<string, unknown>) => {
+      seenWorking = byoaExternalRunsStore.getSnapshot()[0]?.state === 'working';
+      expect(req).toMatchObject({ agent: 'codex', approved: true, resumeThreadId: THREAD.id, authorizedDir: '/work/film', prompt: '再加一镜' });
+      return { ok: true, summary: '加好了第 4 镜', threadId: THREAD.id, artifacts: [] };
+    });
+    await resumeCodexThreadFromIris({ threadId: THREAD.id, cwd: '/work/film', prompt: '再加一镜', projectId: 'p1' }, delegate as never);
+    expect(seenWorking).toBe(true);
+    const [run] = byoaExternalRunsStore.getSnapshot();
+    expect(run).toMatchObject({ agent: 'codex', state: 'done', summary: '加好了第 4 镜', projectId: 'p1' });
+  });
+
+  it('roster lists external members after the family, labelled 外部, filtered by canvas', () => {
+    byoaExternalRunsStore.start({ id: 'byoa-run-1', agent: 'codex', prompt: '再加一镜雨天', projectId: 'p1' });
+    byoaExternalRunsStore.start({ id: 'byoa-run-2', agent: 'claude', prompt: '别的画布', projectId: 'p2' });
+    byoaExternalRunsStore.finish('byoa-run-2', { ok: false, summary: '退出码 1' });
+    const roster = naiwaTeamRoster({ main: null, live: {}, subs: {}, projectId: 'p1', language: 'zho', external: byoaExternalRunsStore.getSnapshot() });
+    expect(roster.map(m => m.kind)).toEqual(['leader', 'external']);
+    expect(roster[1]).toMatchObject({ id: 'byoa-run-1', name: 'Codex（外部）', state: 'working', status: '在做', role: '再加一镜雨天' });
+    const all = naiwaTeamRoster({ main: null, live: {}, subs: {}, language: 'en', external: byoaExternalRunsStore.getSnapshot() });
+    expect(all.find(m => m.id === 'byoa-run-2')).toMatchObject({ name: 'Claude Code (external)', state: 'error', summary: '退出码 1' });
+  });
+
+  it('keeps at most 6 runs and never drops one still working', () => {
+    byoaExternalRunsStore.start({ id: 'w', agent: 'codex', prompt: 'working' });
+    for (let i = 0; i < 8; i++) {
+      byoaExternalRunsStore.start({ id: `d${i}`, agent: 'codex', prompt: 'x' });
+      byoaExternalRunsStore.finish(`d${i}`, { ok: true });
+    }
+    const ids = byoaExternalRunsStore.getSnapshot().map(r => r.id);
+    expect(ids).toHaveLength(6);
+    expect(ids).toContain('w');
+    expect(ids[0]).toBe('d7');
+  });
+});
+
+describe('LOGO menu: 外部 group', () => {
+  it('shows an 外部 group for external runs and opens their page with the external note', async () => {
+    vi.doMock('../components/agent/AgentActivityPanel', () => ({ AgentActivityPanel: () => <div /> }));
+    const { AgentDrawerSections } = await import('../components/agent/AgentDrawerSections');
+    byoaExternalRunsStore.start({ id: 'byoa-run-9', agent: 'codex', prompt: '再加一镜雨天', projectId: 'p1' });
+    byoaExternalRunsStore.finish('byoa-run-9', { ok: true, summary: '加好了第 4 镜' });
+    render(<AgentDrawerSections projectId="p1"><div>chat body</div></AgentDrawerSections>);
+    fireEvent.click(screen.getByRole('button', { name: '切换奶家人' }));
+    expect(screen.getByTestId('agent-team-external-group')).toHaveTextContent('外部');
+    const item = screen.getByText('Codex（外部）').closest('button')!;
+    expect(item).toHaveAttribute('data-member-kind', 'external');
+    fireEvent.click(item);
+    const page = screen.getByTestId('agent-member-page');
+    expect(page).toHaveTextContent('加好了第 4 镜');
+    expect(page).toHaveTextContent('外部 Agent');
+  });
+});
