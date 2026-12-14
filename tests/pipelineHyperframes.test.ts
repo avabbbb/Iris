@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toProductionSpecV1 } from '../tools/iris/pipeline/render.js';
 import { validateProductionSpec, type ProductionSpecV1 } from '../services/reverse/productionSpec';
-import { dbToLinearVolume, overlayLayout, voiceActiveAt } from '../services/reverse/remotionAdapter';
+import { dbToLinearVolume, overlayLayout, voiceActiveAt } from '../services/reverse/productionAdapter';
 
 const specV2 = {
   output: { width: 1080, height: 1920, fps: 30, durationMs: 4000 },
@@ -16,7 +16,7 @@ const specV2 = {
   },
 };
 
-describe('Remotion engine: spec V2 → ProductionSpec V1 with text / captions / audio', () => {
+describe('HyperFrames engine: spec V2 → ProductionSpec V1 with text / captions / audio', () => {
   it('carries every track in frames with static asset refs', () => {
     const spec = toProductionSpecV1(specV2, 'run_1', (id: string) => `static:${id}.bin`) as unknown as ProductionSpecV1;
     expect(spec.output).toEqual({ width: 1080, height: 1920, fps: 30, durationFrames: 120 });

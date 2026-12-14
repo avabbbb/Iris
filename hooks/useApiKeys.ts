@@ -170,6 +170,8 @@ export function buildAgentRuntimeSummary(input: {
 
 export function useApiKeys(isSettingsPanelOpen: boolean) {
     const [userApiKeys, setUserApiKeys] = useState<UserApiKey[]>([]);
+    /** 加密写入 Vault 失败时的提示；成功保存后清空。 */
+    const [keyVaultSaveError, setKeyVaultSaveError] = useState<string | null>(null);
     const [apiKeysLoaded, setApiKeysLoaded] = useState(false);
 
     const [clearKeysOnExit, setClearKeysOnExit] = useState<boolean>(() => {
@@ -245,7 +247,12 @@ export function useApiKeys(isSettingsPanelOpen: boolean) {
             void syncRuntimeAgentTextRoutes([]).catch(() => { /* Runtime may be unavailable in web builds. */ });
             return;
         }
-        void saveKeysEncrypted(userApiKeys);
+        void saveKeysEncrypted(userApiKeys)
+            .then(() => setKeyVaultSaveError(null))
+            .catch((err: unknown) => {
+                const detail = err instanceof Error ? err.message : String(err);
+                setKeyVaultSaveError(`AI 服务配置没有保存成功，刷新后会丢失（${detail}）。`);
+            });
         void syncRuntimeCredentials(userApiKeys)
             .then(() => syncRuntimeAgentTextRoutes(userApiKeys))
             .catch(() => { /* Runtime may be unavailable in web builds. */ });
@@ -407,6 +414,7 @@ export function useApiKeys(isSettingsPanelOpen: boolean) {
         userApiKeys,
         setUserApiKeys,
         apiKeysLoaded,
+        keyVaultSaveError,
 
         clearKeysOnExit,
         setClearKeysOnExit,

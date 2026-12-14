@@ -159,11 +159,14 @@ const App: React.FC = () => {
     const themePalette = THEME_PALETTES[resolvedTheme];
 
     const {
-        userApiKeys, setUserApiKeys, apiKeysLoaded,
+        userApiKeys, setUserApiKeys, apiKeysLoaded, keyVaultSaveError,
         clearKeysOnExit, setClearKeysOnExit,
         handleAddApiKey, handleDeleteApiKey, handleUpdateApiKey, handleSetDefaultApiKey,
         dynamicModelOptions, usageSummaryMap,
     } = useApiKeys(isSettingsPanelOpen);
+    useEffect(() => {
+        if (keyVaultSaveError) toast.show(keyVaultSaveError, 'error');
+    }, [keyVaultSaveError]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         Promise.all([
@@ -917,7 +920,22 @@ const App: React.FC = () => {
                 <ExtensionInstallPrompt isDark={resolvedTheme === 'dark'} t={t} />
             </Suspense>
             <ToastStack toasts={toast.toasts} onDismiss={toast.dismiss} />
-            <StudioHub language={language} historyItems={workflowSharedMedia} onRemoveHistory={id => setGenerationHistory(prev => prev.filter(item => item.id !== id))} />
+            <StudioHub
+                language={language}
+                historyItems={workflowSharedMedia}
+                onRemoveHistory={id => setGenerationHistory(prev => prev.filter(item => item.id !== id))}
+                // B4：首页「资产」打开的是同一份已保存素材（画布资产面板 → 个人），不是另一个空库。
+                myAssets={{
+                    library: assetLibrary,
+                    onRenameAsset: (id, name) => setAssetLibrary(prev => renameAsset(prev, id, name)),
+                    onRemoveAsset: id => setAssetLibrary(prev => removeAsset(prev, id)),
+                    onUpdateAssetTags: (id, tags) => setAssetLibrary(prev => updateAssetTags(prev, id, tags)),
+                    onRemoveAssetFromFolder: (itemId, folderId) => setAssetLibrary(prev => removeAssetFromFolder(prev, itemId, folderId)),
+                    onCreateFolder: (parentId, name) => setAssetLibrary(prev => addFolder(prev, { id: generateId(), name, parentId, createdAt: Date.now() })),
+                    onRenameFolder: (id, name) => setAssetLibrary(prev => renameFolder(prev, id, name)),
+                    onRemoveFolder: (id, deleteItems) => setAssetLibrary(prev => removeFolder(prev, id, deleteItems)),
+                }}
+            />
             <ConfirmHost />
             {/* 开发环境 + mock 模型（VITE_IRIS_MOCK=1）：右上角红色 MOCK 角标，截图 / 录屏一眼区分 mock 与真实模型。生产构建里整段被裁掉。 */}
             {import.meta.env.DEV && import.meta.env.VITE_IRIS_MOCK === '1' && <div className="iris-mock-badge" data-testid="iris-mock-badge" aria-hidden="true">MOCK</div>}

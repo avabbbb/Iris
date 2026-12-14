@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildProductionSpecV1 } from '../services/reverse/productionSpec';
-import { previewAssetKind, toPreviewSequences } from '../services/reverse/remotionAdapter';
+import { previewAssetKind, toPreviewSequences } from '../services/reverse/productionAdapter';
 import type { ReverseOutputRef } from '../services/reverse/types';
 
 const analysis = {
@@ -22,7 +22,7 @@ const completed = (id: string, shotId: string, path: string): ReverseOutputRef =
 
 const build = (outputs: ReverseOutputRef[]) => buildProductionSpecV1({ id: 'p1', analysis, outputs });
 
-describe('remotion preview adapter', () => {
+describe('production preview adapter', () => {
   it('classifies asset refs and keeps unknown ones as placeholders', () => {
     expect(previewAssetKind('https://cdn/a.mp4')).toBe('video');
     expect(previewAssetKind('/media/a.webm?x=1')).toBe('video');

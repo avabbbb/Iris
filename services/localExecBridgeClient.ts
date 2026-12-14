@@ -220,6 +220,8 @@ export async function delegateExternalAgentViaBridge(
     approved: boolean;
     /** 接着做本机已有的 Codex 会话（codex exec resume）；只对 codex 有效。 */
     resumeThreadId?: string;
+    /** 同一任务的标识：同一 taskId 又派了一次，旧运行的结果作废（STALE_DISPATCH，不入库）。不给则不启用。 */
+    taskId?: string;
   },
   explicitConnection?: ManagedAgentConnection | null,
   fetchImpl: typeof fetch = fetch,
@@ -236,6 +238,8 @@ export async function delegateExternalAgentViaBridge(
   sharedTurn?: ByoaSharedTurn;
   /** 外部 Agent 已经跑过（超时 / 非零退出），可能已消耗额度；不要自动重试。 */
   mayHaveSpent?: boolean;
+  /** 同一 taskId 已有更新的运行，本次结果作废（error.code = STALE_DISPATCH，artifacts 为空）。 */
+  stale?: boolean;
   error?: { code?: string; message?: string; details?: Record<string, unknown> };
 }> {
   const connection = explicitConnection !== undefined
@@ -264,8 +268,20 @@ export async function delegateExternalAgentViaBridge(
       artifacts?: Partial<PartitionedAssetRecord>[];
       sharedTurn?: ByoaSharedTurn;
       mayHaveSpent?: boolean;
+      stale?: boolean;
       error?: { code?: string; message?: string; details?: Record<string, unknown> };
     };
+    if (body.stale === true || body.error?.details?.stale === true) {
+      // 过期运行：不入库、不当成功，也不当成可重试的失败。
+      const runId = body.runId || (typeof body.error?.details?.runId === 'string' ? body.error.details.runId : undefined);
+      return {
+        ok: false,
+        stale: true,
+        ...(runId ? { runId } : {}),
+        artifacts: [],
+        error: { code: 'STALE_DISPATCH', message: '这个任务已经重新派出，这次较早的结果已忽略。' },
+      };
+    }
     if (!res.ok || body.ok !== true) {
       const mayHaveSpent = body.mayHaveSpent === true || body.error?.details?.mayHaveSpent === true;
       const runId = body.runId || (typeof body.error?.details?.runId === 'string' ? body.error.details.runId : undefined);

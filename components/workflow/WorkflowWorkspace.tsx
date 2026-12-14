@@ -15,6 +15,7 @@ import type { GenerationCapability, GenerationMode } from '../../services/genera
 import { activateBrowserWorkflowWriter } from '../../services/agentHostDiscovery';
 import { useAgentConnectionStore } from '../../stores/useAgentConnectionStore';
 import { createWorkflowNode } from './constants';
+import { findFreeSpawnPosition } from './agentSessionCard';
 import { applyWorkflowMutation, workflowDocumentOperationsFromFrames } from './draftAuthority';
 import { InfiniteWorkflow } from './InfiniteWorkflow';
 import { CanvasAgentPresenceBridge } from './CanvasAgentPresenceBridge';
@@ -283,19 +284,23 @@ function layoutMediaNodes(
   const k = Math.max(project.viewport.k, 0.12);
   const origin = { x: (360 - project.viewport.x) / k, y: (220 - project.viewport.y) / k };
   const columns = Math.min(4, Math.max(1, items.length));
+  // B1: 插入的媒体不压住已有节点（按真实尺寸找最近空位），同一批之间也互不重叠。
+  const placed: WorkflowNode[] = [...project.nodes];
   return items.map((item, index) => {
     const size = fitWorkflowMediaSize(item.type, item.naturalWidth, item.naturalHeight);
     const column = index % columns;
     const row = Math.floor(index / columns);
-    return {
-      ...createWorkflowNode(nanoid(), item.type, {
-        x: origin.x - size.width / 2 + column * 48,
-        y: origin.y - size.height / 2 + row * 48,
-      }, item.metadata),
+    const node = {
+      ...createWorkflowNode(nanoid(), item.type, findFreeSpawnPosition(placed, {
+        x: origin.x + column * 48,
+        y: origin.y + row * 48,
+      }, size), item.metadata),
       ...size,
       freeResize: false,
       title: item.title,
     };
+    placed.push(node);
+    return node;
   });
 }
 

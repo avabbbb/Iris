@@ -61,8 +61,15 @@ describe('Cut approval through the built-in Agent guard', () => {
   });
 
   it('describes Cut deletes in plain words', () => {
-    expect(describeAgentConfirmation({ kind: 'destructive', command: 'iris_cut_edit', args: { operations: [{ op: 'delete_clips', clipIds: ['a', 'b'] }, { op: 'remove_track', trackId: 't' }] } }, [], 'zho').title).toBe('在 Cut 里删除 2 个片段、1 条轨道');
-    expect(describeAgentConfirmation({ kind: 'destructive', command: 'iris_cut_subtitles', args: { action: 'replace_all', cues: [{}, {}] } }, [], 'zho')).toEqual({ title: '替换 Cut 里的全部字幕', detail: '新字幕 2 条' });
+    expect(describeAgentConfirmation({ kind: 'destructive', command: 'iris_cut_edit', args: { operations: [{ op: 'delete_clips', clipIds: ['a', 'b'] }, { op: 'remove_track', trackId: 't' }] } }, [], 'zho').title).toBe('在时间线里删除 2 个片段、1 条轨道');
+    expect(describeAgentConfirmation({ kind: 'destructive', command: 'iris_cut_subtitles', args: { action: 'replace_all', cues: [{}, {}] } }, [], 'zho')).toEqual({ title: '替换时间线里的全部字幕', detail: '新字幕 2 条' });
+    // 用户可见的确认文案不出现内部模块名「Cut」。
+    for (const [command, args] of [['iris_cut_edit', { operations: [{ op: 'delete_clips', clipIds: ['a'] }] }], ['iris_cut_edit', { operations: [{ op: 'trim' }] }], ['iris_cut_subtitles', { action: 'delete', clipIds: ['x'] }], ['iris_cut_subtitles', { action: 'import_srt' }], ['iris_cut_subtitles', { action: 'edit' }]] as const) {
+      for (const language of ['zho', 'en'] as const) {
+        const copy = describeAgentConfirmation({ kind: 'destructive', command, args: args as Record<string, unknown> }, [], language);
+        expect(`${copy.title} ${copy.detail ?? ''}`).not.toMatch(/\bCut\b/);
+      }
+    }
   });
 });
 

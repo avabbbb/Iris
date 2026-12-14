@@ -14,13 +14,23 @@ const VAULT_SALT_KEY = 'salt';
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
 
+/** 分块转 base64：`String.fromCharCode(...bytes)` 在大数组（模型目录 >~125KB）上会爆调用栈。 */
+export function bytesToBase64(bytes: Uint8Array): string {
+    const CHUNK = 0x8000;
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK) as unknown as number[]);
+    }
+    return btoa(binary);
+}
+
 async function getOrCreateSalt(): Promise<Uint8Array> {
     const existing = await vaultStorage.getItem<string>(VAULT_SALT_KEY);
     if (existing) {
         return Uint8Array.from(atob(existing), c => c.charCodeAt(0));
     }
     const salt = crypto.getRandomValues(new Uint8Array(16));
-    await vaultStorage.setItem(VAULT_SALT_KEY, btoa(String.fromCharCode(...salt)));
+    await vaultStorage.setItem(VAULT_SALT_KEY, bytesToBase64(salt));
     return salt;
 }
 
@@ -65,7 +75,7 @@ export async function encryptKeys(data: unknown): Promise<string> {
     const packed = new Uint8Array(iv.length + new Uint8Array(ciphertext).length);
     packed.set(iv, 0);
     packed.set(new Uint8Array(ciphertext), iv.length);
-    return V2_PREFIX + btoa(String.fromCharCode(...packed));
+    return V2_PREFIX + bytesToBase64(packed);
 }
 
 async function decryptWith<T>(packedBase64: string, derivation: KeyDerivation): Promise<T | null> {
@@ -88,14 +98,15 @@ export async function decryptKeys<T = unknown>(encoded: string): Promise<T | nul
 }
 
 /**
- * 持久化 API Key（加密后写入 localforage/IndexedDB）。
+ * 持久化 API Key（加密后写入 localforage/IndexedDB）。失败时抛出，由调用方告知用户（不再静默丢失）。
  */
 export async function saveKeysEncrypted(keys: unknown): Promise<void> {
-    const encrypted = await encryptKeys(keys);
     try {
+        const encrypted = await encryptKeys(keys);
         await vaultStorage.setItem(VAULT_STORAGE_KEY, encrypted);
     } catch (err) {
         console.error('[Storage] Failed to save encrypted keys', err);
+        throw err;
     }
 }
 
@@ -108,7 +119,7 @@ export async function loadKeysDecrypted<T = unknown>(): Promise<T | null> {
     const result = await decryptKeys<T>(vault);
     if (result !== null) {
         // 旧派生（含 userAgent）的密文读出后立刻改写为 v2，下次浏览器升级不再读不出。
-        if (!vault.startsWith(V2_PREFIX)) await saveKeysEncrypted(result);
+        if (!vault.startsWith(V2_PREFIX)) await saveKeysEncrypted(result).catch(() => { /* 旧密文仍可读，下次再改写 */ });
         return result;
     }
     // 解不开（典型：浏览器升级改了 userAgent）：先留存原密文，之后的保存不会把唯一副本覆盖掉。

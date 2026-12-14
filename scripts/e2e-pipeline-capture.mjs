@@ -2,7 +2,7 @@
 // capture.ui 端到端：本机起一个 localhost 页面，经 pipeline 命令边界截图 + 录屏，
 // 检查确认门、公网拒绝、授权文件夹 file://、页面内越界（点链接跳公网、302 到公网、外链子资源）、产物进 run 且 trace 有对应 Step。
 // Linux 以 root 身份或容器里没有 user namespace 时 Chromium 沙箱起不来，需显式 IRIS_CAPTURE_NO_SANDBOX=1。
-// 需要本机 Chromium（Playwright 自带、IRIS_CAPTURE_BROWSER，或 Remotion 已下载的 headless shell）。
+// 需要本机 Chromium（Playwright 自带或 IRIS_CAPTURE_BROWSER）。
 import { createServer } from 'node:http';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

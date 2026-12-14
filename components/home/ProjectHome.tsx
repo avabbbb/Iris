@@ -5,7 +5,7 @@ import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { listBrowserAgentSessions } from '../../services/browserAgentKernel';
 import { requestUiConfirm } from '../../services/uiConfirm';
-import { useStudioHubStore } from '../../stores/useStudioHubStore';
+import { LIBRARY_MY_ASSETS_SECTION, useStudioHubStore } from '../../stores/useStudioHubStore';
 import { useWorkflowMediaUrl } from '../workflow/media';
 import { createSampleCanvasProject, sampleCanvasTitle } from '../workflow/sampleProject';
 import { CanvasMiniPreview } from './CanvasMiniPreview';
@@ -718,7 +718,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
         <nav className={'iris-home__nav'} aria-label={zh ? '首页导航' : 'Home navigation'}>
           <button type={'button'} className={'iris-home__nav-item' + (selection === HOME_BLANK_KEY ? ' is-active' : '')} onClick={() => { select(HOME_BLANK_KEY); requestAnimationFrame(() => promptRef.current?.focus()); }}><Plus size={14} />{zh ? '新建' : 'New'}</button>
           <button type={'button'} className={'iris-home__nav-item' + (searchOpen ? ' is-active' : '')} aria-expanded={searchOpen} onClick={() => { setSearchOpen(open => !open); if (searchOpen) setQuery(''); }}><Search size={14} />{zh ? '搜索' : 'Search'}</button>
-          <button type={'button'} className={'iris-home__nav-item'} onClick={() => openHub('library')}><Images size={14} />{zh ? '资产' : 'Assets'}</button>
+          <button type={'button'} className={'iris-home__nav-item'} onClick={() => openHub('library', LIBRARY_MY_ASSETS_SECTION)}><Images size={14} />{zh ? '资产' : 'Assets'}</button>
           <button type={'button'} className={'iris-home__nav-item'} onClick={() => openHub('skills')}><Sparkles size={14} />Skill</button>
         </nav>
         {searchOpen && (

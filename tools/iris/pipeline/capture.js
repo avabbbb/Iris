@@ -2,7 +2,7 @@
 // 只允许 localhost / 回环地址，或授权文件夹内的 file:// 页面；不访问公网。
 // 边界不止校验入口 URL：浏览器里的每个请求（子资源、跳转、重定向、弹窗、WebSocket）都走同一条规则，
 // 越界的子资源直接拦掉，越界的导航 / 真实发出的越界响应让整次采集失败。Chromium 默认开沙箱。
-import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -191,23 +191,7 @@ export function normalizeCaptureArgs(args, roots = allowedRoots()) {
   return { url, mode, viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor, steps: normalized };
 }
 
-function remotionHeadlessShell() {
-  const base = join(REPO_ROOT, 'node_modules', '.remotion', 'chrome-headless-shell');
-  if (!existsSync(base)) return null;
-  for (const platform of readdirSync(base)) {
-    const platformDir = join(base, platform);
-    if (!existsSync(platformDir) || platform === 'VERSION') continue;
-    for (const folder of readdirSync(platformDir)) {
-      for (const name of ['headless_shell', 'headless_shell.exe', 'chrome-headless-shell', 'chrome-headless-shell.exe']) {
-        const candidate = join(platformDir, folder, name);
-        if (existsSync(candidate)) return candidate;
-      }
-    }
-  }
-  return null;
-}
-
-/** 浏览器来源：IRIS_CAPTURE_BROWSER → Playwright 自带 Chromium → Remotion 已下载的 headless shell。 */
+/** 浏览器来源：IRIS_CAPTURE_BROWSER → Playwright 自带 Chromium。 */
 export async function resolveCaptureBrowser() {
   const require = createRequire(join(REPO_ROOT, 'package.json'));
   let playwright;
@@ -217,7 +201,7 @@ export async function resolveCaptureBrowser() {
     throw new CapabilityError('capture.ui', '本机缺少 playwright', '在仓库根目录运行 npm install');
   }
   const chromium = playwright.chromium || playwright.default?.chromium;
-  const candidates = [process.env.IRIS_CAPTURE_BROWSER, (() => { try { return chromium.executablePath(); } catch { return null; } })(), remotionHeadlessShell()];
+  const candidates = [process.env.IRIS_CAPTURE_BROWSER, (() => { try { return chromium.executablePath(); } catch { return null; } })()];
   const executablePath = candidates.find(path => path && existsSync(path));
   if (!executablePath) {
     throw new CapabilityError('capture.ui', '找不到可用的 Chromium', '运行 npx playwright install chromium，或设置 IRIS_CAPTURE_BROWSER');
