@@ -799,6 +799,8 @@ export function startHttpServer() {
           if (request.method === 'POST' && url.pathname === '/external-agents/delegate') {
             const body = await readBody(request);
             const result = await delegateToExternalAgent(body);
+            // 同一任务已有更新的运行：旧结果不进收件箱、不记共享对话，只回报 stale。
+            if (result.stale) return json(response, 200, { ...result, artifacts: [] });
             const registered = [];
             for (const artifact of result.artifacts || []) {
               const saved = ingestIntoAgentInbox(artifact);

@@ -57,8 +57,8 @@ credentials, generation, budgets, artifacts and rendering.
    `fit: cover`, `motion`), the music on the audio track (`role: music`,
    `duck: false`), title cards on the text track. See
    `examples/pipeline-spec.json` for the shape.
-2. `composition.render --engine remotion --preset draft` (motion renders only
-   in Remotion), then `media.frames` around every drop and `media.probe`.
+2. `composition.render --engine hyperframes --preset draft` (motion renders only
+   in HyperFrames), then `media.frames` around every drop and `media.probe`.
 3. `review.submit` with findings pinned to time and clip: cuts off the beat,
    a move that fights the music, an unreadable card, a repeated move. Fix with
    `composition.patch` scoped to that review; lock clips that already work.

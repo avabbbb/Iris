@@ -75,7 +75,7 @@ https://github.com/user-attachments/assets/9eadf0d3-ec36-4f40-8115-342c9891de40
 **生成、Runtime 与评测**
 - BYOK：RunningHub 图片 + 视频是唯一进入认证流程的 Provider 路径（**Beta，待认证**）；OpenAI 兼容、Gemini、Seedance 等为 **Experimental**。
 - 桌面版（Tauri，Windows / macOS，0.1.1 内测）带本机 Rust Runtime：持久任务、产物与 run trace。
-- Agent 视频流水线（`pipeline.run.*`、`composition.render`、`capture.ui` 等，Remotion 渲染，trace 存本机）：**Experimental**。
+- Agent 视频流水线（`pipeline.run.*`、`composition.render`、`capture.ui` 等，HyperFrames 渲染，trace 存本机）：**Experimental**。
 - 评测：`eval/` 下的规则层、LLM-as-a-Judge、红队与 AIGC 题库（总纲 [eval/eval.md](eval/eval.md)）。
 
 ## 规划中（Roadmap）

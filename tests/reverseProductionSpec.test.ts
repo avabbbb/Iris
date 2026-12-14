@@ -31,7 +31,7 @@ describe('production spec v1', () => {
       projectId: 'p1',
       sourceRevision: 12,
       output: { width: 1080, height: 1920, fps: 30, durationFrames: 90 },
-      renderer: 'remotion',
+      renderer: 'hyperframes',
     });
     expect(spec.shots).toEqual([
       { shotId: 's1', index: 1, startFrame: 0, durationFrames: 30, sourceType: 'recorded', assetRef: 'art-1', locked: true },

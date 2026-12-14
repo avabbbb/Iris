@@ -45,7 +45,7 @@ describe('still motion', () => {
     ]);
   });
 
-  it('validates motion in the pipeline spec and passes it to the Remotion shot', () => {
+  it('validates motion in the pipeline spec and passes it to the production shot', () => {
     const spec = {
       schemaVersion: 2,
       output: { width: 1280, height: 720, fps: 30, durationMs: 1000 },

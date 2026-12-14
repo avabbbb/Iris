@@ -76,7 +76,7 @@ Three top-level tabs — **Chat | Canvas | Connections**. Chat is the built-in A
 **Generation, runtime and evaluation**
 - BYOK: RunningHub image + video is the only provider path in certification (**Beta, pending certification**); OpenAI-compatible, Gemini, Seedance and others are **Experimental**.
 - Desktop build (Tauri, Windows / macOS, 0.1.1 closed beta) with a local Rust runtime for durable tasks, artifacts and run traces.
-- Agent video pipeline (`pipeline.run.*`, `composition.render`, `capture.ui`, …; Remotion rendering, trace stored locally): **Experimental**.
+- Agent video pipeline (`pipeline.run.*`, `composition.render`, `capture.ui`, …; HyperFrames rendering, trace stored locally): **Experimental**.
 - Evaluation: rule checks, LLM-as-a-Judge, red-team and an AIGC item bank under `eval/` (overview in [eval/eval.md](eval/eval.md), Chinese).
 
 ## Roadmap (planned)

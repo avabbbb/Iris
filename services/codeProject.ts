@@ -1,5 +1,5 @@
 // Sandboxed Editable Code Project & Motion Revision Engine (H5 + H6, AGENTS.md §1.1 / §1.4).
-// Manages versioned HTML/JS motion & interactive artifacts (`renderer: 'html' | 'remotion' | 'external'`)
+// Manages versioned HTML/JS motion & interactive artifacts (`renderer: 'html' | 'hyperframes' | 'external'`; legacy 'remotion' still accepted)
 // with:
 //   - Strict iframe sandbox invariant (`sandbox="allow-scripts"`, NEVER `allow-same-origin`).
 //   - `window.seekToFrame(frame)` deterministic frame-seeking protocol verification & postMessage bridge.
@@ -7,7 +7,8 @@
 
 export const CODE_PROJECT_NODE_TYPE = 'plugin:code-project';
 
-export type CodeProjectRenderer = 'html' | 'remotion' | 'external';
+/** 'remotion' 是旧值（Remotion 已移除），仅为读取旧项目保留；新项目用 'hyperframes'。 */
+export type CodeProjectRenderer = 'html' | 'hyperframes' | 'external' | 'remotion';
 
 export interface CodeProjectParams {
   width: number;

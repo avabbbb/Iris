@@ -1,5 +1,5 @@
 // 静止画运镜：把一张静态图在镜头时长内推、拉、摇、移、震，画面边缘永不露底。
-// 纯函数，Remotion 合成与测试共用；静止系 MAD Skill 用它把卡点镜头动起来。
+// 纯函数，HyperFrames 合成（productionComposition.ts 逐帧预算成表）与测试共用；静止系 MAD Skill 用它把卡点镜头动起来。
 
 export const STILL_MOTION_TYPES = ['none', 'push', 'pull', 'pan-left', 'pan-right', 'tilt-up', 'tilt-down', 'shake', 'impact'] as const;
 export type StillMotionType = typeof STILL_MOTION_TYPES[number];

@@ -1,6 +1,6 @@
 import { ArrowDownWideNarrow, ArrowLeft, ArrowRight, AudioLines, Check, ChevronLeft, Clapperboard, Clock3, Eye, FileUp, FolderOpen, GitCommitVertical, Heart, Image as ImageIcon, LayoutTemplate, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Square, Trash2, Type, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import '../../styles/skillHub.css';
@@ -23,7 +23,8 @@ import {
 import { skillRegistryErrorMessage } from '../../services/localSkillRegistry';
 import type { LocalFolderSource } from '../../services/localFolderSource';
 import { useSkillHubStore } from '../../stores/useSkillHubStore';
-import { useStudioHubStore, type StudioHubKind } from '../../stores/useStudioHubStore';
+import { LIBRARY_MY_ASSETS_SECTION, useStudioHubStore, type StudioHubKind } from '../../stores/useStudioHubStore';
+import { AssetLibraryBrowser } from './AssetLibraryBrowser';
 import { useUserSkillsStore, type RemovedUserSkill } from '../../stores/useUserSkillsStore';
 import { useWorkflowStore } from '../workflow/store';
 import { LocalFolderBrowser } from '../workflow/LocalFolderBrowser';
@@ -55,9 +56,11 @@ export interface StudioHubProps {
   language: 'en' | 'zho';
   historyItems: StudioMediaItem[];
   onRemoveHistory: (sourceId: string) => void;
+  /** 「我的素材」：与画布资产面板同一份已保存素材（不传就不显示这个子项）。 */
+  myAssets?: Omit<ComponentProps<typeof AssetLibraryBrowser>, 'language' | 'compact'>;
 }
 
-export function StudioHub({ language, historyItems, onRemoveHistory }: StudioHubProps) {
+export function StudioHub({ language, historyItems, onRemoveHistory, myAssets }: StudioHubProps) {
   const open = useStudioHubStore(state => state.open);
   const hub = useStudioHubStore(state => state.hub);
   const section = useStudioHubStore(state => state.section);
@@ -94,7 +97,10 @@ export function StudioHub({ language, historyItems, onRemoveHistory }: StudioHub
       { id: HISTORY_AGENT_SECTION, label: copy.historyAgent },
     ] },
     { kind: 'timeline', label: copy.timeline, icon: GitCommitVertical, items: projects.map(project => ({ id: project.id, label: project.title })) },
-    { kind: 'library', label: copy.library, icon: FolderOpen, items: folders.map(folder => ({ id: folder.id, label: folder.name })) },
+    { kind: 'library', label: copy.library, icon: FolderOpen, items: [
+      ...(myAssets ? [{ id: LIBRARY_MY_ASSETS_SECTION, label: copy.libraryMyAssets(myAssets.library.items.length) }] : []),
+      ...folders.map(folder => ({ id: folder.id, label: folder.name })),
+    ] },
   ];
   const activeSection = (kind: StudioHubKind) => (kind === 'skills' ? section || 'all' : kind === 'timeline' ? section || activeProjectId : section);
 
@@ -169,7 +175,15 @@ export function StudioHub({ language, historyItems, onRemoveHistory }: StudioHub
               {hub === 'skills' && <SkillsPane copy={copy} language={language} section={section || 'all'} />}
               {hub === 'history' && <HistoryPane copy={copy} language={language} items={historyItems} projectFilter={section} onRemove={onRemoveHistory} />}
               {hub === 'timeline' && <StudioTimeline language={language} projectId={section || activeProjectId} activeProjectId={activeProjectId} />}
-              {hub === 'library' && (
+              {hub === 'library' && myAssets && section === LIBRARY_MY_ASSETS_SECTION && (
+                <div className="studio-hub__pane" data-testid="studio-hub-my-assets">
+                  <header className="studio-hub__head"><h2>{copy.libraryMyAssets(myAssets.library.items.length)}</h2></header>
+                  <div className="studio-hub__library">
+                    <AssetLibraryBrowser {...myAssets} language={language} />
+                  </div>
+                </div>
+              )}
+              {hub === 'library' && !(myAssets && section === LIBRARY_MY_ASSETS_SECTION) && (
                 <div className="studio-hub__pane">
                   <header className="studio-hub__head"><h2>{copy.library}</h2></header>
                   <div className="studio-hub__library">

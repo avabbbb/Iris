@@ -10,7 +10,7 @@
         "beatMs": 468.75,
         "adjacentMotionsVary": true,
         "flashOnlyOnDownbeats": true,
-        "engine": "remotion"
+        "engine": "hyperframes"
       }
     },
     {

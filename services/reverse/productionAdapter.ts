@@ -1,6 +1,7 @@
-// ProductionSpec → Remotion 预览描述。保持纯函数：组件只负责画，转换逻辑可测。
-import type { ProductionSpecV1 } from './productionSpec';
-import type { StillMotion } from './stillMotion';
+// ProductionSpec → 合成用的纯函数（镜头素材类型、音量、闪避、文字版式）。HyperFrames 合成（productionComposition.ts）与测试共用。
+// 相对导入带 .ts 后缀：Node 直接 import 这个文件（tools/iris/pipeline/render.js → productionComposition.ts）。
+import type { ProductionSpecV1 } from './productionSpec.ts';
+import type { StillMotion } from './stillMotion.ts';
 
 export type PreviewAssetKind = 'video' | 'image' | 'placeholder';
 
@@ -42,7 +43,7 @@ export function toPreviewSequences(
   }));
 }
 
-/** Node 渲染时本地素材被链接进 bundle 的 publicDir，引用写成 `static:<文件名>`；组件用 staticFile 解析。 */
+/** Node 渲染时本地素材被链接进合成工程的 assets/ 目录，引用写成 `static:<文件名>`。 */
 export const STATIC_ASSET_PREFIX = 'static:';
 
 export function isStaticAssetRef(src: string) {
@@ -50,7 +51,7 @@ export function isStaticAssetRef(src: string) {
 }
 
 export function dbToLinearVolume(gainDb: number) {
-  // Remotion 的音量上限是 1：正增益在这里封顶，需要放大的素材请走 ffmpeg 引擎。
+  // 与旧 Remotion 引擎保持一致：正增益封顶到 1（HyperFrames 的 data-volume 支持到 +12 dB，需要时再放开）。
   return Math.min(1, Math.max(0, 10 ** (gainDb / 20)));
 }
 
@@ -68,4 +69,10 @@ export function overlayLayout(position: 'top' | 'center' | 'bottom', height: num
   if (position === 'top') return { top: Math.round(height * 0.10) };
   if (position === 'bottom') return { bottom: Math.round(height * 0.22) };
   return { top: '50%', transform: 'translateY(-50%)' } as const;
+}
+
+/** overlayLayout 的 CSS 文本（合成 HTML 用）。 */
+export function overlayLayoutCss(position: 'top' | 'center' | 'bottom', height: number): string {
+  const layout = overlayLayout(position, height) as Record<string, string | number>;
+  return Object.entries(layout).map(([key, value]) => `${key}:${typeof value === 'number' ? `${value}px` : value};`).join('');
 }

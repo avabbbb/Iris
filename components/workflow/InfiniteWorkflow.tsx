@@ -104,7 +104,7 @@ import { runCanvasLocalCutoutQa, runCanvasLocalRegionRepair } from '../../servic
 import { WorkflowNode } from './WorkflowNode';
 import { workflowNodePluginContextFromProject } from './nodePluginSdk';
 import { isContextCardNode, saveContextCardEdit } from './contextCard';
-import { isAgentSessionNode } from './agentSessionCard';
+import { findFreeSpawnPosition, isAgentSessionNode } from './agentSessionCard';
 import { MediaPreviewModal } from './MediaPreviewModal';
 import { WorkflowAlternatesDock, workflowAlternatesExtent } from './WorkflowAlternatesDock';
 import { WorkflowAlternatesStack } from './WorkflowAlternatesStack';
@@ -1972,7 +1972,7 @@ export function InfiniteWorkflow({
     file: File,
     center: WorkflowPoint,
     expectedProjectId = projectRef.current.id,
-    options?: { suppressReaction?: boolean; batchId?: string; batchIndex?: number },
+    options?: { suppressReaction?: boolean; batchId?: string; batchIndex?: number; avoidOverlap?: boolean },
   ): Promise<string | null> => {
     let type: WorkflowMediaRecord['type'];
     try {
@@ -1985,8 +1985,12 @@ export function InfiniteWorkflow({
     // 先放「导入中」占位节点，避免拖入后画布毫无反应；完成后原地替换，失败则移除并提示。
     const nodeId = nanoid();
     const placeholderSize = fitWorkflowMediaSize(type);
+    // B1: 放在视口中央的导入（没有用户指定落点）要避开已有节点；拖放到指针处的保持原位。
+    const placeholderPosition = options?.avoidOverlap
+      ? findFreeSpawnPosition(projectRef.current.nodes, center, placeholderSize)
+      : { x: center.x - placeholderSize.width / 2, y: center.y - placeholderSize.height / 2 };
     const placeholder = {
-      ...createWorkflowNode(nodeId, type, { x: center.x - placeholderSize.width / 2, y: center.y - placeholderSize.height / 2 }, {
+      ...createWorkflowNode(nodeId, type, placeholderPosition, {
         name: file.name,
         uploading: true,
         uploadBytes: file.size,
@@ -2021,13 +2025,17 @@ export function InfiniteWorkflow({
       const { type: _type, warning, pendingPreview, ...metadata } = record;
       const size = fitWorkflowMediaSize(type, record.naturalWidth, record.naturalHeight);
       const nodeCenter = { x: currentNode.position.x + currentNode.width / 2, y: currentNode.position.y + currentNode.height / 2 };
+      // B1: 占位换成真实尺寸后可能长大压到邻居，落地时再找一次空位（空着就原地居中）。
+      const landedPosition = options?.avoidOverlap
+        ? findFreeSpawnPosition(projectRef.current.nodes.filter(item => item.id !== nodeId), nodeCenter, size)
+        : { x: nodeCenter.x - size.width / 2, y: nodeCenter.y - size.height / 2 };
       let landedNode: WorkflowNodeData | null = null;
       commitFrame(projectRef.current.nodes.map(item => {
         if (item.id !== nodeId) return item;
         landedNode = {
           ...item,
           ...size,
-          position: { x: nodeCenter.x - size.width / 2, y: nodeCenter.y - size.height / 2 },
+          position: landedPosition,
           metadata: { ...item.metadata, ...metadata, error: undefined, uploading: false },
         };
         return landedNode;
@@ -2059,11 +2067,11 @@ export function InfiniteWorkflow({
     }
   }, [applyOps, buildVideoPreviewInBackground, commitFrame, language]);
 
-  const addSharedMediaAt = useCallback(async (media: WorkflowSharedMedia, center: WorkflowPoint) => {
+  const addSharedMediaAt = useCallback(async (media: WorkflowSharedMedia, center: WorkflowPoint, avoidOverlap = false) => {
     if (/^https?:\/\//i.test(media.href)) {
       const size = fitWorkflowMediaSize(media.type, media.width, media.height);
       const node = {
-        ...createWorkflowNode(nanoid(), media.type, { x: center.x - size.width / 2, y: center.y - size.height / 2 }, {
+        ...createWorkflowNode(nanoid(), media.type, avoidOverlap ? findFreeSpawnPosition(projectRef.current.nodes, center, size) : { x: center.x - size.width / 2, y: center.y - size.height / 2 }, {
           href: media.href,
           mimeType: media.mimeType,
           name: media.name,
@@ -2082,7 +2090,7 @@ export function InfiniteWorkflow({
     try {
       const blob = await loadWorkflowMediaBlob(undefined, media.href);
       if (!mountedRef.current || projectRef.current.id !== expectedProjectId) return;
-      await addMediaAt(new File([blob], media.name, { type: blob.type || media.mimeType }), center, expectedProjectId);
+      await addMediaAt(new File([blob], media.name, { type: blob.type || media.mimeType }), center, expectedProjectId, { avoidOverlap });
     } catch (error) {
       if (mountedRef.current && projectRef.current.id === expectedProjectId) setNotice(displayError(error, '共享素材导入失败'));
     }
@@ -2775,21 +2783,11 @@ export function InfiniteWorkflow({
   }, [applyOps, autoLayout, cancelInteraction, closeCreateMenu, copySelection, currentFrame, deleteSelection, duplicateSelection, flushNudge, frameSelection, pasteSelection, patchProject, redo, selectNodes, undo]);
 
   const addNode = useCallback((type: WorkflowNodeType, metadata: WorkflowNodeData['metadata'] = {}) => {
-    const center = viewportCenter();
-    // UX-PRO-03: dropping every new node at the exact same point means the
-    // newest hides whatever was added before it. Cascade the spawn position
-    // diagonally whenever the proposed slot is already occupied so each node
-    // is visible and grabbable without manual untangling.
-    let x = center.x - 170;
-    let y = center.y - 110;
-    for (let i = 0; i < 12; i += 1) {
-      const occupied = projectRef.current.nodes.some(node =>
-        node.isVisible !== false && Math.abs(node.position.x - x) < 30 && Math.abs(node.position.y - y) < 30);
-      if (!occupied) break;
-      x += 40;
-      y += 40;
-    }
-    applyOps([{ type: 'add_node', node: createWorkflowNode(nanoid(), type, { x, y }, metadata) }]);
+    // UX-PRO-03 / B1: a new node must not land on top of an existing one. Check real bounding boxes
+    // (nodes resize after upload, so comparing top-left corners is not enough) and take the nearest free spot.
+    const node = createWorkflowNode(nanoid(), type, { x: 0, y: 0 }, metadata);
+    const position = findFreeSpawnPosition(projectRef.current.nodes, viewportCenter(), node);
+    applyOps([{ type: 'add_node', node: { ...node, position } }]);
   }, [applyOps, viewportCenter]);
 
   // 空画布上的「打开示例」：与首页示例同一份 buildSampleCanvasSeed（新手示例「用奶蛙做一个 LOGO」），放到视口中央；
@@ -2864,7 +2862,7 @@ export function InfiniteWorkflow({
   useEffect(() => { replaceMediaRef.current = replaceMedia; }, [replaceMedia]);
 
   const addSharedMedia = useCallback(async (media: WorkflowSharedMedia) => {
-    await addSharedMediaAt(media, viewportCenter());
+    await addSharedMediaAt(media, viewportCenter(), true);
   }, [addSharedMediaAt, viewportCenter]);
   // 放大的 History 窗口「插入画布」走这里，和工具栏历史面板同一条路径。
   useEffect(() => useStudioHubStore.getState().register('insertHistory', media => { void addSharedMedia(media); }), [addSharedMedia]);
@@ -4444,9 +4442,10 @@ export function InfiniteWorkflow({
         onChange={event => {
           const picked = Array.from(event.target.files || []);
           event.currentTarget.value = '';
-          const point = createUploadPointRef.current || viewportCenter();
+          const chosenPoint = createUploadPointRef.current;
+          const point = chosenPoint || viewportCenter();
           createUploadPointRef.current = null;
-          if (picked.length === 1) void addMediaAt(picked[0], point, projectRef.current.id);
+          if (picked.length === 1) void addMediaAt(picked[0], point, projectRef.current.id, { avoidOverlap: !chosenPoint });
           else if (picked.length > 1) void importFilesWithTriage(picked, point);
         }}
       />
@@ -4461,7 +4460,7 @@ export function InfiniteWorkflow({
           const picked = Array.from(event.target.files || []);
           event.currentTarget.value = '';
           if (picked.length === 1) {
-            void addMediaAt(picked[0], viewportCenter(), projectRef.current.id);
+            void addMediaAt(picked[0], viewportCenter(), projectRef.current.id, { avoidOverlap: true });
           } else if (picked.length > 1) {
             void importFilesWithTriage(picked, viewportCenter());
           }
@@ -4671,8 +4670,8 @@ export function InfiniteWorkflow({
             setContextMenu(null);
             void import('../../services/cut/runtime')
               .then(runtime => runtime.sendCanvasNodeToCut(projectId, nodeId))
-              .then(() => setNotice(language === 'zho' ? '已送进 Cut 时间线末尾' : 'Added to the end of the Cut timeline'))
-              .catch(error => setNotice((language === 'zho' ? '送进 Cut 失败：' : 'Could not send to Cut: ') + (error instanceof Error ? error.message : String(error))));
+              .then(() => setNotice(language === 'zho' ? '已送进时间线末尾' : 'Added to the end of the timeline'))
+              .catch(error => setNotice((language === 'zho' ? '送进时间线失败：' : 'Could not send to the timeline: ') + (error instanceof Error ? error.message : String(error))));
           }) : undefined}
           onRun={() => { if (contextMenu.type === 'node' && !projectRef.current.nodes.find(node => node.id === contextMenu.id)?.isLocked) runNodeWithKeyGuide(contextMenu.id); setContextMenu(null); }}
           onRename={contextMenu.type === 'node' && ctxNode && !ctxNode.isLocked ? (() => { setRenameSignal({ nodeId: ctxNode.id, nonce: Date.now() }); setContextMenu(null); }) : undefined}

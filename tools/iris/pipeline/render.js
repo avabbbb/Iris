@@ -1,6 +1,8 @@
 // composition.render 的本机渲染引擎（docs/design/16-agent-video-pipeline.md C12 / C13 / C14 / C17）。
 // - ffmpeg：spec V2 全轨道（画面 / 推镜 / 文字 / 字幕安全区 / 人声 + 音乐 + 音效、人声闪避音乐）。
-// - remotion：调用 scripts/render-production.mjs，画面 / 文字 / 字幕 / 音频轨由 components/reverse/ProductionVideo.tsx 绘制；缺依赖时返回 CAPABILITY_UNAVAILABLE。
+// - hyperframes：调用 scripts/render-production.mjs，画面 / 运镜 / 文字 / 字幕 / 音频轨由 services/reverse/productionComposition.ts 生成的
+//   HyperFrames 合成表达，@hyperframes/producer（无头 Chrome + FFmpeg）逐帧渲染；缺依赖时返回 CAPABILITY_UNAVAILABLE。
+//   旧的 engine=remotion 是别名（Remotion 已移除）。
 import { copyFileSync, existsSync, linkSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -155,21 +157,28 @@ export async function renderWithFfmpeg(spec, { preset, atSec, outPath, resolveAr
   return { engine: 'ffmpeg', width, height };
 }
 
-/** Remotion 需要 @remotion/renderer 与 @remotion/bundler；spec V2 的画面 / 文字 / 字幕 / 音频轨都能表达。 */
-export function remotionAvailability() {
+/** HyperFrames 引擎需要 @hyperframes/producer（devDependency）；spec V2 的画面 / 运镜 / 文字 / 字幕 / 音频轨都能表达。 */
+export function hyperframesAvailability() {
   const require = createRequire(join(REPO_ROOT, 'package.json'));
   try {
-    require.resolve('@remotion/renderer');
-    require.resolve('@remotion/bundler');
+    require.resolve('@hyperframes/producer');
   } catch {
-    return { ok: false, reason: '本机缺少 @remotion/renderer / @remotion/bundler', diagnose: '在仓库根目录运行 npm install' };
+    return { ok: false, reason: '本机缺少 @hyperframes/producer', diagnose: '在仓库根目录运行 npm install（需要 Node ≥ 22.19、FFmpeg，以及 Chrome / chrome-headless-shell 或 Playwright 的 Chromium）' };
   }
   return { ok: true };
 }
 
+/** 引擎名：ffmpeg | hyperframes；remotion 是旧别名。 */
+export function normalizeRenderEngine(engine) {
+  if (!engine) return 'ffmpeg';
+  if (engine === 'remotion') return 'hyperframes';
+  if (engine === 'ffmpeg' || engine === 'hyperframes') return engine;
+  throw Object.assign(new Error(`未知渲染引擎：${engine}（ffmpeg | hyperframes）`), { code: 'INVALID_ARGUMENT' });
+}
+
 /**
- * spec V2 → ProductionSpec V1（含可选 texts / captions / audio），交给 Remotion 入口。
- * assetRef(artifactId) 返回组件可加载的引用（Node 渲染时为 `static:<文件名>`）。
+ * spec V2 → ProductionSpec V1（含可选 texts / captions / audio），交给 HyperFrames 合成。
+ * assetRef(artifactId) 返回合成可加载的引用（Node 渲染时为 `static:<文件名>`，对应合成工程的 assets/<文件名>）。
  */
 export function toProductionSpecV1(spec, runId, assetRef) {
   const fps = spec.output.fps;
@@ -202,42 +211,40 @@ export function toProductionSpecV1(spec, runId, assetRef) {
       ...(clip.durationMs ? { durationFrames: span(clip.durationMs) } : {}), gainDb: clip.gainDb ?? 0,
       ...(clip.role === 'music' ? { duck: clip.duck !== false } : {}),
     })),
-    renderer: 'remotion',
+    renderer: 'hyperframes',
   };
 }
 
-export async function renderWithRemotion(spec, { runId, preset, outPath, resolveArtifact, scratchPath, signal }) {
-  const availability = remotionAvailability();
-  if (!availability.ok) throw new CapabilityError('remotion', availability.reason, availability.diagnose);
-  if (preset === 'still') throw new CapabilityError('remotion', 'Remotion 入口暂不支持单帧 still', '改用 engine=ffmpeg 出静态关键帧');
-  // 无头浏览器读不了任意本地路径：把用到的 artifact 链接进 bundle 的 publicDir，用 staticFile 供给。
-  const publicDir = scratchPath('remotion-public');
-  mkdirSync(publicDir, { recursive: true });
-  const assetRef = artifactId => {
-    const source = resolveArtifact(artifactId).path;
-    const name = basename(source);
-    const target = join(publicDir, name);
+export async function renderWithHyperframes(spec, { runId, preset, outPath, resolveArtifact, scratchPath, signal }) {
+  const availability = hyperframesAvailability();
+  if (!availability.ok) throw new CapabilityError('hyperframes', availability.reason, availability.diagnose);
+  if (preset === 'still') throw new CapabilityError('hyperframes', 'HyperFrames 引擎暂不出单帧 still', '改用 engine=ffmpeg 出静态关键帧');
+  // 合成工程目录：index.html + assets/（用到的 artifact 硬链接 / 复制进来，引用写成 static:<文件名>）。
+  const projectDir = scratchPath('hyperframes-project');
+  const assetsDir = join(projectDir, 'assets');
+  mkdirSync(assetsDir, { recursive: true });
+  const link = (source, name) => {
+    const target = join(assetsDir, name);
     if (!existsSync(target)) {
       try { linkSync(source, target); } catch { copyFileSync(source, target); }
     }
     return `static:${name}`;
   };
+  const assetRef = artifactId => {
+    const source = resolveArtifact(artifactId).path;
+    return link(source, basename(source));
+  };
   const productionSpec = toProductionSpecV1(spec, runId, assetRef);
-  // 文字 / 字幕：把选中的字体文件放进 publicDir 嵌入，渲染机没装中文字体也不会出方框。
+  // 文字 / 字幕：把选中的字体文件放进 assets 嵌入，渲染机没装中文字体也不会出方框。
   if (spec.tracks.text.length || spec.tracks.captions.length) {
     const font = resolveFontInfo({ requireCjk: specNeedsCjk(spec) });
-    const name = `iris-font${extname(font.path).toLowerCase() || '.ttf'}`;
-    const target = join(publicDir, name);
-    if (!existsSync(target)) {
-      try { linkSync(font.path, target); } catch { copyFileSync(font.path, target); }
-    }
-    productionSpec.font = { src: `static:${name}` };
+    productionSpec.font = { src: link(font.path, `iris-font${extname(font.path).toLowerCase() || '.ttf'}`) };
   }
   const specPath = scratchPath('production-spec.v1.json');
   writeFileSync(specPath, JSON.stringify(productionSpec), 'utf8');
   const scale = RENDER_PRESETS[preset].scale;
   await runTool(process.execPath, [join(REPO_ROOT, 'scripts/render-production.mjs'), '--spec', specPath, '--out', outPath,
-    '--entry', join(REPO_ROOT, 'remotion/index.ts'), '--public-dir', publicDir, '--scale', String(scale)],
-  { capability: 'remotion', signal, timeoutMs: 30 * 60 * 1000 });
-  return { engine: 'remotion', width: even(spec.output.width * scale), height: even(spec.output.height * scale) };
+    '--project-dir', projectDir, '--scale', String(scale), '--quality', preset === 'final' ? 'high' : 'draft'],
+  { capability: 'hyperframes', signal, timeoutMs: 30 * 60 * 1000 });
+  return { engine: 'hyperframes', width: even(spec.output.width * scale), height: even(spec.output.height * scale) };
 }

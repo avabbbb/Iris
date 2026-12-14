@@ -36,7 +36,7 @@ describe('Production Runtime canonical registry', () => {
     const commandNames = Object.keys(registry.commands);
 
     expect(registry.protocolVersion).toBe('1');
-    expect(registry.registryHash).toBe('e9aff2e7836dea0638b297d94f29490aa13c49b78139cbd4835207a2cb6dff0d');
+    expect(registry.registryHash).toBe('14c4f196dc6eeda0325679d1fff06b0bc7cf8277d708ad6b38d394a5a43dd710');
     expect(hashCanonicalRegistryDocument(registryDocument)).toBe(registry.registryHash);
     expect(Object.isFrozen(registry.commands)).toBe(true);
     expect(Object.isFrozen(registry.commands['runtime.status'].args)).toBe(true);

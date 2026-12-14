@@ -1,6 +1,6 @@
 // ProductionSpec V1：Reverse 项目的「生产快照 + 执行契约」。
 // 只做派生，不持久化第二份工程：每次从 Reverse 项目 + 已完成产物现算，
-// 消费方（Remotion Adapter、渲染 Worker、外部 Agent）都读这一个结构。
+// 消费方（HyperFrames 合成 productionComposition.ts、渲染 Worker、外部 Agent）都读这一个结构。
 import type { ReverseVideoProject } from './types';
 import { msToFrame } from './temporal';
 import type { StillMotion } from './stillMotion';
@@ -68,8 +68,12 @@ export interface ProductionSpecV1 {
   audio?: ProductionAudioV1[];
   /** 文字 / 字幕要嵌入的字体（`static:` 引用或 URL），让渲染结果不依赖渲染机系统字体。 */
   font?: { src: string };
-  renderer: 'remotion';
+  /** 渲染器：'hyperframes'。'remotion' 是 2026-12 之前写出的旧值，仍按同一份合成读（Remotion 已移除）。 */
+  renderer: ProductionRenderer;
 }
+
+export type ProductionRenderer = 'hyperframes' | 'remotion';
+export const PRODUCTION_RENDERERS: readonly ProductionRenderer[] = ['hyperframes', 'remotion'];
 
 export interface BuildProductionSpecOptions {
   fps?: number;
@@ -116,7 +120,7 @@ export function buildProductionSpecV1(
         locked: Boolean(assetRef),
       };
     }),
-    renderer: 'remotion',
+    renderer: 'hyperframes',
   };
 }
 
@@ -125,7 +129,7 @@ export function validateProductionSpec(spec: ProductionSpecV1): string[] {
   const errors: string[] = [];
   if (spec.schemaVersion !== PRODUCTION_SPEC_SCHEMA_VERSION) errors.push('schemaVersion 必须是 1');
   if (!spec.projectId) errors.push('projectId 不能为空');
-  if (spec.renderer !== 'remotion') errors.push('renderer 只支持 remotion');
+  if (!PRODUCTION_RENDERERS.includes(spec.renderer)) errors.push('renderer 只支持 hyperframes（旧值 remotion 视同 hyperframes）');
   for (const key of ['width', 'height', 'fps', 'durationFrames'] as const) {
     if (!Number.isFinite(spec.output?.[key]) || spec.output[key] <= 0) errors.push(`output.${key} 必须是正数`);
   }

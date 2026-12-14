@@ -12,7 +12,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { canonicalJson, PipelineStore, sha256File, sha256Text } from './store.js';
 import { applyPatch, clipsForFindings, emptySpec, lockedClipsUnchanged, SpecError, validateSpec } from './spec.js';
 import { CapabilityError, extractFrame, mediaInfo, probeMedia, sideBySide } from './media.js';
-import { renderWithFfmpeg, renderWithRemotion, RENDER_PRESETS } from './render.js';
+import { normalizeRenderEngine, renderWithFfmpeg, renderWithHyperframes, RENDER_PRESETS } from './render.js';
 import { alignLines, readEvidenceWords, synthesizeLine, toHypitTranscript, transcribeFile, ttsRoutes } from './voice.js';
 import { findingsSignature, REVIEW_VERDICTS, validateFindings } from './review.js';
 import { PIPELINE_COMMAND_NAMES, PIPELINE_COMMANDS, PIPELINE_WRITE_COMMANDS } from './commands.js';
@@ -579,7 +579,7 @@ export class Pipeline {
       const errors = validateSpec(saved.spec);
       if (errors.length) fail('INVALID_SPEC', errors.join('; '));
       if (preset !== 'still' && !(saved.spec.output.durationMs > 0)) fail('INVALID_SPEC', 'spec 时长为 0');
-      const engine = args.engine || 'ffmpeg';
+      const engine = normalizeRenderEngine(args.engine);
       const existing = this.store.listRenders(run.id).find(item => item.version === version && item.preset === preset && item.engine === engine
         && (preset !== 'still' || item.atSec === args.atSec));
       if (existing && existsSync(this.store.getArtifact(existing.artifactId)?.path || '')) {
@@ -589,7 +589,7 @@ export class Pipeline {
       const outPath = this.store.scratchPath(preset === 'still' ? `v${version}-${args.atSec}s.png` : `v${version}-${preset}.mp4`);
       const resolveArtifact = id => this.store.requireArtifact(id);
       const options = { runId: run.id, preset, atSec: args.atSec, outPath, resolveArtifact, scratchPath: name => this.store.scratchPath(name), signal };
-      const meta = engine === 'remotion' ? await renderWithRemotion(saved.spec, options) : await renderWithFfmpeg(saved.spec, options);
+      const meta = engine === 'hyperframes' ? await renderWithHyperframes(saved.spec, options) : await renderWithFfmpeg(saved.spec, options);
       let probe = null;
       let media = null;
       if (preset !== 'still') {

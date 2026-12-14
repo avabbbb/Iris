@@ -311,6 +311,19 @@ function parseJsonlEvents(rawText) {
 
 const RUN_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
+/**
+ * 同一任务的最新运行（`${授权目录}::${taskId}` → runId）。调用方带 taskId 时，同一任务又派了一次，
+ * 旧的那次运行结束后就是过期结果：返回 stale:true、不回收产物（避免旧结果盖掉新结果、或两份都进 Agent 资产）。
+ * 不带 taskId 的委派不受影响。只在本进程内有效（Bridge 重启后旧运行也一起没了）。
+ */
+const latestRunByTask = new Map();
+
+/** taskId 只接受与运行 id 相同的字符集；不合法就当没给（不启用过期规则）。 */
+export function normalizeDelegationTaskId(value) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return text && RUN_ID_RE.test(text) ? text : null;
+}
+
 /** 运行 id：时间 + 随机；只含 [A-Za-z0-9_-]，可安全拼进路径。 */
 export function createDelegationRunId(runIdImpl) {
   const candidate = typeof runIdImpl === 'function' ? String(runIdImpl()) : '';
@@ -392,6 +405,9 @@ export async function delegateToExternalAgent(input, options = {}) {
   const runId = createDelegationRunId(options.runIdImpl);
   const run = prepareDelegationRunDir(resolvedRoot, runId);
   const outputDir = run.outputDir;
+  const taskId = normalizeDelegationTaskId(input.taskId);
+  const taskKey = taskId ? `${resolvedRoot}::${taskId}` : null;
+  if (taskKey) latestRunByTask.set(taskKey, runId);
 
   // Write Canvas Lineage & Shared Iris Chat Context sidecar so the External Agent shares exact workspace + dialogue context
   const contextPath = run.contextPath;
@@ -411,6 +427,7 @@ export async function delegateToExternalAgent(input, options = {}) {
       projectId: String(input.projectId || 'default'),
       goal: prompt,
       runId,
+      ...(taskId ? { taskId } : {}),
       outputDirectory: run.outputRel,
       lineage: input.lineageSnapshot || null,
       sharedConversation,
@@ -456,7 +473,7 @@ export async function delegateToExternalAgent(input, options = {}) {
   const runResult = await new Promise((resolve, reject) => {
     const child = (options.spawnImpl || spawn)(resolvedLaunch.command, [...resolvedLaunch.prefixArgs, ...argv], {
       cwd: resolvedRoot,
-      env: { ...externalAgentEnv(process.env), IRIS_RUN_ID: runId, IRIS_TASK_CONTEXT: run.contextRel, IRIS_OUTPUT_DIR: run.outputRel },
+      env: { ...externalAgentEnv(process.env), IRIS_RUN_ID: runId, ...(taskId ? { IRIS_TASK_ID: taskId } : {}), IRIS_TASK_CONTEXT: run.contextRel, IRIS_OUTPUT_DIR: run.outputRel },
       // Codex waits for EOF on piped stdin even when argv already contains the prompt.
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
@@ -488,21 +505,25 @@ export async function delegateToExternalAgent(input, options = {}) {
   });
 
   const elapsedMs = Math.round(performance.now() - t0);
+  // 过期判定：本次运行期间同一任务有更新的运行开始了。最新的那次结束时清掉登记（还在跑的旧运行照样判为过期）。
+  const stale = taskKey ? latestRunByTask.get(taskKey) !== runId : false;
+  if (taskKey && !stale) latestRunByTask.delete(taskKey);
   if (runResult.timedOut) {
     // Agent 一直跑到被杀，期间可能已调用付费模型：不自动重试（同 services/providerTaskErrors.ts「可能已扣费就不自动重提」）。
     throw new LocalExecError(
       'EXTERNAL_AGENT_TIMEOUT',
       `外部 Agent ${agent} 超过 ${timeoutMs}ms 时限，已被终止。外部 Agent 可能已消耗额度，Iris 不会自动重试；需要的话请确认后再手动发起。`,
       504,
-      { elapsedMs, runId, mayHaveSpent: true, retryable: false },
+      { elapsedMs, runId, ...(taskId ? { taskId } : {}), ...(stale ? { stale: true } : {}), mayHaveSpent: true, retryable: false },
     );
   }
 
   const events = parseJsonlEvents(runResult.stdout);
   // Materialize any multimodal GenAI image/audio/video outputs emitted inside BYOA JSONL events
   // (and fresh files they name inside the authorized directory, outside `.iris/`) into this run's outputs dir.
-  materializeMultimodalEventArtifacts(events, resolvedRoot, outputDir, { sinceMs: runStartedAtMs });
-  const artifacts = harvestArtifactsFromDir(resolvedRoot, outputDir, beforeSnapshot, {
+  // 过期运行：文件留在它自己的运行目录里，但不搬、不回收。
+  if (!stale) materializeMultimodalEventArtifacts(events, resolvedRoot, outputDir, { sinceMs: runStartedAtMs });
+  const artifacts = stale ? [] : harvestArtifactsFromDir(resolvedRoot, outputDir, beforeSnapshot, {
     origin: agent === 'codex' ? 'codex' : 'external-cli',
     projectId: String(input.projectId || 'default'),
     label: prompt.slice(0, 200),
@@ -526,6 +547,8 @@ export async function delegateToExternalAgent(input, options = {}) {
     ok: runResult.exitCode === 0,
     agent,
     runId,
+    ...(taskId ? { taskId } : {}),
+    ...(stale ? { stale: true } : {}),
     ...(threadId ? { threadId } : {}),
     ...(resumeThreadId ? { resumed: true } : {}),
     protocol,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
   "protocolVersion": "1",
-  "registryHash": "e9aff2e7836dea0638b297d94f29490aa13c49b78139cbd4835207a2cb6dff0d",
+  "registryHash": "14c4f196dc6eeda0325679d1fff06b0bc7cf8277d708ad6b38d394a5a43dd710",
   "commands": [
     {
       "name": "runtime.status",
@@ -1035,7 +1035,7 @@
         "version": "number?",
         "preset": "still|draft|final",
         "atSec": "number?",
-        "engine": "ffmpeg|remotion?",
+        "engine": "ffmpeg|hyperframes?",
         "mutationId": "string"
       },
       "availability": "available"

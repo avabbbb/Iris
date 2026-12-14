@@ -10,6 +10,8 @@ import type { LocalFolderEntry } from '../services/localFolderSource';
 export type StudioHubKind = 'skills' | 'history' | 'timeline' | 'library';
 
 export const HISTORY_FAVORITES_KEY = 'iris.history.favorites.v1';
+/** 素材库子项「我的素材」：画布资产面板里同一份已保存素材（App 的 assetLibrary），不是本地文件夹。 */
+export const LIBRARY_MY_ASSETS_SECTION = '__my-assets__';
 
 export interface StudioHubHandlers {
   /** 生成历史 → 插入当前画布（InfiniteWorkflow 注册）。 */

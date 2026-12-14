@@ -30,9 +30,9 @@ user sees the same run as a card in the Canvas drawer's run log.
   with `--confirm-resubmit`.
 - Image clips may carry `motion: { type, amount?, ease?, flash? }` with type
   `push`, `pull`, `pan-left`, `pan-right`, `tilt-up`, `tilt-down`, `shake`,
-  `impact` or `none`. Only `engine: remotion` renders every type; ffmpeg draws
+  `impact` or `none`. Only `engine: hyperframes` renders every type; ffmpeg draws
   `push` only. Still-image music edits: the `still-mad` Skill.
-- A missing local tool (ffmpeg, Chromium, Remotion) returns
+- A missing local tool (ffmpeg, Chromium, @hyperframes/producer) returns
   `CAPABILITY_UNAVAILABLE` with a `diagnose` hint. Report it; do not work around it.
 
 ## Commands
@@ -48,7 +48,7 @@ user sees the same run as a card in the Canvas drawer's run log.
 | `audio.transcribe` | yes | Word-level transcript of a voice artifact. |
 | `timeline.align` | no | Map script lines and action words to milliseconds. |
 | `composition.patch` | yes | Create the next spec version (visual, text, captions, audio tracks). |
-| `composition.render` | yes | Render a version: `still`, `draft` or `final`; `engine` is `ffmpeg` (default) or `remotion`. |
+| `composition.render` | yes | Render a version: `still`, `draft` or `final`; `engine` is `ffmpeg` (default) or `hyperframes` (`remotion` is accepted as an old alias). |
 | `media.probe` | no | Duration, codecs, black frames, silence, loudness, automatic issues. |
 | `media.frames` | no | Up to 6 real frames by second, optionally side by side with another version. |
 | `review.submit` | yes | One structured review round: findings with time, layer, issue, fix; verdict `pass`, `revise` or `block`. |

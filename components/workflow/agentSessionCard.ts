@@ -90,6 +90,15 @@ export function findFreeSpot(nodes: readonly WorkflowNode[], anchor: Rect, size:
   return { x: Math.round(right + gap * 2), y: Math.round(anchor.y), fallback: true };
 }
 
+/** 新节点的落点（添加节点 / 插入素材 / 上传）：以 center 为中心放下 size；和已有节点（按真实尺寸）重叠时就近找空位。
+ *  只挪新节点，不移动已有节点。 */
+export const NODE_SPAWN_GAP = 24;
+export function findFreeSpawnPosition(nodes: readonly WorkflowNode[], center: { x: number; y: number }, size: { width: number; height: number }): { x: number; y: number } {
+  const anchor = { x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2), width: 0, height: 0 };
+  const spot = findFreeSpot(nodes, anchor, size, { gap: NODE_SPAWN_GAP });
+  return { x: spot.x, y: spot.y };
+}
+
 /** 选中节点的外接矩形。 */
 export function selectionBounds(nodes: readonly WorkflowNode[]): Rect | null {
   const visible = nodes.filter(node => node.position);
