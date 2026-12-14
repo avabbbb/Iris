@@ -61,6 +61,9 @@ describe('codex threads (read-only via app-server)', () => {
     expect(result.messages.at(-1)!.role).toBe('assistant');
     expect(result.messages.at(-1)!.text.length).toBe(2000);
     expect(JSON.stringify(result)).not.toContain('secret-ish output');
+    // Iris 接着做时附给 Codex 的 context 提示，回读给人看时去掉。
+    expect(result.messages).toContainEqual({ role: 'user', text: '第 23 句' });
+    expect(JSON.stringify(result)).not.toContain('Iris Workspace Context');
   });
 
   it('unknown thread → 404, bad id → 400, hung server → 504', async () => {

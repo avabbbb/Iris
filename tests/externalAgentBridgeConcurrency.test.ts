@@ -65,6 +65,25 @@ describe('external agent delegation: no cross-harvest', () => {
     expect(count).toBe(1);
     expect(fs.readdirSync(ownOut)[0]).toMatch(/^fresh_[0-9a-f]{10}\.png$/);
   });
+
+  it('materializeMultimodalEventArtifacts: picks file names out of sentences and `ls` output (codex 0.177.4 e2e)', () => {
+    const ownOut = path.join(dir, '.iris', 'runs', 'run-own', 'outputs');
+    fs.mkdirSync(ownOut, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'frame.png'), Buffer.concat([PNG, Buffer.from([3])]));
+    fs.mkdirSync(path.join(dir, 'shots'));
+    fs.writeFileSync(path.join(dir, 'shots', 'b.webp'), Buffer.concat([PNG, Buffer.from([4])]));
+    const count = materializeMultimodalEventArtifacts(
+      [
+        { type: 'item.completed', item: { type: 'agent_message', text: '已生成分镜图：frame.png，第二张在 shots/b.webp。' } },
+        { type: 'item.completed', item: { type: 'command_execution', command: 'ls', aggregated_output: 'frame.png\nshots.md\n' } },
+      ],
+      dir,
+      ownOut,
+      { sinceMs: Date.now() - 10_000 },
+    );
+    expect(count).toBe(2);
+    expect(fs.readdirSync(ownOut).sort().map(n => n.replace(/_[0-9a-f]{10}/, ''))).toEqual(['b.webp', 'frame.png']);
+  });
 });
 
 describe('external agent delegation: possible spend, never auto-retried', () => {
@@ -92,6 +111,15 @@ describe('external agent delegation: possible spend, never auto-retried', () => 
     expect(e?.details).toMatchObject({ runId: 'run-timeout', mayHaveSpent: true, retryable: false });
     expect(typeof e?.details?.elapsedMs).toBe('number');
   }, 20000);
+
+  it('resume of a thread codex cannot find: CODEX_THREAD_NOT_FOUND, nothing spent (codex 0.177.4 e2e)', async () => {
+    const calls: string[] = [];
+    await expect(delegateToExternalAgent(
+      { approved: true, agent: 'codex', prompt: 'x', authorizedDir: dir, resumeThreadId: '01a2ffff-0000-7000-8000-000000000000' },
+      { probedAgents: probed, spawnImpl: agentSpawn(calls, "process.stderr.write('Error: thread/resume: thread/resume failed: no rollout found for thread id 01a2ffff-0000-7000-8000-000000000000\\n'); process.exit(1);"), runIdImpl: () => 'run-gone' },
+    )).rejects.toMatchObject({ code: 'CODEX_THREAD_NOT_FOUND', status: 404, details: { mayHaveSpent: false, retryable: false } });
+    expect(calls).toEqual(['codex']);
+  });
 
   it('non-zero exit after the agent started: mayHaveSpent / retryable:false', async () => {
     const calls: string[] = [];

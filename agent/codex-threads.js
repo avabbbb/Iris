@@ -146,7 +146,9 @@ function itemText(item) {
       .filter(part => part?.type === 'text' && typeof part.text === 'string')
       .map(part => part.text)
       .join('\n');
-    return text ? { role: 'user', text } : null;
+    // Iris 接着做时会在用户这句后面附一段 `[Iris Workspace Context] …` 给 Codex 看；回读给人看时去掉（2026-12-14 端到端实测发现）。
+    const shown = text.replace(/\s*\[Iris Workspace Context\][\s\S]*$/, '').trim();
+    return shown ? { role: 'user', text: shown } : null;
   }
   if (item.type === 'agentMessage' && typeof item.text === 'string' && item.text) return { role: 'assistant', text: item.text };
   return null;

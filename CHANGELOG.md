@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- fix(byoa): 用真机 codex-cli 0.177.4 + 本地假模型服务跑 Iris Bridge 端到端（`/external-agents/codex/threads`、`/delegate` 新开与 resume）发现并修复 4 处：
+  - Codex 生成的图只在句子里点名（「已生成分镜图：frame.png」）或出现在 `ls` 输出里时不会被收进 Agent 资产——现在把句子 / 命令输出拆词逐个当路径试（仍只收本次运行后新写、授权目录内、`.iris/` 外的文件）。
+  - 共享对话里 Codex 的步骤一直是空的：`codex exec --json` 的步骤在 `item.completed.item`（command_execution / file_change），现在会读出来。
+  - 「看看」接着做过的会话时，用户那句后面露出 Iris 附给 Codex 的 `[Iris Workspace Context] …`——回读时去掉。
+  - 接着做一条本机已不存在的会话：以前回「codex 退出码 1」+ 可能已扣费；现在回 `CODEX_THREAD_NOT_FOUND`，明确没调用模型。
 - fix(byoa): 本机 Codex 会话列表把 `codex exec` 跑出的会话也列出来——app-server `thread/list` 不传 `sourceKinds` 时只回交互式会话（cli / vscode），Iris 委派和 `codex exec` 的会话会被藏掉。真机 codex-cli 0.177.4 实测：修复后能列出、`thread/read` 能读出已存（notLoaded）会话的用户消息；经 Bridge 的 `exec resume` 接回同一 threadId（无真实登录，模型调用 401，如实回 ok:false）。
 - fix(byoa): 外部 Agent 超时被杀或启动后非零退出时，结果带 `mayHaveSpent: true`、`retryable: false`，超时提示改为「外部 Agent 可能已消耗额度，Iris 不会自动重试」（`details` 保留 `runId` / `elapsedMs`），`services/localExecBridgeClient.ts` 把 `runId` / `mayHaveSpent` 透传给调用方；JSONL 事件里点名的本地文件只收本次运行开始后写出的、且不收 `.iris/` 下别的运行目录里的文件（并发运行不再串收）。单测 tests/externalAgentBridgeConcurrency.test.ts、tests/localExecBridgeDelegateSpend.test.ts。
 - feat(byoa): 路线 C ②③ 界面——聊天左栏「连接与 BYOA」新增「本机 Codex 会话」：列最近 5 条，「看看」只读最近 6 条文字，「带入对话」把它作为上下文交给奶蛙，「接着做」要你写一句再点「确认派给 Codex」才会在该会话的工作目录里 `codex exec resume`；Bridge 离线时不显示、没装 Codex 时如实说。LOGO 菜单「奶家人」名单新增「外部」分组：这次会话由 Iris 派出的 Codex / Claude Code 运行（在做 / 已完成 / 出错 + 一句结论），只在内存（`services/byoaExternalRuns.ts`，最多 6 条，不丢正在做的）。单测 tests/byoaCodexUi.test.tsx。

@@ -86,11 +86,15 @@ export function materializeMultimodalEventArtifacts(events, resolvedRoot, output
         }
         return;
       }
-      // Check workspace-contained relative or absolute file paths emitted by external agent tools
-      const ext = path.extname(trimmed).toLowerCase();
-      if (SAFE_MEDIA_EXTS.has(ext) && !trimmed.includes('://') && trimmed.length < 300) {
+      // Check workspace-contained relative or absolute file paths emitted by external agent tools.
+      // 先按整串当路径试（路径里可能有空格），再把句子 / 命令输出拆成词逐个试：
+      // Codex 常说「已生成分镜图：frame.png」或 `ls` 输出多行文件名，整串不是路径（真机 codex 0.177.4 端到端实测，2026-12-14）。
+      const tryPath = token => {
+        if (written >= MAX_MULTIMODAL_EVENT_ARTIFACTS) return;
+        const ext = path.extname(token).toLowerCase();
+        if (!SAFE_MEDIA_EXTS.has(ext) || token.includes('://') || token.length >= 300) return;
         try {
-          const candidate = path.isAbsolute(trimmed) ? path.resolve(trimmed) : path.resolve(resolvedRoot, trimmed);
+          const candidate = path.isAbsolute(token) ? path.resolve(token) : path.resolve(resolvedRoot, token);
           const relRoot = path.relative(resolvedRoot, candidate);
           const relOut = path.relative(outputDir, candidate);
           if (!relRoot.startsWith('..') && !path.isAbsolute(relRoot) && (relOut.startsWith('..') || path.isAbsolute(relOut)) && !insideIris(candidate)) {
@@ -110,6 +114,13 @@ export function materializeMultimodalEventArtifacts(events, resolvedRoot, output
           }
         } catch {
           // ignore inaccessible paths
+        }
+      };
+      tryPath(trimmed);
+      if (/[\s,，。、:：;；"'`()（）<>|]/.test(trimmed) && trimmed.length < 20000) {
+        for (const token of trimmed.split(/[\s,，。、;；"'`()（）<>|]+|：/)) {
+          const clean = token.replace(/^[:\[{]+/, '').replace(/[:\]}!！?？.]+$/, '');
+          if (clean && clean !== trimmed) tryPath(clean);
         }
       }
       return;
@@ -488,6 +499,10 @@ export async function delegateToExternalAgent(input, options = {}) {
   });
 
   const elapsedMs = Math.round(performance.now() - t0);
+  // 会话不在本机（删了 / 别的 CODEX_HOME）：codex 在调模型前就退出，没花钱，给个能看懂的错（真机 0.177.4：`no rollout found for thread id`）。
+  if (resumeThreadId && runResult.exitCode !== 0 && /no rollout found/i.test(runResult.stderr || '')) {
+    throw new LocalExecError('CODEX_THREAD_NOT_FOUND', `本机找不到 Codex 会话 ${resumeThreadId}（可能已删除），没有调用模型。`, 404, { elapsedMs, runId, mayHaveSpent: false, retryable: false });
+  }
   if (runResult.timedOut) {
     // Agent 一直跑到被杀，期间可能已调用付费模型：不自动重试（同 services/providerTaskErrors.ts「可能已扣费就不自动重提」）。
     throw new LocalExecError(
