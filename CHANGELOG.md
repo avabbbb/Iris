@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat(byoa): 本机 Codex 会话只读 + 接着做（BYOA 路线 C 第 ② 步）——新 `agent/codex-threads.js` 经官方 `codex app-server`（initialize → initialized → `thread/list` / `thread/read`）现读会话列表与最近 40 条用户 / 助手文字（每条截 2000 字，工具调用和命令输出不带，不复制进 Iris）；Bridge 新增 `GET /external-agents/codex/threads`、`GET /external-agents/codex/threads/:id`，客户端 `fetchCodexThreads` / `fetchCodexThread`。`/external-agents/delegate` 支持 `resumeThreadId`（只 codex，仍须 approved），走 `codex exec … resume <id>`；codex 委派结果带 `threadId`，摘要改读最后一条 `agent_message`。单测 tests/codexThreads.test.ts（假 app-server fixture）；沙箱真 codex-cli 0.177.4 跑通握手与 thread/list（空库）。
+
 - fix(byoa): 外部 Agent 委派按运行隔离——每次委派建 `.iris/runs/<runId>/`（`context.json` + `outputs/`，`.iris/.gitignore` 写 `*`），子进程拿到 `IRIS_RUN_ID` / `IRIS_TASK_CONTEXT` / `IRIS_OUTPUT_DIR`，结果带 `runId`。修复同一授权目录并发两个外部 Agent 时互相覆盖 `.iris-task-context.json`、收走对方 `iris-outputs/` 产物（旧代码沙箱复现：A 读到 B 的任务并收了 2 件 B 的产物）。单测 tests/externalAgentBridgeRunIsolation.test.ts
 
 - fix(byoa): 外部 Agent 启动参数——codex 加 `--sandbox workspace-write`（能往授权目录写产物；对照 codex-cli 0.175.0 `exec --help`），claude 加 `--verbose --permission-mode acceptEdits`（2.1.337 的 `--print` + `stream-json` 不带 `--verbose` 直接报错退出）；给外部 Agent 的说明里 `./iris-outputs/` 产物类型补上 Markdown / CSV。单测 tests/externalAgentBridgeArgv.test.ts。报告 docs/reports/2026-12-10-byoa-bridge-f4/
