@@ -4,6 +4,7 @@
 
 - feat(agent): 子 Agent 学 oh-my-pi / Codex 三件事——① 步数用完（或连续 3 次答非所问）时再问一次「不许调工具、只交结论」，回执记为新状态 `[PARTIAL]`（批报告加 `partialCount`，不算失败也不再冒充 `[DONE]`），下游拿到「（未完成）」前缀；② 单个子 Agent 运行上限 `timeoutMs`（缺省 120 秒，0 关闭，等用户确认卡的时间不算），模型客户端不理 signal 也能退出，记为 `[ERROR]` · `SUBAGENT_TIMEOUT`，与用户手动停止（aborted）分开；③ `iris_delegate_subagent` 新增批级 `context`（≤1500 字），放进每个子 Agent 提示词「任务」之前，计划卡显示前 60 字，不 fork 父对话。单测 tests/subagentWorker.test.ts（+7）、tests/subagentPlanner.test.tsx（+1）。
 - fix(byoa): 外部 Agent 委派按运行隔离——每次委派建 `.iris/runs/<runId>/`（`context.json` + `outputs/`，`.iris/.gitignore` 写 `*`），子进程拿到 `IRIS_RUN_ID` / `IRIS_TASK_CONTEXT` / `IRIS_OUTPUT_DIR`，结果带 `runId`。修复同一授权目录并发两个外部 Agent 时互相覆盖 `.iris-task-context.json`、收走对方 `iris-outputs/` 产物（旧代码沙箱复现：A 读到 B 的任务并收了 2 件 B 的产物）。单测 tests/externalAgentBridgeRunIsolation.test.ts
+- feat(byoa): 对话里的外部 Agent 产物「入画布」一键落位——选中同类型空节点就填进去；否则放在选中节点或血缘上游的右边（右边被占就往下挪，不动用户节点），类型能连就自动连线；都没有就追加到画布最右。状态行写清放在哪、连没连，旁边一个「撤销」（只撤这一次、且之后没有别的改动时才可撤）。单测 tests/byoaPlacement.test.ts（8）。
 
 - fix(byoa): 外部 Agent 启动参数——codex 加 `--sandbox workspace-write`（能往授权目录写产物；对照 codex-cli 0.175.0 `exec --help`），claude 加 `--verbose --permission-mode acceptEdits`（2.1.337 的 `--print` + `stream-json` 不带 `--verbose` 直接报错退出）；给外部 Agent 的说明里 `./iris-outputs/` 产物类型补上 Markdown / CSV。单测 tests/externalAgentBridgeArgv.test.ts。报告 docs/reports/2026-12-10-byoa-bridge-f4/
 
