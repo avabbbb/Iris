@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat(byoa): 外部 Agent 做成一次后可「存成 Skill」（学 ChatCut 成功流程沉淀）——聊天左栏「本机 Codex 会话」里接着做成功后出现一行「这次做成了，下次同类任务想照做吗？」，点「存成 Skill」把要求、步骤、产出类型写进我的技能库，可撤销；失败不出现。草稿由 `skillDraftFromExternalRun`（services/skillDistillation.ts）确定性生成：不调模型、去掉绝对路径和疑似密钥、不带原始素材，仍过技能安全扫描。另加 docs/plans/dogfood/（用 Iris 做 Iris 介绍视频的跑单 + 计量表，未运行，需要真实模型）。单测 tests/byoaCodexUi.test.tsx。
 - fix(byoa): 用真机 codex-cli 0.177.4 + 本地假模型服务跑 Iris Bridge 端到端（`/external-agents/codex/threads`、`/delegate` 新开与 resume）发现并修复 4 处：
   - Codex 生成的图只在句子里点名（「已生成分镜图：frame.png」）或出现在 `ls` 输出里时不会被收进 Agent 资产——现在把句子 / 命令输出拆词逐个当路径试（仍只收本次运行后新写、授权目录内、`.iris/` 外的文件）。
   - 共享对话里 Codex 的步骤一直是空的：`codex exec --json` 的步骤在 `item.completed.item`（command_execution / file_change），现在会读出来。

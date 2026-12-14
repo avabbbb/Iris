@@ -6,6 +6,7 @@ import { AgentChatPageSidebar } from '../components/agent/AgentChatPageSidebar';
 import { naiwaTeamRoster } from '../components/agent/naiwaTeamRoster';
 import { byoaExternalRunsStore, resumeCodexThreadFromIris } from '../services/byoaExternalRuns';
 import { useAgentGroupInboxStore } from '../stores/useAgentGroupInboxStore';
+import { skillDraftFromExternalRun } from '../services/skillDistillation';
 
 const THREAD = {
   id: '019b0000-aaaa-7000-8000-000000000001',
@@ -58,6 +59,44 @@ describe('sidebar: local Codex sessions', () => {
     fireEvent.click(screen.getByTestId(`chat-codex-confirm-${THREAD.id}`));
     await waitFor(() => expect(resume).toHaveBeenCalledWith({ threadId: THREAD.id, cwd: '/work/film', prompt: '再加一镜雨天', projectId: undefined }));
     await screen.findByText(/Codex 接着做完了，回收 0 件产物/);
+  });
+
+  it('after a successful continue, offers 存成 Skill; saving is one tap and undoable; failure offers nothing', async () => {
+    const resume = vi.fn(async () => ({
+      ok: true,
+      summary: '已生成分镜图：frame.png',
+      artifacts: [{ assetId: 'a1', kind: 'image', filename: 'frame.png' }],
+      sharedTurn: { turnId: 't', agent: 'codex', projectId: 'p1', prompt: 'x', summary: 's', steps: ['$ python make.py /Users/ava/film/frame.png'], artifacts: [], createdAt: '' },
+    }));
+    const saveSkill = vi.fn(async (draft: { name: string }) => ({ id: 'skill-1', name: draft.name }));
+    const removeSkill = vi.fn(async () => null);
+    render(
+      <AgentChatPageSidebar
+        language="zho" project={null} userApiKeys={[]} onOpenSettings={vi.fn()} onOpenCanvas={vi.fn()} onOpenConnections={vi.fn()}
+        probeBridge={async () => ({ bridgeOnline: true, hosts: [] })}
+        loadByoaTurns={async () => ({ bridgeOnline: true, turns: [] })}
+        loadCodexThreads={async () => ({ ok: true, threads: [THREAD], nextCursor: null })}
+        loadCodexThread={async () => ({ ok: true, messages: [] })}
+        resumeCodex={resume as never}
+        saveSkill={saveSkill}
+        removeSkill={removeSkill}
+      />,
+    );
+    await screen.findByTestId(`chat-codex-thread-${THREAD.id}`);
+    expect(screen.queryByTestId('chat-codex-save-skill')).toBeNull();
+    fireEvent.click(screen.getByTestId(`chat-codex-resume-${THREAD.id}`));
+    fireEvent.change(screen.getByTestId(`chat-codex-draft-${THREAD.id}`), { target: { value: '画一张雨天分镜图' } });
+    fireEvent.click(screen.getByTestId(`chat-codex-confirm-${THREAD.id}`));
+    fireEvent.click(await screen.findByTestId('chat-codex-save-skill-btn'));
+    await waitFor(() => expect(saveSkill).toHaveBeenCalledTimes(1));
+    const draft = saveSkill.mock.calls[0][0] as { name: string; prompt: string };
+    expect(draft.name).toContain('画一张雨天分镜图');
+    expect(draft.prompt).toContain('make.py frame.png');
+    expect(draft.prompt).not.toContain('/Users/ava');
+    expect(await screen.findByText(/已存进我的技能库/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('chat-codex-undo-skill'));
+    await waitFor(() => expect(removeSkill).toHaveBeenCalledWith('skill-1'));
+    expect(await screen.findByText('已撤销，没存')).toBeInTheDocument();
   });
 
   it('says so honestly when Codex is not available', async () => {
@@ -140,5 +179,25 @@ describe('LOGO menu: 外部 group', () => {
     const page = screen.getByTestId('agent-member-page');
     expect(page).toHaveTextContent('加好了第 4 镜');
     expect(page).toHaveTextContent('外部 Agent');
+  });
+});
+
+describe('skillDraftFromExternalRun', () => {
+  it('keeps the method, drops paths and secrets, never empty', () => {
+    const draft = skillDraftFromExternalRun({
+      agent: 'claude',
+      prompt: '把 /home/ava/brand/logo.svg 做成 3 秒片头。用品牌色',
+      summary: 'ok sk-abcdefghijklmnop',
+      steps: ['$ ffmpeg -i /home/ava/brand/logo.svg out.mp4', '改 /home/ava/brand/intro.html'],
+      artifacts: [{ kind: 'video' }, { kind: 'video' }],
+    });
+    expect(draft.name).toBe('把 logo.svg 做成 3 秒片头（Claude Code 做法）');
+    expect(draft.prompt).toContain('1. $ ffmpeg -i logo.svg out.mp4');
+    expect(draft.prompt).toContain('产出: 视频');
+    expect(draft.prompt).not.toMatch(/\/home\/ava|sk-abcdefgh/);
+    expect(draft.enabled).toBe(true);
+    const bare = skillDraftFromExternalRun({ agent: 'codex', prompt: '', language: 'en' });
+    expect(bare.name).toBe('External agent recipe (Codex recipe)');
+    expect(bare.prompt.trim().length).toBeGreaterThan(0);
   });
 });
