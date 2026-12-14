@@ -123,7 +123,15 @@ function threadSummary(thread) {
 /** 本机 Codex 会话列表（新的在前）。可按工作目录筛（只保留 cwd 相同的）。 */
 export async function listCodexThreads(input = {}, options = {}) {
   const limit = Math.max(1, Math.min(MAX_LIST, Number(input.limit) || 20));
-  const params = { limit, sortDirection: 'desc', ...(input.cursor ? { cursor: String(input.cursor) } : {}) };
+  // sourceKinds 不传时 app-server 只回「交互式」会话（cli / vscode），`codex exec` 跑出来的会话（包括 Iris 委派的）会被藏掉；
+  // 真机 codex-cli 0.177.4 实测（2026-12-14）。modelProviders 传空 = 不按 provider 过滤。
+  const params = {
+    limit,
+    sortDirection: 'desc',
+    sourceKinds: ['cli', 'vscode', 'exec', 'appServer'],
+    modelProviders: [],
+    ...(input.cursor ? { cursor: String(input.cursor) } : {}),
+  };
   const [result] = await codexAppServerCall([{ method: 'thread/list', params }], options);
   let threads = Array.isArray(result?.data) ? result.data.map(threadSummary) : [];
   const cwd = String(input.cwd || '').trim();

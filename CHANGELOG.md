@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(byoa): 本机 Codex 会话列表把 `codex exec` 跑出的会话也列出来——app-server `thread/list` 不传 `sourceKinds` 时只回交互式会话（cli / vscode），Iris 委派和 `codex exec` 的会话会被藏掉。真机 codex-cli 0.177.4 实测：修复后能列出、`thread/read` 能读出已存（notLoaded）会话的用户消息；经 Bridge 的 `exec resume` 接回同一 threadId（无真实登录，模型调用 401，如实回 ok:false）。
 - fix(byoa): 外部 Agent 超时被杀或启动后非零退出时，结果带 `mayHaveSpent: true`、`retryable: false`，超时提示改为「外部 Agent 可能已消耗额度，Iris 不会自动重试」（`details` 保留 `runId` / `elapsedMs`），`services/localExecBridgeClient.ts` 把 `runId` / `mayHaveSpent` 透传给调用方；JSONL 事件里点名的本地文件只收本次运行开始后写出的、且不收 `.iris/` 下别的运行目录里的文件（并发运行不再串收）。单测 tests/externalAgentBridgeConcurrency.test.ts、tests/localExecBridgeDelegateSpend.test.ts。
 - feat(byoa): 路线 C ②③ 界面——聊天左栏「连接与 BYOA」新增「本机 Codex 会话」：列最近 5 条，「看看」只读最近 6 条文字，「带入对话」把它作为上下文交给奶蛙，「接着做」要你写一句再点「确认派给 Codex」才会在该会话的工作目录里 `codex exec resume`；Bridge 离线时不显示、没装 Codex 时如实说。LOGO 菜单「奶家人」名单新增「外部」分组：这次会话由 Iris 派出的 Codex / Claude Code 运行（在做 / 已完成 / 出错 + 一句结论），只在内存（`services/byoaExternalRuns.ts`，最多 6 条，不丢正在做的）。单测 tests/byoaCodexUi.test.tsx。
 - feat(agent): 子 Agent 学 oh-my-pi / Codex 三件事——① 步数用完（或连续 3 次答非所问）时再问一次「不许调工具、只交结论」，回执记为新状态 `[PARTIAL]`（批报告加 `partialCount`，不算失败也不再冒充 `[DONE]`），下游拿到「（未完成）」前缀；② 单个子 Agent 运行上限 `timeoutMs`（缺省 120 秒，0 关闭，等用户确认卡的时间不算），模型客户端不理 signal 也能退出，记为 `[ERROR]` · `SUBAGENT_TIMEOUT`，与用户手动停止（aborted）分开；③ `iris_delegate_subagent` 新增批级 `context`（≤1500 字），放进每个子 Agent 提示词「任务」之前，计划卡显示前 60 字，不 fork 父对话。单测 tests/subagentWorker.test.ts（+7）、tests/subagentPlanner.test.tsx（+1）。
