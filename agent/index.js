@@ -21,6 +21,7 @@ import { AgentAssetInboxStore } from './agent-inbox-watcher.js';
 import { listJianyingDrafts, readJianyingDraftById } from './jianying-draft-reader.js';
 import { LocalExecError, probeLocalExecRuntimes, runControlledLocalExec } from './local-exec-runner.js';
 import { delegateToExternalAgent, probeExternalAgents } from './external-agent-bridge.js';
+import { listCodexThreads, readCodexThread } from './codex-threads.js';
 
 const { discoverAgentHosts } = await importIrisModule('host-discovery');
 const { getAgentIdentity } = await importIrisModule('host-registry');
@@ -763,10 +764,24 @@ export function startHttpServer() {
         || url.pathname === '/external-agents/delegate'
         || url.pathname === '/external-agents/conversations'
         || url.pathname === '/external-agents/conversations/share'
+        || url.pathname === '/external-agents/codex/threads'
+        || url.pathname.startsWith('/external-agents/codex/threads/')
       ) {
         try {
           if (request.method === 'GET' && url.pathname === '/external-agents/status') {
             return json(response, 200, { ok: true, agents: probeExternalAgents(), serverTime: new Date().toISOString() });
+          }
+          // 本机 Codex 会话只读（codex app-server thread/list / thread/read）；接着做走 /delegate + resumeThreadId。
+          if (request.method === 'GET' && url.pathname === '/external-agents/codex/threads') {
+            return json(response, 200, await listCodexThreads({
+              limit: url.searchParams.get('limit'),
+              cursor: url.searchParams.get('cursor'),
+              cwd: url.searchParams.get('cwd'),
+            }));
+          }
+          if (request.method === 'GET' && url.pathname.startsWith('/external-agents/codex/threads/')) {
+            const threadId = decodeURIComponent(url.pathname.slice('/external-agents/codex/threads/'.length));
+            return json(response, 200, await readCodexThread({ threadId }));
           }
           if (request.method === 'GET' && url.pathname === '/external-agents/conversations') {
             const projectId = url.searchParams.get('projectId') || '';

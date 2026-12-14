@@ -1,10 +1,11 @@
 import { Activity, ChevronDown, MessageSquare } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useMenuKeyboard } from '../../hooks/useListboxKeyboard';
 import '../../styles/agentDrawerSections.css';
 import { AgentActivityPanel } from './AgentActivityPanel';
 import { AgentHeaderLeadingContext } from './agentHeaderSlot';
 import { naiwaTeamRoster, type NaiwaRosterMember } from './naiwaTeamRoster';
+import { byoaExternalRunsStore } from '../../services/byoaExternalRuns';
 import { DrawerChromeCollapse, DrawerChromeGrip, DrawerChromeMode, DrawerChromeTabs } from '../studio/drawerChrome';
 import { brandLogoImg } from '../../utils/brandLogo';
 import { pushCanvasAgentOpen, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
@@ -69,15 +70,17 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
       {open && (
         <div className="agent-logo-menu__list" role="menu" aria-label={menuLabel} data-testid="agent-team-menu" {...menuKeys}>
           <div className="agent-logo-menu__group" role="presentation">{zh ? '奶家人' : 'Naiwa family'}</div>
-          {roster.map(member => {
+          {roster.map((member, index) => {
+            const firstExternal = member.kind === 'external' && roster[index - 1]?.kind !== 'external';
             const active = member.kind === 'leader'
               ? section === 'chat'
-              : member.kind === 'sub' ? section === 'member' && memberId === member.id : false;
+              : member.kind === 'sub' || member.kind === 'external' ? section === 'member' && memberId === member.id : false;
             const blocked = member.kind === 'card' && (!canOpenCards || leaderBusy);
             const hint = blocked ? (leaderBusy ? (zh ? '奶蛙正在回复，结束后再切换' : 'Naiwa is replying; switch when it finishes') : (zh ? '先打开一张画布' : 'Open a canvas first')) : undefined;
             return (
+              <Fragment key={member.id}>
+              {firstExternal && <div className="agent-logo-menu__group" role="presentation" data-testid="agent-team-external-group">{zh ? '外部' : 'External'}</div>}
               <button
-                key={member.id}
                 type="button"
                 role="menuitemradio"
                 aria-checked={active}
@@ -96,6 +99,7 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
                 <span className="agent-team-name">{member.name}</span>
                 <span className="agent-team-status">{member.kind === 'leader' && member.state === 'idle' ? (zh ? '对话' : 'Chat') : member.status}</span>
               </button>
+              </Fragment>
             );
           })}
           <div className="agent-logo-menu__sep" role="separator" />
@@ -133,7 +137,9 @@ function SubAgentPage({ member, zh, onBack }: { member: NaiwaRosterMember | unde
       </div>
       {member.role && <p className="agent-member-page__role">{member.role}</p>}
       {member.summary && <p className="agent-member-page__summary" role={member.state === 'error' ? 'alert' : undefined}>{member.summary}</p>}
-      <p className="agent-member-page__note">{zh ? '子 Agent 只回一句收据给领队，完整过程看「运行日志」。' : 'Sub-agents hand the lead a one-line receipt; see Run log for the full trail.'}</p>
+      <p className="agent-member-page__note">{member.kind === 'external'
+        ? (zh ? '这是你本机的外部 Agent，完整过程在它自己的会话里；产物已进 Agent 资产。' : 'This is an external agent on your machine; its full trail stays in its own session, and its outputs are in Agent assets.')
+        : (zh ? '子 Agent 只回一句收据给领队，完整过程看「运行日志」。' : 'Sub-agents hand the lead a one-line receipt; see Run log for the full trail.')}</p>
       <button type="button" className="agent-new-chat-btn" onClick={onBack}><MessageSquare size={14} aria-hidden="true" />{zh ? '回到对话' : 'Back to chat'}</button>
     </div>
   );
@@ -157,13 +163,14 @@ export function AgentDrawerSections({ projectId, language = 'zho', chatHasHeader
   const live = useCanvasAgentStore(state => state.live);
   const mainRun = useCanvasAgentStore(state => state.mainRun);
   const subRuns = useCanvasAgentStore(state => state.subRuns);
+  const externalRuns = useSyncExternalStore(byoaExternalRunsStore.subscribe, byoaExternalRunsStore.getSnapshot);
   const roster = useMemo(
-    () => naiwaTeamRoster({ main: mainRun, live, subs: subRuns, projectId, language }),
-    [mainRun, live, subRuns, projectId, language],
+    () => naiwaTeamRoster({ main: mainRun, live, subs: subRuns, projectId, language, external: externalRuns }),
+    [mainRun, live, subRuns, projectId, language, externalRuns],
   );
   const leaderBusy = Boolean(mainRun && (!projectId || !mainRun.projectId || mainRun.projectId === projectId));
   const pick = (member: NaiwaRosterMember) => {
-    if (member.kind === 'sub') {
+    if (member.kind === 'sub' || member.kind === 'external') {
       setMemberId(member.id);
       setSection('member');
       return;
@@ -189,7 +196,7 @@ export function AgentDrawerSections({ projectId, language = 'zho', chatHasHeader
     />
   );
   const leadingInChat = section === 'chat' && chatHasHeader;
-  const member = memberId ? roster.find(item => item.id === memberId && item.kind === 'sub') : undefined;
+  const member = memberId ? roster.find(item => item.id === memberId && (item.kind === 'sub' || item.kind === 'external')) : undefined;
   const title = section === 'log' ? (zh ? LOG_LABEL.zho : LOG_LABEL.en) : section === 'member' ? (member?.name || (zh ? '奶蛙' : 'Naiwa')) : (zh ? '对话' : 'Chat');
   const back = () => { setMemberId(null); setSection('chat'); };
   return (

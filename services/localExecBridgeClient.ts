@@ -214,6 +214,8 @@ export async function delegateExternalAgentViaBridge(
     conversationContext?: Array<{ role: 'user' | 'assistant'; text: string }>;
     timeoutMs?: number;
     approved: boolean;
+    /** 接着做本机已有的 Codex 会话（codex exec resume）；只对 codex 有效。 */
+    resumeThreadId?: string;
   },
   explicitConnection?: ManagedAgentConnection | null,
   fetchImpl: typeof fetch = fetch,
@@ -221,6 +223,8 @@ export async function delegateExternalAgentViaBridge(
   ok: boolean;
   protocol?: string;
   summary?: string;
+  /** Codex 会话 id（新开的或接着做的），下次可传 resumeThreadId。 */
+  threadId?: string;
   events?: Array<Record<string, unknown>>;
   artifacts: PartitionedAssetRecord[];
   sharedTurn?: ByoaSharedTurn;
@@ -246,6 +250,7 @@ export async function delegateExternalAgentViaBridge(
       ok?: boolean;
       protocol?: string;
       summary?: string;
+      threadId?: string;
       events?: Array<Record<string, unknown>>;
       artifacts?: Partial<PartitionedAssetRecord>[];
       sharedTurn?: ByoaSharedTurn;
@@ -263,6 +268,7 @@ export async function delegateExternalAgentViaBridge(
       ok: true,
       protocol: body.protocol,
       summary: body.summary,
+      ...(body.threadId ? { threadId: body.threadId } : {}),
       events: body.events,
       artifacts: ingested,
       sharedTurn: body.sharedTurn,
@@ -316,6 +322,57 @@ export async function fetchByoaConversations(
     return { bridgeOnline: true, turns: Array.isArray(body.turns) ? body.turns : [] };
   } catch {
     return { bridgeOnline: false, turns: [] };
+  }
+}
+
+export interface CodexThreadSummary {
+  id: string;
+  preview: string;
+  cwd: string | null;
+  model: string | null;
+  createdAt: number | null;
+  updatedAt: number | null;
+  status: string | null;
+  parentThreadId: string | null;
+}
+
+/** 本机 Codex 会话列表（只读，Bridge 经 codex app-server thread/list 现读，不复制进 Iris）。 */
+export async function fetchCodexThreads(
+  query: { limit?: number; cursor?: string; cwd?: string } = {},
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; threads: CodexThreadSummary[]; nextCursor?: string | null; error?: { code?: string; message?: string } }> {
+  const connection = explicitConnection !== undefined ? explicitConnection : await getManagedAgentConnection().catch(() => null);
+  if (!connection) return { ok: false, threads: [], error: { code: 'BRIDGE_OFFLINE', message: '本机 Iris Bridge 未连接。' } };
+  const params = new URLSearchParams();
+  if (query.limit) params.set('limit', String(query.limit));
+  if (query.cursor) params.set('cursor', query.cursor);
+  if (query.cwd) params.set('cwd', query.cwd);
+  try {
+    const res = await fetchImpl(`${connection.url}/external-agents/codex/threads${params.size ? `?${params}` : ''}`, { method: 'GET', headers: authHeaders(connection, false) });
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; threads?: CodexThreadSummary[]; nextCursor?: string | null; error?: { code?: string; message?: string } };
+    if (!res.ok || body.ok !== true) return { ok: false, threads: [], error: body.error || { code: 'CODEX_THREADS_FAILED', message: `读取 Codex 会话失败（HTTP ${res.status}）` } };
+    return { ok: true, threads: Array.isArray(body.threads) ? body.threads : [], nextCursor: body.nextCursor ?? null };
+  } catch (error) {
+    return { ok: false, threads: [], error: { code: 'BRIDGE_UNREACHABLE', message: error instanceof Error ? error.message : '连接本机 Bridge 失败。' } };
+  }
+}
+
+/** 读一条本机 Codex 会话：元信息 + 最近 40 条用户 / 助手文字（只读）。 */
+export async function fetchCodexThread(
+  threadId: string,
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; thread?: CodexThreadSummary; messages: Array<{ role: 'user' | 'assistant'; text: string }>; truncated?: boolean; error?: { code?: string; message?: string } }> {
+  const connection = explicitConnection !== undefined ? explicitConnection : await getManagedAgentConnection().catch(() => null);
+  if (!connection) return { ok: false, messages: [], error: { code: 'BRIDGE_OFFLINE', message: '本机 Iris Bridge 未连接。' } };
+  try {
+    const res = await fetchImpl(`${connection.url}/external-agents/codex/threads/${encodeURIComponent(threadId)}`, { method: 'GET', headers: authHeaders(connection, false) });
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; thread?: CodexThreadSummary; messages?: Array<{ role: 'user' | 'assistant'; text: string }>; truncated?: boolean; error?: { code?: string; message?: string } };
+    if (!res.ok || body.ok !== true) return { ok: false, messages: [], error: body.error || { code: 'CODEX_THREAD_FAILED', message: `读取 Codex 会话失败（HTTP ${res.status}）` } };
+    return { ok: true, ...(body.thread ? { thread: body.thread } : {}), messages: Array.isArray(body.messages) ? body.messages : [], truncated: Boolean(body.truncated) };
+  } catch (error) {
+    return { ok: false, messages: [], error: { code: 'BRIDGE_UNREACHABLE', message: error instanceof Error ? error.message : '连接本机 Bridge 失败。' } };
   }
 }
 

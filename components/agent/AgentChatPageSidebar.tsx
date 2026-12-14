@@ -26,16 +26,20 @@ import { fetchLiveCreativeHosts } from '../../services/studio/liveHostBridgeClie
 import { sharedAssetPartitionStore, type PartitionedAssetRecord } from '../../services/agentAssetLineage';
 import {
   fetchByoaConversations,
+  fetchCodexThread,
+  fetchCodexThreads,
   syncByoaInboxAssets,
   type ByoaSharedTurn,
+  type CodexThreadSummary,
 } from '../../services/localExecBridgeClient';
+import { resumeCodexThreadFromIris } from '../../services/byoaExternalRuns';
 import { pushAgentGroup } from '../../stores/useAgentGroupInboxStore';
 import type { UserApiKey } from '../../types';
 import type { WorkflowNode, WorkflowProject } from '../workflow/types';
 import { useWorkflowStore } from '../workflow/store';
 import { useWorkflowMediaUrl } from '../workflow/media';
 import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
-import { buildByoaContinuationPrompt, promoteByoaAssetToCanvas } from './byoaCanvasSync';
+import { buildByoaContinuationPrompt, promoteByoaAssetToCanvas, undoByoaPlacement } from './byoaCanvasSync';
 import '../../styles/agentChatPage.css';
 
 type Lang = 'zho' | 'en';
@@ -51,6 +55,138 @@ export interface AgentChatPageSidebarProps {
   probeBridge?: () => Promise<{ bridgeOnline: boolean; hosts: unknown[] }>;
   /** 测试注入：共享 BYOA 对话拉取。 */
   loadByoaTurns?: (projectId?: string) => Promise<{ bridgeOnline: boolean; turns: ByoaSharedTurn[] }>;
+  /** 测试注入：本机 Codex 会话列表 / 单条（只读）/ 接着做。 */
+  loadCodexThreads?: typeof fetchCodexThreads;
+  loadCodexThread?: typeof fetchCodexThread;
+  resumeCodex?: typeof resumeCodexThreadFromIris;
+}
+
+/** 本机 Codex 会话（BYOA 路线 C 第 ② 步）：只读看最近几条，用户写一句、点确认才让 Codex 在原会话里接着做。 */
+function CodexThreadsBlock({
+  language,
+  projectId,
+  loadThreads,
+  loadThread,
+  resume,
+  onContinueInChat,
+  onDone,
+}: {
+  language: Lang;
+  projectId?: string;
+  loadThreads: typeof fetchCodexThreads;
+  loadThread: typeof fetchCodexThread;
+  resume: typeof resumeCodexThreadFromIris;
+  onContinueInChat: (thread: CodexThreadSummary, messages: Array<{ role: 'user' | 'assistant'; text: string }>) => void;
+  onDone: (note: string) => void;
+}) {
+  const L = (zho: string, en: string) => (language === 'zho' ? zho : en);
+  const [threads, setThreads] = useState<CodexThreadSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
+  const [composeId, setComposeId] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [runningId, setRunningId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadThreads({ limit: 5 }).then(res => {
+      if (!active) return;
+      if (res.ok) setThreads(res.threads.slice(0, 5));
+      else { setThreads([]); setError(res.error?.code === 'CAPABILITY_UNAVAILABLE' ? L('本机没有可用的 Codex', 'Codex is not available on this machine') : res.error?.message || null); }
+    }).catch(() => { if (active) setThreads([]); });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadThreads]);
+
+  const toggleOpen = async (thread: CodexThreadSummary) => {
+    if (openId === thread.id) { setOpenId(null); return; }
+    setOpenId(thread.id);
+    setMessages([]);
+    const res = await loadThread(thread.id);
+    setMessages(res.ok ? res.messages : [{ role: 'assistant', text: res.error?.message || L('读取失败', 'Could not read') }]);
+  };
+
+  const confirmResume = async (thread: CodexThreadSummary) => {
+    const prompt = draft.trim();
+    if (!prompt || !thread.cwd || runningId) return;
+    setRunningId(thread.id);
+    const res = await resume({ threadId: thread.id, cwd: thread.cwd, prompt, projectId });
+    setRunningId(null);
+    setComposeId(null);
+    setDraft('');
+    onDone(res.ok
+      ? L(`Codex 接着做完了，回收 ${res.artifacts.length} 件产物`, `Codex finished; ${res.artifacts.length} asset(s) collected`)
+      : L(`Codex 没做成：${res.error?.message || '未知原因'}`, `Codex failed: ${res.error?.message || 'unknown error'}`));
+  };
+
+  if (threads === null) return null;
+  return (
+    <div className="chat-side__byoa-turns" data-testid="chat-side-codex-threads">
+      <div className="chat-side__subhead">
+        <MessageSquareShare size={11} aria-hidden="true" />
+        <span>{L(`本机 Codex 会话 (${threads.length})`, `Local Codex sessions (${threads.length})`)}</span>
+      </div>
+      {threads.length === 0 && <p className="chat-side__meta">{error || L('还没有 Codex 会话', 'No Codex sessions yet')}</p>}
+      {threads.map(thread => {
+        const when = thread.updatedAt ? relativeTime(new Date(thread.updatedAt * 1000).toISOString(), language) : null;
+        return (
+          <div key={thread.id} className="chat-side__byoa-turn" data-testid={`chat-codex-thread-${thread.id}`}>
+            <div className="chat-side__byoa-turn-head">
+              <span className="chat-side__asset-tag">codex</span>
+              {when && <span className="chat-side__meta">{when}</span>}
+            </div>
+            <p className="chat-side__byoa-turn-text">{thread.preview || L('（没有标题）', '(untitled)')}</p>
+            {openId === thread.id && (
+              <ol className="chat-side__codex-messages" data-testid={`chat-codex-messages-${thread.id}`}>
+                {messages.slice(-6).map((message, index) => (
+                  <li key={index} data-role={message.role}><b>{message.role === 'user' ? L('你', 'You') : 'Codex'}</b>{message.text}</li>
+                ))}
+              </ol>
+            )}
+            {composeId === thread.id ? (
+              <div className="chat-side__codex-compose">
+                <textarea
+                  data-testid={`chat-codex-draft-${thread.id}`}
+                  value={draft}
+                  rows={2}
+                  placeholder={L('让 Codex 接着做什么？', 'What should Codex do next?')}
+                  onChange={event => setDraft(event.target.value)}
+                />
+                <div className="chat-side__codex-actions">
+                  <button
+                    type="button"
+                    className="chat-side__action is-primary"
+                    data-testid={`chat-codex-confirm-${thread.id}`}
+                    disabled={!draft.trim() || !thread.cwd || runningId !== null}
+                    title={thread.cwd ? L(`在 ${thread.cwd} 里接着做`, `Continue in ${thread.cwd}`) : L('这条会话没有工作目录', 'This session has no working directory')}
+                    onClick={() => void confirmResume(thread)}
+                  >
+                    {runningId === thread.id ? L('Codex 在做…', 'Codex working…') : L('确认派给 Codex', 'Send to Codex')}
+                  </button>
+                  <button type="button" className="chat-side__action" onClick={() => { setComposeId(null); setDraft(''); }}>{L('取消', 'Cancel')}</button>
+                </div>
+              </div>
+            ) : (
+              <div className="chat-side__codex-actions">
+                <button type="button" className="chat-side__action" data-testid={`chat-codex-open-${thread.id}`} onClick={() => void toggleOpen(thread)}>
+                  {openId === thread.id ? L('收起', 'Hide') : L('看看', 'View')}
+                </button>
+                {openId === thread.id && messages.length > 0 && (
+                  <button type="button" className="chat-side__action" data-testid={`chat-codex-bring-${thread.id}`} onClick={() => onContinueInChat(thread, messages)}>
+                    {L('带入对话', 'Bring to chat')}
+                  </button>
+                )}
+                <button type="button" className="chat-side__action" data-testid={`chat-codex-resume-${thread.id}`} disabled={!thread.cwd} onClick={() => setComposeId(thread.id)}>
+                  {L('接着做', 'Continue')}
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 const EXTENSION_LABEL: Record<ExtensionBridgeStatus, [string, string]> = {
@@ -136,6 +272,9 @@ export function AgentChatPageSidebar({
   onOpenConnections,
   probeBridge = fetchLiveCreativeHosts,
   loadByoaTurns = fetchByoaConversations,
+  loadCodexThreads = fetchCodexThreads,
+  loadCodexThread = fetchCodexThread,
+  resumeCodex = resumeCodexThreadFromIris,
 }: AgentChatPageSidebarProps) {
   const zh = language === 'zho';
   const L = (zho: string, en: string) => (zh ? zho : en);
@@ -149,6 +288,8 @@ export function AgentChatPageSidebar({
   const [syncingInbox, setSyncingInbox] = useState(false);
   const [promotingId, setPromotingId] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  /** 最近一次落位（撤销用）；画布之后又改过时撤销会被拒绝并提示。 */
+  const [lastPlacement, setLastPlacement] = useState<{ projectId: string; changeSetId: string } | null>(null);
 
   const agentAssets = useMemo(() => {
     const pid = project?.id;
@@ -232,6 +373,7 @@ export function AgentChatPageSidebar({
     if (syncingInbox) return;
     setSyncingInbox(true);
     setStatusNote(null);
+    setLastPlacement(null);
     try {
       const [inboxRes, turnsRes] = await Promise.all([
         syncByoaInboxAssets(project?.id),
@@ -255,14 +397,43 @@ export function AgentChatPageSidebar({
     try {
       const res = await promoteByoaAssetToCanvas(project.id, asset, { attachToChat: true });
       if (res.ok === true) {
-        setStatusNote(L(`已收入画布并连接对话：${asset.filename}`, `Added to canvas & chat: ${asset.filename}`));
+        const where = res.placement === 'fill'
+          ? L('填进了选中的节点', 'filled the selected node')
+          : res.placement === 'beside'
+            ? (res.connected ? L('放在来源节点右边并连线', 'placed right of its source, connected') : L('放在来源节点右边', 'placed right of its source'))
+            : L('放在画布最右侧', 'placed at the right edge of the canvas');
+        setStatusNote(L(`${asset.filename}：${where}`, `${asset.filename}: ${where}`));
+        setLastPlacement({ projectId: project.id, changeSetId: res.changeSetId });
       } else {
         setStatusNote(res.error);
+        setLastPlacement(null);
       }
     } finally {
       setPromotingId(null);
     }
   }, [L, project, promotingId]);
+
+  const handleUndoPlacement = useCallback(() => {
+    if (!lastPlacement) return;
+    const res = undoByoaPlacement(lastPlacement.projectId, lastPlacement.changeSetId);
+    setStatusNote(res.ok === true ? L('已撤销这次落位', 'Placement undone') : res.error);
+    setLastPlacement(null);
+  }, [L, lastPlacement]);
+
+  const handleBringCodexThread = useCallback((thread: CodexThreadSummary, messages: Array<{ role: 'user' | 'assistant'; text: string }>) => {
+    const lines = messages.slice(-6).map(m => `${m.role === 'user' ? L('用户', 'User') : 'Codex'}：${m.text.slice(0, 400)}`);
+    pushAgentGroup({
+      nodeIds: [],
+      label: `Codex · ${thread.preview.slice(0, 24) || thread.id.slice(0, 8)}`,
+      prompt: [L(`[本机 Codex 会话 · ${thread.preview.slice(0, 60)}]`, `[Local Codex session · ${thread.preview.slice(0, 60)}]`), ...lines, L('请基于这段 Codex 会话在当前画布继续：', 'Continue from this Codex session on the current canvas:')].join('\n'),
+    });
+  }, [L]);
+
+  const handleCodexDone = useCallback((note: string) => {
+    setStatusNote(note);
+    void syncByoaInboxAssets(project?.id);
+    void loadByoaTurns(project?.id).then(res => { if (Array.isArray(res.turns)) setByoaTurns(res.turns); }).catch(() => undefined);
+  }, [loadByoaTurns, project?.id]);
 
   const handleContinueByoaTurn = useCallback((turn: ByoaSharedTurn) => {
     pushAgentGroup({
@@ -409,7 +580,19 @@ export function AgentChatPageSidebar({
         ) : (
           <p className="chat-side__hint">{L('Agent 资产库尚未接入，Agent 的产出暂时只在画布上。', 'The Agent asset library is not connected yet; Agent outputs live on the canvas for now.')}</p>
         )}
-        {statusNote && <p className="chat-side__meta" role="status">{statusNote}</p>}
+        {statusNote && (
+          <p className="chat-side__meta" role="status">
+            {statusNote}
+            {lastPlacement && (
+              <>
+                {' '}
+                <button type="button" className="chat-side__asset-pull" data-testid="chat-undo-placement" onClick={handleUndoPlacement}>
+                  {L('撤销', 'Undo')}
+                </button>
+              </>
+            )}
+          </p>
+        )}
       </section>
 
       <section className="chat-side__card" data-testid="chat-side-connections" aria-label={L('连接', 'Connections')}>
@@ -446,6 +629,17 @@ export function AgentChatPageSidebar({
               </div>
             ))}
           </div>
+        )}
+        {bridge?.online && (
+          <CodexThreadsBlock
+            language={language}
+            projectId={project?.id}
+            loadThreads={loadCodexThreads}
+            loadThread={loadCodexThread}
+            resume={resumeCodex}
+            onContinueInChat={handleBringCodexThread}
+            onDone={handleCodexDone}
+          />
         )}
         <button type="button" className="chat-side__action" onClick={onOpenConnections}>{L('打开连接', 'Open connections')}<ArrowUpRight size={13} aria-hidden="true" /></button>
       </section>

@@ -3,15 +3,16 @@
 import type { CanvasAgentLive, CanvasAgentMainRun, CanvasAgentSubRun } from '../../stores/useCanvasAgentStore';
 import { naiwaCanvasMembers, naiwaNumbersFor } from '../brand/naiwaTeamModel';
 import type { NaiwaTint } from '../brand/naiwaAgentModel';
+import type { ByoaExternalRun } from '../../services/byoaExternalRuns';
 
 type Lang = 'en' | 'zho';
 
 export type NaiwaRosterState = 'working' | 'queued' | 'waiting' | 'error' | 'done' | 'idle';
 
 export interface NaiwaRosterMember {
-  /** 'naiwa-leader'、会话卡节点 id 或子 Agent id。 */
+  /** 'naiwa-leader'、会话卡节点 id、子 Agent id 或外部运行 id（byoa-run-…）。 */
   id: string;
-  kind: 'leader' | 'card' | 'sub';
+  kind: 'leader' | 'card' | 'sub' | 'external';
   name: string;
   tint: NaiwaTint;
   state: NaiwaRosterState;
@@ -57,6 +58,8 @@ export function naiwaTeamRoster(input: {
   subs: Record<string, CanvasAgentSubRun>;
   projectId?: string;
   language?: Lang;
+  /** Iris 这次会话派给本机外部 Agent（Codex / Claude Code）的运行，排在奶家人后面，标「外部」。 */
+  external?: readonly ByoaExternalRun[];
 }): NaiwaRosterMember[] {
   const language: Lang = input.language === 'en' ? 'en' : 'zho';
   const en = language === 'en';
@@ -95,6 +98,22 @@ export function naiwaTeamRoster(input: {
       status: stateLabel(state, sub.tool, language),
       role: clip([sub.role, sub.intent].filter(Boolean).join(' · '), 40),
       ...(sub.summary ? { summary: clip(sub.summary, 160) } : {}),
+    });
+  }
+  // 外部成员（BYOA 路线 C 第 ③ 步）：不分奶蛙编号、不用奶家人形象，名字直接是工具名 + 「外部」。
+  for (const run of input.external || []) {
+    if (!belongs(run.projectId, input.projectId)) continue;
+    const state: NaiwaRosterState = run.state === 'working' ? 'working' : run.state === 'error' ? 'error' : 'done';
+    const tool = run.agent === 'codex' ? 'Codex' : 'Claude Code';
+    out.push({
+      id: run.id,
+      kind: 'external',
+      name: en ? `${tool} (external)` : `${tool}（外部）`,
+      tint: 'sky',
+      state,
+      status: stateLabel(state, undefined, language),
+      role: clip(run.prompt, 40),
+      ...(run.summary ? { summary: clip(run.summary, 160) } : {}),
     });
   }
   return out;
