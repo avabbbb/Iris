@@ -48,8 +48,16 @@ const MIME_SUBTYPE_TO_EXT = {
  * and materialize any multimodal GenAI outputs (inline base64 image/audio/video data URLs or
  * workspace-local generated media file paths) into `outputDir` so Iris automatically ingests them.
  */
-export function materializeMultimodalEventArtifacts(events, resolvedRoot, outputDir) {
+export function materializeMultimodalEventArtifacts(events, resolvedRoot, outputDir, options = {}) {
   let written = 0;
+  // 事件里点名的本地文件只收「本次运行开始后才写出的」，且不碰 `.iris/`（别的运行目录 / 任务文件）：
+  // 同一授权目录里并发的运行，不会因为 Agent 打印了一个读过的路径就把别人的或旧的文件收进来（2026-12-14）。
+  const sinceMs = Number.isFinite(options.sinceMs) ? options.sinceMs : null;
+  const irisDir = path.join(resolvedRoot, '.iris');
+  const insideIris = candidate => {
+    const rel = path.relative(irisDir, candidate);
+    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  };
   const seenHashes = new Set();
   const visit = (value, depth = 0) => {
     if (written >= MAX_MULTIMODAL_EVENT_ARTIFACTS || depth > 5 || value == null) return;
@@ -85,10 +93,10 @@ export function materializeMultimodalEventArtifacts(events, resolvedRoot, output
           const candidate = path.isAbsolute(trimmed) ? path.resolve(trimmed) : path.resolve(resolvedRoot, trimmed);
           const relRoot = path.relative(resolvedRoot, candidate);
           const relOut = path.relative(outputDir, candidate);
-          if (!relRoot.startsWith('..') && !path.isAbsolute(relRoot) && (relOut.startsWith('..') || path.isAbsolute(relOut))) {
+          if (!relRoot.startsWith('..') && !path.isAbsolute(relRoot) && (relOut.startsWith('..') || path.isAbsolute(relOut)) && !insideIris(candidate)) {
             if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
               const stat = fs.statSync(candidate);
-              if (stat.size > 0 && stat.size <= MAX_INLINE_MEDIA_BYTES) {
+              if (stat.size > 0 && stat.size <= MAX_INLINE_MEDIA_BYTES && (sinceMs === null || stat.mtimeMs >= sinceMs)) {
                 const hash = crypto.createHash('sha256').update(fs.readFileSync(candidate)).digest('hex').slice(0, 10);
                 if (!seenHashes.has(hash)) {
                   seenHashes.add(hash);
@@ -443,6 +451,7 @@ export async function delegateToExternalAgent(input, options = {}) {
 
   const timeoutMs = Math.max(5000, Math.min(MAX_DELEGATION_TIMEOUT_MS, Number(input.timeoutMs) || DEFAULT_DELEGATION_TIMEOUT_MS));
   const t0 = performance.now();
+  const runStartedAtMs = Date.now() - 2000; // 留 2 秒余量，兼容 mtime 精度粗的文件系统
 
   const runResult = await new Promise((resolve, reject) => {
     const child = (options.spawnImpl || spawn)(resolvedLaunch.command, [...resolvedLaunch.prefixArgs, ...argv], {
@@ -480,13 +489,19 @@ export async function delegateToExternalAgent(input, options = {}) {
 
   const elapsedMs = Math.round(performance.now() - t0);
   if (runResult.timedOut) {
-    throw new LocalExecError('EXTERNAL_AGENT_TIMEOUT', `外部 Agent ${agent} 超过 ${timeoutMs}ms 时限。`, 504, { elapsedMs });
+    // Agent 一直跑到被杀，期间可能已调用付费模型：不自动重试（同 services/providerTaskErrors.ts「可能已扣费就不自动重提」）。
+    throw new LocalExecError(
+      'EXTERNAL_AGENT_TIMEOUT',
+      `外部 Agent ${agent} 超过 ${timeoutMs}ms 时限，已被终止。外部 Agent 可能已消耗额度，Iris 不会自动重试；需要的话请确认后再手动发起。`,
+      504,
+      { elapsedMs, runId, mayHaveSpent: true, retryable: false },
+    );
   }
 
   const events = parseJsonlEvents(runResult.stdout);
   // Materialize any multimodal GenAI image/audio/video outputs emitted inside BYOA JSONL events
-  // or saved elsewhere inside the authorized project directory into `./iris-outputs/`.
-  materializeMultimodalEventArtifacts(events, resolvedRoot, outputDir);
+  // (and fresh files they name inside the authorized directory, outside `.iris/`) into this run's outputs dir.
+  materializeMultimodalEventArtifacts(events, resolvedRoot, outputDir, { sinceMs: runStartedAtMs });
   const artifacts = harvestArtifactsFromDir(resolvedRoot, outputDir, beforeSnapshot, {
     origin: agent === 'codex' ? 'codex' : 'external-cli',
     projectId: String(input.projectId || 'default'),
@@ -519,6 +534,8 @@ export async function delegateToExternalAgent(input, options = {}) {
     summary,
     events,
     artifacts,
+    // 非零退出也说明 Agent 已经跑过，可能已消耗额度：调用方不得自动重试。
+    ...(runResult.exitCode !== 0 ? { mayHaveSpent: true, retryable: false } : {}),
     ...(runResult.exitCode !== 0 && runResult.stderr ? { stderr: runResult.stderr.slice(-800) } : {}),
   };
 }

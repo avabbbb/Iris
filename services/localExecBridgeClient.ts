@@ -203,7 +203,11 @@ export async function runControlledLocalExecViaBridge(
   }
 }
 
-/** Delegate a scoped creative/engineering task to Codex or Claude Code via Local Bridge & auto-ingest outputs. */
+/**
+ * Delegate a scoped creative/engineering task to Codex or Claude Code via Local Bridge & auto-ingest outputs.
+ * `mayHaveSpent: true`（超时被杀 / Agent 启动后非零退出）：外部 Agent 可能已消耗用户额度，
+ * 调用方不得自动重试（同 services/providerTaskErrors.ts 的规则），要重来须用户再确认。
+ */
 export async function delegateExternalAgentViaBridge(
   request: {
     agent: 'codex' | 'claude';
@@ -221,6 +225,8 @@ export async function delegateExternalAgentViaBridge(
   fetchImpl: typeof fetch = fetch,
 ): Promise<{
   ok: boolean;
+  /** Bridge 上本次运行的 id（`.iris/runs/<runId>/`）。 */
+  runId?: string;
   protocol?: string;
   summary?: string;
   /** Codex 会话 id（新开的或接着做的），下次可传 resumeThreadId。 */
@@ -228,7 +234,9 @@ export async function delegateExternalAgentViaBridge(
   events?: Array<Record<string, unknown>>;
   artifacts: PartitionedAssetRecord[];
   sharedTurn?: ByoaSharedTurn;
-  error?: { code?: string; message?: string };
+  /** 外部 Agent 已经跑过（超时 / 非零退出），可能已消耗额度；不要自动重试。 */
+  mayHaveSpent?: boolean;
+  error?: { code?: string; message?: string; details?: Record<string, unknown> };
 }> {
   const connection = explicitConnection !== undefined
     ? explicitConnection
@@ -248,24 +256,36 @@ export async function delegateExternalAgentViaBridge(
     });
     const body = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
+      runId?: string;
       protocol?: string;
       summary?: string;
       threadId?: string;
       events?: Array<Record<string, unknown>>;
       artifacts?: Partial<PartitionedAssetRecord>[];
       sharedTurn?: ByoaSharedTurn;
-      error?: { code?: string; message?: string };
+      mayHaveSpent?: boolean;
+      error?: { code?: string; message?: string; details?: Record<string, unknown> };
     };
     if (!res.ok || body.ok !== true) {
+      const mayHaveSpent = body.mayHaveSpent === true || body.error?.details?.mayHaveSpent === true;
+      const runId = body.runId || (typeof body.error?.details?.runId === 'string' ? body.error.details.runId : undefined);
       return {
         ok: false,
+        ...(runId ? { runId } : {}),
         artifacts: [],
-        error: body.error || { code: 'EXTERNAL_AGENT_FAILED', message: `外部 Agent 委派失败（HTTP ${res.status}）` },
+        ...(mayHaveSpent ? { mayHaveSpent: true } : {}),
+        error: body.error || {
+          code: 'EXTERNAL_AGENT_FAILED',
+          message: mayHaveSpent
+            ? `外部 Agent 运行失败（HTTP ${res.status}）。外部 Agent 可能已消耗额度，不会自动重试。`
+            : `外部 Agent 委派失败（HTTP ${res.status}）`,
+        },
       };
     }
     const ingested = ingestHarvestedArtifacts(body.artifacts, request.projectId || 'default');
     return {
       ok: true,
+      ...(body.runId ? { runId: body.runId } : {}),
       protocol: body.protocol,
       summary: body.summary,
       ...(body.threadId ? { threadId: body.threadId } : {}),
