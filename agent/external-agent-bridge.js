@@ -353,6 +353,16 @@ export async function delegateToExternalAgent(input, options = {}) {
   if (!prompt) {
     throw new LocalExecError('EMPTY_DELEGATION_PROMPT', '委派给外部 Agent 的任务说明不能为空。', 400);
   }
+  // 接着做本机已有的 Codex 会话（2026-12-14，BYOA 路线 C 第 ② 步）：`codex exec resume <threadId>`，仍要 approved。
+  const resumeThreadId = String(input.resumeThreadId || '').trim();
+  if (resumeThreadId) {
+    if (agent !== 'codex') {
+      throw new LocalExecError('RESUME_UNSUPPORTED', '只有 codex 支持接着做已有会话（resumeThreadId）。', 400);
+    }
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$/.test(resumeThreadId)) {
+      throw new LocalExecError('CODEX_THREAD_ID_INVALID', 'resumeThreadId 格式不对。', 400);
+    }
+  }
   const authorizedDir = String(input.authorizedDir || '').trim();
   if (!authorizedDir || !fs.existsSync(authorizedDir) || !fs.statSync(authorizedDir).isDirectory()) {
     throw new LocalExecError('AUTHORIZED_DIR_INVALID', '必须提供存在且已授权的项目目录（authorizedDir）。', 400);
@@ -424,8 +434,11 @@ export async function delegateToExternalAgent(input, options = {}) {
   const protocol = agent === 'codex' ? 'codex-exec-jsonl' : 'claude-print-stream-json';
   // codex: workspace-write lets it write inside the authorized dir (-C) and nowhere else (codex-cli 0.175 `exec --sandbox`).
   // claude: --print + stream-json is rejected without --verbose (2.1.337); acceptEdits lets it write files unattended.
+  // resume：父命令的参数放在子命令前（--sandbox / -C 不是 exec 的全局参数），会话 id 与任务在 resume 后面。
   const argv = agent === 'codex'
-    ? ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-C', resolvedRoot, augmentedPrompt]
+    ? (resumeThreadId
+        ? ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-C', resolvedRoot, 'resume', resumeThreadId, augmentedPrompt]
+        : ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-C', resolvedRoot, augmentedPrompt])
     : ['-p', augmentedPrompt, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits'];
 
   const timeoutMs = Math.max(5000, Math.min(MAX_DELEGATION_TIMEOUT_MS, Number(input.timeoutMs) || DEFAULT_DELEGATION_TIMEOUT_MS));
@@ -481,8 +494,16 @@ export async function delegateToExternalAgent(input, options = {}) {
     agentId: agent,
   });
 
+  // codex exec --json：`{"type":"thread.started","thread_id"}` 给出会话 id（下次可 resume），
+  // 最后一句在 `{"type":"item.completed","item":{"type":"agent_message","text"}}` 里。
+  const threadId = agent === 'codex'
+    ? (events.find(ev => ev?.type === 'thread.started' && typeof ev.thread_id === 'string')?.thread_id || resumeThreadId || null)
+    : null;
+  const lastAgentMessage = [...events].reverse().find(ev => ev?.type === 'item.completed' && ev.item?.type === 'agent_message' && typeof ev.item.text === 'string');
   const lastMessageEvent = [...events].reverse().find(ev => typeof ev.message === 'string' || typeof ev.text === 'string' || typeof ev.result === 'string');
-  const summary = lastMessageEvent
+  const summary = lastAgentMessage
+    ? String(lastAgentMessage.item.text).slice(0, 800)
+    : lastMessageEvent
     ? String(lastMessageEvent.message || lastMessageEvent.result || lastMessageEvent.text).slice(0, 800)
     : (runResult.exitCode === 0 ? `${agent} 任务已完成，回收 ${artifacts.length} 件产物。` : `${agent} 退出码 ${runResult.exitCode}`);
 
@@ -490,6 +511,8 @@ export async function delegateToExternalAgent(input, options = {}) {
     ok: runResult.exitCode === 0,
     agent,
     runId,
+    ...(threadId ? { threadId } : {}),
+    ...(resumeThreadId ? { resumed: true } : {}),
     protocol,
     exitCode: runResult.exitCode,
     elapsedMs,
