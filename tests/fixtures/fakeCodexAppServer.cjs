@@ -26,7 +26,7 @@ process.stdin.on('data', (chunk) => {
       const turns = [];
       for (let n = 0; n < 25; n++) {
         turns.push({ id: 't' + n, items: [
-          { type: 'userMessage', id: 'u' + n, content: [{ type: 'text', text: '第 ' + n + ' 句', textElements: [] }, { type: 'image', url: 'x' }] },
+          { type: 'userMessage', id: 'u' + n, content: [{ type: 'text', text: '第 ' + n + ' 句' + (n === 23 ? '\n\n[Iris Workspace Context] Read `.iris/runs/r/context.json` for project lineage.' : ''), textElements: [] }, { type: 'image', url: 'x' }] },
           { type: 'commandExecution', id: 'c' + n, command: 'ls', aggregatedOutput: 'secret-ish output' },
           { type: 'agentMessage', id: 'a' + n, text: n === 24 ? 'y'.repeat(3000) : '好的 ' + n },
         ] });

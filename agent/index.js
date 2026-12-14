@@ -804,8 +804,16 @@ export function startHttpServer() {
               const saved = ingestIntoAgentInbox(artifact);
               if (saved.ok && saved.asset) registered.push(saved.asset);
             }
+            // codex exec --json 的步骤在 `item.completed.item` 里（command_execution / file_change）；之前只认顶层字段，Codex 的步骤一直是空的（真机 0.177.4 端到端实测，2026-12-14）。
+            const codexStep = item => {
+              if (!item || typeof item !== 'object') return '';
+              if (item.type === 'command_execution' && typeof item.command === 'string') return `$ ${item.command}`;
+              if (item.type === 'file_change' && Array.isArray(item.changes)) return `改 ${item.changes.map(c => c?.path).filter(Boolean).join('、')}`;
+              return '';
+            };
             const stepHighlights = (result.events || [])
-              .map(ev => (typeof ev.step === 'string' ? ev.step : typeof ev.tool === 'string' ? ev.tool : typeof ev.text === 'string' ? ev.text : ''))
+              .map(ev => (typeof ev.step === 'string' ? ev.step : typeof ev.tool === 'string' ? ev.tool : typeof ev.text === 'string' ? ev.text
+                : ev?.type === 'item.completed' ? codexStep(ev.item) : ''))
               .filter(Boolean)
               .slice(0, 6);
             const sharedTurn = recordByoaConversationTurn({
