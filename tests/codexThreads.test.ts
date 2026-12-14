@@ -35,7 +35,9 @@ describe('codex threads (read-only via app-server)', () => {
     const sent = fs.readFileSync(logFile, 'utf8').trim().split('\n').map(line => JSON.parse(line));
     expect(sent.map(m => m.method)).toEqual(['initialize', 'initialized', 'thread/list']);
     expect(sent[0].params.clientInfo.name).toBe('iris');
-    expect(sent[2].params).toMatchObject({ limit: 5, sortDirection: 'desc' });
+    expect(sent[2].params).toMatchObject({ limit: 5, sortDirection: 'desc', modelProviders: [] });
+    // 不传 sourceKinds 时 app-server 只回交互式会话，`codex exec`（含 Iris 委派）跑出的会话会被藏掉（真机 0.177.4 实测）。
+    expect(sent[2].params.sourceKinds).toEqual(expect.arrayContaining(['cli', 'vscode', 'exec', 'appServer']));
     expect(sent.some(m => /turn\/start|thread\/resume|thread\/start/.test(m.method))).toBe(false);
 
     expect(result.ok).toBe(true);
