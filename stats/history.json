@@ -1236,6 +1236,14 @@
       "watchers": 0,
       "releases": 29,
       "downloads": 132
+    },
+    {
+      "date": "2026-12-14",
+      "stars": 152,
+      "forks": 37,
+      "watchers": 0,
+      "releases": 30,
+      "downloads": 132
     }
   ],
   "releaseAssets": [
@@ -1376,6 +1384,48 @@
       "name": "SHA256SUMS-x86_64-unknown-linux-gnu.txt",
       "downloads": 4,
       "updatedAt": "2026-11-22T16:58:44Z"
+    },
+    {
+      "release": "nightly-331-201276e",
+      "name": "Iris_0.1.1_aarch64.dmg",
+      "downloads": 0,
+      "updatedAt": "2026-12-14T09:33:54Z"
+    },
+    {
+      "release": "nightly-331-201276e",
+      "name": "Iris_0.1.1_amd64.AppImage",
+      "downloads": 0,
+      "updatedAt": "2026-12-14T09:28:40Z"
+    },
+    {
+      "release": "nightly-331-201276e",
+      "name": "Iris_0.1.1_amd64.deb",
+      "downloads": 0,
+      "updatedAt": "2026-12-14T09:28:35Z"
+    },
+    {
+      "release": "nightly-331-201276e",
+      "name": "Iris_0.1.1_x64-setup.exe",
+      "downloads": 0,
+      "updatedAt": "2026-12-14T09:28:38Z"
+    },
+    {
+      "release": "nightly-331-201276e",
+      "name": "Iris_0.1.1_x64.dmg",
+      "downloads": 0,
+      "updatedAt": "2026-12-14T09:46:44Z"
+    },
+    {
+      "release": "nightly-331-201276e",
+      "name": "Iris_aarch64.app.tar.gz",
+      "downloads": 0,
+      "updatedAt": "2026-12-14T09:33:57Z"
+    },
+    {
+      "release": "nightly-331-201276e",
+      "name": "Iris_x64.app.tar.gz",
+      "downloads": 0,
+      "updatedAt": "2026-12-14T09:46:48Z"
     },
     {
       "release": "nightly-330-5b326be",
@@ -2296,7 +2346,7 @@
       "updatedAt": "2026-11-20T02:10:39Z"
     }
   ],
-  "updatedAt": "2026-12-13T13:34:30.723Z",
+  "updatedAt": "2026-12-14T14:26:51.169Z",
   "window14": {
     "views": {
       "count": 235,
