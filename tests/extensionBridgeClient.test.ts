@@ -103,3 +103,30 @@ describe('createExtensionBridge', () => {
     await expect(bridge.request('keys.snapshot')).rejects.toThrow();
   });
 });
+
+// 2026-12-15：装好插件回到同一个标签页就能接上——runtime 每次 connect 重新读，重复探测不并发开 Port。
+describe('createExtensionBridge re-probing after install', () => {
+  it('re-reads chrome.runtime on every connect, so an install in another tab is picked up without a new tab', async () => {
+    let runtime: ReturnType<typeof fakeRuntime> | null = null;
+    const bridge = createExtensionBridge({ runtime: () => runtime, extensionIds: [ID_A], helloTimeoutMs: 50 });
+    expect(bridge.getState().status).toBe('not-installed');
+    expect((await bridge.connect()).status).toBe('not-installed');
+    runtime = fakeRuntime({ [ID_A]: (message, extension) => {
+      if ((message as { type?: string }).type === 'hello') extension.send(hello((message as { requestPairing?: boolean }).requestPairing ? 'pending' : 'none'));
+    } });
+    expect((await bridge.connect({ requestPairing: true })).status).toBe('pending');
+  });
+
+  it('does not flash through connecting when re-probing from not-installed, and coalesces overlapping probes', async () => {
+    const runtime = fakeRuntime({});
+    const bridge = createExtensionBridge({ runtime, extensionIds: [ID_A], helloTimeoutMs: 50 });
+    await bridge.connect();
+    expect(bridge.getState().status).toBe('not-installed');
+    const seen: string[] = [];
+    bridge.subscribe(state => seen.push(state.status));
+    await Promise.all([bridge.connect(), bridge.connect(), bridge.connect()]);
+    expect(seen).not.toContain('connecting');
+    // 三次重叠的探测只开了一条 Port（首次 1 条 + 这次 1 条）
+    expect(runtime.connections).toHaveLength(2);
+  });
+});

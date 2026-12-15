@@ -116,8 +116,17 @@ export function BrowserImportBridge() {
       }),
     ];
     if (bridge.getState().status === 'idle') void bridge.connect();
+    // 刚装好插件、回到这个标签页：重新探测一次（不申请配对），已配对过的画布不用另开标签页就能接上。
+    const reprobe = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (bridge.getState().status === 'not-installed') void bridge.connect();
+    };
+    window.addEventListener('focus', reprobe);
+    document.addEventListener('visibilitychange', reprobe);
     return () => {
       for (const dispose of disposers) dispose();
+      window.removeEventListener('focus', reprobe);
+      document.removeEventListener('visibilitychange', reprobe);
     };
   }, [desktop]);
 

@@ -1939,7 +1939,8 @@ const userApiKeysRef = useRef(userApiKeys);
       const candidateMeta = candidateCard?.metadata.agentSession;
       if (!candidateCard || !candidateMeta) { store.take(candidate.id); continue; }
       // 「展开」：卡片的会话正在跑时它本来就是当前会话，直接放行。
-      if (candidate.kind === 'open' && (!candidateMeta.sessionId || candidateMeta.sessionId === activeSessionIdRef.current)) { store.take(candidate.id); continue; }
+      // 还没有会话的卡（菜单「+ 新增奶家人」刚建的）不再丢掉：面板空闲时给它开一个新会话并切过去（见下方 open 分支）。
+      if (candidate.kind === 'open' && candidateMeta.sessionId && candidateMeta.sessionId === activeSessionIdRef.current) { store.take(candidate.id); continue; }
       // 会话正在画布后台运行（Session Authority 认领中）：这一轮结束前不能在 Drawer 里打开写入。
       if (candidate.kind === 'open' && candidateMeta.sessionId && runners?.isRunningSession(candidateMeta.sessionId)) {
         store.take(candidate.id);
@@ -1974,7 +1975,24 @@ const userApiKeysRef = useRef(userApiKeys);
       const kernel = kernelRef.current;
       try {
         if (request.kind === 'open') {
-          if (!kernel || !meta.sessionId) return;
+          if (!kernel) {
+            if (!meta.sessionId) flashCopied(language === 'zho' ? '还没有可用的对话模型，接上 AI 服务后就能和它对话' : 'No chat model yet; connect an AI service to talk to it');
+            return;
+          }
+          if (!meta.sessionId) {
+            // 新成员：独占的新会话（fresh，不复用领队那份空会话），绑到卡上；之后输入框里的话就是对它说的。
+            await kernel.newSession({ fresh: true });
+            const snapshot = await kernel.snapshot() as IrisAgentSnapshot;
+            const sessionId = String((snapshot as { sessionId?: string }).sessionId || '');
+            setMessages(displayMessages(snapshot, languageRef.current));
+            setActiveSessionId(sessionId);
+            if (sessionId) {
+              const bound = await bindAgentSessionCard({ projectId: project.id, nodeId: card.id, sessionId });
+              if (bound.ok === false) throw new Error(bound.error);
+            }
+            await refreshSessions();
+            return;
+          }
           const sessions = await kernel.listSessions();
           if (!sessions.some(item => item.id === meta.sessionId)) { flashCopied(language === 'zho' ? '这张卡片的会话已删除' : 'This card\'s conversation was deleted'); return; }
           await kernel.openSessionById(meta.sessionId);

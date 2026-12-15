@@ -138,7 +138,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
     </ol>
   );
   return (
-    <section className="agent-steps" data-variant={variant === 'canvas' ? 'canvas' : undefined} data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={running ? '' : undefined} data-asking={live && focus?.toolName === 'iris_ask' && (focus.status || 'pending') === 'pending' ? '' : undefined} data-just-done={justDone && !running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}>
+    <section className="agent-steps" data-variant={variant === 'canvas' ? 'canvas' : undefined} data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={live ? '' : undefined} data-asking={live && focus?.toolName === 'iris_ask' && (focus.status || 'pending') === 'pending' ? '' : undefined} data-just-done={justDone && !running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}>
       {foldable ? (
         <button type="button" className="agent-steps__head agent-steps__receipt" data-testid="agent-steps-receipt" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(value => !value)}>
           {/* 完成：单色细勾；失败 / 未完成：一个状态点。状态文字只给读屏——「（1 个失败）/（已中断）」已写在后面的汇总里（B2，不重复）。 */}

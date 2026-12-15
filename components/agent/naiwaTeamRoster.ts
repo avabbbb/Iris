@@ -22,6 +22,16 @@ export interface NaiwaRosterMember {
   role?: string;
   /** 子 Agent 结束时的一句结论 / 出错原因（一行收据，不是第二份对话）。 */
   summary?: string;
+  /** 用户从菜单新增、还没聊过的成员：菜单里可以移除。 */
+  removable?: boolean;
+}
+
+/** 画布上的一张会话卡（名单要列出空闲的成员，不只是在做 / 做完的）。 */
+export interface NaiwaRosterCard {
+  id: string;
+  title?: string;
+  /** 用户从菜单新增、且还没有任何一轮记录。 */
+  removable?: boolean;
 }
 
 const clip = (text: string | undefined, max: number) => {
@@ -60,6 +70,8 @@ export function naiwaTeamRoster(input: {
   language?: Lang;
   /** Iris 这次会话派给本机外部 Agent（Codex / Claude Code）的运行，排在奶家人后面，标「外部」。 */
   external?: readonly ByoaExternalRun[];
+  /** 这张画布上全部会话卡（给了才会列出空闲成员；不给 = 只列有运行状态的卡）。 */
+  cards?: readonly NaiwaRosterCard[];
 }): NaiwaRosterMember[] {
   const language: Lang = input.language === 'en' ? 'en' : 'zho';
   const en = language === 'en';
@@ -74,16 +86,31 @@ export function naiwaTeamRoster(input: {
     status: stateLabel(leaderState, main?.tool, language),
     role: en ? 'Lead' : '领队',
   }];
-  const cardIds = Object.keys(input.live).sort().filter(id => belongs(input.live[id].projectId, input.projectId));
+  const cardInfo = new Map((input.cards || []).map(card => [card.id, card]));
+  const liveIds = Object.keys(input.live).filter(id => belongs(input.live[id].projectId, input.projectId))
+    // 给了画布卡片清单时，只算还在这张画布上的卡。
+    .filter(id => !input.cards || cardInfo.has(id));
+  const cardIds = [...new Set([...liveIds, ...cardInfo.keys()])].sort();
   const subIds = Object.keys(input.subs).sort().filter(id => belongs(input.subs[id].projectId, input.projectId));
   // 与 agentRunsFrom 同一套编号：会话卡和子 Agent 一起分号，同一画布不会出现两个同号奶蛙。
   const members = naiwaCanvasMembers([...cardIds, ...subIds], language, input.projectId ? naiwaNumbersFor(input.projectId) : undefined);
   for (const id of cardIds) {
-    const live = input.live[id];
-    const state = cardState(live);
+    const live = input.live[id] as CanvasAgentLive | undefined;
+    const card = cardInfo.get(id);
+    // 没有运行状态（还没聊过 / 刷新后）或已停止：画布上还在的卡算空闲成员；不在清单里的照旧不列。
+    const state = (live ? cardState(live) : null) ?? (card ? 'idle' : null);
     if (!state) continue;
     const member = members.get(id)!;
-    out.push({ id, kind: 'card', name: member.name, tint: member.tint, state, status: stateLabel(state, live.tool, language), role: clip(live.prompt, 28) });
+    out.push({
+      id,
+      kind: 'card',
+      name: member.name,
+      tint: member.tint,
+      state,
+      status: stateLabel(state, live?.tool, language),
+      role: clip((live && !live.stopped ? live.prompt : undefined) || card?.title, 28),
+      ...(state === 'idle' && card?.removable ? { removable: true } : {}),
+    });
   }
   for (const id of subIds) {
     const sub = input.subs[id];

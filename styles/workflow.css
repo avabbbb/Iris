@@ -641,6 +641,16 @@
 .local-folder-group__count{margin-left:auto;font-variant-numeric:tabular-nums;opacity:.7}
 .local-folder-group__items{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
 .local-folder-group__children{display:flex;flex-direction:column;gap:6px;padding-left:8px;border-left:1px solid color-mix(in srgb,var(--wf-border) 70%,transparent)} /* 树的缩进线：实线发丝（虚线只给拖放落点） */
+.local-folder-group__head:disabled{cursor:default}
+.local-folder-group__head:focus-visible,.local-folder-pile:focus-visible{outline:2px solid var(--wf-accent);outline-offset:2px}
+/* 收起的子目录：一叠（最多 3 张缩略图错落叠放）+ 名字与数量，点开逐级展开（2026-12-15）。 */
+.local-folder-pile{display:flex;width:100%;min-width:0;flex-direction:column;gap:4px;border:1px solid var(--wf-border);border-radius:9px;padding:4px;color:var(--wf-text);background:var(--wf-panel);font:inherit;text-align:left;cursor:pointer}
+.local-folder-pile:hover{border-color:color-mix(in srgb,var(--wf-accent) 55%,var(--wf-border))}
+.local-folder-pile__stack{position:relative;display:block;aspect-ratio:4/3}
+.local-folder-pile__layer{position:absolute;inset:calc(var(--pile-i,0) * 3px) calc(var(--pile-i,0) * 3px) calc((2 - var(--pile-i,0)) * 3px) calc((2 - var(--pile-i,0)) * 3px);z-index:calc(3 - var(--pile-i,0));overflow:hidden;border:1px solid var(--wf-border);border-radius:6px;background:var(--wf-strong);transform:rotate(calc((var(--pile-i,0) - 1) * 2deg))}
+.local-folder-pile__stack[data-count='1'] .local-folder-pile__layer{inset:0;transform:none}
+.local-folder-pile__layer>.local-folder-card__thumb{height:100%;aspect-ratio:auto;border-radius:0}
+.local-folder-pile__meta{display:flex;min-width:0;align-items:center;gap:4px;color:var(--wf-muted);font-size:9px}
 .local-folder-card{position:relative;display:flex;min-width:0;flex-direction:column;gap:4px;border:1px solid var(--wf-border);border-radius:9px;padding:4px;color:var(--wf-text);background:var(--wf-panel);cursor:pointer;text-align:left}
 .local-folder-card:hover{border-color:color-mix(in srgb,var(--wf-accent) 55%,var(--wf-border))}
 .local-folder-card.is-selected{border-color:var(--wf-accent);box-shadow:inset 0 0 0 1px var(--wf-accent)}

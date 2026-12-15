@@ -272,8 +272,9 @@ export class BrowserAgentRuntime {
     return this.kernel.listSessions();
   }
 
-  newSession(): Promise<unknown> {
-    return this.kernel.newSession();
+  newSession(options?: { fresh?: boolean }): Promise<unknown> {
+    // fresh 透传（2026-12-15）：从菜单新增的奶家人要独占的新会话，不复用领队那份空会话。
+    return options?.fresh ? this.kernel.newSession({ fresh: true }) : this.kernel.newSession();
   }
 
   openSessionById(sessionId: string): Promise<unknown> {

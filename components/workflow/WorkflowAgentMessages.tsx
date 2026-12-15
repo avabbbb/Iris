@@ -74,7 +74,7 @@ export function segmentTurnIndexes(segments: readonly MessageSegment[]): number[
 }
 
 /**
- * 正在运行时唯一的活卡段：最后一轮里最后一个工具段，且它要么是整个线程的最后一段，要么还有没结束的调用。
+ * 正在运行时唯一的活卡段：最后一轮里最后一个工具段，且它还有没结束的调用。
  * 不在运行 / 最后一轮还没有工具段时为 -1。其余工具段都按「已结束」渲染成收据。
  */
 export function activeToolSegmentIndex(segments: readonly MessageSegment[], turns: readonly number[], running: boolean): number {
@@ -83,8 +83,9 @@ export function activeToolSegmentIndex(segments: readonly MessageSegment[], turn
   for (let index = segments.length - 1; index >= 0 && turns[index] === lastTurn; index -= 1) {
     const segment = segments[index];
     if (segment.kind !== 'tools') continue;
-    const pending = segment.tools.some(tool => (tool.status || 'pending') === 'pending');
-    return index === segments.length - 1 || pending ? index : -1;
+    // 只有还有没结束的调用才算活卡（2026-12-15）：一批工具都结束、模型又在思考时，这段已经是收据，
+    // 状态交给下面的奶蛙胶囊（思考中 / 正在回复），不再让活卡写「已完成 · N 个步骤」配一条满进度条。
+    return segment.tools.some(tool => (tool.status || 'pending') === 'pending') ? index : -1;
   }
   return -1;
 }
@@ -224,8 +225,8 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
         return footer ? [...lead, body, ...links, <Fragment key={'turn-footer-' + turn}>{footer}</Fragment>] : [...lead, body, ...links];
       })}
       {compaction ? <AgentCompactionLiveCard live={compaction} language={language} /> : null}
-      {/* Hark：同一时刻只有一个状态——本轮最后是工具活卡时，活卡就是状态；否则是奶蛙 + 打字点。 */}
-      {pill && segments.at(-1)?.kind !== 'tools' && <div className="workflow-agent__working" data-testid="agent-typing"><AgentWorkingOrb state={pill.state} naiwa={pill.naiwa} label={pill.label} meta={<><span className="workflow-agent__typing" aria-hidden="true"><i /><i /><i /></span><WorkingMeta steps={pill.steps ?? 0} startedAt={turnStartedAt} language={language} /></>} /></div>}
+      {/* Hark：同一时刻只有一个状态——有工具活卡（还有调用没结束）时，活卡就是状态；否则是奶蛙 + 打字点。 */}
+      {pill && activeToolsIndex < 0 && <div className="workflow-agent__working" data-testid="agent-typing"><AgentWorkingOrb state={pill.state} naiwa={pill.naiwa} label={pill.label} meta={<><span className="workflow-agent__typing" aria-hidden="true"><i /><i /><i /></span><WorkingMeta steps={pill.steps ?? 0} startedAt={turnStartedAt} language={language} /></>} /></div>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Activity, ChevronDown, MessageSquare } from 'lucide-react';
+import { Activity, ChevronDown, MessageSquare, Plus, X } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useMenuKeyboard } from '../../hooks/useListboxKeyboard';
 import '../../styles/agentDrawerSections.css';
@@ -9,6 +9,9 @@ import { byoaExternalRunsStore } from '../../services/byoaExternalRuns';
 import { DrawerChromeCollapse, DrawerChromeGrip, DrawerChromeMode, DrawerChromeTabs } from '../studio/drawerChrome';
 import { brandLogoImg } from '../../utils/brandLogo';
 import { pushCanvasAgentOpen, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
+import { useWorkflowStore } from '../workflow/store';
+import { agentSessionNodeId, createNaiwaFamilyCard, isAgentSessionNode, isNaiwaFamilyCardId, naiwaFamilyRequestId, removeNaiwaFamilyCard } from '../workflow/agentSessionCard';
+import { naiwaCanvasMembers, naiwaNumbersFor } from '../brand/naiwaTeamModel';
 
 /**
  * 2026-12-10：LOGO 菜单从「对话 / 连接指引 / 连接状态 / 运行日志」改成奶家人（Sub Agent）切换器。
@@ -34,10 +37,16 @@ interface AgentLogoMenuProps {
   canOpenCards: boolean;
   onPick: (member: NaiwaRosterMember) => void;
   onLog: () => void;
+  /** 「+ 新增奶家人」：新建一只可以直接对话的奶蛙并切过去；没有画布时不给。 */
+  onAdd?: () => void;
+  /** 移除一只从菜单新增、还没聊过的奶蛙。 */
+  onRemove?: (member: NaiwaRosterMember) => void;
+  /** 正在新建（防连点）。 */
+  adding?: boolean;
   zh: boolean;
 }
 
-function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, onPick, onLog, zh }: AgentLogoMenuProps) {
+function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, onPick, onLog, onAdd, onRemove, adding, zh }: AgentLogoMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -73,13 +82,12 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
           {roster.map((member, index) => {
             const firstExternal = member.kind === 'external' && roster[index - 1]?.kind !== 'external';
             const active = member.kind === 'leader'
-              ? section === 'chat'
-              : member.kind === 'sub' || member.kind === 'external' ? section === 'member' && memberId === member.id : false;
+              ? section === 'chat' && !memberId
+              : member.kind === 'card' ? section === 'chat' && memberId === member.id
+                : member.kind === 'sub' || member.kind === 'external' ? section === 'member' && memberId === member.id : false;
             const blocked = member.kind === 'card' && (!canOpenCards || leaderBusy);
             const hint = blocked ? (leaderBusy ? (zh ? '奶蛙正在回复，结束后再切换' : 'Naiwa is replying; switch when it finishes') : (zh ? '先打开一张画布' : 'Open a canvas first')) : undefined;
-            return (
-              <Fragment key={member.id}>
-              {firstExternal && <div className="agent-logo-menu__group" role="presentation" data-testid="agent-team-external-group">{zh ? '外部' : 'External'}</div>}
+            const row = (
               <button
                 type="button"
                 role="menuitemradio"
@@ -99,9 +107,47 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
                 <span className="agent-team-name">{member.name}</span>
                 <span className="agent-team-status">{member.kind === 'leader' && member.state === 'idle' ? (zh ? '对话' : 'Chat') : member.status}</span>
               </button>
+            );
+            return (
+              <Fragment key={member.id}>
+              {firstExternal && <div className="agent-logo-menu__group" role="presentation" data-testid="agent-team-external-group">{zh ? '外部' : 'External'}</div>}
+              {member.removable && onRemove ? (
+                <div className="agent-team-row" role="none">
+                  {row}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="agent-team-remove"
+                    aria-label={zh ? `移除${member.name}` : `Remove ${member.name}`}
+                    title={zh ? '移除' : 'Remove'}
+                    data-testid="agent-team-remove"
+                    onClick={() => onRemove(member)}
+                  >
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                </div>
+              ) : row}
               </Fragment>
             );
           })}
+          {onAdd && (
+            <button
+              type="button"
+              role="menuitem"
+              className="agent-logo-menu__add"
+              aria-disabled={adding || leaderBusy || undefined}
+              title={leaderBusy ? (zh ? '奶蛙正在回复，结束后再新增' : 'Naiwa is replying; add one when it finishes') : undefined}
+              data-testid="agent-team-add"
+              onClick={() => {
+                if (adding || leaderBusy) return;
+                onAdd();
+                setOpen(false);
+              }}
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>{zh ? '新增奶家人' : 'Add a family member'}</span>
+            </button>
+          )}
           <div className="agent-logo-menu__sep" role="separator" />
           <button
             type="button"
@@ -164,10 +210,20 @@ export function AgentDrawerSections({ projectId, language = 'zho', chatHasHeader
   const mainRun = useCanvasAgentStore(state => state.mainRun);
   const subRuns = useCanvasAgentStore(state => state.subRuns);
   const externalRuns = useSyncExternalStore(byoaExternalRunsStore.subscribe, byoaExternalRunsStore.getSnapshot);
+  // 画布上的会话卡（含空闲的）：用户新增的成员还没聊过也要在名单里。
+  const projectNodes = useWorkflowStore(state => (projectId ? state.projects.find(project => project.id === projectId)?.nodes : undefined));
+  const cards = useMemo(() => (projectNodes || []).filter(node => isAgentSessionNode(node)).map(node => ({
+    id: node.id,
+    title: node.title,
+    // 菜单新增、还没有任何一轮记录的可以移除（打开时已绑了一个空会话也算没聊过；会话本身留在历史里）。
+    removable: isNaiwaFamilyCardId(node.id) && !node.metadata.agentSession?.lastTurn,
+  })), [projectNodes]);
   const roster = useMemo(
-    () => naiwaTeamRoster({ main: mainRun, live, subs: subRuns, projectId, language, external: externalRuns }),
-    [mainRun, live, subRuns, projectId, language, externalRuns],
+    () => naiwaTeamRoster({ main: mainRun, live, subs: subRuns, projectId, language, external: externalRuns, ...(projectNodes ? { cards } : {}) }),
+    [mainRun, live, subRuns, projectId, language, externalRuns, projectNodes, cards],
   );
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const leaderBusy = Boolean(mainRun && (!projectId || !mainRun.projectId || mainRun.projectId === projectId));
   const pick = (member: NaiwaRosterMember) => {
     if (member.kind === 'sub' || member.kind === 'external') {
@@ -175,13 +231,38 @@ export function AgentDrawerSections({ projectId, language = 'zho', chatHasHeader
       setSection('member');
       return;
     }
-    setMemberId(null);
+    setMemberId(member.kind === 'card' ? member.id : null);
     setSection('chat');
     if (member.kind === 'card' && projectId) {
       // 同一张卡已经有一个「打开」在排队就不再重复塞（避免面板空闲后连开两次）。
       const pending = useCanvasAgentStore.getState().requests.some(item => item.kind === 'open' && item.cardNodeId === member.id);
       if (!pending) pushCanvasAgentOpen({ projectId, cardNodeId: member.id });
     }
+  };
+  // 「+ 新增奶家人」：建一张会话卡（编号与名单同一份）并让面板切到它的会话，在下面的输入框里直接和它说话。
+  const addMember = async () => {
+    if (!projectId || adding) return;
+    setAdding(true);
+    setNotice(null);
+    try {
+      const requestId = naiwaFamilyRequestId();
+      const nodeId = agentSessionNodeId(requestId);
+      const ids = roster.filter(item => item.kind === 'card' || item.kind === 'sub').map(item => item.id);
+      const name = naiwaCanvasMembers([...ids, nodeId], language, naiwaNumbersFor(projectId)).get(nodeId)!.name;
+      const created = await createNaiwaFamilyCard({ projectId, title: name, requestId });
+      if (created.ok === false) { setNotice(created.error); return; }
+      setMemberId(created.nodeId);
+      setSection('chat');
+      pushCanvasAgentOpen({ projectId, cardNodeId: created.nodeId });
+    } finally {
+      setAdding(false);
+    }
+  };
+  const removeMember = async (member: NaiwaRosterMember) => {
+    if (!projectId) return;
+    const removed = await removeNaiwaFamilyCard({ projectId, nodeId: member.id });
+    if (removed.ok === false) { setNotice(removed.error); return; }
+    if (memberId === member.id) setMemberId(null);
   };
   const leading = (
     <AgentLogoMenu
@@ -192,12 +273,17 @@ export function AgentDrawerSections({ projectId, language = 'zho', chatHasHeader
       canOpenCards={Boolean(projectId)}
       onPick={pick}
       onLog={() => { setMemberId(null); setSection('log'); }}
+      onAdd={projectId ? () => void addMember() : undefined}
+      onRemove={projectId ? member => void removeMember(member) : undefined}
+      adding={adding}
       zh={zh}
     />
   );
   const leadingInChat = section === 'chat' && chatHasHeader;
   const member = memberId ? roster.find(item => item.id === memberId && (item.kind === 'sub' || item.kind === 'external')) : undefined;
-  const title = section === 'log' ? (zh ? LOG_LABEL.zho : LOG_LABEL.en) : section === 'member' ? (member?.name || (zh ? '奶蛙' : 'Naiwa')) : (zh ? '对话' : 'Chat');
+  // 正在和某只奶蛙（会话卡）对话；它被删掉后名单里找不到，就回到领队。
+  const chatMember = memberId && section === 'chat' ? roster.find(item => item.id === memberId && item.kind === 'card') : undefined;
+  const title = section === 'log' ? (zh ? LOG_LABEL.zho : LOG_LABEL.en) : section === 'member' ? (member?.name || (zh ? '奶蛙' : 'Naiwa')) : chatMember ? chatMember.name : (zh ? '对话' : 'Chat');
   const back = () => { setMemberId(null); setSection('chat'); };
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="agent-drawer-sections">
@@ -211,6 +297,7 @@ export function AgentDrawerSections({ projectId, language = 'zho', chatHasHeader
           <DrawerChromeCollapse />
         </header>
       )}
+      {notice && <p className="agent-team-notice" role="status" data-testid="agent-team-notice">{notice}</p>}
       <div className="min-h-0 flex-1 overflow-hidden">
         <AgentHeaderLeadingContext.Provider value={leadingInChat ? leading : null}>
           <div className="h-full min-h-0" style={{ display: section === 'chat' ? undefined : 'none' }}>{children}</div>

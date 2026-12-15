@@ -40,8 +40,12 @@ describe('canvas results come back to the chat', () => {
     const card = screen.getByTestId('agent-canvas-result');
     expect(card.textContent).toContain('已放到画布 · 1 个节点');
     expect(card.querySelectorAll('.agent-media-tile')).toHaveLength(1);
-    // 本轮还在跑、最后一段是工具活卡：先不出结果卡
-    rerender(<WorkflowAgentMessages messages={messages.slice(0, 2)} nodes={nodes} language="zho" running />);
+    // 本轮还在跑、最后一段是工具活卡（还有调用没结束）：先不出结果卡
+    rerender(<WorkflowAgentMessages messages={[messages[0], tool('g', 'iris_generate', undefined, { status: 'pending' })]} nodes={nodes} language="zho" running />);
     expect(screen.queryByTestId('agent-canvas-result')).toBeNull();
+    // 2026-12-15：这批工具都结束了、模型还在想下一步——这段已是收据，结果卡跟着出现，状态交给奶蛙胶囊
+    rerender(<WorkflowAgentMessages messages={messages.slice(0, 2)} nodes={nodes} language="zho" running />);
+    expect(screen.getByTestId('agent-canvas-result')).toBeTruthy();
+    expect(screen.getByTestId('agent-typing')).toBeTruthy();
   });
 });
