@@ -1252,19 +1252,27 @@
       "watchers": 0,
       "releases": 31,
       "downloads": 134
+    },
+    {
+      "date": "2026-12-16",
+      "stars": 153,
+      "forks": 37,
+      "watchers": 0,
+      "releases": 32,
+      "downloads": 143
     }
   ],
   "releaseAssets": [
     {
       "release": "v0.1.1",
       "name": "Iris_0.1.1_x64-setup.exe",
-      "downloads": 15,
+      "downloads": 19,
       "updatedAt": "2026-11-22T17:00:47Z"
     },
     {
       "release": "v0.1.1",
       "name": "SHA256SUMS-x86_64-pc-windows-msvc.txt",
-      "downloads": 8,
+      "downloads": 9,
       "updatedAt": "2026-11-22T17:01:09Z"
     },
     {
@@ -1275,9 +1283,21 @@
     },
     {
       "release": "v0.1.1",
+      "name": "Iris_0.1.1_amd64.deb.sig",
+      "downloads": 7,
+      "updatedAt": "2026-11-22T16:58:24Z"
+    },
+    {
+      "release": "v0.1.1",
       "name": "latest.json",
       "downloads": 7,
       "updatedAt": "2026-11-22T17:12:29Z"
+    },
+    {
+      "release": "v0.1.1",
+      "name": "SHA256SUMS-aarch64-apple-darwin.txt",
+      "downloads": 7,
+      "updatedAt": "2026-11-22T17:00:44Z"
     },
     {
       "release": "v0.1.1",
@@ -1287,15 +1307,21 @@
     },
     {
       "release": "v0.1.1",
+      "name": "Iris_0.1.1_aarch64.dmg",
+      "downloads": 6,
+      "updatedAt": "2026-11-22T17:00:02Z"
+    },
+    {
+      "release": "v0.1.1",
       "name": "Iris_0.1.1_amd64.AppImage",
       "downloads": 6,
       "updatedAt": "2026-11-22T16:58:27Z"
     },
     {
       "release": "v0.1.1",
-      "name": "Iris_0.1.1_amd64.deb.sig",
+      "name": "Iris_0.1.1_x64-setup.exe.sig",
       "downloads": 6,
-      "updatedAt": "2026-11-22T16:58:24Z"
+      "updatedAt": "2026-11-22T17:00:47Z"
     },
     {
       "release": "v0.1.1",
@@ -1308,12 +1334,6 @@
       "name": "Iris_x64.app.tar.gz",
       "downloads": 6,
       "updatedAt": "2026-11-22T17:12:26Z"
-    },
-    {
-      "release": "v0.1.1",
-      "name": "SHA256SUMS-aarch64-apple-darwin.txt",
-      "downloads": 6,
-      "updatedAt": "2026-11-22T17:00:44Z"
     },
     {
       "release": "v0.1.1",
@@ -1335,21 +1355,9 @@
     },
     {
       "release": "v0.1.1",
-      "name": "Iris_0.1.1_aarch64.dmg",
-      "downloads": 5,
-      "updatedAt": "2026-11-22T17:00:02Z"
-    },
-    {
-      "release": "v0.1.1",
       "name": "Iris_0.1.1_amd64.AppImage.sig",
       "downloads": 5,
       "updatedAt": "2026-11-22T16:58:27Z"
-    },
-    {
-      "release": "v0.1.1",
-      "name": "Iris_0.1.1_x64-setup.exe.sig",
-      "downloads": 5,
-      "updatedAt": "2026-11-22T17:00:47Z"
     },
     {
       "release": "v0.1.1",
@@ -1392,6 +1400,48 @@
       "name": "SHA256SUMS-x86_64-unknown-linux-gnu.txt",
       "downloads": 4,
       "updatedAt": "2026-11-22T16:58:44Z"
+    },
+    {
+      "release": "nightly-334-67a1ed5",
+      "name": "Iris_0.1.1_aarch64.dmg",
+      "downloads": 0,
+      "updatedAt": "2026-12-16T09:39:52Z"
+    },
+    {
+      "release": "nightly-334-67a1ed5",
+      "name": "Iris_0.1.1_amd64.AppImage",
+      "downloads": 0,
+      "updatedAt": "2026-12-16T09:32:11Z"
+    },
+    {
+      "release": "nightly-334-67a1ed5",
+      "name": "Iris_0.1.1_amd64.deb",
+      "downloads": 0,
+      "updatedAt": "2026-12-16T09:32:06Z"
+    },
+    {
+      "release": "nightly-334-67a1ed5",
+      "name": "Iris_0.1.1_x64-setup.exe",
+      "downloads": 0,
+      "updatedAt": "2026-12-16T09:34:12Z"
+    },
+    {
+      "release": "nightly-334-67a1ed5",
+      "name": "Iris_0.1.1_x64.dmg",
+      "downloads": 0,
+      "updatedAt": "2026-12-16T09:56:50Z"
+    },
+    {
+      "release": "nightly-334-67a1ed5",
+      "name": "Iris_aarch64.app.tar.gz",
+      "downloads": 0,
+      "updatedAt": "2026-12-16T09:39:55Z"
+    },
+    {
+      "release": "nightly-334-67a1ed5",
+      "name": "Iris_x64.app.tar.gz",
+      "downloads": 0,
+      "updatedAt": "2026-12-16T09:56:58Z"
     },
     {
       "release": "nightly-333-67a1ed5",
@@ -2384,7 +2434,7 @@
       "updatedAt": "2026-11-20T02:10:39Z"
     }
   ],
-  "updatedAt": "2026-12-15T19:37:39.600Z",
+  "updatedAt": "2026-12-16T11:47:10.112Z",
   "window14": {
     "views": {
       "count": 235,
