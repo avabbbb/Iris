@@ -1,4 +1,4 @@
-import { Check, ClipboardCheck, Copy, RefreshCw, Sparkles } from 'lucide-react';
+import { Check, ClipboardCheck, Copy, RefreshCw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAgentConnectionStore } from '../../stores/useAgentConnectionStore';
 import { useWorkflowStore } from '../workflow/store';
@@ -222,6 +222,7 @@ export function AgentConnectionsPage({ project, language = 'zho' }: { project: W
               name={zh ? 'Langfuse（可选）' : 'Langfuse (optional)'}
               state={langfuseState}
               detailsLabel={zh ? '配置' : 'Configure'}
+              detailsIcon={<SlidersHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />}
               details={(
                 <div className="conn-row__details-inner" data-testid="langfuse-setup">
                   <p>{zh ? '不接 Langfuse 也能复核：批注存在本地 eval/review-data/。接上后，轨迹会同步过去，每个批次是一个标注队列，每条结论作为一条「通过 / 不通过 / 无法判断」结论记在轨迹上，理由写在评论里。' : 'Reviewing works without Langfuse: labels stay in eval/review-data/. With it, traces sync over, each batch becomes an annotation queue and each verdict is recorded on the trace as pass / fail / unknown with the critique as its comment.'}</p>

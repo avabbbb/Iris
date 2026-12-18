@@ -16,6 +16,8 @@ interface ConnectionRowProps {
   details?: ReactNode;
   /** Label for the disclosure button when there is no separate action (it then renders as the row action). */
   detailsLabel?: string;
+  /** Leading icon of the labelled disclosure button, like every other row action's. */
+  detailsIcon?: ReactNode;
   language?: 'en' | 'zho';
   testId?: string;
   stateTestId?: string;
@@ -33,38 +35,47 @@ interface ConnectionRowProps {
  * Details are progressively disclosed in place. Used by Connections, Agent Assets, Skill Hub and Settings lists.
  */
 export function ConnectionRow({
-  name, state, status, action, details, detailsLabel, language = 'zho', testId, stateTestId, stateProps,
+  name, state, status, action, details, detailsLabel, detailsIcon, language = 'zho', testId, stateTestId, stateProps,
   defaultOpen = false, headingLevel = 3, moreLabel, current = false,
 }: ConnectionRowProps) {
   const [open, setOpen] = useState(defaultOpen);
   const detailsId = useId();
   const zh = language === 'zho';
   const Name = headingLevel === 2 ? 'h2' : 'h3';
+  const flip = () => setOpen(v => !v);
+  // The disclosure chevron always sits in the trailing column (col 4), so every row's chevron lines up and every
+  // labelled button ends on the same edge (col 3). A labelled toggle (e.g. 「配置」) is the accessible control; its
+  // chevron is a pointer-only twin of it.
+  const chevron = (
+    <button
+      type="button"
+      className="conn-row__more"
+      aria-expanded={open}
+      aria-controls={detailsId}
+      aria-label={moreLabel || (zh ? '详情' : 'Details')}
+      data-tip={detailsLabel ? undefined : (moreLabel || (zh ? '详情' : 'Details'))}
+      {...(detailsLabel ? { tabIndex: -1, 'aria-hidden': true } : {})}
+      onClick={flip}
+    >
+      <ChevronRight className="conn-row__chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  );
   const toggle = details ? (
     detailsLabel ? (
-      <button
-        type="button"
-        className="conn-row__action conn-row__action--toggle"
-        aria-expanded={open}
-        aria-controls={detailsId}
-        onClick={() => setOpen(v => !v)}
-      >
-        {detailsLabel}
-        <ChevronRight className="conn-row__chev" size={14} strokeWidth={1.75} aria-hidden="true" />
-      </button>
-    ) : (
-      <button
-        type="button"
-        className="conn-row__more"
-        aria-expanded={open}
-        aria-controls={detailsId}
-        aria-label={moreLabel || (zh ? '详情' : 'Details')}
-        data-tip={moreLabel || (zh ? '详情' : 'Details')}
-        onClick={() => setOpen(v => !v)}
-      >
-        <ChevronRight className="conn-row__chev" size={16} strokeWidth={1.75} aria-hidden="true" />
-      </button>
-    )
+      <>
+        <button
+          type="button"
+          className="conn-row__action conn-row__action--toggle"
+          aria-expanded={open}
+          aria-controls={detailsId}
+          onClick={flip}
+        >
+          {detailsIcon}
+          {detailsLabel}
+        </button>
+        {chevron}
+      </>
+    ) : chevron
   ) : null;
   return (
     <div className="conn-row" data-status={status} data-open={open ? 'true' : 'false'} data-current={current ? 'true' : undefined} data-testid={testId}>

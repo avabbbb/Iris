@@ -6,8 +6,9 @@
 /* ── Page frame (Connections) ── */
 
 .conn-page {
-  /* one left edge for title, labels, dots and footnote: well inset 4 + row inset 14 */
-  --conn-edge: 18px;
+  /* Optical axis (2026-12-18): title, subtitle, group labels, row names / states and the footnote share the row TEXT
+     edge — well inset 4 + row inset 14 + dot 8 + gap 12 = 38. The status dots hang in the gutter left of it. */
+  --conn-edge: 38px;
   color: var(--isl-ink);
 }
 .conn-page__col {
@@ -125,7 +126,6 @@
 .conn-row__more:focus-visible,
 .conn-link:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 .conn-row__chev { transition: transform var(--craft-d-2) var(--craft-ease-out); }
-.conn-row__action .conn-row__chev { margin-right: -4px; color: var(--isl-ink-soft); }
 [aria-expanded='true'] > .conn-row__chev { transform: rotate(90deg); }
 
 /* ── Details: aligned to the text column (14 + 8 dot + 12 gap = 34) ── */
@@ -351,3 +351,18 @@
 .conn-steps li::marker { color: var(--isl-ink-ghost); font-variant-numeric: tabular-nums; }
 .conn-row__details .agent-linkstatus { margin: 0; }
 a.conn-link { text-decoration: none; }
+
+/* ── Connections page, 2026-12-18 optical alignment (measured from screenshots, not boxes) ──
+   Trailing column: col 3 holds every labelled action and ends on one edge; col 4 is always a 32px chevron slot,
+   empty when a row has nothing to disclose. Leading column: the dot sits on the NAME line (a bullet for the name),
+   not between the two lines; rows without a status keep the empty slot so every name starts on the text axis. */
+.conn-page .conn-row__main { grid-template-columns: 8px minmax(0, 1fr) auto 32px; }
+.conn-page .conn-row__main > .conn-row__action--toggle { grid-column: 3; }
+/* text block = name 18 + gap 2 + state 16 = 36, centred in the row; the name line's centre is 9px above its centre */
+.conn-page .conn-row__dot { transform: translateY(-9px); }
+.conn-page .conn-status-line { padding-left: calc(var(--conn-edge) - var(--craft-s-1)); }
+@container connwell (max-width: 440px) {
+  .conn-page .conn-row__main { grid-template-columns: 8px minmax(0, 1fr) 32px; }
+  .conn-page .conn-row__main > .conn-row__action--toggle { grid-column: 2; grid-row: 2; justify-self: start; }
+  .conn-page .conn-row__main > .conn-row__more { grid-column: 3; grid-row: 1; }
+}
