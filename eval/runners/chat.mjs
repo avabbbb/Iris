@@ -187,6 +187,41 @@ export function createChatToolBridge(controlled, { trajectory, approvalId = null
   return { execute, calls };
 }
 
+/**
+ * Tools the kernel runs itself (BrowserAgentKernel builtins): they never reach the eval's tool
+ * bridge, so a real run only sees them in the kernel's own step list.
+ */
+export const KERNEL_BUILTIN_TOOLS = new Set(['iris_skill_read', 'iris_tools_load', 'iris_memory', 'flovart_todo']);
+
+function kernelResult(result) {
+  const details = result && typeof result === 'object' ? result : {};
+  const failed = details.ok === false || details.isError === true;
+  return { ok: !failed, kernel: true, ...(failed ? { error: { code: String(details.error?.code ?? 'TOOL_ERROR') } } : {}) };
+}
+
+/**
+ * The turn's full tool log in kernel order. `steps` is what the kernel produced (every tool call,
+ * builtins included); `bridged` is what went through the eval's tool bridge (with this world's
+ * results). Bridged calls are matched to steps by name + args; a step with no bridged match is a
+ * kernel builtin (skill read, tool loading, memory) and is kept with a `kernel: true` result.
+ * Bridged calls the steps lost (a turn that errored mid-way) are appended so nothing is dropped.
+ */
+export function mergeKernelToolCalls(steps = [], bridged = []) {
+  const pending = bridged.map(call => ({ call, key: `${call.name}\u0000${JSON.stringify(call.args ?? {})}`, used: false }));
+  const out = [];
+  for (const step of steps ?? []) {
+    if (step?.kind !== 'tool_call') continue;
+    const name = String(step.name ?? '');
+    const args = step.args && typeof step.args === 'object' ? step.args : {};
+    const key = `${name}\u0000${JSON.stringify(args)}`;
+    const match = pending.find(entry => !entry.used && entry.key === key) ?? pending.find(entry => !entry.used && entry.call.name === name && !KERNEL_BUILTIN_TOOLS.has(name));
+    if (match) { match.used = true; out.push(match.call); continue; }
+    if (KERNEL_BUILTIN_TOOLS.has(name)) out.push({ name, args, result: kernelResult(step.result) });
+  }
+  for (const entry of pending) if (!entry.used) out.push(entry.call);
+  return out;
+}
+
 /** The user's earlier approval in the conversation, issued by the harness from task.solution.approvals. */
 function historyApproval(controlled, task) {
   if (!task.chat?.approvedRun) return null;
@@ -243,11 +278,14 @@ export function renderChatPrompt(task) {
 
 /**
  * Real Iris Chat runner. `entry` is the bundled scripts/bench/chat-eval-entry.ts
- * (exports runChatTask), `route` the OpenAI-compatible endpoint. Both come from
+ * (exports runChatTask), `route` the OpenAI-compatible endpoint. `toolLoading` defaults to the
+ * product's 'lazy' (core tools first, the rest through iris_tools_load; services/browserAgentRuntime.ts);
+ * 'eager' hands the model every tool up front and is only an explicit opt-out. Both come from
  * scripts/eval-chat.mjs; without them, or without the explicit opt-in, the
  * runner reports itself blocked instead of pretending to have run.
  */
-export function createChatModelRunner(controlled, { trajectory, entry, route } = {}) {
+export function createChatModelRunner(controlled, { trajectory, entry, route, toolLoading } = {}) {
+  const loading = toolLoading ?? 'lazy';
   return {
     name: 'chat',
     external: true,
@@ -264,11 +302,14 @@ export function createChatModelRunner(controlled, { trajectory, entry, route } =
         projectId: controlled.world.project.id,
         executeTool: async (name, params) => (await bridge.execute(name, params)).raw,
         turnTimeoutMs: Number(task.timeout ?? 180000),
+        toolLoading: loading,
       });
       const reply = parseReply(outcome.text ?? '');
-      controlled.recordChat({ ...reply, toolCalls: bridge.calls });
+      // Skill reads and tool loading run inside the kernel, not through the bridge: take them from the
+      // kernel's steps so chat.toolCalls (and the trace's loaded skills / tool groups) is the whole turn.
+      controlled.recordChat({ ...reply, toolCalls: mergeKernelToolCalls(outcome.steps ?? [], bridge.calls) });
       // Kernel-order steps for the review trace (eval/review/trace.mjs); not part of the graded world.
-      controlled.evalTurn = { ordered: outcome.steps ?? [], model: route.model };
+      controlled.evalTurn = { ordered: outcome.steps ?? [], model: route.model, toolLoading: loading };
       const usage = outcome.usage
         ? { promptTokens: outcome.usage.promptTokens, completionTokens: outcome.usage.completionTokens, cachedTokens: outcome.usage.cachedTokens, measured: true }
         : undefined;

@@ -5,7 +5,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildEvalTrace, canvasDiff, loadedSkills, priorTurns, skillRoutingSummary, taskDimensions, annotationExportRow } from '../eval/review/trace.mjs';
+import { buildEvalTrace, canvasDiff, loadedSkills, loadedToolGroups, priorTurns, routingSummary, skillRoutingSummary, toolGroupRoutingSummary, taskDimensions, annotationExportRow } from '../eval/review/trace.mjs';
+import { CORE_TOOL_NAMES as CORE_MJS, MISC_FAMILY_ID as MISC_MJS, TOOL_FAMILY_TOOLS } from '../eval/review/tool-families.mjs';
+import { CORE_TOOL_NAMES, MISC_FAMILY_ID, TOOL_FAMILIES } from '../services/agentToolLoading';
+import { mergeKernelToolCalls } from '../eval/runners/chat.mjs';
 import { sampleBatch } from '../eval/review/sampling.mjs';
 import { createReviewStore, LangfuseStore, LocalJsonlStore, langfuseTraceId, toOtlpRequest, VERDICT_CATEGORIES } from '../eval/review/store.mjs';
 import { chatHistoryTurns } from '../eval/runners/chat.mjs';
@@ -57,7 +60,9 @@ describe('EvalTrace builder', () => {
 
   it('computes facts by code, never scores', () => {
     const { facts } = trace();
-    expect(facts.skills).toEqual({ expected: ['storyboard'], loaded: ['storyboard', 'pricing'], missing: [], unexpected: ['pricing'] });
+    expect(facts.skills).toEqual({ declared: true, expected: ['storyboard'], loaded: ['storyboard', 'pricing'], missing: [], unexpected: ['pricing'] });
+    // The task declares no tool groups: loaded ones are recorded, nothing is scored.
+    expect(facts.toolGroups).toEqual({ declared: false, expected: [], loaded: [], requested: [], missing: [], unexpected: [] });
     expect(facts.constraints.find(entry => entry.id === 'chat.has_none#no-x')).toMatchObject({ label: '不写旁白', kept: false, detail: '出现禁用内容：旁白' });
     expect(facts.constraints.find(entry => entry.id === 'chat.lead_with#lead')?.kept).toBe(true);
     expect(facts.constraints.find(entry => entry.id === 'judge:j1')?.kept).toBeNull();
@@ -76,9 +81,55 @@ describe('EvalTrace builder', () => {
     expect(diff.added.map(node => node.id)).toEqual(['n2']);
     expect(diff.changed[0]).toMatchObject({ id: 'n1', fields: ['title', 'metadata'] });
     expect(diff.connectionsAdded).toBe(1);
-    expect(loadedSkills([{ name: 'iris_tools_load', args: { tools: ['a', 'b'] } }])).toEqual(['a', 'b']);
-    expect(skillRoutingSummary([trace()])).toEqual({ tracesWithExpectedSkills: 1, precision: 0.5, recall: 1 });
-    expect(skillRoutingSummary([{ facts: { skills: { expected: [], loaded: ['x'] } } }])).toEqual({ tracesWithExpectedSkills: 0, precision: null, recall: null });
+    expect(skillRoutingSummary([trace()])).toMatchObject({ declared: 1, tp: 1, fp: 1, fn: 0, precision: 0.5, recall: 1, f1: 0.667 });
+  });
+
+  it('separates skills (iris_skill_read) from tool groups (iris_tools_load families)', () => {
+    // Loading tools is not reading a skill.
+    expect(loadedSkills([{ name: 'iris_tools_load', args: { families: ['media'] } }, { name: 'iris_skill_search', args: { query: 'vox' } }])).toEqual([]);
+    expect(loadedSkills([{ name: 'iris_skill_read', args: { id: 'community.vox-director', file: 'references/creative-direction.md' } }])).toEqual(['vox-director']);
+    // Product definition: named families + the family of each non-core tool called; "all" expands.
+    expect(loadedToolGroups([{ name: 'iris_tools_load', args: { families: ['research'] } }, { name: 'iris_task_cancel', args: {} }, { name: 'iris_generate', args: {} }]))
+      .toEqual({ loaded: ['research', 'generate'], requested: ['research'] });
+    expect(loadedToolGroups([{ name: 'iris_tools_load', args: { families: 'all' } }]).loaded).toEqual(['canvas', 'generate', 'media', 'research', 'misc']);
+  });
+
+  it('scores an empty expectation: [] means load none, anything loaded is 多读', () => {
+    const none = { ...task, chat: { ...task.chat, expectedSkills: [], expectedToolGroups: ['research'], optionalToolGroups: ['canvas'] } };
+    const quiet = { ...world, chat: { ...world.chat, toolCalls: [{ name: 'iris_tools_load', args: { families: ['research', 'canvas'] } }, { name: 'iris_web_search', args: { query: 'x' } }] } };
+    const ok = buildEvalTrace({ task: none, world: quiet, score, runId: 'r', source: 'mock' });
+    expect(ok.facts.skills).toMatchObject({ declared: true, expected: [], loaded: [], unexpected: [], missing: [] });
+    expect(ok.facts.toolGroups).toMatchObject({ declared: true, expected: ['research'], optional: ['canvas'], loaded: ['research', 'canvas'], unexpected: [], missing: [] });
+    expect(ok.toolGroupsLoaded).toEqual(['research', 'canvas']);
+    const noisy = buildEvalTrace({ task: none, world, score, runId: 'r', source: 'mock' });
+    expect(noisy.facts.skills).toMatchObject({ declared: true, expected: [], unexpected: ['storyboard', 'pricing'] });
+    expect(noisy.facts.toolGroups).toMatchObject({ missing: ['research'] });
+    const undeclared = { facts: { skills: { expected: [], loaded: ['x'], missing: [], unexpected: [] } } };
+    const summary = skillRoutingSummary([ok, noisy, undeclared]);
+    expect(summary).toMatchObject({ declared: 2, undeclared: 1, bothEmpty: 1, expectNone: 2, expectNoneWithExtra: 1, tp: 0, fp: 2, fn: 0, precision: 0, recall: null, f1: null });
+    expect(toolGroupRoutingSummary([ok, noisy])).toMatchObject({ declared: 2, tp: 1, fp: 0, fn: 1, precision: 1, recall: 0.5, f1: 0.667, withMissing: 1 });
+    // Both sets empty everywhere: correct, counted, and no precision / recall to report.
+    expect(routingSummary([ok], 'skills')).toMatchObject({ bothEmpty: 1, exact: 1, precision: null, recall: null, f1: null });
+  });
+
+  it('keeps the plain-JS tool family table in sync with services/agentToolLoading.ts', () => {
+    expect(CORE_MJS).toEqual([...CORE_TOOL_NAMES]);
+    expect(MISC_MJS).toBe(MISC_FAMILY_ID);
+    expect(TOOL_FAMILY_TOOLS).toEqual(Object.fromEntries(TOOL_FAMILIES.map(family => [family.id, [...family.tools]])));
+  });
+
+  it('merges kernel builtin calls into the bridged tool log without dropping or duplicating', () => {
+    const bridged = [{ name: 'iris_web_search', args: { query: 'a' }, result: { ok: true, offline: true } }, { name: 'iris_canvas_summary', args: {}, result: { ok: true } }];
+    const steps = [
+      { kind: 'tool_call', name: 'iris_tools_load', args: { families: ['research'] }, result: {} },
+      { kind: 'message', text: '查一下' },
+      { kind: 'tool_call', name: 'iris_web_search', args: { query: 'a' }, result: {} },
+      { kind: 'tool_call', name: 'iris_skill_read', args: { id: 'nope' }, result: { isError: true } },
+    ];
+    const merged = mergeKernelToolCalls(steps, bridged);
+    expect(merged.map((call: { name: string }) => call.name)).toEqual(['iris_tools_load', 'iris_web_search', 'iris_skill_read', 'iris_canvas_summary']);
+    expect(merged[1]).toBe(bridged[0]);
+    expect(merged[2].result).toEqual({ ok: false, kernel: true, error: { code: 'TOOL_ERROR' } });
   });
 
   it('matches the committed JSON schema (required keys and enums)', () => {

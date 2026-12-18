@@ -76,14 +76,31 @@ export interface EvalCanvasDiff {
   revisionAfter: number | null;
 }
 
+/**
+ * One routing question on one trace: 预期 (expected) / 实际 (loaded) / 多读 (unexpected) / 漏读 (missing).
+ * `declared` is true when the task carries the expectation, even an empty one (`[]` = load none, so
+ * anything loaded is 多读). Undeclared traces are not scored. `optional` entries are neither required
+ * nor counted as 多读.
+ */
+export interface EvalRoutingFact {
+  declared?: boolean;
+  expected: string[];
+  optional?: string[];
+  loaded: string[];
+  missing: string[];
+  unexpected: string[];
+}
+
 /** Facts code can decide cheaply. Shown as plain facts in the trace header, never as a score. */
 export interface EvalTraceFacts {
-  skills: {
-    expected: string[];
-    loaded: string[];
-    missing: string[];
-    unexpected: string[];
-  };
+  /** Skills read with iris_skill_read (task.chat.expectedSkills). */
+  skills: EvalRoutingFact;
+  /**
+   * Tool groups (iris_tools_load families) the turn loaded (task.chat.expectedToolGroups). `loaded` uses the
+   * product's definition: families named in iris_tools_load plus the family of each non-core tool called;
+   * `requested` is only the families named in iris_tools_load. Absent on traces written before 2026-12-18.
+   */
+  toolGroups?: EvalRoutingFact & { requested: string[] };
   constraints: Array<{
     id: string;
     /** What the task asked for, in plain words. */
@@ -130,6 +147,10 @@ export interface EvalTrace {
     diff: EvalCanvasDiff;
   };
   skillsLoaded: string[];
+  /** Tool groups loaded this turn (same as facts.toolGroups.loaded). */
+  toolGroupsLoaded?: string[];
+  /** Real runs: how the kernel offered tools. Product default is 'lazy'. */
+  toolLoading?: 'lazy' | 'eager';
   facts: EvalTraceFacts;
   /** The automated checks (chat.* predicates) that ran on this trial. Called 检查, never scores. */
   checks: { passed: string[]; failed: Array<{ name: string; detail: string | null }> };

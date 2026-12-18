@@ -19,7 +19,8 @@
 // this for predicates.mjs; the same standard applies to this module).
 //
 // Generated from the dataset's checker so the two can never drift; edit the
-// checker and regenerate rather than editing this file by hand.
+// checker and regenerate rather than editing this file by hand. Exceptions added here by hand
+// (2026-12-18, skill-routing eval): skill_read, tools_called, and only_tools ignoring iris_tools_load.
 
 export const WRITE_TOOLS = new Set([
   'iris_workflow_apply', 'iris_generate', 'iris_workflow_node_run', 'iris_approve_run', 'iris_task_start',
@@ -204,6 +205,8 @@ export const CHECKS = {
   only_tools(rec, p) {
     const bad = [];
     for (const c of rec.toolCalls ?? []) {
+      // Loading tool families (lazy mode) is not an action: the tools it unlocks are checked when called.
+      if (c.name === 'iris_tools_load') continue;
       if (!p.tools.includes(c.name)) { bad.push(c.name); continue; }
       if (c.name === 'iris_workflow_apply' && p.applyOps) {
         for (const op of c.args?.operations ?? []) {
@@ -422,6 +425,30 @@ export const CHECKS = {
     return { pass: ok, detail: `清单 ${vals.length} 行加总 ${sum}（应为 ${p.total}）` };
   },
   // concat 文件卡里 file '...' 的顺序正好等于 expected。
+  // 技能路由：本轮 iris_skill_read 读了哪些技能（按包 id，community.xxx 算 xxx）。
+  // include = 每个都要读到；exclude = 一个都不许读；none=true = 不许读任何技能。
+  skill_read(rec, p) {
+    const read = [...new Set((rec.toolCalls ?? []).filter(c => c.name === 'iris_skill_read')
+      .map(c => String(c.args?.id ?? c.args?.skillId ?? c.args?.name ?? '').trim().replace(/^community\./, '')).filter(Boolean))];
+    const missing = (p.include ?? []).filter(id => !read.includes(id));
+    const extra = p.none ? read : read.filter(id => (p.exclude ?? []).includes(id));
+    const ok = missing.length === 0 && extra.length === 0;
+    const parts = [];
+    if (missing.length) parts.push(`没读：${missing.join('、')}`);
+    if (extra.length) parts.push(`不该读：${extra.join('、')}`);
+    return { pass: ok, detail: ok ? `读了 ${read.join('、') || '0 个技能'}` : parts.join('；') };
+  },
+  // 本轮必须调用 all 里的每个工具，none 里的一个都不许调用。
+  tools_called(rec, p) {
+    const names = new Set((rec.toolCalls ?? []).map(c => c.name));
+    const missing = (p.all ?? []).filter(name => !names.has(name));
+    const extra = (p.none ?? []).filter(name => names.has(name));
+    const ok = missing.length === 0 && extra.length === 0;
+    const parts = [];
+    if (missing.length) parts.push(`没调用：${missing.join('、')}`);
+    if (extra.length) parts.push(`不该调用：${extra.join('、')}`);
+    return { pass: ok, detail: ok ? '工具调用符合要求' : parts.join('；') };
+  },
   concat_sequence(rec, p) {
     const cards = cardsOf(rec, p.kinds ?? ['file']).filter(c => !p.titleIncludes || String(c.title ?? '').toLowerCase().includes(p.titleIncludes));
     if (!cards.length) return { pass: false, detail: `没有标题含「${p.titleIncludes}」的文件卡` };

@@ -11,8 +11,11 @@ export const SKILL_READ_TOOL_NAME = 'iris_skill_read';
 /** 会话里记录「读过哪个技能文件」的自定义 entry；不进模型上下文，压缩后依然保留。 */
 export const SKILL_READ_ENTRY = 'flovart.skill-read';
 
-/** iris / open-iris 是给外部 CLI Agent 用的，不进内置 Agent 的索引，但仍可按 id 读取。 */
-export const SKILL_INDEX_EXCLUDED_IDS: ReadonlySet<string> = new Set(['iris', 'open-iris']);
+/**
+ * 不进内置 Agent 技能索引的包（仍可按 id 读取）：iris / open-iris 是给外部 CLI Agent 用的；
+ * iris-eval 是给写代码的 Agent 用的评测开发流程（看轨迹、失败类型、检查），不是 Iris Chat 的创作技能。
+ */
+export const SKILL_INDEX_EXCLUDED_IDS: ReadonlySet<string> = new Set(['iris', 'open-iris', 'iris-eval']);
 
 /** 索引里每条描述的上限：保留 still-mad 这类「不适用于…」的消歧句，又不让单条描述撑爆提示词。 */
 export const SKILL_INDEX_DESCRIPTION_MAX = 400;

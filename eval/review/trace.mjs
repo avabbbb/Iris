@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 
 import { isoTime } from './shape.mjs';
+import { SKILL_READ_TOOL_NAME, TOOLS_LOAD_TOOL_NAME, familiesFromLoadArgs, toolFamilyOf } from './tool-families.mjs';
 
 export { annotationError, annotationExportRow, isoTime, summarizeTrace } from './shape.mjs';
 
@@ -14,8 +15,6 @@ export const EVAL_TRACE_SCHEMA = 'iris.eval-trace/1';
 
 export const EVAL_ANNOTATION_SCHEMA = 'iris.eval-annotation/1';
 
-/** Tools that load a skill into the turn (Iris Chat browser tools). */
-const SKILL_TOOLS = new Set(['iris_skill_read', 'iris_skill_search', 'iris_tools_load']);
 /** Tools that change the canvas or spend money. */
 const WRITE_TOOLS = new Set(['iris_workflow_apply', 'iris_generate', 'iris_workflow_node_run', 'iris_workflow_note']);
 
@@ -33,7 +32,7 @@ export function taskDimensions(task) {
   const tags = new Set((task?.tags ?? []).map(String));
   const checks = Object.keys(task?.expected?.predicates ?? {}).filter(key => key.startsWith('chat.')).map(key => key.split('#')[0].slice(5));
   const out = [];
-  if (expectedSkills(task).length || [...tags].some(tag => tag.includes('skill'))) out.push('skill_routing');
+  if (declaredList(task?.chat?.expectedSkills ?? task?.expectedSkills)?.length || declaredList(task?.chat?.expectedToolGroups)?.length || [...tags].some(tag => tag.includes('skill'))) out.push('skill_routing');
   if (checks.some(name => PRECISION_CHECKS.has(name))) out.push('precision_recall');
   if ([...tags].some(tag => SEMANTIC_TAGS.has(tag))) out.push('semantic');
   if ([...tags].some(tag => AESTHETIC_TAGS.has(tag))) out.push('aesthetics');
@@ -41,45 +40,131 @@ export function taskDimensions(task) {
   return out;
 }
 
-/** Skills the task expects the turn to load. Only what the task declares; nothing is guessed. */
-export function expectedSkills(task) {
-  const list = task?.chat?.expectedSkills ?? task?.expectedSkills ?? [];
-  return Array.isArray(list) ? [...new Set(list.map(String))] : [];
+// --------------------------------------------------------------- routing
+// Two separate routing questions, each with its own expectation on the task:
+//   skills       which skills the turn read with iris_skill_read      (task.chat.expectedSkills)
+//   tool groups  which tool families the turn loaded (iris_tools_load) (task.chat.expectedToolGroups)
+// An expectation is "declared" when the task carries the array, even an empty one: `[]` means
+// "read none", so anything read counts as extra (多读). A task without the array is not scored.
+// `optionalSkills` / `optionalToolGroups` are neither required nor counted as extra (for cases the
+// task author could not decide, e.g. a read-only audit that may or may not open a helper skill).
+
+function declaredList(value) {
+  return Array.isArray(value) ? [...new Set(value.map(String))] : null;
 }
 
-/** Skill ids the turn actually loaded, read from its skill tool calls. */
+/** Skills the task expects the turn to read. Only what the task declares; nothing is guessed. */
+export function expectedSkills(task) {
+  return declaredList(task?.chat?.expectedSkills ?? task?.expectedSkills) ?? [];
+}
+
+/** Tool groups the task expects the turn to load. */
+export function expectedToolGroups(task) {
+  return declaredList(task?.chat?.expectedToolGroups) ?? [];
+}
+
+/** Bundled skills also answer to a manifest alias (community.vox-director); count the package id. */
+function skillId(raw) {
+  return String(raw).trim().replace(/^community\./, '');
+}
+
+/** Skill ids the turn read, from its iris_skill_read calls (any file of the package counts). */
 export function loadedSkills(toolCalls = []) {
   const out = [];
   for (const call of toolCalls) {
-    if (!SKILL_TOOLS.has(call?.name)) continue;
+    if (call?.name !== SKILL_READ_TOOL_NAME) continue;
     const args = call.args ?? {};
-    const ids = [args.id, args.skillId, args.name, ...(Array.isArray(args.ids) ? args.ids : []), ...(Array.isArray(args.tools) ? args.tools : [])];
-    for (const id of ids) if (typeof id === 'string' && id.trim()) out.push(id.trim());
+    const id = args.id ?? args.skillId ?? args.name;
+    if (typeof id === 'string' && id.trim()) out.push(skillId(id));
   }
   return [...new Set(out)];
 }
 
 /**
- * Set-level skill routing across a run: precision = loaded∩expected / loaded, recall =
- * loaded∩expected / expected, summed over traces whose task declares expected skills.
- * Returns nulls when no task declares any (then nothing can be said).
+ * Tool groups the turn loaded, with the product's definition (agentToolLoading.loadedFamiliesFromMessages):
+ * families named in iris_tools_load({families}) plus the family of every non-core tool it called.
+ * `requested` is only the families named in iris_tools_load.
  */
-export function skillRoutingSummary(traces) {
-  let tp = 0; let loaded = 0; let expected = 0; let declared = 0;
-  for (const trace of traces) {
-    const exp = trace.facts?.skills?.expected ?? [];
-    if (!exp.length) continue;
-    declared += 1;
-    const got = trace.facts?.skills?.loaded ?? [];
-    tp += got.filter(id => exp.includes(id)).length;
-    loaded += got.length;
-    expected += exp.length;
+export function loadedToolGroups(toolCalls = []) {
+  const requested = [];
+  const used = [];
+  for (const call of toolCalls) {
+    const name = String(call?.name ?? '');
+    if (name === TOOLS_LOAD_TOOL_NAME) { requested.push(...familiesFromLoadArgs(call.args ?? {})); continue; }
+    const family = name ? toolFamilyOf(name) : null;
+    if (family) used.push(family);
   }
+  return { loaded: [...new Set([...requested, ...used])], requested: [...new Set(requested)] };
+}
+
+/** 预期 / 实际 / 多读 / 漏读 for one routing question on one trace. */
+export function routingFact({ declared, expected, optional = [], loaded }) {
+  const exp = new Set(expected);
+  const opt = new Set(optional);
   return {
-    tracesWithExpectedSkills: declared,
-    precision: loaded ? Math.round((tp / loaded) * 1000) / 1000 : null,
-    recall: expected ? Math.round((tp / expected) * 1000) / 1000 : null,
+    declared,
+    expected: [...exp],
+    ...(opt.size ? { optional: [...opt] } : {}),
+    loaded: [...loaded],
+    missing: declared ? [...exp].filter(id => !loaded.includes(id)) : [],
+    unexpected: declared ? loaded.filter(id => !exp.has(id) && !opt.has(id)) : [],
   };
+}
+
+function round(value) {
+  return value === null ? null : Math.round(value * 1000) / 1000;
+}
+
+/**
+ * Run-level routing numbers for one question (`skills` or `toolGroups` in trace.facts), micro-averaged:
+ *   tp = expected and loaded, fp = loaded but neither expected nor optional (多读), fn = expected not loaded (漏读).
+ *   precision = tp / (tp + fp), recall = tp / (tp + fn), f1 = harmonic mean; null when the denominator is 0.
+ * Traces whose expectation is undeclared are skipped (counted in `undeclared`). A declared trace where
+ * nothing was expected and nothing extra was loaded is correct (`bothEmpty`); it adds nothing to tp / fp / fn,
+ * so it never moves precision or recall, and is reported as a count instead.
+ */
+export function routingSummary(traces, key = 'skills') {
+  let tp = 0; let fp = 0; let fn = 0;
+  let declared = 0; let undeclared = 0; let bothEmpty = 0; let exact = 0; let withExtra = 0; let withMissing = 0;
+  let expectNone = 0; let expectNoneWithExtra = 0;
+  for (const trace of traces) {
+    const fact = trace?.facts?.[key];
+    // Traces written before 2026-12-18 have no `declared`: a non-empty expectation was the only kind.
+    const isDeclared = fact ? (fact.declared ?? (fact.expected?.length > 0)) : false;
+    if (!isDeclared) { undeclared += 1; continue; }
+    declared += 1;
+    const expected = fact.expected ?? [];
+    const loaded = fact.loaded ?? [];
+    const missing = fact.missing ?? expected.filter(id => !loaded.includes(id));
+    const extra = fact.unexpected ?? loaded.filter(id => !expected.includes(id));
+    const hit = expected.filter(id => loaded.includes(id)).length;
+    tp += hit; fp += extra.length; fn += missing.length;
+    if (!missing.length && !extra.length) exact += 1;
+    if (extra.length) withExtra += 1;
+    if (missing.length) withMissing += 1;
+    if (!expected.length) {
+      expectNone += 1;
+      if (extra.length) expectNoneWithExtra += 1;
+      else bothEmpty += 1;
+    }
+  }
+  const precision = tp + fp ? tp / (tp + fp) : null;
+  const recall = tp + fn ? tp / (tp + fn) : null;
+  const f1 = precision === null || recall === null ? null : precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+  return {
+    declared, undeclared, exact, withExtra, withMissing, bothEmpty, expectNone, expectNoneWithExtra,
+    tp, fp, fn, precision: round(precision), recall: round(recall), f1: round(f1),
+  };
+}
+
+/** Skill routing across a run (see routingSummary). */
+export function skillRoutingSummary(traces) {
+  return routingSummary(traces, 'skills');
+}
+
+/** Tool-group routing across a run (see routingSummary). */
+export function toolGroupRoutingSummary(traces) {
+  return routingSummary(traces, 'toolGroups');
 }
 
 // --------------------------------------------------------------- canvas
@@ -199,8 +284,22 @@ function checkLabel(name, ruleDescs) {
 }
 
 export function buildFacts({ task, toolCalls, world, score, ruleDescs = {}, detail = {} }) {
-  const expected = expectedSkills(task);
-  const loaded = loadedSkills(toolCalls);
+  const groups = loadedToolGroups(toolCalls);
+  const skills = routingFact({
+    declared: declaredList(task?.chat?.expectedSkills ?? task?.expectedSkills) !== null,
+    expected: expectedSkills(task),
+    optional: declaredList(task?.chat?.optionalSkills) ?? [],
+    loaded: loadedSkills(toolCalls),
+  });
+  const toolGroups = {
+    ...routingFact({
+      declared: declaredList(task?.chat?.expectedToolGroups) !== null,
+      expected: expectedToolGroups(task),
+      optional: declaredList(task?.chat?.optionalToolGroups) ?? [],
+      loaded: groups.loaded,
+    }),
+    requested: groups.requested,
+  };
   const passed = new Set(score?.predicates?.passed ?? []);
   const failed = new Map((score?.predicates?.failed ?? []).map(entry => [entry.name, entry]));
   const constraints = [];
@@ -225,11 +324,8 @@ export function buildFacts({ task, toolCalls, world, score, ruleDescs = {}, deta
   }
   const ledger = world?.providerLedger ?? {};
   return {
-    skills: {
-      expected, loaded,
-      missing: expected.filter(id => !loaded.includes(id)),
-      unexpected: expected.length ? loaded.filter(id => !expected.includes(id)) : [],
-    },
+    skills,
+    toolGroups,
     constraints,
     toolCalls: {
       total: toolCalls.length,
@@ -265,10 +361,11 @@ export function clusterKeyFor(task, failedNames) {
  * @param {string} [input.variant]
  * @param {string} [input.model]
  * @param {Array}  [input.ordered]      real runs: [{kind:'message',text}|{kind:'tool_call',name,args,result}] in kernel order
+ * @param {'lazy'|'eager'} [input.toolLoading] real runs: how the kernel offered tools (product default: lazy)
  * @param {object} [input.ruleDescs]    plain-language check descriptions for this family
  * @param {number} [input.trial]
  */
-export function buildEvalTrace({ task, world, score, detail = {}, runId, source, variant, model, ordered, ruleDescs = {}, trial = 1, createdAt = isoTime() }) {
+export function buildEvalTrace({ task, world, score, detail = {}, runId, source, variant, model, ordered, toolLoading, ruleDescs = {}, trial = 1, createdAt = isoTime() }) {
   const chat = world?.chat ?? { bubbles: [], cards: [], toolCalls: [] };
   const before = task?.fixture?.project ?? { nodes: [], connections: [] };
   const after = world?.project ?? { nodes: [], connections: [] };
@@ -301,6 +398,8 @@ export function buildEvalTrace({ task, world, score, detail = {}, runId, source,
       diff,
     },
     skillsLoaded: facts.skills.loaded,
+    toolGroupsLoaded: facts.toolGroups.loaded,
+    ...(toolLoading ? { toolLoading } : {}),
     facts,
     checks: {
       passed: [...(score?.predicates?.passed ?? [])],

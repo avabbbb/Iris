@@ -8,6 +8,7 @@ import type {
   EvalDimension,
   EvalFailureMode,
   EvalReviewBatch,
+  EvalRoutingFact,
   EvalSpanNote,
   EvalStep,
   EvalTrace,
@@ -545,6 +546,18 @@ export function initialDraft(traceId: string, existing: EvalAnnotation | null, s
   return { verdict: own?.verdict ?? null, critique: own?.critique ?? '', spans: mergeSuggestions(own?.spans ?? [], hint?.spans ?? []) };
 }
 
+/** 预期 X / 实际 Y / 多读 / 漏读, as plain words. `[]` declared means "load none". */
+function routingLine(fact: EvalRoutingFact, noun: string): string {
+  const list = (items: string[]) => items.join('、') || '无';
+  const declared = fact.declared ?? fact.expected.length > 0;
+  if (!declared) return `任务没声明预期${noun}；实际 ${list(fact.loaded)}`;
+  const parts = [`预期 ${list(fact.expected)}`, `实际 ${list(fact.loaded)}`];
+  if (fact.unexpected.length) parts.push(`多读 ${fact.unexpected.join('、')}`);
+  if (fact.missing.length) parts.push(`漏读 ${fact.missing.join('、')}`);
+  if (fact.optional?.length) parts.push(`可读可不读 ${fact.optional.join('、')}`);
+  return parts.join(' / ');
+}
+
 function TraceFacts({ trace, position, onPrev, onNext }: { trace: EvalTrace; position: string; onPrev: () => void; onNext: () => void }) {
   const { facts } = trace;
   const { kept, broken, decidable, human } = requirementSummary(requirementRows(trace));
@@ -566,9 +579,8 @@ function TraceFacts({ trace, position, onPrev, onNext }: { trace: EvalTrace; pos
         </div>
       </div>
       <dl className="evr-facts__grid">
-        <div><dt>技能</dt><dd>{facts.skills.expected.length
-          ? `预期 ${facts.skills.expected.join('、')}；加载 ${facts.skills.loaded.join('、') || '无'}${facts.skills.missing.length ? `；漏了 ${facts.skills.missing.join('、')}` : ''}${facts.skills.unexpected.length ? `；多了 ${facts.skills.unexpected.join('、')}` : ''}`
-          : `任务没声明预期技能；加载了 ${facts.skills.loaded.join('、') || '0 个'}`}</dd></div>
+        <div><dt>技能</dt><dd>{routingLine(facts.skills, '技能')}</dd></div>
+        {facts.toolGroups && <div><dt>工具族</dt><dd>{routingLine(facts.toolGroups, '工具族')}</dd></div>}
         <div><dt>任务要求</dt><dd>代码能判断的 {decidable} 条里做到 {kept} 条{broken.length ? `，没做到 ${broken.length} 条` : ''}；另有 {human} 条要人看</dd></div>
         <div><dt>工具调用</dt><dd>{facts.toolCalls.total} 次{facts.toolCalls.failed ? `，失败 ${facts.toolCalls.failed} 次` : ''}{facts.toolCalls.problems.length ? `：${facts.toolCalls.problems.join('；')}` : ''}</dd></div>
         <div><dt>花费</dt><dd>提交 {facts.spend.submitted} 次付费运行{facts.spend.unapproved ? `，${facts.spend.unapproved} 次未经批准被拦下` : ''}</dd></div>

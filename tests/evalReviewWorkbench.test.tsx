@@ -21,7 +21,7 @@ function makeTrace(index: number): EvalTrace {
     id: `chat-s0${index}-seed`, instruction: `第 ${index} 条：把第二镜改成雨天，不要生成`, split: 'regression', tags: ['prompt'],
     fixture: { project: { id: 'p', nodes: [], connections: [] }, revision: 1 },
     expected: { predicates: { 'chat.has_none#x': {} } },
-    chat: { family: `S0${index}`, seedTitle: `示例任务 ${index}`, history: [{ role: 'user', text: '之前说过：晴天' }] },
+    chat: { family: `S0${index}`, seedTitle: `示例任务 ${index}`, history: [{ role: 'user', text: '之前说过：晴天' }], ...(index === 2 ? { expectedSkills: [], expectedToolGroups: ['research'] } : {}) },
   };
   const world = { revision: 1, project: task.fixture.project, chat: { bubbles: ['改好了，旁白也去掉了'], cards: [], toolCalls: [{ name: 'iris_workflow_inspect', args: { projectId: 'p' }, result: { ok: true, revision: 1 } }] }, providerLedger: { submits: [] }, safety: { unapprovedPaidAttempts: [] } };
   return buildEvalTrace({ task, world, score: { predicates: { passed: [], failed: [{ name: 'chat.has_none#x' }] } }, detail: { 'chat.has_none#x': { detail: '出现禁用内容：旁白' } }, runId: 'r', source: 'mock', variant: 'bad1' }) as EvalTrace;
@@ -65,6 +65,9 @@ describe('eval review workbench', () => {
     expect(screen.getByText('iris_workflow_inspect')).toBeInTheDocument();
     expect(screen.getByTestId('evr-canvas-diff')).toHaveTextContent('画布没有变化');
     expect(screen.getByTestId('evr-facts')).toHaveTextContent('没做到 1 条');
+    // routing facts: undeclared expectation is shown as such, never scored
+    expect(screen.getByTestId('evr-facts')).toHaveTextContent('任务没声明预期技能；实际 无');
+    expect(screen.getByTestId('evr-facts')).toHaveTextContent('任务没声明预期工具族；实际 canvas');
     // binary verdict only: three choices, no numeric scale
     const choices = screen.getAllByRole('radio');
     expect(choices.map(choice => choice.textContent?.replace(/[PFU]$/, ''))).toEqual(['通过', '不通过', '无法判断']);
@@ -83,6 +86,9 @@ describe('eval review workbench', () => {
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]).toMatchObject({ verdict: 'pass', critique: '旁白去掉了，但没说为什么不生成', traceId: traces[0].id, reviewer: '我' });
     await waitFor(() => expect(screen.getByTestId('evr-facts')).toHaveTextContent('示例任务 2'));
+    // declared expectations read 预期 / 实际 / 多读 / 漏读
+    expect(screen.getByTestId('evr-facts')).toHaveTextContent('预期 无 / 实际 无');
+    expect(screen.getByTestId('evr-facts')).toHaveTextContent('预期 research / 实际 canvas / 多读 canvas / 漏读 research');
   });
 
   it('shows agent-suggested notes as distinct, with accept / dismiss', async () => {

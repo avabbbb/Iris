@@ -4,7 +4,7 @@
 //   npm run eval:review:seed                     mock traces for the chat regression set + the first batch of 20
 //   npm run eval:review -- batch [--size 20]     sample the next batch (~65% cluster representatives, ~35% random)
 //   npm run eval:review -- export [--out FILE]   annotations.jsonl for the offline failure-mode script
-//   npm run eval:review -- summary               counts, verdicts, skill routing precision / recall
+//   npm run eval:review -- summary               counts, verdicts, skill and tool-group routing precision / recall / F1
 //   npm run eval:review -- push-langfuse         mirror every local trace to Langfuse (needs the LANGFUSE_* env)
 //
 // Flags: --dir DIR (store directory; default eval/review-data or IRIS_EVAL_REVIEW_DIR), --limit N (seed),
@@ -19,7 +19,7 @@ import { loadTasks } from '../eval/lib/loader.mjs';
 import { runTrial } from '../eval/lib/engine.mjs';
 import { createChatMockRunner } from '../eval/runners/chat.mjs';
 import { explainChatPredicates } from '../eval/graders/chat.mjs';
-import { buildEvalTrace, skillRoutingSummary, annotationExportRow, isoTime } from '../eval/review/trace.mjs';
+import { buildEvalTrace, skillRoutingSummary, toolGroupRoutingSummary, annotationExportRow, isoTime } from '../eval/review/trace.mjs';
 import { sampleBatch } from '../eval/review/sampling.mjs';
 import { createReviewStore, LangfuseStore, LocalJsonlStore, langfuseEnv } from '../eval/review/store.mjs';
 
@@ -128,7 +128,13 @@ async function summary() {
     batches: (await store.listBatches()).length,
     labels: labels.length,
     verdicts,
+    // Code facts, split by source: mock replays prove the harness, they say nothing about Iris.
     skillRouting: skillRoutingSummary(traces),
+    toolGroupRouting: toolGroupRoutingSummary(traces),
+    routingBySource: Object.fromEntries([...new Set(traces.map(trace => trace.source))].map(source => {
+      const subset = traces.filter(trace => trace.source === source);
+      return [source, { skills: skillRoutingSummary(subset), toolGroups: toolGroupRoutingSummary(subset) }];
+    })),
   }, null, 2));
 }
 

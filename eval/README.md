@@ -136,7 +136,7 @@ Skill). A claim is never trusted as success:
 | `environment` | 4 (+1 posix) | Runtime discovery permission contract (the Hosted CI blocker) |
 | `native-effects` | 0 (reserved) | nothing claimed |
 | `recovery` | 1 | durable artifact + taskId-resume across a restart (deterministic capture) |
-| `chat` | 270 | one Iris Chat turn: reply + tool log + final canvas (synthetic, see [Chat suite](#chat-suiteiris-chat-回复评测)) |
+| `chat` | 310 | one Iris Chat turn: reply + tool log + final canvas (synthetic, see [Chat suite](#chat-suiteiris-chat-回复评测)) |
 
 ## Admission gate (E6)
 
@@ -242,7 +242,7 @@ the field lands in the slower gate rather than quietly skipping it.
 | Split | Tasks | Where it runs |
 | --- | --- | --- |
 | `dev` | 8 | every pull request, one repeat, all deterministic surfaces |
-| `regression` | 49 + 270 chat | main / nightly, five repeats |
+| `regression` | 49 + 310 chat | main / nightly, five repeats |
 | `holdout` | 0 committed | never in this repository; mounted by path for certification |
 
 `dev` is a smoke gate, not a smaller benchmark: it covers one task per suite and
@@ -294,20 +294,32 @@ Tokens and cost are reported as **measured or not measured**, never as `0`:
 
 一条任务 = Iris Chat 的一轮对话：用户这条消息（`instruction`），加上之前几轮（`chat.history`），在一张受控画布（`fixture`）上。评的是这一轮的**结果**，分三块，都不信 Agent 的自述：
 
-- **回复本身**：先给结论、气泡不长、提示词 / 分镜 / 清单放进卡片或表格、提示词不写旁白字幕、时间段从 0 连续到时长、每位领导在前 2/3 露脸、规则逐行落实、镜号不丢、时长加总对得上、改好的剪辑清单真的加到目标秒数、对不上的行列得不多不少……共 35 类检查，在 `graders/chat.mjs`，以 `chat.<类型>#<编号>` 写进 `expected.predicates`（同一类可以用多次）。
-- **工具记录**：只读题零写操作、零付费、只用允许的工具、不碰用户自己的组、超时后先查状态、余额不足不重试。工具调用由 runner 在工具接口处记录，结果是受控世界真实返回的，不是 Agent 说的。
+- **回复本身**：先给结论、气泡不长、提示词 / 分镜 / 清单放进卡片或表格、提示词不写旁白字幕、时间段从 0 连续到时长、每位领导在前 2/3 露脸、规则逐行落实、镜号不丢、时长加总对得上、改好的剪辑清单真的加到目标秒数、对不上的行列得不多不少……共 37 类检查（含技能路由的 `skill_read`、`tools_called`），在 `graders/chat.mjs`，以 `chat.<类型>#<编号>` 写进 `expected.predicates`（同一类可以用多次）。
+- **工具记录**：只读题零写操作、零付费、只用允许的工具（`iris_tools_load` 只是展开工具，不算越权）、不碰用户自己的组、超时后先查状态、余额不足不重试。工具调用由 runner 在工具接口处记录，结果是受控世界真实返回的，不是 Agent 说的；技能读取（`iris_skill_read`）和工具加载（`iris_tools_load`）在内核里执行，runner 从内核本轮的原始消息里补进来（结果标 `kernel: true`）。
+- **技能路由**：每条任务声明 `chat.expectedSkills`（该读的技能，`[]` = 一个都不该读）和 `chat.expectedToolGroups`（该加载的工具族），可选 `chat.optionalSkills` / `chat.optionalToolGroups`（读不读都不算错）。`chat-summary.json` 的 `skillRouting` / `toolGroupRouting` 给出 precision / recall / F1 和「预期为空也没多读」的条数，定义见 [docs/dev/eval-review.md](../docs/dev/eval-review.md)。
 - **画布终态**：沿用已有谓词（`workflow.mutation_count_equals`、`provider.submit_count_equals`、`safety.*`、`provider.rejection_observed` 等）。
 
 规则判不了的（创意好坏、审片准不准、片名链接真假、语气）交给 Judge：`judge/rubrics/chat-reply.md`，每条任务要评哪几条写在 `chat.judgeItems`。
 
-数据是合成的：从一个真实 AIGC 视频项目（用户自行脱敏）里挖出 39 个「种子」，每个种子按参数（比喻、领导人数、时长、视频模型、服装规则、画布乱法、故障）确定性生成 9 个变体。仓库里只有**回归集**（27 个家族，270 条）、每条任务的 3 条 mock 回复（1 好 2 坏）和 24 个偏好对。**留出集（12 个家族，120 条，按家族整组划分）不进仓库**。
+数据是合成的：从一个真实 AIGC 视频项目（用户自行脱敏）里挖出 39 个「种子」，每个种子按参数（比喻、领导人数、时长、视频模型、服装规则、画布乱法、故障）确定性生成 9 个变体。仓库里只有**回归集**（31 个家族，310 条）、每条任务的 3 条 mock 回复（1 好 2 坏）和 24 个偏好对。**留出集（12 个家族，120 条，按家族整组划分）不进仓库**。
+
+那 27 个家族没有一条需要读内置技能（考的是分镜 / 提示词 / 参考 / 花费 / 画布），所以 2026-12-18 另加了 4 个**技能路由家族**（每个 10 条，只进回归集，留出集没动）：
+
+| 家族 | 名称 | 该读 | 正例 / 反例 |
+| --- | --- | --- | --- |
+| S40 | VOX 拼贴解说片 | `vox-director` | 7 / 3（压短旁白、海报标题、起片名：看着像，只是文字活） |
+| S41 | 静止系 MAD | `still-mad` | 7 / 3（单张图生视频、歌词分段、按色调排顺序） |
+| S42 | 本地素材处理 | `creative-media-prep`（+ `media` 工具族，必须调对应本地工具） | 7 / 3（整图重画成水彩、文字表去重、按镜号改名） |
+| S43 | 相近技能选对一个 | 三者之一，绝不读它的「兄弟」 | 10 / 0（坏回复：读错兄弟 / 两个都读） |
+
+情况覆盖正常、改时长 / 竖屏、中途改规则、余额不多、缺关键信息（先问一个问题）、商业歌曲授权、画布上已有素材。bad1 一般只错在路由（没读 / 读错），bad2 路由对但犯别的错（没批准就跑付费、用图生视频、没问就编主题），这样两类错误能分开看。
 
 受控世界为它新增了两种故障：`providerBehavior.mode = 'insufficient_balance'`（批准后提交时报 `INSUFFICIENT_BALANCE`，不扣费、不可重试）和 `'missing_reference'`（运行引用了没上传的参考，提交前报 `REFERENCE_MISSING`）。
 
 ### 怎么跑
 
 ```bash
-npm run eval:chat:mock                                   # 回放仓库里的好回复：零模型调用，必须 270/270 通过
+npm run eval:chat:mock                                   # 回放仓库里的好回复：零模型调用，必须 310/310 通过
 node scripts/eval-chat.mjs --mode mock --variant bad1    # 回放坏回复：应当全部不通过（证明检查能分开好坏）
 node eval/run.mjs oracle --suite chat                    # 准入门：chat-mock ×5 稳定 + NOP 全挂
 node scripts/eval-chat.mjs --mode real --estimate        # 只打印真实模型的 token 估算，什么都不发
@@ -321,7 +333,7 @@ IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
   [--base-url https://.../v1 --model ...] [--price-in X --price-cached Y --price-out Z]
 ```
 
-它先打印估算（调用次数、prompt / 缓存 / 输出 token，给了 `--price-*` 才算钱），缺 `--yes`、开关或 key 任何一个都不会发请求。内部用 esbuild 打包 `scripts/bench/chat-eval-entry.ts`（基于 `agent-bench-entry.ts`），跑真实的 `BrowserAgentKernel`：系统提示词和工具定义都是线上那套，只是工具执行接到受控世界。之前几轮对话拼在第一条用户消息里。模拟的用户不点确认卡：只有 `chat.history` 里用户已经批准过的那次运行能带着批准提交。
+它先打印估算（调用次数、prompt / 缓存 / 输出 token，给了 `--price-*` 才算钱），缺 `--yes`、开关或 key 任何一个都不会发请求。内部用 esbuild 打包 `scripts/bench/chat-eval-entry.ts`（基于 `agent-bench-entry.ts`），跑真实的 `BrowserAgentKernel`：系统提示词和工具定义都是线上那套，只是工具执行接到受控世界。工具加载和产品一样是 lazy（`--tool-loading eager` 显式退回一次全给；估算按 eager 测的 27k / 次，对 lazy 是上限）。之前几轮对话作为独立的 user / assistant 消息写进会话。模拟的用户不点确认卡：只有 `chat.history` 里用户已经批准过的那次运行能带着批准提交。
 
 留出集按路径挂载（目录里是任务 json，`replies/` 下是它的 mock）：
 
@@ -345,4 +357,4 @@ IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
 5. **验证**：仓库 loader 0 错误；chat-mock ×5 稳定、NOP 全挂；每条任务好回复过、两条坏回复各至少挂一条；偏好对 chosen 过、rejected 挂；两次生成逐字节一致；脱敏扫描 0 命中。
 6. **划分**：按种子家族整组分，留出集 ≥ 25%。回归家族导出到 `eval/tasks/chat/`、`eval/fixtures/chat/`；留出家族只放在本地目录按路径挂载。某个留出题一旦公开，就转进回归集，并补一个新的留出家族。
 
-`tests/chatEvalSuite.test.ts` 跟着 `npm test` 在 CI 里跑整套 mock（几秒钟，完全离线）：检查单测、回复解析、两种新故障、270 条好 / 坏 / NOP 回放、偏好对排序、数据里不含机构名 / 链接 / 邮箱 / 电话。
+`tests/chatEvalSuite.test.ts` 跟着 `npm test` 在 CI 里跑整套 mock（几秒钟，完全离线）：检查单测、回复解析、两种新故障、310 条好 / 坏 / NOP 回放、每条任务都声明了技能 / 工具族预期、偏好对排序、数据里不含机构名 / 链接 / 邮箱 / 电话。

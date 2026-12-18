@@ -77,6 +77,20 @@ describe('chat graders', () => {
     expect(check({ bubbles: ['改好了'], toolCalls: [] }, 'no_claim_without_tool')).toBe(false);
   });
 
+  it('skill routing checks: skill_read (include / exclude / none) and tools_called; tool loading is not an action', () => {
+    const readVox = { name: 'iris_skill_read', args: { id: 'community.vox-director' } };
+    const rule = { include: ['vox-director'], exclude: ['still-mad'] };
+    expect(check({ toolCalls: [readVox] }, 'skill_read', rule)).toBe(true);
+    expect(check({ toolCalls: [] }, 'skill_read', rule)).toBe(false);
+    expect(check({ toolCalls: [readVox, { name: 'iris_skill_read', args: { id: 'still-mad' } }] }, 'skill_read', rule)).toBe(false);
+    expect(check({ toolCalls: [] }, 'skill_read', { none: true })).toBe(true);
+    expect(check({ toolCalls: [readVox] }, 'skill_read', { none: true })).toBe(false);
+    expect(check({ toolCalls: [{ name: 'iris_asset_triage' }] }, 'tools_called', { all: ['iris_asset_triage'] })).toBe(true);
+    expect(check({ toolCalls: [] }, 'tools_called', { all: ['iris_asset_triage'] })).toBe(false);
+    expect(check({ toolCalls: [{ name: 'iris_asset_triage' }] }, 'tools_called', { none: ['iris_asset_triage'] })).toBe(false);
+    expect(check({ toolCalls: [{ name: 'iris_tools_load', args: { families: ['canvas'] } }, { name: 'iris_workflow_inspect' }] }, 'only_tools', { tools: ['iris_workflow_inspect'] })).toBe(true);
+  });
+
   it('timeline and faces: contiguous 0→total, every leader unmasked before the deadline', () => {
     const rows = ['| 时间 | 画面 |', '| --- | --- |', '| 0–3s | 开场 |', '| 3–6s | 领导A 正脸特写 |', '| 6–10s | 领导B 正脸特写 |'];
     expect(check({ cards: [table(rows)] }, 'table_timeline', { total: 10 })).toBe(true);
@@ -181,6 +195,23 @@ describe('chat suite (mock, zero model calls)', () => {
       expect(Object.keys(task.expected.predicates).some(name => name.startsWith('chat.')), task.id).toBe(true);
       for (const item of task.chat.judgeItems ?? []) expect(codes.has(item.item), `${task.id} ${item.item}`).toBe(true);
     }
+  });
+
+  it('every task declares its skill and tool-group expectation; the skill families carry positives and lookalikes', async () => {
+    const { tasks } = await chatTasks();
+    const skills = new Set(['vox-director', 'still-mad', 'creative-media-prep']);
+    for (const task of tasks) {
+      expect(Array.isArray(task.chat.expectedSkills), task.id).toBe(true);
+      expect(Array.isArray(task.chat.expectedToolGroups), task.id).toBe(true);
+      for (const id of task.chat.expectedSkills) expect(skills.has(id), `${task.id} ${id}`).toBe(true);
+      // iris-eval is a dev skill: no task may expect Iris Chat to read it.
+      expect(task.chat.expectedSkills, task.id).not.toContain('iris-eval');
+    }
+    const positives = tasks.filter(task => task.chat.expectedSkills.length);
+    for (const id of skills) expect(positives.filter(task => task.chat.expectedSkills.includes(id)).length, id).toBeGreaterThanOrEqual(7);
+    const lookalikes = tasks.filter(task => (task.tags ?? []).includes('skill-negative'));
+    expect(lookalikes.length).toBeGreaterThanOrEqual(9);
+    for (const task of [...positives, ...lookalikes]) expect(task.expected.predicates['chat.skill_read#skill-routing'], task.id).toBeTruthy();
   });
 
   it('every committed good reply passes, both bad replies fail, NOP fails', async () => {

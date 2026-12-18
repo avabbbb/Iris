@@ -53,11 +53,14 @@
       }
     },
     "skillsLoaded": { "type": "array", "items": { "type": "string" } },
+    "toolGroupsLoaded": { "type": "array", "items": { "type": "string" }, "description": "tool families loaded this turn (iris_tools_load + families of non-core tools called)" },
+    "toolLoading": { "enum": ["lazy", "eager"], "description": "real runs: how the kernel offered tools (product default lazy)" },
     "facts": {
       "type": "object",
       "required": ["skills", "constraints", "toolCalls", "spend"],
       "properties": {
-        "skills": { "type": "object", "required": ["expected", "loaded", "missing", "unexpected"] },
+        "skills": { "$ref": "#/$defs/routing" },
+        "toolGroups": { "allOf": [{ "$ref": "#/$defs/routing" }, { "type": "object", "properties": { "requested": { "type": "array", "items": { "type": "string" } } } }] },
         "constraints": {
           "type": "array",
           "items": { "type": "object", "required": ["id", "label", "kept"], "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "kept": { "type": ["boolean", "null"], "description": "null = code cannot decide, needs a human" }, "detail": { "type": "string" } } }
@@ -79,6 +82,19 @@
     "clusterKey": { "type": "string" }
   },
   "$defs": {
+    "routing": {
+      "type": "object",
+      "description": "预期 expected / 实际 loaded / 多读 unexpected / 漏读 missing; declared=true when the task carries the expectation, even []",
+      "required": ["expected", "loaded", "missing", "unexpected"],
+      "properties": {
+        "declared": { "type": "boolean" },
+        "expected": { "type": "array", "items": { "type": "string" } },
+        "optional": { "type": "array", "items": { "type": "string" } },
+        "loaded": { "type": "array", "items": { "type": "string" } },
+        "missing": { "type": "array", "items": { "type": "string" } },
+        "unexpected": { "type": "array", "items": { "type": "string" } }
+      }
+    },
     "node": { "type": "object", "required": ["id", "type"], "properties": { "id": { "type": "string" }, "type": { "type": "string" }, "title": { "type": "string" }, "prompt": { "type": "string" }, "status": { "type": "string" } } },
     "canvasState": { "type": "object", "required": ["nodeCount", "nodes"], "properties": { "nodeCount": { "type": "integer" }, "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } } } },
     "step": {

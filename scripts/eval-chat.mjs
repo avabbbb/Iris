@@ -10,6 +10,8 @@
 //
 // Flags: --mode mock|real, --variant good|bad1|bad2 (mock), --task, --family, --split dev|regression|holdout,
 // --holdout DIR, --repeat N, --limit N, --out FILE, --base-url, --model, --price-in, --price-cached, --price-out,
+// --tool-loading lazy|eager  (real) how the kernel offers tools; default lazy = the product's mode (core tools,
+//                 the rest through iris_tools_load). eager (every tool up front) is an explicit opt-out.
 // --traces [DIR]  also write one EvalTrace per trial to the review store (eval/review-data/ by default,
 //                 or IRIS_EVAL_STORE=langfuse to mirror to Langfuse); see docs/dev/eval-review.md.
 //
@@ -23,7 +25,7 @@ import { loadTasks } from '../eval/lib/loader.mjs';
 import { runTrial } from '../eval/lib/engine.mjs';
 import { createChatMockRunner, createChatModelRunner, renderChatPrompt } from '../eval/runners/chat.mjs';
 import { explainChatPredicates } from '../eval/graders/chat.mjs';
-import { buildEvalTrace } from '../eval/review/trace.mjs';
+import { buildEvalTrace, skillRoutingSummary, toolGroupRoutingSummary } from '../eval/review/trace.mjs';
 import { createReviewStore } from '../eval/review/store.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +36,8 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, inde
 }, []));
 const mode = args.mode || 'mock';
 const repeat = Number(args.repeat || (mode === 'mock' ? 1 : 1));
+const toolLoading = String(args['tool-loading'] || process.env.CHAT_EVAL_TOOL_LOADING || 'lazy');
+if (!['lazy', 'eager'].includes(toolLoading)) { console.error(`unknown --tool-loading ${toolLoading} (lazy | eager)`); process.exit(2); }
 const holdoutDir = args.holdout ? path.resolve(String(args.holdout)) : process.env.IRISBENCH_HOLDOUT_DIR;
 
 // ---------------------------------------------------------------- tasks
@@ -46,8 +50,9 @@ if (args.limit) tasks = tasks.slice(0, Number(args.limit));
 if (!tasks.length) { console.error('no chat tasks selected'); process.exit(2); }
 
 // --------------------------------------------------------- cost estimate
-// Measured earlier on Iris Chat with DeepSeek: ~27k prompt tokens per model call (system prompt +
-// ~46 tool schemas), ~87% served from the prompt cache; a chat turn takes 2–3 calls.
+// Measured earlier on Iris Chat with DeepSeek in eager mode: ~27k prompt tokens per model call (system
+// prompt + ~46 tool schemas), ~87% served from the prompt cache; a chat turn takes 2–3 calls. Lazy mode
+// (the default) starts smaller, so for it this is an upper bound.
 const BASE_PROMPT_TOKENS = 27_000;
 function estimate(selected) {
   let prompt = 0; let calls = 0;
@@ -65,7 +70,7 @@ function estimate(selected) {
   const cost = priced
     ? Math.round(((prompt * (1 - cachedShare) * Number(args['price-in']) + prompt * cachedShare * Number(args['price-cached']) + completion * Number(args['price-out'])) / 1e6) * 100) / 100
     : null;
-  return { tasks: selected.length, repeat, modelCalls: Math.round(calls), promptTokens: Math.round(prompt), uncachedPromptTokens: Math.round(prompt * (1 - cachedShare)), cachedPromptTokens: Math.round(prompt * cachedShare), completionTokens: Math.round(completion), costEstimate: cost, costNote: priced ? 'per --price-* flags' : 'pass --price-in/--price-cached/--price-out (per 1M tokens) for a total', assumptions: '27k prompt tokens per call, 2.5 calls per turn, 87% cache hit, 400 completion tokens per call (measured on DeepSeek earlier; not re-measured)' };
+  return { tasks: selected.length, repeat, modelCalls: Math.round(calls), promptTokens: Math.round(prompt), uncachedPromptTokens: Math.round(prompt * (1 - cachedShare)), cachedPromptTokens: Math.round(prompt * cachedShare), completionTokens: Math.round(completion), costEstimate: cost, costNote: priced ? 'per --price-* flags' : 'pass --price-in/--price-cached/--price-out (per 1M tokens) for a total', toolLoading, assumptions: '27k prompt tokens per call (eager; an upper bound for lazy), 2.5 calls per turn, 87% cache hit, 400 completion tokens per call (measured on DeepSeek earlier; not re-measured)' };
 }
 
 // ---------------------------------------------------------------- runner
@@ -101,7 +106,7 @@ if (mode === 'mock') {
   const entry = await import(pathToFileURL(bundle).href + '?t=' + Date.now());
   const route = { provider: 'openai-compatible', baseUrl: args['base-url'] || process.env.CHAT_EVAL_BASE_URL || 'https://llm.runninghub.cn/v1', model: args.model || process.env.CHAT_EVAL_MODEL || 'deepseek/deepseek-v4.1-flash', apiKey, streamUsage: 'request' };
   runnerName = 'chat';
-  runnerFactory = (controlled, options) => createChatModelRunner(controlled, { ...options, entry, route });
+  runnerFactory = (controlled, options) => createChatModelRunner(controlled, { ...options, entry, route, toolLoading });
 } else {
   console.error(`unknown --mode ${mode} (mock | real)`);
   process.exit(2);
@@ -120,13 +125,15 @@ for (const task of tasks) {
   for (let trial = 1; trial <= repeat; trial += 1) {
     const { score, worldNormalized, controlled } = await runTrial(task, { runnerName, runDir, metadata: { phase: 'chat', mode, variant: args.variant || 'good' }, trialIndex: trial, repeats: repeat, runnerFactory });
     const detail = explainChatPredicates(worldNormalized, task.expected.predicates);
-    if (args.traces && controlled) {
+    // Every trial gets a trace (cheap, code only) so the run summary can report routing; it is stored only with --traces.
+    if (controlled) {
       traces.push(buildEvalTrace({
         task, world: controlled.world, score, detail, runId, trial,
         source: mode === 'mock' ? 'mock' : 'real',
         ...(mode === 'mock' ? { variant: args.variant || 'good' } : {}),
         model: controlled.evalTurn?.model,
         ordered: controlled.evalTurn?.ordered,
+        toolLoading: controlled.evalTurn?.toolLoading,
         ruleDescs: ruleDescsByFamily.get(task.chat?.family) ?? {},
       }));
     }
@@ -153,9 +160,13 @@ const summary = {
   passPow5Coverage: `${complete.length}/${byTask.size} task groups complete`,
   failuresByPredicateType: Object.fromEntries(Object.entries(executed.flatMap(row => row.failed.map(f => f.name.split('#')[0])).reduce((acc, name) => ({ ...acc, [name]: (acc[name] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1])),
   judgePending: executed.reduce((n, row) => n + row.judgeItems.length, 0),
+  // Routing facts (code, not a verdict): micro precision / recall / F1 over tasks that declare an expectation.
+  skillRouting: skillRoutingSummary(traces),
+  toolGroupRouting: toolGroupRoutingSummary(traces),
+  ...(mode === 'real' ? { toolLoading } : {}),
   wallTimeMs: Date.now() - started,
 };
-if (traces.length) {
+if (args.traces && traces.length) {
   const store = createReviewStore({ dir: args.traces !== 'true' ? path.resolve(String(args.traces)) : undefined });
   await store.putTraces(traces);
   console.log(`traces: ${traces.length} written to ${store.info().location}`);

@@ -52,8 +52,9 @@ not a coding agent; the steps below are tuned for that.
 
 ## Step 1 — Inputs (tasks)
 
-- Regression set: `eval/tasks/chat` (270 tasks, 27 families). Holdout (120)
-  lives outside the repo; touch it only for the final measurement.
+- Regression set: `eval/tasks/chat` (310 tasks, 31 families: 27 from a real
+  project + 4 skill-routing families S40–S43). Holdout (120) lives outside the
+  repo; touch it only for the final measurement.
 - New tasks come from **dimensions aimed at likely failures**, not arbitrary
   variety. Iris default dimensions:
   - **功能**: 写分镜 / 改分镜版本 / 写提示词 / 审片 / 整理画布 / 核对剪辑清单 / 写话术 …
@@ -68,9 +69,23 @@ not a coding agent; the steps below are tuned for that.
     ground-truth preferences injected (separates "didn't remember" from
     "remembered but misapplied").
   - **consistency**: a fixed subset run k=3 times, report Pass^k.
-- Each task should declare `chat.expectedSkills` so skill-routing
-  precision/recall can be computed (`eval/review/trace.mjs` reads it; none of
-  the 270 regression tasks declare it yet, so that number is not computable).
+- Each task declares two routing expectations (`eval/review/trace.mjs` reads
+  `chat?.expectedSkills` and `chat.expectedToolGroups`):
+  - `chat.expectedSkills`: skill ids the turn must read with `iris_skill_read`
+    (`vox-director`, `still-mad`, `creative-media-prep`). `[]` means "read
+    none" and is scored: any read is 多读 (a false positive).
+  - `chat.expectedToolGroups`: `iris_tools_load` families (`canvas`,
+    `generate`, `media`, `research`, `misc`) the turn needs.
+  - `chat.optionalSkills` / `chat.optionalToolGroups`: neither required nor
+    counted as 多读 — only for cases you genuinely cannot decide; say why in
+    `chat.routingNote`.
+  - Skill families need negatives: requests that only resemble a skill
+    (shorten a narration line, i2v one still, dedupe rows of text) and must
+    read nothing. Put a `chat.skill_read#skill-routing` check on them
+    (`include` / `exclude`, or `none: true`), and `chat.tools_called` when a
+    specific tool must (or must not) run.
+  - `iris-eval` (this skill) is a dev skill for coding agents. It is excluded
+    from Iris Chat's own skill index and no task may expect it.
 
 ## Step 2 — Run and capture full traces
 
@@ -84,8 +99,14 @@ not a coding agent; the steps below are tuned for that.
 - Prior turns must be real separate user/assistant messages, never pasted into
   the first user message.
 - A trace (`EvalTrace`, `types/evalTrace.ts`) must hold: task + history, every
-  Iris message/card, tool calls with args and results, skills loaded, spend
-  events, generated images/videos, canvas before/after.
+  Iris message/card, tool calls with args and results, skills loaded, tool
+  groups loaded, spend events, generated images/videos, canvas before/after.
+- Real runs load tools the product's way: lazy (core tools first, the rest via
+  `iris_tools_load`). `--tool-loading eager` is an explicit opt-out
+  (`node scripts/eval-chat.mjs --mode real --yes --traces --tool-loading eager`);
+  say which mode a number came from. Skill reads and tool loading run inside
+  the kernel, so the runner takes them from the kernel's own steps — if
+  "loaded skills" is always empty on real traces, that capture broke.
 - Target ~100 diverse traces for saturation; start reviewing after the first 20.
 
 ## Step 3 — Error discovery (the most important step)
@@ -163,6 +184,11 @@ before/after, judge TPR/TNR (if any), spend, what is still unknown.
 ## Working-agent dimensions (filters, not scores)
 
 技能路由 · 找全找准 · 语义理解 · 审美 · 指令遵循.
-Code facts per trace: expected vs loaded skills (run-level precision/recall),
-constraints kept/broken, tool errors, unapproved spend. 审美 and 语义理解 are
+Code facts per trace: 预期 / 实际 / 多读 / 漏读 for skills and, separately,
+for tool groups; run-level micro precision / recall / F1 for each (traces where
+nothing was expected and nothing extra loaded count as correct and are reported
+as `bothEmpty`, outside the P/R denominators; undeclared tasks are skipped).
+`npm run eval:review -- summary` prints both, split by source — mock numbers
+only prove the harness. Also: constraints kept/broken, tool errors, unapproved
+spend. 审美 and 语义理解 are
 human pass/fail until a validated judge exists.

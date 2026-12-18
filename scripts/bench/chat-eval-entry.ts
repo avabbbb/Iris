@@ -6,6 +6,10 @@
 // task's fixture. Bundled by scripts/eval-chat.mjs with esbuild; never imported by the app.
 import { BrowserAgentKernel, createBrowserAgentTools, BROWSER_DEFAULT_SYSTEM_PROMPT } from '../../services/browserAgentKernel';
 import type { BrowserAgentTextRoute } from '../../services/browserAgentKernel';
+import type { AgentToolLoadingMode } from '../../services/agentToolLoading';
+
+/** The product's default (services/browserAgentRuntime.ts): core tools first, the rest via iris_tools_load. */
+export const PRODUCT_TOOL_LOADING: AgentToolLoadingMode = 'lazy';
 
 export interface ChatTaskUsage { promptTokens: number; completionTokens: number; cachedTokens: number; calls: number }
 /** One step of the turn in kernel order (assistant text or a tool call with its result), for the review trace. */
@@ -95,6 +99,8 @@ export async function runChatTask(options: {
   projectId: string;
   executeTool: (name: string, params: Record<string, unknown>) => Promise<unknown>;
   turnTimeoutMs: number;
+  /** How tools are offered to the model. Defaults to the product's mode ('lazy'); 'eager' is an explicit opt-out. */
+  toolLoading?: AgentToolLoadingMode;
 }): Promise<ChatTaskOutcome> {
   usage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, calls: 0 };
   if (globalThis.fetch === realFetch) installUsageProbe();
@@ -115,10 +121,20 @@ export async function runChatTask(options: {
     confirm: async () => false,
     systemPrompt: BROWSER_DEFAULT_SYSTEM_PROMPT,
     getThinkingLevel: () => 'off',
+    // Same as the product: lazy unless the caller opts out. iris_tools_load and iris_skill_read are kernel
+    // builtins, so they never reach executeTool; the runner takes them from `steps`.
+    toolLoading: options.toolLoading ?? PRODUCT_TOOL_LOADING,
   });
   await kernel.openSession();
   try {
     if (options.history?.length) await kernel.seedTranscript(options.history);
+    // The trace needs every tool call with its args, builtins included (iris_skill_read, iris_tools_load).
+    // snapshot() is the panel's view (tool calls without args, tool-only assistant messages dropped), so
+    // collect the raw agent messages of this turn from the kernel's message_end events instead.
+    const turnMessages: unknown[] = [];
+    const unsubscribe = kernel.subscribe(event => {
+      if (event.type === 'message_end' && event.message) turnMessages.push(event.message);
+    });
     const send = kernel.send(options.prompt);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('TURN_TIMEOUT')), options.turnTimeoutMs); });
@@ -130,6 +146,7 @@ export async function runChatTask(options: {
       throw error;
     } finally {
       clearTimeout(timer);
+      unsubscribe();
     }
     const snapshot = await kernel.snapshot();
     // The reply the user reads: every assistant message after the last user message.
@@ -138,7 +155,7 @@ export async function runChatTask(options: {
     const replies = messages.slice(lastUser + 1).filter(message => message.role === 'assistant');
     const text = replies.map(textOf).filter(Boolean).join('\n\n');
     const failed = messages[messages.length - 1]?.error;
-    return { text, usage: { ...usage }, steps: turnSteps(messages.slice(lastUser + 1)), ...(failed ? { error: failed } : {}) };
+    return { text, usage: { ...usage }, steps: turnSteps(turnMessages), ...(failed ? { error: failed } : {}) };
   } catch (error) {
     return { text: '', usage: { ...usage }, steps: [], error: error instanceof Error ? error.message : String(error) };
   } finally {
