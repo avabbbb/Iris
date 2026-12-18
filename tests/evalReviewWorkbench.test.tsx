@@ -59,7 +59,9 @@ describe('eval review workbench', () => {
     fireEvent.click(screen.getAllByTestId('evr-queue-item')[0]);
     await screen.findByTestId('evr-trace');
     await screen.findByTestId('evr-facts');
-    expect(screen.getByText('用户（之前）')).toBeInTheDocument();
+    expect(screen.getByText('之前的对话')).toBeInTheDocument();
+    // earlier turns keep the chat's shapes, just quieter; the role is a plain label, not a coloured stripe
+    expect(document.querySelector('.evr-step[data-role="user"][data-prior="true"] .evr-step__role')).toHaveTextContent(/^用户$/);
     expect(screen.getByText('iris_workflow_inspect')).toBeInTheDocument();
     expect(screen.getByTestId('evr-canvas-diff')).toHaveTextContent('画布没有变化');
     expect(screen.getByTestId('evr-facts')).toHaveTextContent('没做到 1 条');
@@ -90,10 +92,10 @@ describe('eval review workbench', () => {
     render(<EvalReviewWorkbench initialClient={client} />);
     fireEvent.click((await screen.findAllByTestId('evr-queue-item'))[0]);
     const note = await screen.findByTestId('evr-note-suggested');
-    expect(note).toHaveTextContent('建议批注');
+    expect(note.querySelector('.evr-note__badge')).toHaveTextContent(/^建议$/);
     expect(document.querySelector('mark.evr-mark[data-suggested="true"]')).toHaveTextContent('旁白');
     fireEvent.click(screen.getByRole('button', { name: '采纳' }));
-    expect(screen.getByTestId('evr-note-suggested')).toHaveTextContent('已采纳的建议');
+    expect(screen.getByTestId('evr-note-suggested')).toHaveTextContent('建议 · 已采纳');
   });
 
   it('keeps the verdict and critique per trace: switching traces never shows another task\'s draft (2026-12-18 bug)', async () => {

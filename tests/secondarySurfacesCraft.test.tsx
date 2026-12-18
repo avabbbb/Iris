@@ -130,3 +130,23 @@ describe('secondary surfaces · Settings, Skill Hub, Agent assets', () => {
     expect(read('components/settings/DeepSeekExtensionsSection.tsx')).not.toMatch(/#[0-9A-Fa-f]{6}\b/);
   });
 });
+
+// 2026-12-18 user (连接 → 评测工作台 → 轨迹): the one-colour-per-role left stripes on message blocks, suggested notes and the
+// 示例数据 banner read as "AI-looking". Roles are muted labels and Iris-chat shapes now; a side stripe must not come back,
+// whether written as a border or as an inset box-shadow.
+describe('secondary surfaces · no coloured side stripes (eval workbench, Connections)', () => {
+  const stripe = /border-(?:left|right|inline-start|inline-end)(?:-color|-width)?\s*:(?!\s*(?:0|none)\b)|inset\s+-?(?:[1-9]\d*|0?\.\d*[1-9])(?:\.\d+)?px\s+0(?:px)?\s+0(?:px)?\s+(?!0)/;
+  it.each(['styles/evalReview.css', 'styles/connections.css'])('%s has no left / right accent stripe', path => {
+    expect(strip(read(path))).not.toMatch(stripe);
+  });
+  it('eval workbench and connection components set no inline side borders', () => {
+    for (const path of ['components/evalReview/EvalReviewWorkbench.tsx', 'components/agent/ConnectionRow.tsx', 'components/agent/LiveCreativeHostsPanel.tsx']) {
+      expect(read(path)).not.toMatch(/border(?:Left|Right|InlineStart|InlineEnd)\b/);
+    }
+  });
+  it('the guard itself catches both spellings of a stripe', () => {
+    expect('.a { box-shadow: inset 3px 0 0 var(--isl-sun); }').toMatch(stripe);
+    expect('.a { border-left: 2px solid var(--isl-mint); }').toMatch(stripe);
+    expect('.a { box-shadow: inset 0 1px 0 var(--x), inset 0 0 0 1px var(--y); }').not.toMatch(stripe);
+  });
+});

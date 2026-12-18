@@ -1,5 +1,8 @@
-/* Eval review workbench (连接 → 评测). Dark only, tokens only (DESIGN.md / craft.css): mint = Iris and "pass",
-   sun = tool calls and "can't tell", coral = spend and "fail", ink tones for the user and the canvas.
+/* Eval review workbench (连接 → 评测). Dark only, tokens only (DESIGN.md / craft.css).
+   Colour only carries verdicts (mint = pass, coral = fail, sun = can't tell) and failure tags; it never marks who is speaking.
+   The trace reads like Iris's own chat (styles/agentChatQuiet.css + chatGlassMotion.css): the user is the chat's user bubble,
+   Iris is plain text, a role is a small muted label. No coloured side stripes, no glow, no gradient (2026-12-18 user: "AI 味"
+   的彩色竖条全部去掉) — hierarchy comes from spacing and type; tests/secondarySurfacesCraft.test.tsx guards it.
    Rounded rectangles, no pills; the dot is a true circle. Wide layout: timeline + margin notes side by side;
    the margin drops under the timeline when the workbench is narrow. */
 
@@ -44,18 +47,9 @@
 }
 .evr__tab[aria-selected='true'] { background: var(--craft-selected); color: var(--isl-ink); }
 .evr__tab:disabled { color: var(--isl-ink-ghost); cursor: default; }
-.evr__banner {
-  margin: 0;
-  border-radius: var(--craft-r-sm);
-  padding: var(--craft-s-2) var(--craft-s-3);
-  background: color-mix(in srgb, var(--isl-sun) 10%, transparent);
-  box-shadow: inset 3px 0 0 var(--isl-sun);
-  color: var(--isl-ink);
-  font-size: var(--craft-t-small);
-  line-height: 18px;
-}
-.evr__banner strong { margin-right: var(--craft-s-2); color: var(--isl-sun); }
-.evr__banner em { font-style: normal; font-weight: 600; }
+/* 示例数据：one muted line under the title, not a coloured banner. */
+.evr__mocknote { margin: 0; color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; }
+.evr__mocknote strong { color: var(--isl-ink); font-weight: 600; }
 .evr__error { margin: 0; color: var(--isl-coral); font-size: var(--craft-t-small); }
 .evr__muted { margin: 0; color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; }
 .evr__code { border-radius: var(--craft-r-xs); padding: 1px 5px; background: var(--craft-content); font-family: var(--font-machine, ui-monospace, monospace); font-size: var(--craft-t-meta); }
@@ -189,25 +183,28 @@
 .evr-trace__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: var(--craft-s-4); align-items: start; }
 .evr-trace__body { position: relative; display: grid; gap: var(--craft-s-2); min-width: 0; }
 .evr-sep { margin: var(--craft-s-2) 0 0; color: var(--isl-ink-ghost); font-size: var(--craft-t-meta); font-weight: 600; }
-.evr-step {
-  --evr-role: var(--isl-ink-ghost);
-  display: grid;
-  gap: var(--craft-s-1);
-  min-width: 0;
-  border-radius: var(--craft-r-md);
-  padding: var(--craft-s-2) var(--craft-s-3) var(--craft-s-2) var(--craft-s-4);
-  background: var(--craft-content-raised);
-  box-shadow: inset 3px 0 0 var(--evr-role), inset 0 0 0 1px var(--craft-tools-stroke);
+.evr-step { display: grid; gap: var(--craft-s-1); min-width: 0; }
+.evr-step__role { color: var(--isl-ink-ghost); font-size: var(--craft-t-meta); font-weight: 600; line-height: 16px; }
+/* The user's turn is Iris chat's user bubble (shape from agentChatQuiet.css, material from chatGlassMotion.css's tokens). */
+.evr-step[data-role='user'] { justify-items: end; margin-top: var(--craft-s-2); }
+.evr-step[data-role='user'] .evr-step__text {
+  max-width: min(85%, 640px);
+  border-radius: var(--craft-r-lg) var(--craft-r-lg) var(--craft-r-xs) var(--craft-r-lg);
+  padding: 10px 16px;
+  background: var(--chat-glass-user, color-mix(in srgb, var(--isl-mint) 13%, var(--craft-content)));
+  box-shadow: inset 0 0 0 1px var(--chat-glass-user-edge, color-mix(in srgb, var(--isl-mint) 22%, transparent));
 }
-.evr-step[data-role='user'] { --evr-role: var(--isl-ink-soft); background: var(--craft-content); }
-.evr-step[data-role='iris'] { --evr-role: var(--isl-mint); }
-.evr-step[data-role='tool'] { --evr-role: var(--isl-sun); }
-.evr-step[data-role='tool'][data-ok='false'] { --evr-role: var(--isl-coral); }
-.evr-step[data-role='spend'] { --evr-role: var(--isl-coral); }
-.evr-step[data-role='media'] { --evr-role: var(--isl-mint-deep); }
-.evr-step[data-role='canvas'] { --evr-role: var(--isl-edge); background: var(--craft-content); }
-.evr-step__role { color: var(--evr-role); font-size: var(--craft-t-meta); font-weight: 600; line-height: 16px; }
-.evr-step[data-role='user'] .evr-step__role { color: var(--isl-ink-soft); }
+/* Iris's reply is plain text on the page, like the chat thread. */
+.evr-step[data-role='iris'] { padding: 0 2px; }
+/* Earlier turns are context: same shapes, quieter ink. */
+.evr-step[data-prior='true'] .evr-step__text { color: var(--isl-ink-soft); }
+/* Tool calls, spend, media and the canvas diff are records, not speech: one quiet well each, outlined all round. */
+.evr-step:is([data-role='tool'], [data-role='spend'], [data-role='media'], [data-role='canvas']) {
+  border-radius: var(--craft-r-md);
+  padding: var(--craft-s-2) var(--craft-s-3);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
+}
 .evr-step__text { color: var(--isl-ink); font-size: var(--craft-t-body); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .evr-step__card,
 .evr-json {
@@ -228,7 +225,7 @@
 .evr-json { color: var(--isl-ink-soft); font-size: var(--craft-t-meta); }
 .evr-json--inline { max-height: none; }
 .evr-step__line { margin: 0; color: var(--isl-ink); font-size: var(--craft-t-small); line-height: 18px; }
-.evr-step__result { box-shadow: inset 2px 0 0 var(--isl-edge); padding-left: var(--craft-s-2); }
+.evr-step__result { display: grid; gap: var(--craft-s-1); }
 .evr-tool__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--craft-s-2); margin: 0; }
 .evr-tool__name code { color: var(--isl-ink); font-family: var(--font-machine, ui-monospace, monospace); font-size: var(--craft-t-body); font-weight: 600; }
 .evr-collapse { display: grid; gap: var(--craft-s-1); }
@@ -267,7 +264,7 @@
 .evr-diff li[data-change='removed']::before { content: '− '; color: var(--isl-coral); }
 .evr-diff li[data-change='changed']::before { content: '~ '; color: var(--isl-sun); }
 .evr-mark { border-radius: 3px; padding: 0 1px; background: color-mix(in srgb, var(--isl-mint) 22%, transparent); color: inherit; }
-.evr-mark[data-suggested='true'] { background: transparent; box-shadow: inset 0 -2px 0 var(--isl-sun); }
+.evr-mark[data-suggested='true'] { background: var(--craft-selected); }
 .evr-annotate {
   position: absolute;
   right: 0;
@@ -299,10 +296,10 @@
   background: var(--craft-content-raised);
   box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
 }
-.evr-note[data-suggested='true'] { background: color-mix(in srgb, var(--isl-sun) 7%, var(--craft-content-raised)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--isl-sun) 35%, transparent); }
-.evr-note__badge { justify-self: start; color: var(--isl-sun); font-size: var(--craft-t-meta); font-weight: 600; }
-.evr-note__quote { margin: 0; padding-left: var(--craft-s-2); box-shadow: inset 2px 0 0 var(--isl-mint); color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; overflow-wrap: anywhere; }
-.evr-note[data-suggested='true'] .evr-note__quote { box-shadow: inset 2px 0 0 var(--isl-sun); }
+.evr-note__badge { justify-self: start; border-radius: var(--craft-r-xs); padding: 0 6px; background: var(--craft-selected); color: var(--isl-ink-soft); font-size: var(--craft-t-meta); font-weight: 600; line-height: 16px; }
+.evr-note__quote { margin: 0; color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; overflow-wrap: anywhere; }
+.evr-note__quote::before { content: '「'; }
+.evr-note__quote::after { content: '」'; }
 .evr-note__text { margin: 0; color: var(--isl-ink); font-size: var(--craft-t-small); line-height: 18px; }
 .evr-note__actions { display: flex; gap: var(--craft-s-1); }
 .evr-note__edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--craft-s-1); align-items: start; }
@@ -403,5 +400,5 @@
   .evr-collapse__chev { transition: none; }
 }
 @media (prefers-contrast: more) {
-  .evr-step, .evr-list, .evr-facts, .evr-panel, .evr-note { box-shadow: inset 0 0 0 1px var(--craft-float-stroke); }
+  .evr-step:is([data-role='tool'], [data-role='spend'], [data-role='media'], [data-role='canvas']), .evr-list, .evr-facts, .evr-panel, .evr-note { box-shadow: inset 0 0 0 1px var(--craft-float-stroke); }
 }

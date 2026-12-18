@@ -182,8 +182,8 @@ export function EvalReviewWorkbench({ onClose, initialClient }: { onClose?: () =
       </header>
 
       {hasMock && (
-        <p className="evr__banner" role="note" data-testid="evr-mock-banner">
-          <strong>示例数据</strong>这些轨迹回放的是手写的 mock 回复，用来演示工作台，<em>不是 Iris 的真实输出</em>；真实轨迹要用真实模型跑过才有。
+        <p className="evr__mocknote" role="note" data-testid="evr-mock-banner">
+          <strong>示例数据</strong> · 回放的是手写的 mock 回复，不是 Iris 的真实输出；真实轨迹要用真实模型跑过才有。
         </p>
       )}
       {error && <p className="evr__error" role="alert">{error}</p>}
@@ -442,7 +442,7 @@ function TraceReview({ client, traceId, position, reviewer, existing, suggestion
         <div className="evr-trace__body" ref={bodyRef} onMouseUp={event => captureSelection(event)} onTouchEnd={event => captureSelection(event)} data-testid="evr-trace-body">
           {trace.priorTurns.length > 0 && <p className="evr-sep">之前的对话</p>}
           {trace.priorTurns.map((turn, index) => (
-            <Bubble key={`p${index}`} role={turn.role === 'user' ? 'user' : 'iris'} label={turn.role === 'user' ? '用户（之前）' : 'Iris（之前）'} stepId={`prior${index + 1}`} text={turn.text} marks={quoted.get(`prior${index + 1}`)} />
+            <Bubble key={`p${index}`} prior role={turn.role === 'user' ? 'user' : 'iris'} label={turn.role === 'user' ? '用户' : 'Iris'} stepId={`prior${index + 1}`} text={turn.text} marks={quoted.get(`prior${index + 1}`)} />
           ))}
           <p className="evr-sep">这一轮</p>
           <Bubble role="user" label="用户" stepId="task" text={trace.task.instruction} marks={quoted.get('task')} />
@@ -515,7 +515,7 @@ function NoteCard({ span, onChange, onRemove, onAccept, onDismiss }: { span: Eva
   const suggestedOpen = span.suggested && span.status === 'open';
   return (
     <div className="evr-note" data-suggested={span.suggested ? 'true' : undefined} data-testid={span.suggested ? 'evr-note-suggested' : 'evr-note'}>
-      {span.suggested && <span className="evr-note__badge">{suggestedOpen ? '建议批注' : '已采纳的建议'}</span>}
+      {span.suggested && <span className="evr-note__badge">{suggestedOpen ? '建议' : '建议 · 已采纳'}</span>}
       <blockquote className="evr-note__quote">{short(span.quote, 160)}</blockquote>
       {suggestedOpen ? (
         <>
@@ -600,9 +600,10 @@ function Highlighted({ text, marks }: { text: string; marks?: EvalSpanNote[] }) 
   return <>{parts}</>;
 }
 
-function Bubble({ role, label, stepId, text, marks }: { role: 'user' | 'iris'; label: string; stepId: string; text: string; marks?: EvalSpanNote[] }) {
+/** One chat turn, drawn the way Iris's own chat draws it: the user's words in the user bubble, Iris's as plain text, the role a muted label. */
+function Bubble({ role, label, stepId, text, marks, prior = false }: { role: 'user' | 'iris'; label: string; stepId: string; text: string; marks?: EvalSpanNote[]; prior?: boolean }) {
   return (
-    <div className="evr-step" data-role={role}>
+    <div className="evr-step" data-role={role} data-prior={prior ? 'true' : undefined}>
       <span className="evr-step__role">{label}</span>
       <div className="evr-step__text" data-step-text={stepId}><Highlighted text={text} marks={marks} /></div>
     </div>
