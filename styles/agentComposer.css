@@ -514,14 +514,16 @@
   padding: 12px;
   border: 1px solid var(--isl-glass-stroke);
   border-radius: var(--isl-r);
-  background: var(--isl-glass-bg-thick);
-  -webkit-backdrop-filter: var(--isl-glass-filter);
-  backdrop-filter: var(--isl-glass-filter);
+  /* 半透明玻璃（2026-12-18 用户要和空画布卡片一样透）：上浅下深的白色薄层 + 较淡底色，背后的对话柔和透出。 */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--isl-ink) 8%, transparent), color-mix(in srgb, var(--isl-ink) 3%, transparent)), color-mix(in srgb, #141518 34%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  backdrop-filter: blur(8px) saturate(150%);
   box-shadow: var(--isl-glass-highlight), var(--isl-shadow-lg);
   color: var(--isl-ink-soft);
   font-size: 12px;
   line-height: 1.5;
 }
+@media (prefers-reduced-transparency: reduce) { .agent-compact-confirm { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--isl-card); } }
 .agent-compact-confirm p { margin: 0; }
 .agent-compact-confirm__title { color: var(--isl-ink); font-size: 13px; font-weight: 600; }
 .agent-compact-confirm__usage { color: var(--isl-ink); font-variant-numeric: tabular-nums; }
