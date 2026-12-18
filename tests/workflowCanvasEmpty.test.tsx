@@ -97,7 +97,9 @@ describe('WorkflowCanvasEmpty', () => {
     expect(wrapper).toMatch(/pointer-events: none/);
     expect(wrapper).not.toMatch(/border:|background:/);
     const card = rule('.workflow-canvas-empty__card');
-    expect(card).toMatch(/backdrop-filter: blur\(/);
+    // 半透明：不加 backdrop 模糊，网格点直接透出来（2026-12-18 用户要更透）
+    expect(card).not.toMatch(/backdrop-filter: blur\(/);
+    expect(card).toMatch(/background: linear-gradient\(180deg, color-mix\(in srgb, var\(--isl-ink\) \d+%, transparent\)/);
     expect(card).toMatch(/height: 108px/);
     expect(card).toMatch(/var\(--glass-highlight/);
     expect(rule('.workflow-canvas-empty__card::before')).toMatch(/radial-gradient\(120px circle at var\(--mx, 50%\) var\(--my, 50%\)/);
