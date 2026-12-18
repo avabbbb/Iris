@@ -52,6 +52,8 @@ import type { AssetLibrary, UserApiKey } from '../../types';
 import { naiwaTeamLeader, naiwaTeamMembersFromCanvasLive } from '../brand/naiwaTeamModel';
 import { AgentEmptyState, CreationModeMenuSection, CreationModeTag, type AgentModelSelection, type AgentQuickAction } from './AgentComposerExtras';
 import { AgentModelPicker } from './AgentModelPicker';
+import { CodexQuotaMeter } from './ByoaUsageChip';
+import { resolveAgentTextRoutes } from '../../services/agentTextRoutes';
 import { isComposingEvent, useMenuKeyboard } from '../../hooks/useListboxKeyboard';
 import { applyAgentTurnPreamble, recipeFromNodes, skillFromRecipe, type AgentCreationMode } from '../../services/canvasSkillRecipe';
 import { formatVisualRegionDirective, useAgentGroupInboxStore, type AgentGroupPayload } from '../../stores/useAgentGroupInboxStore';
@@ -965,6 +967,12 @@ const userApiKeysRef = useRef(userApiKeys);
   // 上下文压缩：实时卡状态（running → done/error 停一下再收起，换成快照里的分隔条）。
   const [compaction, setCompaction] = useState<AgentCompactionLive | null>(null);
   const [contextUsage, setContextUsage] = useState<{ usedTokens: number; maxTokens: number; ratio: number } | null>(null);
+  // 上下文小签悬停时写明是 Iris 自己的哪个模型（与模型胶囊同一解析）；外部 Agent 的额度在旁边 CodexQuotaMeter。
+  const irisModelName = useMemo(() => resolveAgentTextRoutes(userApiKeys)[0]?.model ?? null, [userApiKeys]);
+  const contextMeterCopyWithModel = useMemo<AgentContextMeterCopy>(() => ({
+    ...contextMeterCopy,
+    meterTip: (used, max, percent) => `${irisModelName ? `Iris · ${irisModelName}` : 'Iris'} · ${contextMeterCopy.meterTip(used, max, percent)}`,
+  }), [contextMeterCopy, irisModelName]);
   const compactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (compactionTimer.current) clearTimeout(compactionTimer.current); }, []);
   // 内置 PI 内核事件（pi-agent-core）→ 面板事件流（与 Managed Agent 的 SSE 事件同构）
@@ -2865,10 +2873,11 @@ const userApiKeysRef = useRef(userApiKeys);
                   usage={contextUsage}
                   disabled={sending}
                   tooShort={userTurnCountRef.current <= DEFAULT_KEEP_RECENT_TURNS}
-                  copy={contextMeterCopy}
+                  copy={contextMeterCopyWithModel}
                   onCompact={() => void handleCompactContext()}
                 />
               )}
+              <CodexQuotaMeter language={language === 'zho' ? 'zho' : 'en'} />
               {voiceInput.supported && <button
                 type="button"
                 className={`hark-voice-btn${voiceInput.listening ? ' is-listening' : ''}`}

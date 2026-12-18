@@ -21,6 +21,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { LocalExecError, harvestArtifactsFromDir } from './local-exec-runner.js';
+import {
+  codexHomeDir,
+  codexUsageBaseline,
+  finishUsage,
+  readCodexRateLimits,
+  resolveCodexRunUsage,
+  usageFromClaudeEvents,
+} from './codex-usage.js';
 
 const DEFAULT_DELEGATION_TIMEOUT_MS = 120_000;
 const MAX_DELEGATION_TIMEOUT_MS = 300_000;
@@ -461,6 +469,36 @@ export async function delegateToExternalAgent(input, options = {}) {
     : ['-p', augmentedPrompt, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits'];
 
   const timeoutMs = Math.max(5000, Math.min(MAX_DELEGATION_TIMEOUT_MS, Number(input.timeoutMs) || DEFAULT_DELEGATION_TIMEOUT_MS));
+
+  // 用量（2026-12-14）：接着做的会话先记下会话累计基线；额度百分比只在本机有 codex app-server 时限时读，读不到就不带。
+  const codexHome = options.codexHome || codexHomeDir(process.env);
+  const usageBaseline = agent === 'codex' && resumeThreadId ? codexUsageBaseline(resumeThreadId, codexHome) : null;
+  // options.readRateLimits：agent/index.js 注入 codex-threads 的 app-server 调用；测试注入 rateLimitsImpl。
+  const canReadRateLimits = agent === 'codex' && (typeof options.rateLimitsImpl === 'function'
+    || (typeof options.appServerCall === 'function' && (options.spawnImpl || agentInfo?.protocols?.includes('codex-app-server'))));
+  const readRateLimits = () => (typeof options.rateLimitsImpl === 'function'
+    ? Promise.resolve().then(() => options.rateLimitsImpl()).catch(() => null)
+    : readCodexRateLimits({ callImpl: options.appServerCall, callOptions: { probedAgents: probed } }));
+  const rateLimitsBefore = canReadRateLimits ? readRateLimits() : Promise.resolve(null);
+  const runUsage = async (events, threadId) => {
+    let usage;
+    try {
+      if (agent === 'codex') {
+        usage = resolveCodexRunUsage({ events, threadId, resumed: Boolean(resumeThreadId), baseline: usageBaseline, codexHome });
+      } else {
+        const claude = usageFromClaudeEvents(events);
+        usage = finishUsage(claude.usage, claude.usage ? 'jsonl' : 'unknown', { model: claude.model });
+      }
+    } catch {
+      usage = finishUsage(null, 'unknown');
+    }
+    let rateLimits = null;
+    if (canReadRateLimits) {
+      const [before, after] = await Promise.all([rateLimitsBefore, readRateLimits()]);
+      if (before || after) rateLimits = { before: before || null, after: after || null };
+    }
+    return { usage, ...(rateLimits ? { rateLimits } : {}) };
+  };
   const t0 = performance.now();
   const runStartedAtMs = Date.now() - 2000; // 留 2 秒余量，兼容 mtime 精度粗的文件系统
 
@@ -503,17 +541,24 @@ export async function delegateToExternalAgent(input, options = {}) {
   if (resumeThreadId && runResult.exitCode !== 0 && /no rollout found/i.test(runResult.stderr || '')) {
     throw new LocalExecError('CODEX_THREAD_NOT_FOUND', `本机找不到 Codex 会话 ${resumeThreadId}（可能已删除），没有调用模型。`, 404, { elapsedMs, runId, mayHaveSpent: false, retryable: false });
   }
+  const events = parseJsonlEvents(runResult.stdout);
+  // codex exec --json：`{"type":"thread.started","thread_id"}` 给出会话 id（下次可 resume），
+  // 最后一句在 `{"type":"item.completed","item":{"type":"agent_message","text"}}` 里。
+  const threadId = agent === 'codex'
+    ? (events.find(ev => ev?.type === 'thread.started' && typeof ev.thread_id === 'string')?.thread_id || resumeThreadId || null)
+    : null;
+  // 每次运行都带上实际用量（成功也带）；超时被杀没有 turn.completed，就去会话记录里读。
+  const spent = await runUsage(events, threadId);
   if (runResult.timedOut) {
     // Agent 一直跑到被杀，期间可能已调用付费模型：不自动重试（同 services/providerTaskErrors.ts「可能已扣费就不自动重提」）。
     throw new LocalExecError(
       'EXTERNAL_AGENT_TIMEOUT',
       `外部 Agent ${agent} 超过 ${timeoutMs}ms 时限，已被终止。外部 Agent 可能已消耗额度，Iris 不会自动重试；需要的话请确认后再手动发起。`,
       504,
-      { elapsedMs, runId, mayHaveSpent: true, retryable: false },
+      { elapsedMs, runId, mayHaveSpent: true, retryable: false, agent, ...(threadId ? { threadId } : {}), ...spent },
     );
   }
 
-  const events = parseJsonlEvents(runResult.stdout);
   // Materialize any multimodal GenAI image/audio/video outputs emitted inside BYOA JSONL events
   // (and fresh files they name inside the authorized directory, outside `.iris/`) into this run's outputs dir.
   materializeMultimodalEventArtifacts(events, resolvedRoot, outputDir, { sinceMs: runStartedAtMs });
@@ -524,11 +569,6 @@ export async function delegateToExternalAgent(input, options = {}) {
     agentId: agent,
   });
 
-  // codex exec --json：`{"type":"thread.started","thread_id"}` 给出会话 id（下次可 resume），
-  // 最后一句在 `{"type":"item.completed","item":{"type":"agent_message","text"}}` 里。
-  const threadId = agent === 'codex'
-    ? (events.find(ev => ev?.type === 'thread.started' && typeof ev.thread_id === 'string')?.thread_id || resumeThreadId || null)
-    : null;
   const lastAgentMessage = [...events].reverse().find(ev => ev?.type === 'item.completed' && ev.item?.type === 'agent_message' && typeof ev.item.text === 'string');
   const lastMessageEvent = [...events].reverse().find(ev => typeof ev.message === 'string' || typeof ev.text === 'string' || typeof ev.result === 'string');
   const summary = lastAgentMessage
@@ -549,6 +589,7 @@ export async function delegateToExternalAgent(input, options = {}) {
     summary,
     events,
     artifacts,
+    ...spent,
     // 非零退出也说明 Agent 已经跑过，可能已消耗额度：调用方不得自动重试。
     ...(runResult.exitCode !== 0 ? { mayHaveSpent: true, retryable: false } : {}),
     ...(runResult.exitCode !== 0 && runResult.stderr ? { stderr: runResult.stderr.slice(-800) } : {}),

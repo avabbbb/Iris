@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"019b3333-cccc-7000-8000-00000000000c"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"分镜表已写好。"}}
+{"type":"turn.completed","usage":{"input_tokens":24000,"cached_input_tokens":16000,"cache_write_input_tokens":0,"output_tokens":1200,"reasoning_output_tokens":500}}

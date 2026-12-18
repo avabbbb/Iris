@@ -16,6 +16,7 @@ import {
   type PartitionedAssetRecord,
 } from './agentAssetLineage';
 import { getManagedAgentConnection, type ManagedAgentConnection } from './managedAgentConnection';
+import { parseByoaRateLimits, parseByoaUsage, recordByoaUsageToLedger, type ByoaRateLimits, type ByoaRunUsage } from './byoaUsage';
 import { useAgentConnectionStore } from '../stores/useAgentConnectionStore';
 
 export interface LocalRuntimeProbeInfo {
@@ -236,6 +237,10 @@ export async function delegateExternalAgentViaBridge(
   sharedTurn?: ByoaSharedTurn;
   /** 外部 Agent 已经跑过（超时 / 非零退出），可能已消耗额度；不要自动重试。 */
   mayHaveSpent?: boolean;
+  /** 本次实际用量（成功、失败、超时都尽量给；source 'unknown' = 读不到，不估算）。Bridge 没跑起来时没有。 */
+  usage?: ByoaRunUsage;
+  /** Codex 额度百分比（运行前后），本机 app-server 读得到时才有。 */
+  rateLimits?: ByoaRateLimits;
   error?: { code?: string; message?: string; details?: Record<string, unknown> };
 }> {
   const connection = explicitConnection !== undefined
@@ -264,16 +269,26 @@ export async function delegateExternalAgentViaBridge(
       artifacts?: Partial<PartitionedAssetRecord>[];
       sharedTurn?: ByoaSharedTurn;
       mayHaveSpent?: boolean;
+      usage?: unknown;
+      rateLimits?: unknown;
       error?: { code?: string; message?: string; details?: Record<string, unknown> };
     };
     if (!res.ok || body.ok !== true) {
       const mayHaveSpent = body.mayHaveSpent === true || body.error?.details?.mayHaveSpent === true;
       const runId = body.runId || (typeof body.error?.details?.runId === 'string' ? body.error.details.runId : undefined);
+      const threadId = body.threadId || (typeof body.error?.details?.threadId === 'string' ? body.error.details.threadId : undefined);
+      // 外部 Agent 跑过（可能已花费）：用量一定记一笔（读不到也记一次「未返回 usage」）；没跑起来的失败不记。
+      const usage = parseByoaUsage(body.usage ?? body.error?.details?.usage) ?? (mayHaveSpent ? parseByoaUsage({ source: 'unknown' }) : undefined);
+      const rateLimits = parseByoaRateLimits(body.rateLimits ?? body.error?.details?.rateLimits);
+      if (usage) recordByoaUsageToLedger({ agent: request.agent, runId, usage, outcome: body.error?.code === 'EXTERNAL_AGENT_TIMEOUT' ? 'aborted' : 'error' });
       return {
         ok: false,
         ...(runId ? { runId } : {}),
+        ...(threadId ? { threadId } : {}),
         artifacts: [],
         ...(mayHaveSpent ? { mayHaveSpent: true } : {}),
+        ...(usage ? { usage } : {}),
+        ...(rateLimits ? { rateLimits } : {}),
         error: body.error || {
           code: 'EXTERNAL_AGENT_FAILED',
           message: mayHaveSpent
@@ -283,6 +298,9 @@ export async function delegateExternalAgentViaBridge(
       };
     }
     const ingested = ingestHarvestedArtifacts(body.artifacts, request.projectId || 'default');
+    const usage = parseByoaUsage(body.usage);
+    const rateLimits = parseByoaRateLimits(body.rateLimits);
+    recordByoaUsageToLedger({ agent: request.agent, runId: body.runId, usage: usage ?? parseByoaUsage({ source: 'unknown' }), outcome: 'ok' });
     return {
       ok: true,
       ...(body.runId ? { runId: body.runId } : {}),
@@ -292,6 +310,8 @@ export async function delegateExternalAgentViaBridge(
       events: body.events,
       artifacts: ingested,
       sharedTurn: body.sharedTurn,
+      ...(usage ? { usage } : {}),
+      ...(rateLimits ? { rateLimits } : {}),
     };
   } catch (error) {
     return {

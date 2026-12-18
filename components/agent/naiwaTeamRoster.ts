@@ -24,6 +24,10 @@ export interface NaiwaRosterMember {
   summary?: string;
   /** 用户从菜单新增、还没聊过的成员：菜单里可以移除。 */
   removable?: boolean;
+  /** 外部成员：失败 / 超时但可能已消耗额度（界面用琥珀小签标出实际用量，不自动重试）。 */
+  mayHaveSpent?: boolean;
+  /** 外部成员：这次运行本身（用量 / 额度读数），给小签显示「gpt-5.5 · 3.2 万 token」。 */
+  externalRun?: Pick<ByoaExternalRun, 'agent' | 'state' | 'mayHaveSpent' | 'usage' | 'rateLimits'>;
 }
 
 /** 画布上的一张会话卡（名单要列出空闲的成员，不只是在做 / 做完的）。 */
@@ -141,6 +145,8 @@ export function naiwaTeamRoster(input: {
       status: stateLabel(state, undefined, language),
       role: clip(run.prompt, 40),
       ...(run.summary ? { summary: clip(run.summary, 160) } : {}),
+      ...(state === 'error' && run.mayHaveSpent ? { mayHaveSpent: true } : {}),
+      ...(state !== 'working' ? { externalRun: { agent: run.agent, state: run.state, mayHaveSpent: run.mayHaveSpent, usage: run.usage, rateLimits: run.rateLimits } } : {}),
     });
   }
   return out;

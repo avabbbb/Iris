@@ -5,6 +5,7 @@ import '../../styles/agentDrawerSections.css';
 import { AgentActivityPanel } from './AgentActivityPanel';
 import { AgentHeaderLeadingContext } from './agentHeaderSlot';
 import { naiwaTeamRoster, type NaiwaRosterMember } from './naiwaTeamRoster';
+import { ByoaRunUsage, ByoaSpentNote } from './ByoaUsageChip';
 import { byoaExternalRunsStore } from '../../services/byoaExternalRuns';
 import { DrawerChromeCollapse, DrawerChromeGrip, DrawerChromeMode, DrawerChromeTabs } from '../studio/drawerChrome';
 import { brandLogoImg } from '../../utils/brandLogo';
@@ -106,6 +107,7 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
                 <TeamDot tint={member.tint} />
                 <span className="agent-team-name">{member.name}</span>
                 <span className="agent-team-status">{member.kind === 'leader' && member.state === 'idle' ? (zh ? '对话' : 'Chat') : member.status}</span>
+                {member.mayHaveSpent && <ByoaRunUsage run={member.externalRun} withAgent={false} language={zh ? 'zho' : 'en'} testId={`agent-team-spent-${member.id}`} />}
               </button>
             );
             return (
@@ -183,6 +185,8 @@ function SubAgentPage({ member, zh, onBack }: { member: NaiwaRosterMember | unde
       </div>
       {member.role && <p className="agent-member-page__role">{member.role}</p>}
       {member.summary && <p className="agent-member-page__summary" role={member.state === 'error' ? 'alert' : undefined}>{member.summary}</p>}
+      {member.externalRun && <p className="agent-member-page__usage"><ByoaRunUsage run={member.externalRun} language={zh ? 'zho' : 'en'} testId="agent-member-usage" /></p>}
+      {member.mayHaveSpent && <ByoaSpentNote language={zh ? 'zho' : 'en'} />}
       <p className="agent-member-page__note">{member.kind === 'external'
         ? (zh ? '这是你本机的外部 Agent，完整过程在它自己的会话里；产物已进 Agent 资产。' : 'This is an external agent on your machine; its full trail stays in its own session, and its outputs are in Agent assets.')
         : (zh ? '子 Agent 只回一句收据给领队，完整过程看「运行日志」。' : 'Sub-agents hand the lead a one-line receipt; see Run log for the full trail.')}</p>

@@ -1,0 +1,5 @@
+{"timestamp":"2026-12-14T02:00:00.000Z","type":"session_meta","payload":{"id":"019b1111-aaaa-7000-8000-00000000000a","cwd":"/work/film","originator":"codex_exec"}}
+{"timestamp":"2026-12-14T02:00:01.000Z","type":"turn_context","payload":{"turn_id":"t1","cwd":"/work/film","model":"gpt-5.5","approval_policy":"never"}}
+{"timestamp":"2026-12-14T02:00:05.000Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"primary":{"used_percent":40.0,"window_minutes":300}}}}
+{"timestamp":"2026-12-14T02:00:09.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":9000,"cached_input_tokens":6000,"output_tokens":1000,"reasoning_output_tokens":400,"total_tokens":10000},"last_token_usage":{"input_tokens":9000,"cached_input_tokens":6000,"output_tokens":1000,"reasoning_output_tokens":400,"total_tokens":10000},"model_context_window":272000}}}
+{"timestamp":"2026-12-14T02:00:10.000Z","type":"event_msg","payload":{"type":"agent_message","message":"好的，已经整理好分镜表。"}}

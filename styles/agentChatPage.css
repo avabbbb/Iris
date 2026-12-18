@@ -334,6 +334,8 @@
 }
 .iris-chat-page .agent-conversation--page .agent-composer .agent-approval-trigger { width: 28px; height: 28px; border-radius: var(--craft-r-sm); }
 .iris-chat-page .agent-conversation--page .agent-composer .agent-context-meter { display: none; }
+/* 外部 Agent 额度小签与上下文小签同款；聊天页照样显示（只在最近一次外部运行读到额度时才有）。 */
+.iris-chat-page .agent-conversation--page .agent-composer .agent-context-meter.agent-codex-quota { display: inline-flex; cursor: help; }
 /* 弹出菜单从胶囊上沿往上开，宽度不被胶囊裁掉。 */
 .iris-chat-page .agent-conversation--page .agent-composer .agent-attachment-menu { bottom: calc(100% + 12px); left: -8px; }
 
@@ -729,3 +731,6 @@
 }
 .agent-empty__setup:hover { text-decoration-color: currentColor; }
 .agent-empty__setup:focus-visible { outline: none; box-shadow: var(--craft-focus); border-radius: 4px; }
+
+/* 2026-12-14 Codex 会话行：本次用量单独一行（标题下），不挤标题行 */
+.chat-side__byoa-usage { display: flex; min-width: 0; }

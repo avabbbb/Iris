@@ -5,6 +5,7 @@ import {
   type ByoaSharedTurn,
 } from './localExecBridgeClient';
 import type { PartitionedAssetRecord } from './agentAssetLineage';
+import type { ByoaRateLimits, ByoaRunUsage } from './byoaUsage';
 
 export type ByoaExternalAgent = 'codex' | 'claude';
 export type ByoaExternalRunState = 'working' | 'done' | 'error';
@@ -19,6 +20,16 @@ export interface ByoaExternalRun {
   threadId?: string;
   summary?: string;
   startedAt: number;
+  /**
+   * 运行失败 / 超时，但外部 Agent 已经跑过，可能已消耗用户额度（Bridge 回的 mayHaveSpent）。
+   * 界面标「可能已消耗额度」；Iris 不自动重试，重来要用户再确认。只在内存里，随运行记录一起（不落盘）。
+   */
+  mayHaveSpent?: boolean;
+  /** 本次实际用量（Bridge 回的；source 'unknown' = 读不到）。同样只在内存；跨刷新的记录在 Token 用量账本里。 */
+  usage?: ByoaRunUsage;
+  /** Codex 额度百分比（运行前 / 后）。 */
+  rateLimits?: ByoaRateLimits;
+  finishedAt?: number;
 }
 
 const MAX_RUNS = 6;
@@ -41,18 +52,43 @@ export const byoaExternalRunsStore = {
     runs = all;
     emit();
   },
-  finish(id: string, patch: { ok: boolean; summary?: string; threadId?: string }): void {
+  finish(id: string, patch: { ok: boolean; summary?: string; threadId?: string; mayHaveSpent?: boolean; usage?: ByoaRunUsage; rateLimits?: ByoaRateLimits }): void {
     let changed = false;
     runs = runs.map(item => {
       if (item.id !== id) return item;
       changed = true;
-      return { ...item, state: patch.ok ? 'done' : 'error', ...(patch.summary ? { summary: patch.summary } : {}), ...(patch.threadId ? { threadId: patch.threadId } : {}) };
+      return {
+        ...item,
+        state: patch.ok ? 'done' : 'error',
+        finishedAt: Date.now(),
+        ...(patch.summary ? { summary: patch.summary } : {}),
+        ...(patch.threadId ? { threadId: patch.threadId } : {}),
+        ...(!patch.ok && patch.mayHaveSpent ? { mayHaveSpent: true } : {}),
+        ...(patch.usage ? { usage: patch.usage } : {}),
+        ...(patch.rateLimits ? { rateLimits: patch.rateLimits } : {}),
+      };
     });
     if (changed) emit();
   },
   /** 测试用。 */
   reset(): void { runs = []; emit(); },
 };
+
+/** 这条 Codex 会话最近一次由 Iris 派出、已结束的运行是否「失败但可能已消耗额度」（列表新的在前）。 */
+export function byoaThreadMayHaveSpent(list: readonly ByoaExternalRun[], threadId: string): boolean {
+  const latest = list.find(run => run.threadId === threadId && run.state !== 'working');
+  return Boolean(latest && latest.state === 'error' && latest.mayHaveSpent);
+}
+
+/** 这条会话最近一次已结束的运行（列表新的在前）。 */
+export function byoaThreadLastRun(list: readonly ByoaExternalRun[], threadId: string): ByoaExternalRun | undefined {
+  return list.find(run => run.threadId === threadId && run.state !== 'working');
+}
+
+/** 最近一次带额度读数的已结束运行（底部额度小签用）。 */
+export function byoaLatestRateLimitRun(list: readonly ByoaExternalRun[]): ByoaExternalRun | undefined {
+  return list.find(run => run.state !== 'working' && (run.rateLimits?.after?.primary || run.rateLimits?.before?.primary));
+}
 
 let seq = 0;
 
@@ -63,7 +99,7 @@ let seq = 0;
 export async function resumeCodexThreadFromIris(
   input: { threadId: string; cwd: string; prompt: string; projectId?: string },
   delegate: typeof delegateExternalAgentViaBridge = delegateExternalAgentViaBridge,
-): Promise<{ ok: boolean; summary?: string; artifacts: PartitionedAssetRecord[]; sharedTurn?: ByoaSharedTurn; error?: { code?: string; message?: string } }> {
+): Promise<{ ok: boolean; summary?: string; artifacts: PartitionedAssetRecord[]; sharedTurn?: ByoaSharedTurn; mayHaveSpent?: boolean; usage?: ByoaRunUsage; rateLimits?: ByoaRateLimits; error?: { code?: string; message?: string } }> {
   seq += 1;
   const id = `byoa-run-${Date.now().toString(36)}-${seq}`;
   byoaExternalRunsStore.start({ id, agent: 'codex', prompt: input.prompt, projectId: input.projectId, threadId: input.threadId });
@@ -79,6 +115,10 @@ export async function resumeCodexThreadFromIris(
     ok: res.ok,
     summary: res.ok ? res.summary : res.error?.message,
     threadId: res.threadId,
+    mayHaveSpent: res.mayHaveSpent === true,
+    usage: res.usage,
+    rateLimits: res.rateLimits,
   });
+  // 失败就原样交回给用户；不论是否可能已花费，这里都不自动重试。
   return res;
 }

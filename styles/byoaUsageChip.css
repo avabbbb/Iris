@@ -1,0 +1,30 @@
+/* 2026-12-14 外部 Agent 本次用量：成功是安静小字；失败 / 超时用琥珀（--isl-sun）底色小签，文字仍是正文色，状态靠字不靠颜色 */
+.byoa-usage {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--isl-ink-ghost);
+  cursor: help;
+}
+.byoa-usage.is-spent {
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--isl-sun) 35%, transparent);
+  border-radius: var(--isl-r-xs);
+  background: color-mix(in srgb, var(--isl-sun) 12%, transparent);
+  color: color-mix(in srgb, var(--isl-sun) 38%, var(--isl-ink));
+  font-weight: 600;
+}
+.byoa-spent-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--isl-ink-soft);
+}
+.agent-context-meter.agent-codex-quota { cursor: help; }

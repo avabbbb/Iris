@@ -32,7 +32,8 @@ import {
   type ByoaSharedTurn,
   type CodexThreadSummary,
 } from '../../services/localExecBridgeClient';
-import { resumeCodexThreadFromIris } from '../../services/byoaExternalRuns';
+import { byoaExternalRunsStore, byoaThreadLastRun, byoaThreadMayHaveSpent, resumeCodexThreadFromIris } from '../../services/byoaExternalRuns';
+import { ByoaRunUsage, ByoaSpentNote, byoaSpendConfirmText, byoaSpentCopy } from './ByoaUsageChip';
 import { skillDraftFromExternalRun } from '../../services/skillDistillation';
 import { useUserSkillsStore, type UserSkillDraft } from '../../stores/useUserSkillsStore';
 import { pushAgentGroup } from '../../stores/useAgentGroupInboxStore';
@@ -99,6 +100,10 @@ function CodexThreadsBlock({
   /** 刚做成的一次：可以存成 Skill。只留最近一次，存过就变成「撤销」。 */
   const [lastDone, setLastDone] = useState<{ draft: UserSkillDraft; saved?: { id: string; name: string } } | null>(null);
   const [skillNote, setSkillNote] = useState<string | null>(null);
+  // 上次 Iris 派出的运行失败但可能已消耗额度：再发起前多一步明确确认（带上上次实际用了多少），不自动重试。
+  const [spendConfirmId, setSpendConfirmId] = useState<string | null>(null);
+  const externalRuns = useSyncExternalStore(byoaExternalRunsStore.subscribe, byoaExternalRunsStore.getSnapshot);
+  const spentCopy = byoaSpentCopy(language);
 
   useEffect(() => {
     let active = true;
@@ -122,6 +127,11 @@ function CodexThreadsBlock({
   const confirmResume = async (thread: CodexThreadSummary) => {
     const prompt = draft.trim();
     if (!prompt || !thread.cwd || runningId) return;
+    if (byoaThreadMayHaveSpent(externalRuns, thread.id) && spendConfirmId !== thread.id) {
+      setSpendConfirmId(thread.id);
+      return;
+    }
+    setSpendConfirmId(null);
     setRunningId(thread.id);
     const res = await resume({ threadId: thread.id, cwd: thread.cwd, prompt, projectId });
     setRunningId(null);
@@ -178,6 +188,9 @@ function CodexThreadsBlock({
       )}
       {threads.map(thread => {
         const when = thread.updatedAt ? relativeTime(new Date(thread.updatedAt * 1000).toISOString(), language) : null;
+        const spent = byoaThreadMayHaveSpent(externalRuns, thread.id);
+        const lastRun = byoaThreadLastRun(externalRuns, thread.id);
+        const confirmingSpend = spent && spendConfirmId === thread.id;
         return (
           <div key={thread.id} className="chat-side__byoa-turn" data-testid={`chat-codex-thread-${thread.id}`}>
             <div className="chat-side__byoa-turn-head">
@@ -185,6 +198,8 @@ function CodexThreadsBlock({
               {when && <span className="chat-side__meta">{when}</span>}
             </div>
             <p className="chat-side__byoa-turn-text">{thread.preview || L('（没有标题）', '(untitled)')}</p>
+            {lastRun && <div className="chat-side__byoa-usage"><ByoaRunUsage run={lastRun} language={language} testId={`chat-codex-usage-${thread.id}`} /></div>}
+            {spent && !confirmingSpend && <ByoaSpentNote language={language} testId={`chat-codex-spent-note-${thread.id}`} />}
             {openId === thread.id && (
               <ol className="chat-side__codex-messages" data-testid={`chat-codex-messages-${thread.id}`}>
                 {messages.slice(-6).map((message, index) => (
@@ -201,6 +216,7 @@ function CodexThreadsBlock({
                   placeholder={L('让 Codex 接着做什么？', 'What should Codex do next?')}
                   onChange={event => setDraft(event.target.value)}
                 />
+                {confirmingSpend && <p className="byoa-spent-note" role="alert" data-testid={`chat-codex-spend-confirm-${thread.id}`}>{byoaSpendConfirmText(lastRun, language)}</p>}
                 <div className="chat-side__codex-actions">
                   <button
                     type="button"
@@ -210,9 +226,9 @@ function CodexThreadsBlock({
                     data-tip={thread.cwd ? L(`在 ${thread.cwd} 里接着做`, `Continue in ${thread.cwd}`) : L('这条会话没有工作目录', 'This session has no working directory')}
                     onClick={() => void confirmResume(thread)}
                   >
-                    {runningId === thread.id ? L('Codex 在做…', 'Codex working…') : L('确认派给 Codex', 'Send to Codex')}
+                    {runningId === thread.id ? L('Codex 在做…', 'Codex working…') : confirmingSpend ? spentCopy.confirmAction : L('确认派给 Codex', 'Send to Codex')}
                   </button>
-                  <button type="button" className="chat-side__action" onClick={() => { setComposeId(null); setDraft(''); }}>{L('取消', 'Cancel')}</button>
+                  <button type="button" className="chat-side__action" onClick={() => { setComposeId(null); setDraft(''); setSpendConfirmId(null); }}>{L('取消', 'Cancel')}</button>
                 </div>
               </div>
             ) : (

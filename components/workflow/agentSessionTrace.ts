@@ -306,7 +306,12 @@ export function resultNodeIds(value: unknown, depth = 0, out: string[] = []): st
   return out;
 }
 
-export function formatTokens(count: number): string {
+export function formatTokens(count: number, language?: 'zho' | 'en'): string {
+  // 中文界面：一万以上写「3.2 万」，以下照常写整数（2026-12-14，外部 Agent 用量）。
+  if (language === 'zho') {
+    if (count < 10_000) return count.toLocaleString('en-US');
+    return (count / 10_000).toFixed(count < 100_000 ? 1 : 0).replace(/\.0$/, '') + ' 万';
+  }
   if (count < 1000) return String(count);
   return (count / 1000).toFixed(count < 10_000 ? 1 : 0).replace(/\.0$/, '') + 'k';
 }

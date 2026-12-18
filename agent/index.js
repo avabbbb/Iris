@@ -21,7 +21,7 @@ import { AgentAssetInboxStore } from './agent-inbox-watcher.js';
 import { listJianyingDrafts, readJianyingDraftById } from './jianying-draft-reader.js';
 import { LocalExecError, probeLocalExecRuntimes, runControlledLocalExec } from './local-exec-runner.js';
 import { delegateToExternalAgent, probeExternalAgents } from './external-agent-bridge.js';
-import { listCodexThreads, readCodexThread } from './codex-threads.js';
+import { codexAppServerCall, listCodexThreads, readCodexThread } from './codex-threads.js';
 
 const { discoverAgentHosts } = await importIrisModule('host-discovery');
 const { getAgentIdentity } = await importIrisModule('host-registry');
@@ -798,7 +798,8 @@ export function startHttpServer() {
           }
           if (request.method === 'POST' && url.pathname === '/external-agents/delegate') {
             const body = await readBody(request);
-            const result = await delegateToExternalAgent(body);
+            // 额度百分比：本机有 codex app-server 时运行前后各读一次（限时，读不到就不带）。
+            const result = await delegateToExternalAgent(body, { appServerCall: codexAppServerCall });
             const registered = [];
             for (const artifact of result.artifacts || []) {
               const saved = ingestIntoAgentInbox(artifact);
