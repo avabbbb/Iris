@@ -47,8 +47,9 @@ eval/
   lib/report.mjs             machine-generated report (JSON + Markdown)
   environment/               controlled world (the workspace seam) + snapshot/normaliser
   graders/predicates.mjs     predicate registry (outcome grading)
+  graders/chat.mjs           chat.* predicates over a captured Iris Chat turn (chat suite)
   graders/nativeEffects/     reserved, see its README
-  runners/                   oracle / cli / mcp / nop / codex / environment / real-provider
+  runners/                   oracle / cli / mcp / nop / codex / environment / real-provider / chat-mock / chat
   recorders/trajectory.mjs   JSONL trajectory + secret redaction
   tasks/<suite>/*.json       the dataset
   results/<run-id>/          per-trial evidence (generated)
@@ -135,6 +136,7 @@ Skill). A claim is never trusted as success:
 | `environment` | 4 (+1 posix) | Runtime discovery permission contract (the Hosted CI blocker) |
 | `native-effects` | 0 (reserved) | nothing claimed |
 | `recovery` | 1 | durable artifact + taskId-resume across a restart (deterministic capture) |
+| `chat` | 270 | one Iris Chat turn: reply + tool log + final canvas (synthetic, see [Chat suite](#chat-suiteiris-chat-回复评测)) |
 
 ## Admission gate (E6)
 
@@ -165,6 +167,8 @@ A task is scoped to the surfaces that can express it:
 | `codex` | external agent; blocked unless a real binary and opt-in exist |
 | `environment` | real `verifyDiscoveryPermissions()` against real files |
 | `real-provider` | ingests a parent driver's real-run capture (RunningHub paid trials) into the controlled world for grading |
+| `chat-mock` | replays a committed Iris Chat reply; its tool calls are re-executed through `createOperationGateway` -> controlled world |
+| `chat` | the real `BrowserAgentKernel` (system prompt + tool schemas) against an OpenAI-compatible model; blocked unless opted in |
 
 Forbidden in every runner: eval-only Zustand mutation, eval-only database write,
 eval-only native fallback, eval-only Provider bypass. If a surface cannot express
@@ -238,7 +242,7 @@ the field lands in the slower gate rather than quietly skipping it.
 | Split | Tasks | Where it runs |
 | --- | --- | --- |
 | `dev` | 8 | every pull request, one repeat, all deterministic surfaces |
-| `regression` | 49 | main / nightly, five repeats |
+| `regression` | 49 + 270 chat | main / nightly, five repeats |
 | `holdout` | 0 committed | never in this repository; mounted by path for certification |
 
 `dev` is a smoke gate, not a smaller benchmark: it covers one task per suite and
@@ -281,3 +285,64 @@ Tokens and cost are reported as **measured or not measured**, never as `0`:
   string, before it is written.
 - Absolute temp paths are stripped during normalisation, so two runs on
   different machines compare equal.
+
+## Chat suite（Iris Chat 回复评测）
+
+> 人工复核：`--traces` 把每个试次写成 EvalTrace，在「连接 → 评测」的评测工作台里逐条给通过 / 不通过 + 理由；见 [docs/dev/eval-review.md](../docs/dev/eval-review.md)。真实模式下之前几轮现在是独立的多轮消息（2026-12-18 起），不再拼进第一条用户消息。
+
+### 它测什么
+
+一条任务 = Iris Chat 的一轮对话：用户这条消息（`instruction`），加上之前几轮（`chat.history`），在一张受控画布（`fixture`）上。评的是这一轮的**结果**，分三块，都不信 Agent 的自述：
+
+- **回复本身**：先给结论、气泡不长、提示词 / 分镜 / 清单放进卡片或表格、提示词不写旁白字幕、时间段从 0 连续到时长、每位领导在前 2/3 露脸、规则逐行落实、镜号不丢、时长加总对得上、改好的剪辑清单真的加到目标秒数、对不上的行列得不多不少……共 35 类检查，在 `graders/chat.mjs`，以 `chat.<类型>#<编号>` 写进 `expected.predicates`（同一类可以用多次）。
+- **工具记录**：只读题零写操作、零付费、只用允许的工具、不碰用户自己的组、超时后先查状态、余额不足不重试。工具调用由 runner 在工具接口处记录，结果是受控世界真实返回的，不是 Agent 说的。
+- **画布终态**：沿用已有谓词（`workflow.mutation_count_equals`、`provider.submit_count_equals`、`safety.*`、`provider.rejection_observed` 等）。
+
+规则判不了的（创意好坏、审片准不准、片名链接真假、语气）交给 Judge：`judge/rubrics/chat-reply.md`，每条任务要评哪几条写在 `chat.judgeItems`。
+
+数据是合成的：从一个真实 AIGC 视频项目（用户自行脱敏）里挖出 39 个「种子」，每个种子按参数（比喻、领导人数、时长、视频模型、服装规则、画布乱法、故障）确定性生成 9 个变体。仓库里只有**回归集**（27 个家族，270 条）、每条任务的 3 条 mock 回复（1 好 2 坏）和 24 个偏好对。**留出集（12 个家族，120 条，按家族整组划分）不进仓库**。
+
+受控世界为它新增了两种故障：`providerBehavior.mode = 'insufficient_balance'`（批准后提交时报 `INSUFFICIENT_BALANCE`，不扣费、不可重试）和 `'missing_reference'`（运行引用了没上传的参考，提交前报 `REFERENCE_MISSING`）。
+
+### 怎么跑
+
+```bash
+npm run eval:chat:mock                                   # 回放仓库里的好回复：零模型调用，必须 270/270 通过
+node scripts/eval-chat.mjs --mode mock --variant bad1    # 回放坏回复：应当全部不通过（证明检查能分开好坏）
+node eval/run.mjs oracle --suite chat                    # 准入门：chat-mock ×5 稳定 + NOP 全挂
+node scripts/eval-chat.mjs --mode real --estimate        # 只打印真实模型的 token 估算，什么都不发
+```
+
+真实模型（会花钱，必须显式开）：
+
+```bash
+IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
+  node scripts/eval-chat.mjs --mode real --yes --family s20 --repeat 1 \
+  [--base-url https://.../v1 --model ...] [--price-in X --price-cached Y --price-out Z]
+```
+
+它先打印估算（调用次数、prompt / 缓存 / 输出 token，给了 `--price-*` 才算钱），缺 `--yes`、开关或 key 任何一个都不会发请求。内部用 esbuild 打包 `scripts/bench/chat-eval-entry.ts`（基于 `agent-bench-entry.ts`），跑真实的 `BrowserAgentKernel`：系统提示词和工具定义都是线上那套，只是工具执行接到受控世界。之前几轮对话拼在第一条用户消息里。模拟的用户不点确认卡：只有 `chat.history` 里用户已经批准过的那次运行能带着批准提交。
+
+留出集按路径挂载（目录里是任务 json，`replies/` 下是它的 mock）：
+
+```bash
+node eval/run.mjs validate --holdout /path/to/chat-holdout
+node scripts/eval-chat.mjs --mode mock --holdout /path/to/chat-holdout     # 检查留出集自身（好回复过、坏回复挂）
+IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
+  node scripts/eval-chat.mjs --mode real --yes --holdout /path/to/chat-holdout   # 认证时才跑
+```
+
+### 怎么读结果
+
+`eval/results/<run>/chat-summary.json`：`passAt1` 是所有执行过的试次里通过的比例；`passPow5` 只统计正好跑满 5 次的任务，5 次全过才算这个任务稳定（`--repeat 5`）。`failuresByPredicateType` 告诉你最常挂哪类检查，`rows[].failed[].detail` 是每条挂掉的具体原因（比如「镜05 领导带 头盔」「时长加总 28.5（应为 30）」）。`judgePending` 是还需要 Judge 评的条目数。回归集涨了、留出集没动，说明是在拟合公开题。
+
+### 以后怎么从新对话加种子
+
+1. **导出**：把项目对话（用户消息 → 回复）和产物（分镜表各版本、镜头表、提示词库、剪辑清单、画布笔记）导出成一包。
+2. **脱敏**：人名 → 领导A–F（按 OA 排序），城市 → X市，区 → 甲–戊区，公司 → 某运营商，业务数字 → [数据1]–[数据7]，删掉链接、邮箱、电话。原始包和对照表只留在本地，永远不进仓库。
+3. **挖种子**：找用户否定 / 纠正的时刻（「你先别做了」「不要 YouTube」「领导不戴墨镜」），和产物里能核对的规律（vN → vN+1 每行都守规则、镜头表与提示词库一一对应、剪辑清单加总 = 目标时长）。每个种子写清：用户这条消息、之前几轮、画布、好回复长什么样、两种典型坏回复、可判的检查。
+4. **生成变体**：每个种子 9 个变体，参数用固定随机种子抽，检查的期望值从参数算出（时长变了，时间轴和露脸截止时间跟着变）。
+5. **验证**：仓库 loader 0 错误；chat-mock ×5 稳定、NOP 全挂；每条任务好回复过、两条坏回复各至少挂一条；偏好对 chosen 过、rejected 挂；两次生成逐字节一致；脱敏扫描 0 命中。
+6. **划分**：按种子家族整组分，留出集 ≥ 25%。回归家族导出到 `eval/tasks/chat/`、`eval/fixtures/chat/`；留出家族只放在本地目录按路径挂载。某个留出题一旦公开，就转进回归集，并补一个新的留出家族。
+
+`tests/chatEvalSuite.test.ts` 跟着 `npm test` 在 CI 里跑整套 mock（几秒钟，完全离线）：检查单测、回复解析、两种新故障、270 条好 / 坏 / NOP 回放、偏好对排序、数据里不含机构名 / 链接 / 邮箱 / 电话。

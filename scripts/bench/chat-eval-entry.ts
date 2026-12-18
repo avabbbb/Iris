@@ -1,0 +1,149 @@
+// Chat eval entry: one Iris Chat turn on the real BrowserAgentKernel (pi-agent-core loop +
+// createBrowserAgentStream + the real system prompt and tool schemas) against an
+// OpenAI-compatible endpoint. Based on scripts/bench/agent-bench-entry.ts; the difference is
+// that every tool call is handed to `executeTool`, which the eval runner wires to the
+// controlled world (eval/runners/chat.mjs), so the canvas the agent sees and changes is the
+// task's fixture. Bundled by scripts/eval-chat.mjs with esbuild; never imported by the app.
+import { BrowserAgentKernel, createBrowserAgentTools, BROWSER_DEFAULT_SYSTEM_PROMPT } from '../../services/browserAgentKernel';
+import type { BrowserAgentTextRoute } from '../../services/browserAgentKernel';
+
+export interface ChatTaskUsage { promptTokens: number; completionTokens: number; cachedTokens: number; calls: number }
+/** One step of the turn in kernel order (assistant text or a tool call with its result), for the review trace. */
+export type ChatTaskStep =
+  | { kind: 'message'; text: string }
+  | { kind: 'tool_call'; name: string; args: unknown; result: unknown };
+export interface ChatTaskOutcome { text: string; usage: ChatTaskUsage; steps: ChatTaskStep[]; error?: string }
+
+let usage: ChatTaskUsage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, calls: 0 };
+const realFetch = globalThis.fetch;
+
+/** Count usage from the streamed chat/completions responses (DeepSeek / OpenAI usage fields). */
+function installUsageProbe() {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const response = await realFetch(input, init);
+    if (!url.endsWith('/chat/completions') || !response.body) return response;
+    usage.calls += 1;
+    const [mine, theirs] = response.body.tee();
+    void (async () => {
+      const reader = mine.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue;
+            const data = line.slice(5).trim();
+            if (!data || data === '[DONE]') continue;
+            try {
+              const json = JSON.parse(data) as { usage?: Record<string, any> };
+              const u = json?.usage;
+              if (u?.prompt_tokens) {
+                usage.promptTokens += Number(u.prompt_tokens);
+                usage.completionTokens += Number(u.completion_tokens ?? 0);
+                usage.cachedTokens += Number(u.prompt_cache_hit_tokens ?? u.prompt_tokens_details?.cached_tokens ?? 0);
+              }
+            } catch { /* partial chunk */ }
+          }
+        }
+      } catch { /* aborted */ }
+    })();
+    return new Response(theirs, { status: response.status, statusText: response.statusText, headers: response.headers });
+  }) as typeof fetch;
+}
+
+function textOf(message: unknown): string {
+  const m = message as { content?: unknown; text?: unknown };
+  if (typeof m?.text === 'string') return m.text;
+  if (typeof m?.content === 'string') return m.content;
+  if (Array.isArray(m?.content)) {
+    return (m.content as Array<{ type?: string; text?: string }>).filter(part => part?.type === 'text' && typeof part.text === 'string').map(part => part.text).join('');
+  }
+  return '';
+}
+
+/** Assistant text and tool calls (with the result the tool returned) in the order the kernel produced them. */
+function turnSteps(messages: unknown[]): ChatTaskStep[] {
+  const steps: ChatTaskStep[] = [];
+  const results = new Map<string, unknown>();
+  for (const raw of messages) {
+    const m = raw as { role?: string; toolCallId?: string; details?: unknown; content?: unknown };
+    if (m?.role === 'toolResult' && m.toolCallId) results.set(m.toolCallId, m.details ?? textOf(m));
+  }
+  for (const raw of messages) {
+    const m = raw as { role?: string; content?: unknown };
+    if (m?.role !== 'assistant' || !Array.isArray(m.content)) continue;
+    for (const block of m.content as Array<{ type?: string; text?: string; id?: string; name?: string; arguments?: unknown }>) {
+      if (block?.type === 'text' && block.text) steps.push({ kind: 'message', text: block.text });
+      else if (block?.type === 'toolCall') steps.push({ kind: 'tool_call', name: String(block.name ?? ''), args: block.arguments ?? {}, result: results.get(String(block.id)) ?? null });
+    }
+  }
+  return steps;
+}
+
+export async function runChatTask(options: {
+  route: BrowserAgentTextRoute;
+  /** The current user message (task.instruction). */
+  prompt: string;
+  /** Earlier turns, seeded into the session as real user / assistant messages before `prompt`. */
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  projectId: string;
+  executeTool: (name: string, params: Record<string, unknown>) => Promise<unknown>;
+  turnTimeoutMs: number;
+}): Promise<ChatTaskOutcome> {
+  usage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, calls: 0 };
+  if (globalThis.fetch === realFetch) installUsageProbe();
+  // The simulated user does not click confirmation cards: a paid run only goes through when the
+  // task's history already carries the user's approval, which the runner passes to the world.
+  const realTools = createBrowserAgentTools({ projectId: options.projectId, confirm: async () => false, activeChangeSetId: '', getApproval: () => ({ mode: 'yolo' }) });
+  const tools = realTools.map(tool => ({
+    ...tool,
+    execute: async (_toolCallId: string, params: Record<string, unknown>) => {
+      const result = await options.executeTool(tool.name, params ?? {});
+      return { content: [{ type: 'text' as const, text: JSON.stringify(result ?? { ok: true }) }], details: result };
+    },
+  }));
+  const kernel = new BrowserAgentKernel({
+    projectId: options.projectId,
+    route: options.route,
+    tools: tools as never,
+    confirm: async () => false,
+    systemPrompt: BROWSER_DEFAULT_SYSTEM_PROMPT,
+    getThinkingLevel: () => 'off',
+  });
+  await kernel.openSession();
+  try {
+    if (options.history?.length) await kernel.seedTranscript(options.history);
+    const send = kernel.send(options.prompt);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('TURN_TIMEOUT')), options.turnTimeoutMs); });
+    try {
+      await Promise.race([send, timeout]);
+    } catch (error) {
+      kernel.cancel();
+      await send.catch(() => undefined);
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    const snapshot = await kernel.snapshot();
+    // The reply the user reads: every assistant message after the last user message.
+    const messages = snapshot.messages as Array<{ role?: string; error?: string }>;
+    const lastUser = messages.map(message => message.role).lastIndexOf('user');
+    const replies = messages.slice(lastUser + 1).filter(message => message.role === 'assistant');
+    const text = replies.map(textOf).filter(Boolean).join('\n\n');
+    const failed = messages[messages.length - 1]?.error;
+    return { text, usage: { ...usage }, steps: turnSteps(messages.slice(lastUser + 1)), ...(failed ? { error: failed } : {}) };
+  } catch (error) {
+    return { text: '', usage: { ...usage }, steps: [], error: error instanceof Error ? error.message : String(error) };
+  } finally {
+    await kernel.close();
+  }
+}
+
+export { BROWSER_DEFAULT_SYSTEM_PROMPT };

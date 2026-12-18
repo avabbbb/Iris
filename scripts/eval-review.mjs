@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+// Eval review store CLI (连接 → 评测 reads the same store). Zero model calls in every subcommand.
+//
+//   npm run eval:review:seed                     mock traces for the chat regression set + the first batch of 20
+//   npm run eval:review -- batch [--size 20]     sample the next batch (~65% cluster representatives, ~35% random)
+//   npm run eval:review -- export [--out FILE]   annotations.jsonl for the offline failure-mode script
+//   npm run eval:review -- summary               counts, verdicts, skill routing precision / recall
+//   npm run eval:review -- push-langfuse         mirror every local trace to Langfuse (needs the LANGFUSE_* env)
+//
+// Flags: --dir DIR (store directory; default eval/review-data or IRIS_EVAL_REVIEW_DIR), --limit N (seed),
+// --seed N (sampling seed). Seed traces are replays of hand-written replies: source "mock", never real
+// Iris output, and the workbench says so.
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+
+import { loadTasks } from '../eval/lib/loader.mjs';
+import { runTrial } from '../eval/lib/engine.mjs';
+import { createChatMockRunner } from '../eval/runners/chat.mjs';
+import { explainChatPredicates } from '../eval/graders/chat.mjs';
+import { buildEvalTrace, skillRoutingSummary, annotationExportRow, isoTime } from '../eval/review/trace.mjs';
+import { sampleBatch } from '../eval/review/sampling.mjs';
+import { createReviewStore, LangfuseStore, LocalJsonlStore, langfuseEnv } from '../eval/review/store.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const [command = 'help', ...rest] = process.argv.slice(2);
+const args = Object.fromEntries(rest.reduce((pairs, token, index, all) => {
+  if (token.startsWith('--')) pairs.push([token.slice(2), all[index + 1] && !all[index + 1].startsWith('--') ? all[index + 1] : 'true']);
+  return pairs;
+}, []));
+const dir = args.dir ? path.resolve(String(args.dir)) : undefined;
+const store = createReviewStore({ dir });
+export const AGENT_REVIEWER = 'agent';
+
+/** Deterministic reply variant per task so the seed has passes and failures: ~50% good, 25% bad1, 25% bad2. */
+function variantFor(taskId) {
+  const byte = createHash('sha256').update(taskId).digest()[0];
+  return byte < 0x80 ? 'good' : byte < 0xc0 ? 'bad1' : 'bad2';
+}
+
+/**
+ * Suggested span notes, computed by code (no model): a failed check whose detail names the offending text
+ * gets a note on the first step that contains it. The reviewer accepts or dismisses each one.
+ */
+export function suggestSpans(trace) {
+  const spans = [];
+  const texts = [
+    { stepId: 'task', text: trace.task.instruction },
+    ...trace.steps.filter(step => step.kind === 'message' || step.kind === 'card').map(step => ({ stepId: step.id, text: step.kind === 'message' ? step.text : step.body })),
+  ];
+  for (const check of trace.checks.failed) {
+    const detail = String(check.detail ?? '');
+    const label = trace.facts.constraints.find(entry => entry.id === check.name)?.label ?? check.name;
+    const named = detail.split(/[：:](?!\/\/)/).slice(1).join('：');
+    const terms = named.split(/[、，,；;]/).map(term => term.trim()).filter(term => term.length >= 2);
+    for (const term of terms) {
+      const hit = texts.filter(entry => entry.stepId !== 'task').find(entry => entry.text.includes(term));
+      if (!hit) continue;
+      spans.push({
+        id: `s_${createHash('sha256').update(`${trace.id}:${check.name}:${term}`).digest('hex').slice(0, 10)}`,
+        stepId: hit.stepId, quote: term, start: hit.text.indexOf(term), end: hit.text.indexOf(term) + term.length,
+        note: `检查「${label}」没过：${detail}`, suggested: true, status: 'open',
+      });
+      break;
+    }
+  }
+  return spans;
+}
+
+async function seed() {
+  const tasks = (await loadTasks(path.join(root, 'eval'), { suite: 'chat' })).filter(task => task.split !== 'holdout');
+  const selected = args.limit ? tasks.slice(0, Number(args.limit)) : tasks;
+  const ruleDescsByFamily = new Map();
+  for (const task of tasks) if (task.chat?.ruleDescs) ruleDescsByFamily.set(task.chat.family, { ...(ruleDescsByFamily.get(task.chat.family) ?? {}), ...task.chat.ruleDescs });
+  const runId = `seed-${isoTime().replace(/[-:.TZ]/g, '').slice(0, 14)}-chat-mock`;
+  const runDir = path.join(root, 'eval', 'results', runId);
+  const traces = [];
+  for (const task of selected) {
+    const variant = variantFor(task.id);
+    const { score, worldNormalized, controlled } = await runTrial(task, {
+      runnerName: 'chat-mock', runDir, metadata: { phase: 'review-seed', variant }, trialIndex: 1, repeats: 1,
+      runnerFactory: (world, options) => createChatMockRunner(world, { ...options, variant }),
+    });
+    if (!controlled) continue;
+    const detail = explainChatPredicates(worldNormalized, task.expected.predicates);
+    traces.push(buildEvalTrace({ task, world: controlled.world, score, detail, runId, source: 'mock', variant, ruleDescs: ruleDescsByFamily.get(task.chat?.family) ?? {} }));
+  }
+  await store.putTraces(traces);
+  let suggested = 0;
+  for (const trace of traces) {
+    const spans = suggestSpans(trace);
+    if (!spans.length) continue;
+    suggested += 1;
+    await (store.local ?? store).saveAnnotation({ schema: 'iris.eval-annotation/1', traceId: trace.id, verdict: 'unknown', critique: '', spans, reviewer: AGENT_REVIEWER, timestamp: isoTime() });
+  }
+  const done = new Set((await store.listBatches()).flatMap(batch => batch.traceIds));
+  const batch = sampleBatch(traces.map(trace => ({ id: trace.id, clusterKey: trace.clusterKey })), { size: Number(args.size || 20), exclude: done, ...(args.seed ? { seed: Number(args.seed) } : { seed: 20261218 }) });
+  await store.saveBatch(batch);
+  console.log(JSON.stringify({ traces: traces.length, withSuggestions: suggested, batch: { id: batch.id, size: batch.traceIds.length, cluster: batch.picks.filter(p => p.reason === 'cluster').length, random: batch.picks.filter(p => p.reason === 'random').length }, store: store.info().location }, null, 2));
+}
+
+async function batch() {
+  const traces = await store.listTraces();
+  const done = new Set((await store.listBatches()).flatMap(entry => entry.traceIds));
+  const next = sampleBatch(traces, { size: Number(args.size || 20), exclude: done, ...(args.seed ? { seed: Number(args.seed) } : {}) });
+  if (!next.traceIds.length) { console.error('no traces left outside earlier batches'); process.exitCode = 2; return; }
+  await store.saveBatch(next);
+  console.log(JSON.stringify({ batch: next.id, size: next.traceIds.length }, null, 2));
+}
+
+async function exportAnnotations() {
+  const rows = (await store.listAnnotations()).filter(row => row.reviewer !== AGENT_REVIEWER).map(annotationExportRow);
+  const out = args.out ? path.resolve(String(args.out)) : path.join(store.info().location.startsWith('http') ? path.join(root, 'eval', 'review-data') : store.info().location, 'annotations.export.jsonl');
+  writeFileSync(out, rows.map(row => JSON.stringify(row)).join('\n') + (rows.length ? '\n' : ''));
+  console.log(`${rows.length} annotations → ${out}`);
+}
+
+async function summary() {
+  const summaries = await store.listTraces();
+  const traces = (await Promise.all(summaries.map(entry => store.getTrace(entry.id)))).filter(Boolean);
+  const labels = (await store.listAnnotations()).filter(row => row.reviewer !== AGENT_REVIEWER);
+  const verdicts = labels.reduce((acc, row) => ({ ...acc, [row.verdict]: (acc[row.verdict] ?? 0) + 1 }), {});
+  console.log(JSON.stringify({
+    store: store.info(),
+    traces: traces.length,
+    bySource: traces.reduce((acc, trace) => ({ ...acc, [trace.source]: (acc[trace.source] ?? 0) + 1 }), {}),
+    batches: (await store.listBatches()).length,
+    labels: labels.length,
+    verdicts,
+    skillRouting: skillRoutingSummary(traces),
+  }, null, 2));
+}
+
+async function pushLangfuse() {
+  const lf = langfuseEnv();
+  if (!lf.configured) { console.error('Set LANGFUSE_HOST, LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY first (see docs/dev/langfuse-self-host.md).'); process.exitCode = 3; return; }
+  const local = new LocalJsonlStore({ dir: dir ?? process.env.IRIS_EVAL_REVIEW_DIR ?? undefined });
+  const remote = new LangfuseStore({ host: lf.host, publicKey: process.env.LANGFUSE_PUBLIC_KEY, secretKey: process.env.LANGFUSE_SECRET_KEY, projectId: process.env.LANGFUSE_PROJECT_ID || null }, { local });
+  const traces = (await Promise.all((await local.listTraces()).map(entry => local.getTrace(entry.id)))).filter(Boolean);
+  // Push without re-appending locally: export straight to the OTLP endpoint in chunks.
+  const { toOtlpRequest } = await import('../eval/review/store.mjs');
+  let pushed = 0;
+  for (let index = 0; index < traces.length; index += 50) {
+    const chunk = traces.slice(index, index + 50);
+    const response = await fetch(`${lf.host}/api/public/otel/v1/traces`, {
+      method: 'POST',
+      headers: { authorization: `Basic ${Buffer.from(`${process.env.LANGFUSE_PUBLIC_KEY}:${process.env.LANGFUSE_SECRET_KEY}`).toString('base64')}`, 'content-type': 'application/json', ...(process.env.LANGFUSE_PROJECT_ID ? { 'langfuse-project-id': process.env.LANGFUSE_PROJECT_ID, 'x-langfuse-ingestion-version': '4' } : {}) },
+      body: JSON.stringify(toOtlpRequest(chunk)),
+    });
+    if (!response.ok) { console.error(`Langfuse OTLP → ${response.status}`); process.exitCode = 1; return; }
+    pushed += chunk.length;
+  }
+  for (const entry of await local.listBatches()) await remote.saveBatch(entry).catch(error => console.error(error.message));
+  console.log(`pushed ${pushed} traces to ${lf.host}`);
+}
+
+const commands = { seed, batch, export: exportAnnotations, summary, 'push-langfuse': pushLangfuse };
+if (!commands[command]) {
+  console.log('usage: node scripts/eval-review.mjs seed | batch | export | summary | push-langfuse [--dir DIR]');
+  process.exitCode = command === 'help' ? 0 : 2;
+} else {
+  await commands[command]();
+}

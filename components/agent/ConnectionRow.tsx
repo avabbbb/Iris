@@ -2,7 +2,8 @@ import { ChevronRight } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import '../../styles/connections.css';
 
-export type ConnectionStatus = 'on' | 'off' | 'warn' | 'idle';
+/** `none` = no status to show (a row that is an entry point, not a link); the dot keeps its slot but is not drawn. */
+export type ConnectionStatus = 'on' | 'off' | 'warn' | 'idle' | 'none';
 
 interface ConnectionRowProps {
   name: ReactNode;

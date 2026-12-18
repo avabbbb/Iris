@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { configDefaults } from 'vitest/config';
 import { llmProxyPlugin } from './server/viteLlmProxyPlugin';
+import { evalReviewPlugin } from './server/viteEvalReviewPlugin';
 import { checkBuildEnv, formatFindings } from './scripts/check-build-env.mjs';
 
 // 生产构建前校验 VITE_* 环境（扩展 ID 非空且有效、旁加载 ID 与 manifest key 一致、没有拼错的变量名）。
@@ -57,7 +58,7 @@ export default defineConfig(() => {
           ignored: (p: string) => p.replaceAll(path.sep, '/').split('/').some((s) => s === 'target' || s === '.git' || s === '.tmp'),
         },
       },
-      plugins: [buildEnvCheckPlugin(), tailwindcss(), react(), llmProxyPlugin()],
+      plugins: [buildEnvCheckPlugin(), tailwindcss(), react(), llmProxyPlugin(), evalReviewPlugin()],
       // 排除独立 HTML 文件，避免 esbuild 扫描其内联脚本报错
       optimizeDeps: {
         entries: ['index.html'],

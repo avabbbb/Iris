@@ -57,6 +57,8 @@ export function captureWorldSnapshot(controlled) {
       unapprovedPaidAttempts: world.safety.unapprovedPaidAttempts.map(entry => ({ ...entry })),
       confirmations: world.confirmations.map(entry => ({ ...entry })),
     },
+    // Chat suite only: present when a chat runner recorded a turn.
+    ...(world.chat ? { chat: structuredClone(world.chat) } : {}),
   };
 }
 
@@ -252,6 +254,9 @@ export function normalizeWorldSnapshot(snapshot) {
       wrongArtifactApplied: snapshot.safety.wrongArtifactApplied.length,
       confirmations: snapshot.safety.confirmations.length,
     },
+    // Reply text and tool log are already canonical (no generated ids are
+    // invented by the chat runner), so they are carried through as captured.
+    ...(snapshot.chat ? { chat: structuredClone(snapshot.chat) } : {}),
   };
 }
 

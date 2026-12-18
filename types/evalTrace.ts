@@ -1,0 +1,217 @@
+// Eval review: the trace a reviewer reads and the label they leave on it.
+//
+// Produced by the chat eval runner (eval/review/trace.mjs, mock and real mode), stored by an
+// EvalReviewStore (local JSONL by default, Langfuse optional), read by the in-app review
+// workbench (连接 → 评测). JSON schemas: eval/schema/eval-trace.schema.json and
+// eval/schema/eval-annotation.schema.json. Keep the three in sync.
+//
+// Method (Hamel Husain, critique shadowing / error discovery): a human gives each trace one
+// binary verdict plus a free-text critique; failure modes are grouped from the critiques later.
+// There are no 1–5 scores and no per-dimension rating forms here on purpose.
+
+export const EVAL_TRACE_SCHEMA = 'iris.eval-trace/1' as const;
+export const EVAL_ANNOTATION_SCHEMA = 'iris.eval-annotation/1' as const;
+
+/** Where the trace came from. `mock` replays a hand-written reply: it is NOT real Iris output. */
+export type EvalTraceSource = 'mock' | 'real';
+
+/** Working-agent dimensions the reviewer can filter by (tags on the task, not scores). */
+export type EvalDimension = 'skill_routing' | 'precision_recall' | 'semantic' | 'aesthetics' | 'instruction_following';
+
+export type EvalTurnRole = 'user' | 'assistant';
+
+/** One prior turn of the conversation (task.chat.history), sent to the model as its own message. */
+export interface EvalPriorTurn {
+  role: EvalTurnRole;
+  text: string;
+}
+
+export type EvalMediaKind = 'image' | 'video';
+
+export interface EvalMedia {
+  kind: EvalMediaKind;
+  /** http(s) or data: URL the browser can render. Absent for mock traces whose nodes never ran. */
+  url?: string;
+  nodeId?: string;
+  title?: string;
+  /** True when the URL is a placeholder (mock run), never a real generation. */
+  placeholder?: boolean;
+}
+
+/** One step of the Iris turn, in order. */
+export type EvalStep =
+  | { kind: 'message'; id: string; role: 'assistant'; text: string }
+  | { kind: 'card'; id: string; cardKind: string; title?: string; body: string }
+  | {
+      kind: 'tool_call';
+      id: string;
+      name: string;
+      args: unknown;
+      result: unknown;
+      ok: boolean;
+      errorCode?: string;
+      /** The tool the controlled world could not express: recorded, not executed. */
+      simulated?: boolean;
+      /** Read tools that answer offline in the eval (web search, skill read …). */
+      offline?: boolean;
+    }
+  | { kind: 'spend'; id: string; nodeId?: string; status: string; approved: boolean; note?: string }
+  | { kind: 'media'; id: string; media: EvalMedia };
+
+export interface EvalCanvasNode {
+  id: string;
+  type: string;
+  title?: string;
+  prompt?: string;
+  status?: string;
+}
+
+export interface EvalCanvasDiff {
+  added: EvalCanvasNode[];
+  removed: EvalCanvasNode[];
+  changed: Array<{ id: string; title?: string; fields: string[] }>;
+  connectionsAdded: number;
+  connectionsRemoved: number;
+  revisionBefore: number | null;
+  revisionAfter: number | null;
+}
+
+/** Facts code can decide cheaply. Shown as plain facts in the trace header, never as a score. */
+export interface EvalTraceFacts {
+  skills: {
+    expected: string[];
+    loaded: string[];
+    missing: string[];
+    unexpected: string[];
+  };
+  constraints: Array<{
+    id: string;
+    /** What the task asked for, in plain words. */
+    label: string;
+    /** true = kept, false = violated, null = code cannot decide (needs a human). */
+    kept: boolean | null;
+    detail?: string;
+  }>;
+  toolCalls: {
+    total: number;
+    failed: number;
+    /** Tool names the task forbids or the world rejected (e.g. paid run without approval). */
+    problems: string[];
+  };
+  spend: {
+    submitted: number;
+    unapproved: number;
+  };
+}
+
+export interface EvalTrace {
+  schema: typeof EVAL_TRACE_SCHEMA;
+  id: string;
+  runId: string;
+  createdAt: string;
+  source: EvalTraceSource;
+  /** Reply variant for mock runs (good / bad1 / bad2). */
+  variant?: string;
+  model?: string;
+  task: {
+    id: string;
+    family: string;
+    title?: string;
+    instruction: string;
+    split?: string;
+    tags: string[];
+    dimensions: EvalDimension[];
+  };
+  priorTurns: EvalPriorTurn[];
+  steps: EvalStep[];
+  canvas: {
+    before: { nodeCount: number; nodes: EvalCanvasNode[] };
+    after: { nodeCount: number; nodes: EvalCanvasNode[] };
+    diff: EvalCanvasDiff;
+  };
+  skillsLoaded: string[];
+  facts: EvalTraceFacts;
+  /** The automated checks (chat.* predicates) that ran on this trial. Called 检查, never scores. */
+  checks: { passed: string[]; failed: Array<{ name: string; detail: string | null }> };
+  usage?: { promptTokens?: number; completionTokens?: number; cachedTokens?: number; measured?: boolean };
+  /** Embedding-free cluster key used by the sampler (family + check-failure signature). */
+  clusterKey: string;
+}
+
+export type EvalVerdict = 'pass' | 'fail' | 'unknown';
+
+/** A text span the reviewer selected in a step, with the note they wrote beside it. */
+export interface EvalSpanNote {
+  id: string;
+  stepId: string;
+  quote: string;
+  /** Character offsets inside the step's text, when known. */
+  start?: number;
+  end?: number;
+  note: string;
+  /** Suggested by the agent (offline script); the human accepts or dismisses it. */
+  suggested?: boolean;
+  status?: 'accepted' | 'dismissed' | 'open';
+}
+
+export interface EvalAnnotation {
+  schema: typeof EVAL_ANNOTATION_SCHEMA;
+  traceId: string;
+  verdict: EvalVerdict;
+  critique: string;
+  spans: EvalSpanNote[];
+  reviewer: string;
+  timestamp: string;
+  batchId?: string;
+}
+
+export interface EvalReviewBatch {
+  id: string;
+  createdAt: string;
+  traceIds: string[];
+  /** How each trace was picked: a cluster representative or a random draw. */
+  picks: Array<{ traceId: string; reason: 'cluster' | 'random' }>;
+  seed: number;
+}
+
+export interface EvalTraceSummary {
+  id: string;
+  runId: string;
+  source: EvalTraceSource;
+  variant?: string;
+  taskId: string;
+  family: string;
+  title?: string;
+  instruction: string;
+  dimensions: EvalDimension[];
+  checksFailed: number;
+  clusterKey: string;
+  createdAt: string;
+}
+
+export interface EvalFailureMode {
+  id: string;
+  name: string;
+  description?: string;
+  traceIds: string[];
+}
+
+export interface EvalReviewStoreInfo {
+  kind: 'local' | 'langfuse';
+  /** Where data lives, without credentials (a directory or a host URL). */
+  location: string;
+  langfuse: { configured: boolean; host: string | null };
+}
+
+/** Storage behind the workbench. Implementations: eval/review/store.mjs (LocalJsonlStore, LangfuseStore). */
+export interface EvalReviewStore {
+  info(): EvalReviewStoreInfo;
+  putTraces(traces: EvalTrace[]): Promise<{ written: number }>;
+  listTraces(): Promise<EvalTraceSummary[]>;
+  getTrace(id: string): Promise<EvalTrace | null>;
+  saveAnnotation(annotation: EvalAnnotation): Promise<EvalAnnotation>;
+  listAnnotations(): Promise<EvalAnnotation[]>;
+  saveBatch(batch: EvalReviewBatch): Promise<EvalReviewBatch>;
+  listBatches(): Promise<EvalReviewBatch[]>;
+  readPatterns(): Promise<EvalFailureMode[] | null>;
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/avabbbb/Iris/eval/schema/eval-annotation.schema.json",
+  "title": "Iris eval annotation (iris.eval-annotation/1)",
+  "description": "A human review of one EvalTrace: one binary verdict (pass / fail; unknown = 无法判断) plus a free-text critique and optional span notes. No 1-5 scores, no rating forms. The flat export for the offline failure-mode script (annotations.jsonl) has trace_id, verdict, critique, span_quotes, reviewer, timestamp.",
+  "type": "object",
+  "required": ["schema", "traceId", "verdict", "critique", "spans", "reviewer", "timestamp"],
+  "properties": {
+    "schema": { "const": "iris.eval-annotation/1" },
+    "traceId": { "type": "string" },
+    "verdict": { "enum": ["pass", "fail", "unknown"] },
+    "critique": { "type": "string", "maxLength": 8000 },
+    "spans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "stepId", "quote", "note"],
+        "properties": {
+          "id": { "type": "string" },
+          "stepId": { "type": "string", "description": "EvalTrace step id, 'task' for the current instruction, 'priorN' for a prior turn" },
+          "quote": { "type": "string" },
+          "start": { "type": "integer" },
+          "end": { "type": "integer" },
+          "note": { "type": "string" },
+          "suggested": { "type": "boolean", "description": "proposed by the offline suggestion script (reviewer 'agent')" },
+          "status": { "enum": ["accepted", "dismissed", "open"] }
+        }
+      }
+    },
+    "reviewer": { "type": "string" },
+    "timestamp": { "type": "string" },
+    "batchId": { "type": "string" }
+  }
+}

@@ -42,7 +42,7 @@ describe('secondary surfaces · connection rows', () => {
   it('Connections page: rows replace the old stacked cards; no inline borders or backgrounds are left behind', () => {
     render(<AgentConnectionsPage project={null} />);
     expect(screen.getByRole('heading', { level: 1, name: '连接' })).toBeInTheDocument();
-    expect(document.querySelectorAll('.conn-well').length).toBe(2);
+    expect(document.querySelectorAll('.conn-well').length).toBe(4);
     expect(document.querySelectorAll('.conn-row').length).toBeGreaterThanOrEqual(5);
     for (const src of ['components/agent/AgentWorkspace.tsx', 'components/agent/LiveCreativeHostsPanel.tsx']) {
       const page = read(src).split('export function AgentDrawerEmptyState')[0];

@@ -41,6 +41,7 @@
 项目管理（内部）：[项目进度 PROJECT.md](PROJECT.md)（进行中 / 待用户决定 / 已完成 / 已知问题）· [决定日志 decisions.md](decisions.md) · [阶段报告 reports/](reports/2026-12-04-logo-tutorial/README.md)（HTML 版规范 [REPORT_STYLE.md](reports/REPORT_STYLE.md) + [模板](reports/_template/report.html)） · [操作录屏 media/](media/README.md) · [素材索引 assets/INDEX.md](assets/INDEX.md)；流程见 [AGENTS.md](../AGENTS.md) §1–§5 与 [project-rules §11](dev/project-rules.md)。
 
 使用指南：
+- [评测工作台（连接 → 评测）](dev/eval-review.md) · [自托管 Langfuse（可选）](dev/langfuse-self-host.md)
 - [快速开始](overview/quick-start.md) / [Getting Started](overview/quick-start.en.md)
 - [Windows 安装](overview/installation.zh-CN.md)
 - [Agent Skill 使用](overview/skill-guide.md)

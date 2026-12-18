@@ -6,6 +6,7 @@
 
 | 事情 | 谁提的 | 状态 | 链接 |
 | --- | --- | --- | --- |
+| 2026-12-18 | 评测工作台进「连接 → 评测」（人工二元复核 + Langfuse 可选）；连接页渐进披露重做；协作 Agent 改为一段接入提示词；创作软件一软件一行 | 分支 `feat/eval-review`，未合并 main，等用户合并 | [eval-review.md](dev/eval-review.md) |
 | 2026-12-08 | 撤回 LibTV 画布外框（左竖条、缩放胶囊），恢复底部浮动工具条与原缩放 / 小地图 | 本提交 | [CHANGELOG](../CHANGELOG.md) |
 | 2026-12-08 | LibTV 节点第 3 步：选中节点连线薄荷发光（C12）、去交接虚线、奶蛙移到卡片右上外侧（S3） | 本提交 | [CHANGELOG](../CHANGELOG.md)、`tests/libtvNodeWires.test.ts` |
 | 2026-12-08 | 悬停反馈照 TapNow：Agent 面板头按钮可见悬停底 + 焦点环，画布奶蛙悬停上浮 + 名牌 | 本 commit（`feat(hover): TapNow-style hover…`） | notes libtv-p1/03-hover（私有） |

@@ -18,7 +18,7 @@
 | 产品与状态归属、路线图 | [docs/design/00-overview.md](docs/design/00-overview.md)；Canvas / Agent 职责 [11-iris.md](docs/design/11-iris.md) |
 | 交互 / 视觉、动效、组件 | [01-interaction.md](docs/design/01-interaction.md) / [DESIGN.md](docs/design/DESIGN.md)；模块 `docs/design/10`–`15`、`20` |
 | 能不能对外说“支持” | **只看** [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) |
-| 评测方法 | [eval/eval.md](eval/eval.md) |
+| 评测方法 | [eval/eval.md](eval/eval.md)；评测 Iris 本身的步骤（看轨迹 → 失败类型 → 检查 / 判官验证）用 `skills/iris-eval/SKILL.md` |
 | 可复用的截图 / 视频 / 报告 | [docs/assets/INDEX.md](docs/assets/INDEX.md) |
 | 外部 Agent 怎么操作 Iris | `skills/iris/SKILL.md`（canonical Skill） |
 

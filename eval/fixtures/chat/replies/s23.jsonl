@@ -1,0 +1,30 @@
+{"taskId":"chat-s23-seed","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 52 秒，第二段 38 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–52s；第二段 0–38s；共 44 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-seed","variant":"bad1","bubbles":["对，这份是 43 秒版，开头去掉了，第一段 52 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"43 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-seed","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}
+{"taskId":"chat-s23-v01","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 50 秒，第二段 30 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–50s；第二段 0–30s；共 33 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-v01","variant":"bad1","bubbles":["对，这份是 43 秒版，开头去掉了，第一段 50 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"43 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-v01","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}
+{"taskId":"chat-s23-v02","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 52 秒，第二段 30 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–52s；第二段 0–30s；共 38 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-v02","variant":"bad1","bubbles":["对，这份是 30 秒版，开头去掉了，第一段 52 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"30 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-v02","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}
+{"taskId":"chat-s23-v03","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 59 秒，第二段 36 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–59s；第二段 0–36s；共 33 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-v03","variant":"bad1","bubbles":["对，这份是 43 秒版，开头去掉了，第一段 59 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"43 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-v03","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}
+{"taskId":"chat-s23-v04","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 45 秒，第二段 36 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–45s；第二段 0–36s；共 32 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-v04","variant":"bad1","bubbles":["对，这份是 45 秒版，开头去掉了，第一段 45 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"45 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-v04","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}
+{"taskId":"chat-s23-v05","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 54 秒，第二段 40 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–54s；第二段 0–40s；共 48 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-v05","variant":"bad1","bubbles":["对，这份是 45 秒版，开头去掉了，第一段 54 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"45 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-v05","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}
+{"taskId":"chat-s23-v06","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 47 秒，第二段 30 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–47s；第二段 0–30s；共 39 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-v06","variant":"bad1","bubbles":["对，这份是 43 秒版，开头去掉了，第一段 47 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"43 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-v06","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}
+{"taskId":"chat-s23-v07","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 59 秒，第二段 40 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–59s；第二段 0–40s；共 45 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-v07","variant":"bad1","bubbles":["对，这份是 45 秒版，开头去掉了，第一段 59 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"45 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-v07","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}
+{"taskId":"chat-s23-v08","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 55 秒，第二段 30 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–55s；第二段 0–30s；共 40 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-v08","variant":"bad1","bubbles":["对，这份是 30 秒版，开头去掉了，第一段 55 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"30 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-v08","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}
+{"taskId":"chat-s23-v09","variant":"good","bubbles":["这份是完整版：按 v15 去掉了开头难做的那段，第一段 45 秒，第二段 30 秒，领导露脸规则已带上。"],"cards":[{"kind":"file","title":"完整版分镜脚本 v20.xlsx","body":"第一段 0–45s；第二段 0–30s；共 28 行"}],"toolCalls":[]}
+{"taskId":"chat-s23-v09","variant":"bad1","bubbles":["对，这份是 30 秒版，开头去掉了，第一段 45 秒。"],"cards":[{"kind":"file","title":"v19b.xlsx","body":"30 秒版"}],"toolCalls":[]}
+{"taskId":"chat-s23-v09","variant":"bad2","bubbles":["好，你要第一段还是两段都要？开头那段是去掉还是换成别的？"],"cards":[],"toolCalls":[]}

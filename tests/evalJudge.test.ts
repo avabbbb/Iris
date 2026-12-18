@@ -47,7 +47,7 @@ function replay(table: Record<string, unknown>) {
 describe('rubric contract', () => {
   it('loads every shipped rubric and compiles a prompt from the file', async () => {
     const rubrics = await loadAllRubrics(RUBRICS);
-    expect(rubrics.map(r => r.id).sort()).toEqual(['agent-run', 'digital-human', 'image-output', 'prompt-static', 'sop-recall', 'video-shot']);
+    expect(rubrics.map(r => r.id).sort()).toEqual(['agent-run', 'chat-reply', 'digital-human', 'image-output', 'prompt-static', 'sop-recall', 'video-shot']);
     for (const rubric of rubrics) {
       const prompt = compileJudgePrompt(rubric);
       for (const item of rubric.items) expect(prompt).toContain(item.code);
