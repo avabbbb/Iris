@@ -1,8 +1,8 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
-  [Parameter(Mandatory = $true)]
+  # 默认同时放行 Edge 商店 ID 与旁加载 ID；手动传 -ExtensionId 可覆盖
   [ValidateScript({ $_ -match '^[a-p]{32}$' })]
-  [string[]]$ExtensionId,
+  [string[]]$ExtensionId = @('ooamcofegnmpkjjnhcakpgecjihopjib', 'gjfggdmfhdlklpimckjgeolgfoanfaka'),
 
   [ValidateSet('Edge', 'Chrome', 'Both')]
   [string]$Browser = 'Edge',
