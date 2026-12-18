@@ -554,7 +554,7 @@ export function HarkAgentWorkspace({
                     type="button"
                     className={`hark-circle-btn${voice.listening ? ' hark-circle-btn--listening' : ''}`}
                     data-testid="hark-hero-voice-btn"
-                    title={voice.supported
+                    data-tip={voice.supported
                       ? (voice.listening ? L('停止语音输入', 'Stop listening') : L('语音输入指令', 'Voice dictation'))
                       : L('当前浏览器不支持语音输入', 'Voice input unsupported')}
                     aria-label={voice.listening ? L('停止语音输入', 'Stop listening') : L('语音输入', 'Voice input')}

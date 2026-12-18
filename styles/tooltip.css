@@ -1,0 +1,27 @@
+/* 共享提示（components/ui/tooltipLayer.ts）：贴着控件、不跟光标；暗色玻璃，只用已有 token。 */
+.iris-tooltip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483000;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 4px 8px;
+  border: 1px solid var(--isl-glass-stroke);
+  border-radius: var(--isl-r-sm);
+  background: var(--isl-glass-bg-thick);
+  -webkit-backdrop-filter: var(--isl-glass-filter);
+  backdrop-filter: var(--isl-glass-filter);
+  box-shadow: var(--isl-glass-highlight), var(--isl-shadow);
+  color: var(--isl-ink);
+  font: 500 12px/1.45 var(--isl-font);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms var(--craft-ease-out, ease-out);
+}
+.iris-tooltip[hidden] { display: none; }
+.iris-tooltip.is-visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .iris-tooltip { transition: none; }
+}

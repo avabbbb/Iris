@@ -153,7 +153,7 @@ export const PlanSteps = forwardRef<HTMLElement, PlanStepsProps>(function PlanSt
                   <>
                     <StatusRing status={step.status} />
                     {step.icon && <span className="flv-plan__type" aria-hidden="true">{step.icon}</span>}
-                    <span className="flv-plan__step-title" title={step.title}>{step.title}</span>
+                    <span className="flv-plan__step-title" data-tip={step.title}>{step.title}</span>
                     {statusText && <span className="flv-plan__sr">{statusText}</span>}
                     {step.status === 'done' && step.timing && <span className="flv-plan__timing flv-machine">{step.timing}</span>}
                     {expandable && <ChevronDown size={14} className="flv-plan__chev" aria-hidden="true" />}

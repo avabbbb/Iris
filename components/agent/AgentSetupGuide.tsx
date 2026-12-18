@@ -89,7 +89,7 @@ export function AgentSetupGuide({ hostId, hostLabel, language = 'zho', steps, ti
               <p className="agent-steps__text">{step.text}</p>
               {step.command && (
                 <div className="agent-steps__command">
-                  <code title={step.command}>{step.command}</code>
+                  <code data-tip={step.command}>{step.command}</code>
                   <AgentCopyButton
                     text={step.command}
                     label={zh ? '复制命令' : 'Copy command'}

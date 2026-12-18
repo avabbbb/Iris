@@ -109,6 +109,7 @@ Iris 是给**剪辑师、创作者和他们的 Agent** 用的本地创作台—�
 | Chip / Toggle | `.isl-chip`、`--active` | 1px `--isl-border-strong`、底 `--isl-surface`、圆角 8px（`--isl-r-sm`）、字重 600；hover 边框与字转 mint；激活底 `--isl-mint-bg` + mint 边框 + `--isl-mint-deep` 字；计数 tabular 放右侧 |
 | Ghost / Secondary | — | 1px `--isl-border`、底 `--isl-surface`、hover `--isl-surface-2` |
 | Icon button | `.agent-new-chat-btn.is-icon` 等 | 28px 方形、圆角 8px（`--isl-r-sm`）、图标 14–15px、hover 底 `--isl-surface-2`；必须有 `aria-label` 与 tooltip |
+| Tooltip | `data-tip` + `components/ui/tooltipLayer.ts`、`styles/tooltip.css`（2026-12-18） | 不用原生 `title`（会被光标挡住）。照 macOS：贴着控件出现，底部输入栏里默认在上方、其余在下方，放不下翻转并挤回视口；首次 500ms，800ms 内移到下一个控件立即出现；按下 / 滚动 / Esc 收起；出现时挂 `aria-describedby`；暗色玻璃 token，减弱动效无淡入。Agent 区（`components/agent`）已全部换成 `data-tip`，守卫 `tests/tooltipLayer.test.ts` |
 | Destructive | — | 文字 / 边框 `--isl-coral-deep`；主按钮形态只在确认对话框内出现 |
 | Send / Stop | `.agent-composer__send` | 同一位置切换；生成中变停止方块 |
 | Segments（Cut / 故事版） | `.iris-segments` + `__pill` | 圆角矩形分段（外框 10px、选中块 8px），选中块为白色圆角矩形（`--iris-pill`）滑动 |

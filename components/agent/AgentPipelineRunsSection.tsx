@@ -65,7 +65,7 @@ function RunTrace({ trace, zh }: { trace: PipelineTrace; zh: boolean }) {
             <code className="truncate">{step.tool}</code>
             <span style={{ color: 'var(--isl-ink-soft)' }}>{step.caller}</span>
             {step.attempts > 1 ? <span style={{ color: 'var(--isl-ink-ghost)' }}>×{step.attempts}</span> : null}
-            {step.error?.code ? <span className="truncate" style={{ color: 'var(--isl-coral-deep)' }} title={step.error.message}>{step.error.code}</span> : null}
+            {step.error?.code ? <span className="truncate" style={{ color: 'var(--isl-coral-deep)' }} data-tip={step.error.message}>{step.error.code}</span> : null}
           </li>
         ))}
       </ol>
@@ -185,8 +185,8 @@ export function AgentPipelineRunsSection({ language = 'zho' }: { language?: Lang
       <div className="agent-section-head">
         <Clapperboard size={14} aria-hidden="true" />
         <strong>{zh ? '视频流水线' : 'Video pipeline'}</strong>
-        <span className="agent-section-head__hint" title={zh ? '每个 run 一张卡，Step 由命令边界自动记录' : 'One card per run; steps are recorded at the command boundary'}>{zh ? '每个 run 一张卡，Step 由命令边界自动记录' : 'One card per run; steps are recorded at the command boundary'}</span>
-        <button type="button" onClick={() => void refresh()} className="agent-copy-btn agent-section-head__action" disabled={loading} aria-label={zh ? '刷新流水线' : 'Refresh pipeline'} title={zh ? '刷新流水线' : 'Refresh pipeline'}>
+        <span className="agent-section-head__hint" data-tip={zh ? '每个 run 一张卡，Step 由命令边界自动记录' : 'One card per run; steps are recorded at the command boundary'}>{zh ? '每个 run 一张卡，Step 由命令边界自动记录' : 'One card per run; steps are recorded at the command boundary'}</span>
+        <button type="button" onClick={() => void refresh()} className="agent-copy-btn agent-section-head__action" disabled={loading} aria-label={zh ? '刷新流水线' : 'Refresh pipeline'} data-tip={zh ? '刷新流水线' : 'Refresh pipeline'}>
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>

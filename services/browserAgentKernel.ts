@@ -724,7 +724,7 @@ export const BROWSER_AGENT_STREAM_DEFAULTS = {
 /** 用户主动停止时写进助手消息的文案；面板据此显示「已中止」而不是红色错误卡。 */
 export const AGENT_ABORTED_MESSAGE = '已中止';
 /** 服务商报上下文超限时写进助手消息的文案（classifyAgentRequestFailure 认得它，内核据此压缩后重试一次）。 */
-export const AGENT_CONTEXT_OVERFLOW_MESSAGE = '对话上下文超出模型上限（context length exceeded）：可输入 /compact 或在会话菜单里「压缩上下文」后重试。';
+export const AGENT_CONTEXT_OVERFLOW_MESSAGE = '对话上下文超出模型上限（context length exceeded）：可输入 /compact，或点输入框旁的用量「压缩」后重试。';
 
 class StreamStallError extends Error {
   constructor(readonly phase: 'first' | 'idle', readonly ms: number) {
@@ -2884,7 +2884,7 @@ export class BrowserAgentKernel {
   }
 
   /**
-   * 手动压缩（/compact [聚焦说明] 或会话菜单「压缩上下文」）：运行中不压缩；
+   * 手动压缩（/compact [聚焦说明]，或点输入框旁的用量确认「压缩」）：运行中不压缩；
    * 聚焦说明拼进摘要要求；保留最近几轮原文；历史太短时返回 compacted=false。
    */
   async compactContext(focus?: string): Promise<{ compacted: boolean; tokensBefore?: number; tokensAfter?: number }> {

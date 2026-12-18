@@ -182,7 +182,7 @@ export function AgentRunLog({ language = 'zho' }: { language?: Lang }) {
           <button
             type="button"
             className="agent-copy-btn"
-            title={t.clear}
+            data-tip={t.clear}
             aria-label={t.clear}
             disabled={lines.length === 0}
             onClick={() => { clearEntries(); clearEvents(); setUnseen(0); setFollow(true); }}
@@ -206,7 +206,7 @@ export function AgentRunLog({ language = 'zho' }: { language?: Lang }) {
           </ol>
         )}
         {!follow && visible.length > 0 && (
-          <button type="button" className="agent-runlog__jump" onClick={jumpToLatest} data-testid="agent-run-log-jump" title={t.paused}>
+          <button type="button" className="agent-runlog__jump" onClick={jumpToLatest} data-testid="agent-run-log-jump" data-tip={t.paused}>
             <ArrowDown size={12} aria-hidden="true" />
             <span>{t.latest}</span>
           </button>

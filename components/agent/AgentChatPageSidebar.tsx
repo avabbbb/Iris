@@ -173,7 +173,7 @@ function CodexThreadsBlock({
           <p className="chat-side__meta">{skillNote || L('这次做成了，下次同类任务想照做吗？', 'That worked. Reuse it next time?')}</p>
           {lastDone.saved
             ? <button type="button" className="chat-side__action" data-testid="chat-codex-undo-skill" onClick={() => void undoSave()}>{L('撤销', 'Undo')}</button>
-            : <button type="button" className="chat-side__action" data-testid="chat-codex-save-skill-btn" title={lastDone.draft.name} onClick={() => void saveLast()}>{L('存成 Skill', 'Save as Skill')}</button>}
+            : <button type="button" className="chat-side__action" data-testid="chat-codex-save-skill-btn" data-tip={lastDone.draft.name} onClick={() => void saveLast()}>{L('存成 Skill', 'Save as Skill')}</button>}
         </div>
       )}
       {threads.map(thread => {
@@ -207,7 +207,7 @@ function CodexThreadsBlock({
                     className="chat-side__action is-primary"
                     data-testid={`chat-codex-confirm-${thread.id}`}
                     disabled={!draft.trim() || !thread.cwd || runningId !== null}
-                    title={thread.cwd ? L(`在 ${thread.cwd} 里接着做`, `Continue in ${thread.cwd}`) : L('这条会话没有工作目录', 'This session has no working directory')}
+                    data-tip={thread.cwd ? L(`在 ${thread.cwd} 里接着做`, `Continue in ${thread.cwd}`) : L('这条会话没有工作目录', 'This session has no working directory')}
                     onClick={() => void confirmResume(thread)}
                   >
                     {runningId === thread.id ? L('Codex 在做…', 'Codex working…') : L('确认派给 Codex', 'Send to Codex')}
@@ -287,7 +287,7 @@ function CanvasConnectorTile({
       type="button"
       className={`chat-side__connector${connected ? ' is-connected' : ''}`}
       data-testid={`chat-connector-tile-${node.id}`}
-      title={language === 'zho' ? `将「${title}」连接到当前对话上下文` : `Connect "${title}" to this conversation`}
+      data-tip={language === 'zho' ? `将「${title}」连接到当前对话上下文` : `Connect "${title}" to this conversation`}
       onClick={() => onConnect(node)}
     >
       <span className="chat-side__connector-thumb">
@@ -512,7 +512,7 @@ export function AgentChatPageSidebar({
         <header><Sparkles size={13} aria-hidden="true" /><strong>{L('AI 服务', 'AI service')}</strong>
           <span className={`chat-side__dot${route ? ' is-on' : ''}`} aria-hidden="true" /></header>
         {route ? (
-          <p className="chat-side__value" title={`${route.provider} · ${route.model}`}>{route.model}<small>{route.provider}</small></p>
+          <p className="chat-side__value" data-tip={`${route.provider} · ${route.model}`}>{route.model}<small>{route.provider}</small></p>
         ) : (
           <>
             <p className="chat-side__hint">{L('还没有可用的文本模型，添加一个 API Key 后就能对话。', 'No text model yet. Add an API key to start chatting.')}</p>
@@ -530,7 +530,7 @@ export function AgentChatPageSidebar({
               {L('打开画布', 'Open canvas')}<ArrowUpRight size={12} aria-hidden="true" />
             </button>
           </header>
-          <p className="chat-side__value" title={projectName}>{projectName || L('未命名工作流', 'Untitled workflow')}</p>
+          <p className="chat-side__value" data-tip={projectName}>{projectName || L('未命名工作流', 'Untitled workflow')}</p>
           {canvasCount > 1 && (
             <p className="chat-side__meta" data-testid="chat-side-canvas">
               {L(`画布「${canvasLabel(project)}」· 共 `, `Canvas “${canvasLabel(project)}” · `)}<b className="chat-side__num">{canvasCount}</b>{L(' 张', ' canvases')}
@@ -595,7 +595,7 @@ export function AgentChatPageSidebar({
               data-testid="chat-side-sync-byoa-btn"
               disabled={syncingInbox}
               onClick={() => void handleSyncByoa()}
-              title={L('从本机 Bridge 同步外部 BYOA 多模态产物', 'Sync external BYOA multimodal assets')}
+              data-tip={L('从本机 Bridge 同步外部 BYOA 多模态产物', 'Sync external BYOA multimodal assets')}
             >
               <RefreshCw size={11} aria-hidden="true" />
               <span>{syncingInbox ? L('同步中…', 'Syncing…') : L('同步', 'Sync')}</span>
@@ -611,7 +611,7 @@ export function AgentChatPageSidebar({
               {agentAssets.slice(0, 5).map(item => (
                 <div key={item.assetId} className="chat-side__asset-row">
                   <span className="chat-side__asset-tag">{item.origin}</span>
-                  <span className="chat-side__asset-name" title={item.filename}>{item.filename}</span>
+                  <span className="chat-side__asset-name" data-tip={item.filename}>{item.filename}</span>
                   {project && (
                     <button
                       type="button"
@@ -619,7 +619,7 @@ export function AgentChatPageSidebar({
                       data-testid={`chat-pull-asset-${item.assetId}`}
                       disabled={promotingId === item.assetId}
                       onClick={() => void handlePromoteByoaAsset(item)}
-                      title={L('获取真实媒体字节并收入当前画布', 'Pull media bytes onto canvas')}
+                      data-tip={L('获取真实媒体字节并收入当前画布', 'Pull media bytes onto canvas')}
                     >
                       <ArrowDownToLine size={11} aria-hidden="true" />
                       <span>{promotingId === item.assetId ? '…' : L('入画布', 'To canvas')}</span>

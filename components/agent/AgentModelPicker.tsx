@@ -134,7 +134,7 @@ function ThinkingSubmenu({ model, levels, language, onPick, onClose }: {
   };
   return (
     <div ref={ref} className="agent-model-submenu flv-frost" role="menu" aria-label={`${label} · ${model.id}`} data-testid="agent-thinking-submenu" data-thinking-source={thinking.source} onKeyDown={onKeyDown}>
-      <p className="agent-model-submenu__title" aria-hidden="true" title={sourceTitle}><Brain size={12} />{label}</p>
+      <p className="agent-model-submenu__title" aria-hidden="true" data-tip={sourceTitle}><Brain size={12} />{label}</p>
       {levels.map(level => (
         <button key={level} type="button" role="menuitemradio" aria-checked={level === current} tabIndex={-1} onClick={() => onPick(level)}>
           <span>{thinkingLevelLabel(level, language, thinking.mode)}</span>{level === current && <Check size={13} aria-hidden="true" />}
@@ -278,7 +278,7 @@ export function AgentModelPicker({ userApiKeys, onAddApiKey, onUpdateApiKey, ope
 
   return (
     <div className="agent-mode-control agent-model-control">
-      <button type="button" className={`agent-model-trigger${current ? ' is-active' : ''}`} aria-label={label} title={current ? [current.model, effortSuffix ? `${ui(language, '思考强度', 'Thinking')} ${effortSuffix.slice(2)}` : ''].filter(Boolean).join(' · ') : label} aria-expanded={open} onClick={() => onOpenChange(!open)}>
+      <button type="button" className={`agent-model-trigger${current ? ' is-active' : ''}`} aria-label={label} data-tip={current ? [current.model, effortSuffix ? `${ui(language, '思考强度', 'Thinking')} ${effortSuffix.slice(2)}` : ''].filter(Boolean).join(' · ') : label} aria-expanded={open} onClick={() => onOpenChange(!open)}>
         <Box size={14} aria-hidden="true" /><span className="agent-model-trigger__name">{current ? current.model : label}</span>
         {effortSuffix && <span className="agent-model-trigger__effort" data-testid="agent-model-effort">{effortSuffix}</span>}
       </button>

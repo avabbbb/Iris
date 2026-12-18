@@ -23,7 +23,7 @@ function SelectionThumb({ node, language, onRemove }: { node: WorkflowNode; lang
   const url = isImage ? image.url : isVideo ? poster.url : undefined;
   const title = node.title || (language === 'en' ? 'Untitled node' : '未命名节点');
   return (
-    <span className="canvas-selection-chip" data-kind={node.type} title={title}>
+    <span className="canvas-selection-chip" data-kind={node.type} data-tip={title}>
       {url ? <img src={url} alt="" draggable={false} /> : <span className="canvas-selection-chip__glyph" aria-hidden="true">{node.type === 'audio' ? <Music size={14} /> : <FileText size={14} />}</span>}
       {isVideo && <span className="canvas-selection-chip__play" aria-hidden="true"><Play size={9} /></span>}
       <span className="sr-only">{title}</span>

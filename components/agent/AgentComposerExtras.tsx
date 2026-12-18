@@ -124,7 +124,7 @@ export function CreationModeTag({ value, onReset, language }: { value: AgentCrea
   const Icon = MODE_ICON[value];
   const label = creationModeLabel(value, language);
   return (
-    <span className="agent-mode-tag" data-testid="agent-creation-mode-tag" title={`${ui(language, '创作模式', 'Creation mode')}：${label}`}>
+    <span className="agent-mode-tag" data-testid="agent-creation-mode-tag" data-tip={`${ui(language, '创作模式', 'Creation mode')}：${label}`}>
       <Icon size={12} aria-hidden="true" /><span>{label}</span>
       <button type="button" aria-label={ui(language, '恢复全能创作', 'Reset mode')} onClick={onReset}><X size={11} aria-hidden="true" /></button>
     </span>
@@ -148,7 +148,7 @@ export function ModelPickerControl({ value, onChange, open, onOpenChange, langua
   const label = ui(language, '选择模型', 'Choose model');
   return (
     <div className="agent-mode-control">
-      <button type="button" className={`agent-icon-btn${value ? ' is-active' : ''}`} aria-label={label} title={value ? value.name : label} aria-expanded={open} onClick={() => onOpenChange(!open)}>
+      <button type="button" className={`agent-icon-btn${value ? ' is-active' : ''}`} aria-label={label} data-tip={value ? value.name : label} aria-expanded={open} onClick={() => onOpenChange(!open)}>
         <Box size={15} />
       </button>
       {open && (

@@ -188,7 +188,7 @@ describe('AgentModelPicker', () => {
     // 胶囊带非默认强度后缀；回到默认就不显示。
     rerender(<AgentModelPicker userApiKeys={keys} onUpdateApiKey={onUpdateApiKey} open={false} onOpenChange={onOpenChange} language="zho" />);
     expect(screen.getByTestId('agent-model-effort')).toHaveTextContent('· 高');
-    expect(screen.getByRole('button', { name: '选择模型' })).toHaveAttribute('title', 'chat-think · 思考强度 高');
+    expect(screen.getByRole('button', { name: '选择模型' })).toHaveAttribute('data-tip', 'chat-think · 思考强度 高');
     act(() => writeAgentThinkingLevel('chat-think', 'off'));
     expect(screen.getByTestId('agent-model-effort')).toHaveTextContent('· 不思考');
     act(() => writeAgentThinkingLevel('chat-think', 'auto'));

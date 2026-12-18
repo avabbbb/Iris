@@ -31,6 +31,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-18 | 三处 UI：上下文用量先弹确认卡（含「不再提醒」，会话菜单去掉「压缩上下文」）；Agent 区原生 title 换成贴着控件的共享提示（macOS 式延迟 / 热切换）；空画布照 LibTV 结构（玻璃卡 + 一句话交给 Agent） | 本提交 | [CHANGELOG](../CHANGELOG.md)、[DESIGN Tooltip](design/DESIGN.md)、[01-interaction 空画布](design/01-interaction.md) |
 | 2026-12-10 | 外部 Agent 委派修到 main：关标准输入（移植 release 6c79faae）、codex `--sandbox workspace-write`、claude `--verbose --permission-mode acceptEdits`；子 Agent 便签正文（移植 ccd83198）；F4 打字后立刻刷新不丢字（移植 fix/sv-f3-f4）。真实 CLI 写文件未真机验证 | 本提交 | [报告](reports/2026-12-10-byoa-bridge-f4/README.md) |
 | 2026-12-09 | 修复外部 Codex 委派因标准输入未关闭而超时（release 分支 6c79faae；2026-12-10 移植到 main）。 | 6c79faae | `tests/localExecAndCoordinatorE2E.test.ts` |
 | 2026-12-09 | 报告模板区标题横幅动效：侧条口号无缝滚动 + 进入视口一次性展开，减弱动效时不动 | 本 commit（`docs: 报告模板横幅动效…`） | [REPORT_STYLE.md](reports/REPORT_STYLE.md) |

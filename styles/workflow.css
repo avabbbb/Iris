@@ -709,17 +709,50 @@
 .workflow-host-strip__meta{display:inline-flex;align-items:center;gap:3px;color:var(--wf-muted);font-size:10px}
 @media (max-width:640px){.workflow-host-strip{left:14px;right:14px;transform:none;max-width:none;bottom:118px}}
 /* Empty canvas guide: one sentence, two starts, never blocks the surface. */
-.workflow-canvas-empty { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 5; display: grid; gap: 6px; justify-items: center; width: min(340px, calc(100% - 48px)); padding: 20px 24px 16px; text-align: center; border: 1px solid var(--wf-border); border-radius: 14px; background: color-mix(in srgb, var(--wf-panel) 94%, transparent); color: var(--wf-muted); font-size: 12px; line-height: 1.6; }
-/* 同一时刻只一个浮层（TapNow 逐帧 2026-12-05）：双击 / 右键菜单打开时，空画布引导卡与奶蛙引导气泡让开，不再三层叠在一起。 */
+.workflow-canvas-empty { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); z-index: 5; display: grid; gap: 14px; justify-items: center; width: max-content; max-width: calc(100% - 48px); text-align: center; color: var(--wf-muted); font-size: 12px; line-height: 1.6; pointer-events: none; }
 .workflow-editor[data-floating-menu='open'] .workflow-canvas-empty, .workflow-editor[data-floating-menu='open'] .nf-guide-bubble { opacity: 0; pointer-events: none; transition: opacity 80ms var(--craft-ease-out, ease-out); }
 @media (prefers-reduced-motion: reduce) { .workflow-editor[data-floating-menu='open'] .workflow-canvas-empty, .workflow-editor[data-floating-menu='open'] .nf-guide-bubble { transition: none; } }
-.workflow-canvas-empty strong { color: var(--wf-text, var(--text-primary)); font-size: 15px; font-weight: 600; }
-.workflow-canvas-empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
-.workflow-canvas-empty__actions button { flex: none; height: 32px; padding: 0 16px; border: 1px solid var(--wf-border); border-radius: 8px; background: transparent; color: var(--wf-text, var(--text-primary)); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
-.workflow-canvas-empty__actions button:hover { background: color-mix(in srgb, var(--wf-text) 7%, transparent); }
-.workflow-canvas-empty__actions button.is-primary { border-color: transparent; background: var(--wf-text, var(--text-primary)); color: var(--wf-bg, var(--app-bg)); }
-.workflow-canvas-empty__actions button.is-primary:hover { background: color-mix(in srgb, var(--wf-text) 88%, var(--wf-bg)); }
-.workflow-canvas-empty__sample { margin-top: 2px; border: 0; padding: 2px 4px; background: none; color: var(--wf-muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
+/* 空画布（2026-12-18，参考 LibTV 的结构）：没有面板框；外层不吃指针，卡片 / 输入框 / 示例链接以外双击照常建节点。 */
+.workflow-canvas-empty > * { pointer-events: auto; }
+.workflow-canvas-empty > .workflow-canvas-empty__lead { pointer-events: none; }
+.workflow-canvas-empty__lead { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 2px; color: var(--wf-muted); font-size: 13px; letter-spacing: .01em; }
+.workflow-canvas-empty__pointer { flex: none; color: var(--wf-text, var(--text-primary)); opacity: .55; transform: translateY(.5px); }
+.workflow-canvas-empty__cards { display: grid; grid-template-columns: repeat(4, 160px); gap: 12px; }
+@media (max-width: 760px) { .workflow-canvas-empty__cards { grid-template-columns: repeat(2, 148px); } }
+/* 玻璃卡：半透明 + 轻模糊（网格点透出来）+ 发丝描边 + 顶边 1px 内高光；悬停时光斑跟着指针（--mx / --my）。 */
+.workflow-canvas-empty__card { position: relative; display: grid; place-items: center; align-content: center; gap: 10px; height: 108px; padding: 0 12px; overflow: hidden; isolation: isolate; border: 1px solid var(--isl-glass-stroke, rgba(255, 255, 255, .09)); border-radius: var(--isl-r, 12px); background: color-mix(in srgb, var(--isl-ink) 4%, transparent); -webkit-backdrop-filter: blur(6px) saturate(130%); backdrop-filter: blur(6px) saturate(130%); box-shadow: var(--glass-highlight, inset 0 1px 0 rgba(255, 255, 255, .07)); color: var(--wf-muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: background 180ms var(--craft-ease-out, ease-out), border-color 180ms var(--craft-ease-out, ease-out), color 180ms var(--craft-ease-out, ease-out), transform 120ms var(--craft-ease-out, ease-out); }
+.workflow-canvas-empty__card::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(120px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--isl-ink) 9%, transparent), transparent 70%); opacity: 0; transition: opacity 180ms var(--craft-ease-out, ease-out); pointer-events: none; }
+.workflow-canvas-empty__card svg { color: var(--wf-text, var(--text-primary)); opacity: .78; transition: opacity 180ms var(--craft-ease-out, ease-out); }
+.workflow-canvas-empty__card:hover { border-color: var(--isl-border-strong); background: color-mix(in srgb, var(--isl-ink) 6%, transparent); color: var(--wf-text, var(--text-primary)); }
+.workflow-canvas-empty__card:hover::before { opacity: 1; }
+.workflow-canvas-empty__card:hover svg { opacity: 1; }
+.workflow-canvas-empty__card:active { transform: scale(.985); background: color-mix(in srgb, var(--isl-ink) 3%, transparent); }
+.workflow-canvas-empty__card:active::before { opacity: .55; }
+.workflow-canvas-empty__card:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .workflow-canvas-empty__card, .workflow-canvas-empty__card svg { transition: none; }
+  .workflow-canvas-empty__card::before { display: none; }
+  .workflow-canvas-empty__card:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) { .workflow-canvas-empty__card { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--isl-card); } }
+/* 一句话交给 Agent：用户参考里就是细长胶囊（2026-12-18 用户定，DESIGN §10 参考胶囊白名单）。 */
+.workflow-canvas-empty__ask { display: flex; align-items: center; gap: 8px; width: min(352px, 100%); height: 40px; margin-top: 4px; padding: 0 5px 0 10px; border: 1px solid var(--isl-glass-stroke, rgba(255, 255, 255, .09)); border-radius: var(--isl-r-capsule); background: color-mix(in srgb, var(--isl-ink) 4%, transparent); -webkit-backdrop-filter: blur(6px) saturate(130%); backdrop-filter: blur(6px) saturate(130%); box-shadow: var(--glass-highlight, inset 0 1px 0 rgba(255, 255, 255, .07)); transition: border-color 180ms var(--craft-ease-out, ease-out); }
+.workflow-canvas-empty__ask:focus-within { border-color: var(--isl-border-strong); }
+.workflow-canvas-empty__logo { flex: none; width: 18px; height: 18px; border-radius: var(--isl-r-round); object-fit: cover; }
+.workflow-canvas-empty__field { position: relative; flex: 1 1 auto; min-width: 0; height: 100%; }
+.workflow-canvas-empty__field input { width: 100%; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--wf-text, var(--text-primary)); font-size: 12px; }
+/* 占位：例子永远完整，地方不够时先省略前面的「描述你想做的，例如：」。 */
+.workflow-canvas-empty__placeholder { position: absolute; inset: 0; display: flex; align-items: center; overflow: hidden; color: var(--wf-muted); font-size: 12px; white-space: nowrap; text-align: left; pointer-events: none; }
+.workflow-canvas-empty__placeholder-lead { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.workflow-canvas-empty__placeholder-example { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.workflow-canvas-empty__placeholder-lead + .workflow-canvas-empty__placeholder-example { flex-shrink: 0; max-width: 100%; }
+.workflow-canvas-empty__placeholder-example.is-rotating { animation: workflow-empty-example 3600ms var(--craft-ease-out, ease-out) both; }
+@keyframes workflow-empty-example { 0% { opacity: 0; } 10% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .workflow-canvas-empty__placeholder-example.is-rotating { animation: none; } }
+.workflow-canvas-empty__send { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--isl-r-round); background: var(--isl-ink); color: var(--isl-card); cursor: pointer; transition: opacity 120ms var(--craft-ease-out, ease-out); }
+.workflow-canvas-empty__send:disabled { opacity: .35; cursor: default; }
+.workflow-canvas-empty__send:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
+.workflow-canvas-empty__sample { margin-top: -4px; border: 0; padding: 2px 4px; background: none; color: var(--wf-muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
 .workflow-canvas-empty__sample:hover { color: var(--wf-text, var(--text-primary)); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Node toolbar overflow: labelled actions instead of a row of unlabelled icons. */

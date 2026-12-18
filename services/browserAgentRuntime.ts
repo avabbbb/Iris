@@ -306,7 +306,7 @@ export class BrowserAgentRuntime {
     return this.kernel.dismissPendingAsk ? this.kernel.dismissPendingAsk(toolCallId) : Promise.resolve();
   }
 
-  /** 手动压缩当前会话的上下文（/compact [聚焦说明]，或会话菜单「压缩上下文」）。 */
+  /** 手动压缩当前会话的上下文（/compact [聚焦说明]，或点输入框旁的用量确认「压缩」）。 */
   async compactContext(focus?: string): Promise<CompactContextResult> {
     if (!this.kernel.compactContext) throw new AgentRuntimeError('BAD_REQUEST', '当前 Agent 不支持手动压缩上下文。');
     const value = String(focus || '').trim();

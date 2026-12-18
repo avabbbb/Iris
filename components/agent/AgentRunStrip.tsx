@@ -29,7 +29,7 @@ export function AgentRunStrip({ runs, language = 'zho', collapsed = false, onTog
         className="agent-run-strip__head"
         aria-expanded={!collapsed}
         aria-controls={listId}
-        title={collapsed ? (en ? 'Show agents' : '展开') : (en ? 'Hide agents' : '收起')}
+        data-tip={collapsed ? (en ? 'Show agents' : '展开') : (en ? 'Hide agents' : '收起')}
         onClick={onToggle}
         data-testid="agent-run-strip-head"
       >
@@ -49,7 +49,7 @@ export function AgentRunStrip({ runs, language = 'zho', collapsed = false, onTog
               <>
                 <NaiwaAgent state={run.naiwa} tint={run.tint} size="avatar" bubble={false} listMark language={language} />
                 <span className="agent-run-strip__name">{run.name}</span>
-                <span className="agent-run-strip__task" title={run.task}>{run.task || (en ? 'Untitled task' : '未命名任务')}</span>
+                <span className="agent-run-strip__task" data-tip={run.task}>{run.task || (en ? 'Untitled task' : '未命名任务')}</span>
                 <span className="agent-run-strip__status" data-phase={run.phase}>{status}</span>
               </>
             );

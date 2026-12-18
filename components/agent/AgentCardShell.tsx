@@ -41,14 +41,14 @@ export function AgentCardHead({ icon, label, accent = 'plan', aside, collapsed, 
           className="flv-card__ghost"
           aria-expanded={!collapsed}
           aria-label={collapsed ? expandLabel : collapseLabel}
-          title={collapsed ? expandLabel : collapseLabel}
+          data-tip={collapsed ? expandLabel : collapseLabel}
           onClick={onToggleCollapsed}
         >
           <ChevronDown size={15} aria-hidden="true" data-collapsed={collapsed ? 'true' : undefined} />
         </button>
       )}
       {onClose && (
-        <button type="button" className="flv-card__ghost" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+        <button type="button" className="flv-card__ghost" aria-label={closeLabel} data-tip={closeLabel} onClick={onClose}>
           <X size={15} aria-hidden="true" />
         </button>
       )}

@@ -23,6 +23,8 @@ export interface AgentGroupPayload {
   visualRegion?: AgentVisualRegionContext;
   /** Optional pre-filled instruction injected into the shared composer (e.g. voiceover/cut/BYOA continuation). */
   prompt?: string;
+  /** 与 prompt 一起：面板连好后按正常发送路径直接发出（空画布输入框）；输入框里已有草稿时只填入、不自动发。 */
+  autoSend?: boolean;
 }
 
 /** A Context Card's 「继续讨论」 handed to the side Agent panel. The panel decides open-vs-new from the card itself. */

@@ -347,9 +347,9 @@ export function AgentAskCard({ form, language, onSubmit, onCancel, variant = 'ch
       <AgentCardFoot
         start={total > 1 ? (
           <span className="agent-ask__pager" role="group" aria-label={copy.pager(page + 1, total)}>
-            <button type="button" className="flv-card__ghost" aria-label={copy.prev} title={copy.prev} disabled={page === 0} onClick={() => goTo(page - 1)}><ChevronUp size={14} aria-hidden="true" /></button>
+            <button type="button" className="flv-card__ghost" aria-label={copy.prev} data-tip={copy.prev} disabled={page === 0} onClick={() => goTo(page - 1)}><ChevronUp size={14} aria-hidden="true" /></button>
             <span className="agent-ask__count flv-machine" aria-hidden="true">{page + 1}/{total}</span>
-            <button type="button" className="flv-card__ghost" aria-label={copy.next} title={copy.next} disabled={last} onClick={() => goTo(page + 1)}><ChevronDown size={14} aria-hidden="true" /></button>
+            <button type="button" className="flv-card__ghost" aria-label={copy.next} data-tip={copy.next} disabled={last} onClick={() => goTo(page + 1)}><ChevronDown size={14} aria-hidden="true" /></button>
           </span>
         ) : undefined}
       >

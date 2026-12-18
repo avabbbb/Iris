@@ -70,7 +70,7 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={menuLabel}
-        title={menuLabel}
+        data-tip={menuLabel}
         onClick={() => setOpen(value => !value)}
       >
         <img {...brandLogoImg(20)} />
@@ -93,7 +93,7 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
                 role="menuitemradio"
                 aria-checked={active}
                 aria-disabled={blocked || undefined}
-                title={hint}
+                data-tip={hint}
                 data-member-kind={member.kind}
                 data-member-state={member.state}
                 className={active ? 'is-active' : undefined}
@@ -119,7 +119,7 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
                     role="menuitem"
                     className="agent-team-remove"
                     aria-label={zh ? `移除${member.name}` : `Remove ${member.name}`}
-                    title={zh ? '移除' : 'Remove'}
+                    data-tip={zh ? '移除' : 'Remove'}
                     data-testid="agent-team-remove"
                     onClick={() => onRemove(member)}
                   >
@@ -136,7 +136,7 @@ function AgentLogoMenu({ section, memberId, roster, leaderBusy, canOpenCards, on
               role="menuitem"
               className="agent-logo-menu__add"
               aria-disabled={adding || leaderBusy || undefined}
-              title={leaderBusy ? (zh ? '奶蛙正在回复，结束后再新增' : 'Naiwa is replying; add one when it finishes') : undefined}
+              data-tip={leaderBusy ? (zh ? '奶蛙正在回复，结束后再新增' : 'Naiwa is replying; add one when it finishes') : undefined}
               data-testid="agent-team-add"
               onClick={() => {
                 if (adding || leaderBusy) return;

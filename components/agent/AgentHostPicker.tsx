@@ -162,7 +162,7 @@ export function AgentHostPicker({ projectTitle, language = 'zho' }: AgentHostPic
           <h2>{copy.title}</h2>
           <p>{copy.description}</p>
         </div>
-        <button type="button" onClick={() => void scan()} disabled={scanning || Boolean(pendingId)} className="agent-picker__refresh" aria-label={copy.refresh} title={copy.refresh}>
+        <button type="button" onClick={() => void scan()} disabled={scanning || Boolean(pendingId)} className="agent-picker__refresh" aria-label={copy.refresh} data-tip={copy.refresh}>
           <RefreshCw size={14} className={scanning ? 'animate-spin' : undefined} />
         </button>
       </header>
@@ -178,14 +178,14 @@ export function AgentHostPicker({ projectTitle, language = 'zho' }: AgentHostPic
             <span className={`agent-picker__dot is-${selectedActive ? 'ready' : linking ? 'waiting' : selectedStatus.state}`} aria-hidden="true" />
             <div className="agent-picker__current-name">
               <span className="agent-picker__eyebrow">{copy.currentAgent}</span>
-              <h3 title={selectedHost.label}>{selectedHost.label}</h3>
+              <h3 data-tip={selectedHost.label}>{selectedHost.label}</h3>
             </div>
           </div>
           <div className="agent-picker__badges">
             <span className={`agent-picker__badge agent-picker__badge--tier${selectedReadiness.experimental ? ' is-experimental' : ''}`}>{selectedReadiness.label}</span>
             <span className={`agent-picker__badge is-${selectedActive ? 'ready' : linking ? 'waiting' : selectedStatus.state}`}>{stateText(selectedStatus.state, selectedActive)}</span>
           </div>
-          {projectTitle && <div className="agent-picker__current-workflow"><p>{copy.workflow}</p><strong title={projectTitle}>{projectTitle}</strong></div>}
+          {projectTitle && <div className="agent-picker__current-workflow"><p>{copy.workflow}</p><strong data-tip={projectTitle}>{projectTitle}</strong></div>}
           <button type="button" className="agent-picker__primary-action" disabled={selectedActive || Boolean(pendingId) || linking} onClick={() => void useHost(selectedHost.id)}>{selectedBusy ? copy.preparing : selectedActive ? copy.inUse : linking ? copy.connecting : actionLabel(selectedStatus, selectedHost.label, language)}</button>
           <p className="agent-picker__message">{statusMessage}</p>
         </section>
@@ -203,7 +203,7 @@ export function AgentHostPicker({ projectTitle, language = 'zho' }: AgentHostPic
               return (
                 <div key={id} role="listitem" className="agent-card">
                   <span aria-hidden="true" className={`agent-card__dot is-${active ? 'ready' : linking ? 'waiting' : status.state}`} />
-                  <button type="button" onClick={() => selectHost(id)} aria-pressed={selectedId === id} className="agent-card__body" title={host.label}>
+                  <button type="button" onClick={() => selectHost(id)} aria-pressed={selectedId === id} className="agent-card__body" data-tip={host.label}>
                     <strong>{host.label}</strong>
                     <span className="agent-card__meta">
                       <span className="agent-card__status">{stateText(status.state, active)}</span>

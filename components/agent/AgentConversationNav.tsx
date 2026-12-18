@@ -155,7 +155,7 @@ export function AgentScrollToLatest({ visible, language, onClick }: { visible: b
   if (!visible) return null;
   return (
     <div className="agent-scroll-latest">
-      <button type="button" className="agent-scroll-latest__btn" aria-label={label} title={label} data-tip={label} onClick={onClick}>
+      <button type="button" className="agent-scroll-latest__btn" aria-label={label} data-tip={label} data-tip-placement="top" onClick={onClick}>
         {/* Hark 的 ∨ 是一只「海鸥」：两段弧在中间尖角相交、两端翘平，比 lucide ChevronDown 更宽更浅，圆头。 */}
         <svg className="agent-scroll-latest__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 8.5C7.8 8.5 10.6 11.4 12 15.5c1.4-4.1 4.2-7 7.5-7" /></svg>
       </button>

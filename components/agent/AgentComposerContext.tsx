@@ -48,13 +48,13 @@ export function AgentComposerContext({ language, projectTitle, nodeCount, refere
   return (
     <div className="agent-composer-context" data-testid="agent-composer-context">
       <div className="agent-composer-context__chips">
-        <span className="agent-context-chip" data-testid="agent-context-project" title={projectTitle}>
+        <span className="agent-context-chip" data-testid="agent-context-project" data-tip={projectTitle}>
           <PanelsTopLeft size={12} aria-hidden="true" />
           <span className="agent-context-chip__label">{projectTitle || (en ? 'Untitled canvas' : '未命名画布')}</span>
           <span className="agent-context-chip__meta">{contextLabel}</span>
         </span>
         <span className="agent-context-chip agent-context-chip--conn" data-testid="agent-context-connection" data-on={linked ? '' : undefined}
-          title={en ? 'Browser extension connection' : '浏览器扩展连接'}>
+          data-tip={en ? 'Browser extension connection' : '浏览器扩展连接'}>
           <Link2 size={12} aria-hidden="true" />
           <i className="agent-context-chip__dot" aria-hidden="true" />
           <span className="agent-context-chip__label">{linked ? (en ? 'Extension linked' : '扩展已连接') : (en ? 'No connections' : '未连接')}</span>
@@ -64,7 +64,7 @@ export function AgentComposerContext({ language, projectTitle, nodeCount, refere
         data-testid="agent-approval-toggle" data-tone={approvalToggleTone(mode)}>
         {APPROVAL_TOGGLE.map(item => (
           <button key={item.mode} type="button" role="radio" aria-checked={mode === item.mode}
-            className="agent-approval-toggle__seg" title={hints[item.mode]}
+            className="agent-approval-toggle__seg" data-tip={hints[item.mode]}
             onClick={() => { if (mode !== item.mode) onModeChange(item.mode); }}>
             {en ? item.en : item.zho}
           </button>

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AtSign, BookMarked, Box, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Minimize2, Plus, Quote, RotateCw, Send, Square, Trash2, Video, X, Zap } from 'lucide-react';
+import { AtSign, BookMarked, Box, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Plus, Quote, RotateCw, Send, Square, Trash2, Video, X, Zap } from 'lucide-react';
 import { playNaiwaChime } from '../../services/naiwaSpriteAudio';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { AgentVoiceRibbon } from './AgentVoiceRibbon';
@@ -109,7 +109,9 @@ import { AgentScrollToLatest, AgentTurnTimeline, activeMessageScroller, messageS
 import { isAwayFromBottom, nextStickToBottom, editableTurnText, splitConversationTurns } from './agentConversationNavModel';
 import { quotePreview, withQuote } from './agentQuote';
 import { agentSlashCommands, insertSlashCommand, type AgentSlashCommand } from './agentSlashCommands';
-import { parseCompactCommand } from '../../services/agentCompaction';
+import { DEFAULT_KEEP_RECENT_TURNS, parseCompactCommand } from '../../services/agentCompaction';
+import { AgentContextMeter, type AgentContextMeterCopy } from './AgentContextMeter';
+import { useTooltipLayer } from '../ui/tooltipLayer';
 import { attachmentFile, errorRetryTarget } from './agentErrorRetry';
 import { activityAfterConfirmation, advanceConfirmation, agentLayerReducer, blockerAfterCredentialSignal, closedLayers, enqueueConfirmation, needsCredential, rejectAllConfirmations, useAgentTurn, type ConfirmationQueue } from './agentPanelState';
 
@@ -612,6 +614,17 @@ const userApiKeysRef = useRef(userApiKeys);
     if (typeof value === 'function') return String(value(...args));
     return value === undefined ? key : String(value);
   }, [language]);
+  useTooltipLayer();
+  const contextMeterCopy = useMemo<AgentContextMeterCopy>(() => ({
+    title: t('agentPanel.compactContext'),
+    usage: (used, max, percent) => t('agentPanel.compactConfirmUsage', used, max, percent),
+    hint: t('agentPanel.compactContextHint'),
+    notNeeded: t('agentPanel.compactNotNeeded'),
+    compact: t('agentPanel.compactConfirmAction'),
+    cancel: t('agentPanel.compactConfirmCancel'),
+    skip: t('agentPanel.compactConfirmSkip'),
+    meterTip: (used, max, percent) => t('agentPanel.contextMeterTip', used, max, percent),
+  }), [t]);
 
   const untitledAsset = t('agentPanel.referenceUntitledAsset');
   const referenceGroups = useMemo(() => {
@@ -1128,7 +1141,7 @@ const userApiKeysRef = useRef(userApiKeys);
   sessionDirectoryRef.current = { open: handleOpenSession, create: handleNewConversation };
 
   /**
-   * 手动压缩：/compact [聚焦说明] 或会话菜单「压缩上下文」。只对浏览器内置内核可用，运行中不压缩。
+   * 手动压缩：/compact [聚焦说明]，或点输入框旁的用量（先弹确认卡，见 AgentContextMeter）。只对浏览器内置内核可用，运行中不压缩。
    * 聚焦说明拼进摘要要求；最近几轮保留原文；过程由末尾的奶蛙压缩胶囊表示（compaction_start / compaction_end）。
    */
   const handleCompactContext = async (focus?: string) => {
@@ -1882,6 +1895,8 @@ const userApiKeysRef = useRef(userApiKeys);
       focusComposer();
     } else if (payload.prompt?.trim()) {
       const incoming = payload.prompt.trim();
+      // autoSend（空画布输入框）：输入框是空的才自动发，走与首页一句话同一条 autoSendRef → send() 路径；有草稿时只追加。
+      if (payload.autoSend && !prompt.trim()) autoSendRef.current = { projectId: project.id, text: incoming };
       setPrompt(current => (current.trim() ? `${current.trim()}\n${incoming}` : incoming));
       focusComposer();
     } else if (groupRefs.length > 0) {
@@ -2388,7 +2403,7 @@ const userApiKeysRef = useRef(userApiKeys);
           className="agent-header-title"
           aria-label={t('agentPanel.history')}
           aria-expanded={sessionsOpen}
-          title={t('agentPanel.history')}
+          data-tip={t('agentPanel.history')}
           onClick={() => { dispatchLayer({ type: 'toggle', layer: 'sessions' }); setSessionMenuView('sessions'); if (!sessionsOpen) void refreshSessions(); }}
         ><span>{activeSessionTitle}</span><ChevronDown size={13} /></button>
         {sessionsOpen && (
@@ -2400,18 +2415,17 @@ const userApiKeysRef = useRef(userApiKeys);
                   {!memoryEntries?.length && <p className="agent-session-menu__empty">{t('agentPanel.memoryEmpty')}</p>}
                   {(memoryEntries || []).map(entry => (
                     <div key={entry.id} className="agent-session-menu__item">
-                      <button type="button" title={entry.text} onClick={() => undefined}>
+                      <button type="button" data-tip={entry.text} onClick={() => undefined}>
                         <strong>{entry.text}</strong>
                         <small>{formatSessionTime(new Date(entry.updatedAt).toISOString(), language)}{entry.tags?.length ? ' · ' + entry.tags.join('、') : ''}</small>
                       </button>
-                      <button type="button" aria-label={`${t('agentPanel.deleteMemory')} ${entry.text}`} title={t('agentPanel.deleteMemory')} onClick={() => void useAgentMemoryStore.getState().remove(project.id, entry.id)}><Trash2 size={12} /></button>
+                      <button type="button" aria-label={`${t('agentPanel.deleteMemory')} ${entry.text}`} data-tip={t('agentPanel.deleteMemory')} onClick={() => void useAgentMemoryStore.getState().remove(project.id, entry.id)}><Trash2 size={12} /></button>
                     </div>
                   ))}
                 </div>
               </>
             ) : (<>
             <button type="button" role="menuitem" onClick={() => void handleNewConversation()}><Plus size={14} /><span><strong>{t('agentPanel.newChat')}</strong><small>{t('agentPanel.newChatHint')}</small></span></button>
-            {kernelRef.current && <button type="button" role="menuitem" disabled={sending} onClick={() => void handleCompactContext()}><Minimize2 size={14} /><span><strong>{t('agentPanel.compactContext')}</strong><small>{t('agentPanel.compactContextHint')}</small></span></button>}
             {kernelRef.current && <button type="button" role="menuitem" onClick={openMemoryView}><BookMarked size={14} /><span><strong>{t('agentPanel.projectMemory')}</strong><small>{t('agentPanel.projectMemoryHint', memoryEntries?.length || 0)}</small></span></button>}
             <div className="agent-session-menu__list">
               {sessionList.length === 0 && <p className="agent-session-menu__empty">{t('agentPanel.noHistory')}</p>}
@@ -2435,11 +2449,11 @@ const userApiKeysRef = useRef(userApiKeys);
             type="button"
             className="agent-new-chat-btn is-icon"
             aria-label={language === 'zho' ? '复制整个对话' : 'Copy conversation'}
-            title={language === 'zho' ? '复制整个对话（Markdown）' : 'Copy conversation as Markdown'}
+            data-tip={language === 'zho' ? '复制整个对话（Markdown）' : 'Copy conversation as Markdown'}
             disabled={transcriptMessages.length === 0}
             onClick={() => void copyConversation()}
           ><Copy size={15} /></button>
-          <button type="button" className="agent-new-chat-btn is-icon" aria-label={t('agentPanel.newChat')} title={t('agentPanel.newChat')} onClick={() => void handleNewConversation()}><Plus size={15} /></button>
+          <button type="button" className="agent-new-chat-btn is-icon" aria-label={t('agentPanel.newChat')} data-tip={t('agentPanel.newChat')} onClick={() => void handleNewConversation()}><Plus size={15} /></button>
           <DrawerChromeGrip />
           <DrawerChromeMode />
           <DrawerChromeCollapse />
@@ -2532,7 +2546,7 @@ const userApiKeysRef = useRef(userApiKeys);
               ? (language === 'zho' ? '已加入上下文' : 'Added to context')
               : (language === 'zho' ? `已添加分组「${groupBanner.label}」（${groupBanner.nodeIds.length} 个节点）` : `Added group "${groupBanner.label}" (${groupBanner.nodeIds.length} nodes)`)}</span>
             {groupBanner.nodeIds.length <= 1 ? null : groupBanner.saved
-              ? <small title={groupBanner.evaluationNote}>{groupBanner.installed
+              ? <small data-tip={groupBanner.evaluationNote}>{groupBanner.installed
                 ? (language === 'zho' ? '已保存，并装入本机 Skill 注册表' : 'Saved and installed as a local Skill')
                 : groupBanner.evaluationNote
                   ? (language === 'zho' ? `已保存到「我的」；未装入注册表：${groupBanner.evaluationNote}` : `Saved to My Skills; not installed: ${groupBanner.evaluationNote}`)
@@ -2627,8 +2641,8 @@ const userApiKeysRef = useRef(userApiKeys);
         >
           {quote && <div className="agent-quote-bar" role="group" aria-label={t('agentPanel.quoteReply')} data-testid="agent-quote-bar">
             <div className="agent-quote-bar__head"><Quote size={12} aria-hidden="true" /><strong>{t('agentPanel.quoteReply')}</strong></div>
-            <p className="agent-quote-bar__text" title={quote.text}>&gt; {quotePreview(quote.text)}</p>
-            <button type="button" className="agent-quote-bar__close" aria-label={t('agentPanel.quoteCancel')} title={t('agentPanel.quoteCancel')} onClick={() => { setQuote(null); focusComposer(); }}><X size={12} /></button>
+            <p className="agent-quote-bar__text" data-tip={quote.text}>&gt; {quotePreview(quote.text)}</p>
+            <button type="button" className="agent-quote-bar__close" aria-label={t('agentPanel.quoteCancel')} data-tip={t('agentPanel.quoteCancel')} onClick={() => { setQuote(null); focusComposer(); }}><X size={12} /></button>
           </div>}
           {/* 语音听写中：薄荷丝带 + 实时转写行；浏览器不支持时麦克风不显示，这里也不出现。 */}
           <AgentVoiceRibbon listening={voiceInput.listening} transcript={voiceInput.interimTranscript} error={voiceInput.error} language={language} />
@@ -2812,7 +2826,7 @@ const userApiKeysRef = useRef(userApiKeys);
               <AgentModelPicker userApiKeys={userApiKeys} onAddApiKey={onAddApiKey} onUpdateApiKey={onUpdateApiKey} open={modelPickerOpen} onOpenChange={open => dispatchLayer(open ? { type: 'open', layer: 'modelPicker' } : { type: 'close', layer: 'modelPicker' })} language={language} />
               <div className="agent-mode-control agent-approval-control">
                 {/* 只留图标：当前模式与说明在 tooltip 和读屏名里。 */}
-                <button type="button" className="agent-approval-trigger" aria-label={`${t('agentPanel.approvalMode')}：${t(APPROVAL_MODE_COPY[mode].label)}`} title={`${t(APPROVAL_MODE_COPY[mode].label)} · ${t(APPROVAL_MODE_COPY[mode].hint)}`} aria-expanded={modeOpen} onClick={() => dispatchLayer({ type: 'toggle', layer: 'mode' })}>{(() => { const Icon = APPROVAL_MODE_COPY[mode].icon; return <Icon size={15} aria-hidden="true" />; })()}</button>
+                <button type="button" className="agent-approval-trigger" aria-label={`${t('agentPanel.approvalMode')}：${t(APPROVAL_MODE_COPY[mode].label)}`} data-tip={`${t(APPROVAL_MODE_COPY[mode].label)} · ${t(APPROVAL_MODE_COPY[mode].hint)}`} aria-expanded={modeOpen} onClick={() => dispatchLayer({ type: 'toggle', layer: 'mode' })}>{(() => { const Icon = APPROVAL_MODE_COPY[mode].icon; return <Icon size={15} aria-hidden="true" />; })()}</button>
                 {modeOpen && <div className="agent-mode-menu" role="menu" aria-label={t('agentPanel.approvalMode')}>
                   {APPROVAL_MODE_ORDER.map(item => {
                     const copy = APPROVAL_MODE_COPY[item];
@@ -2847,25 +2861,20 @@ const userApiKeysRef = useRef(userApiKeys);
               </div>
               <CreationModeTag value={creationMode} onReset={() => setCreationMode('all')} language={language} />
               {contextUsage && contextUsage.usedTokens > 0 && kernelRef.current && (
-                <button
-                  type="button"
-                  className={`agent-context-meter${contextUsage.ratio >= 0.75 ? ' is-warm' : ''}`}
-                  data-testid="agent-context-meter"
+                <AgentContextMeter
+                  usage={contextUsage}
                   disabled={sending}
-                  title={language === 'zho'
-                    ? `当前上下文约 ${contextUsage.usedTokens.toLocaleString()} / ${contextUsage.maxTokens.toLocaleString()} tokens（${Math.round(contextUsage.ratio * 100)}%），点击压缩上下文`
-                    : `Context ~${contextUsage.usedTokens.toLocaleString()} / ${contextUsage.maxTokens.toLocaleString()} tokens (${Math.round(contextUsage.ratio * 100)}%). Click to compact.`}
-                  onClick={() => void handleCompactContext()}
-                >
-                  {Math.round(contextUsage.ratio * 100)}% · {(contextUsage.usedTokens / 1000).toFixed(1)}k
-                </button>
+                  tooShort={userTurnCountRef.current <= DEFAULT_KEEP_RECENT_TURNS}
+                  copy={contextMeterCopy}
+                  onCompact={() => void handleCompactContext()}
+                />
               )}
               {voiceInput.supported && <button
                 type="button"
                 className={`hark-voice-btn${voiceInput.listening ? ' is-listening' : ''}`}
                 data-testid="agent-composer-voice-btn"
                 aria-pressed={voiceInput.listening}
-                title={voiceInput.listening ? (language === 'zho' ? '停止语音输入' : 'Stop voice input') : (language === 'zho' ? '语音输入指令' : 'Voice dictation')}
+                data-tip={voiceInput.listening ? (language === 'zho' ? '停止语音输入' : 'Stop voice input') : (language === 'zho' ? '语音输入指令' : 'Voice dictation')}
                 aria-label={voiceInput.listening ? (language === 'zho' ? '停止语音输入' : 'Stop voice input') : (language === 'zho' ? '语音输入' : 'Voice input')}
                 onClick={voiceInput.toggle}
               >
@@ -2876,7 +2885,7 @@ const userApiKeysRef = useRef(userApiKeys);
               ? <span className="agent-composer__running">
                   {/* 运行中也能发：插话进当前这一轮或排在它之后；停止是独立按钮。「运行中」状态只在消息流的思考指示里显示。 */}
                   {(prompt.trim() || references.length > 0 || attachments.length > 0) && turn.phase !== 'stopping'
-                    ? <button type="button" className="agent-composer__send agent-composer__send--queue" aria-label={t('agentPanel.inputQueueSendRunning')} title={t('agentPanel.inputQueueSendRunningTitle')} onClick={() => void send('enter')}><Send size={15} /></button>
+                    ? <button type="button" className="agent-composer__send agent-composer__send--queue" aria-label={t('agentPanel.inputQueueSendRunning')} data-tip={t('agentPanel.inputQueueSendRunningTitle')} onClick={() => void send('enter')}><Send size={15} /></button>
                     : null}
                   <span className="agent-composer__stop">
                     <span className="agent-composer__send-ring" aria-hidden="true" />
@@ -2957,7 +2966,7 @@ function ComposerAttachmentTray({ attachments, label, removeLabel, kindLabel, on
               key={item.id}
               layout={!reduce}
               className="workflow-agent__attachment"
-              title={`${item.name} · ${kindLabel(item.kind)}`}
+              data-tip={`${item.name} · ${kindLabel(item.kind)}`}
               initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0, transition: reduce ? { duration: 0 } : { ...spring, delay: Math.min(index, 5) * 0.045 } }}
               exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: 0.88, transition: { duration: 0.16, ease } }}

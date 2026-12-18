@@ -127,7 +127,7 @@ describe('Iris Agent panel', () => {
     expect(screen.getByText('读取直接执行；每次修改或执行前询问')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /^自动/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitem', { name: /^自动/ }));
-    expect(screen.getByRole('button', { name: '审批模式：自动' })).toHaveAttribute('title', expect.stringContaining('自动'));
+    expect(screen.getByRole('button', { name: '审批模式：自动' })).toHaveAttribute('data-tip', expect.stringContaining('自动'));
     expect(localStorage.getItem('iris.agent.approvalMode')).toBe('yolo');
     // 审批模式只剩图标按钮：当前模式在读屏名与 tooltip 里。
     fireEvent.click(screen.getByRole('button', { name: /^审批模式：/ }));

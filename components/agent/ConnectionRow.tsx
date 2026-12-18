@@ -58,7 +58,7 @@ export function ConnectionRow({
         aria-expanded={open}
         aria-controls={detailsId}
         aria-label={moreLabel || (zh ? '详情' : 'Details')}
-        title={moreLabel || (zh ? '详情' : 'Details')}
+        data-tip={moreLabel || (zh ? '详情' : 'Details')}
         onClick={() => setOpen(v => !v)}
       >
         <ChevronRight className="conn-row__chev" size={16} strokeWidth={1.75} aria-hidden="true" />

@@ -34,7 +34,7 @@ export function AgentReceiptsSection({ language = 'zho' }: { language?: Lang }) 
       <div className="agent-section-head">
         <BookMarked size={14} aria-hidden="true" />
         <strong>{zh ? '项目共享回执' : 'Shared project receipts'}</strong>
-        <span className="agent-section-head__hint" title={zh ? '各 Agent 留下的任务、产物和决定，只读，所有 Agent 都能看到' : 'Tasks, artifacts and decisions any agent left here; read-only and visible to every agent'}>
+        <span className="agent-section-head__hint" data-tip={zh ? '各 Agent 留下的任务、产物和决定，只读，所有 Agent 都能看到' : 'Tasks, artifacts and decisions any agent left here; read-only and visible to every agent'}>
           {zh ? '各 Agent 留下的任务、产物和决定，只读，所有 Agent 都能看到' : 'Tasks, artifacts and decisions any agent left here; read-only and visible to every agent'}
         </span>
       </div>

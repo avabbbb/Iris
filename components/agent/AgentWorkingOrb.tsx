@@ -56,7 +56,7 @@ export function AgentWorkingOrb({ label, state, naiwa, tint, meta, size = 32 }: 
 
   return (
     <div className="agent-orb-host">
-      <div className="agent-orb-pill" data-size={size} data-state={state} data-naiwa={shown} data-testid="agent-working-orb" role="status" aria-live="polite" title={label + '…'}>
+      <div className="agent-orb-pill" data-size={size} data-state={state} data-naiwa={shown} data-testid="agent-working-orb" role="status" aria-live="polite" data-tip={label + '…'}>
         <span className="agent-orb-stack">
           {leaving && <OrbPhase key={'out-' + leaving.key} phase={leaving} size={size} tint={tint} leaving />}
           <OrbPhase key={'in-' + current.key} phase={current} size={size} tint={tint} />

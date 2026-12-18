@@ -100,7 +100,7 @@ export function AgentRunPlanCard({
       description: prompt || planCopy.runNoPrompt,
       chip: model,
       actions: onFocusNode ? (
-        <button type="button" className="flv-plan__mini-btn" title={copy.planFocusNode} onClick={() => onFocusNode(item.nodeId)}>
+        <button type="button" className="flv-plan__mini-btn" data-tip={copy.planFocusNode} onClick={() => onFocusNode(item.nodeId)}>
           <Crosshair size={12} aria-hidden="true" />{planCopy.runLocate}
         </button>
       ) : undefined,
@@ -120,7 +120,7 @@ export function AgentRunPlanCard({
 
   // 「改一下」只在计划已经停下来时出现（做完 / 出错 / 选了手动 / 选了调整）；运行中不给，避免同一轮两头改。
   const amendButton = !pending && onAmend && view.phase !== 'running'
-    ? <AgentCardButton title={copy.planAmendHint} onClick={onAmend} data-testid="agent-plan-amend">{copy.planAmend}</AgentCardButton>
+    ? <AgentCardButton data-tip={copy.planAmendHint} onClick={onAmend} data-testid="agent-plan-amend">{copy.planAmend}</AgentCardButton>
     : null;
   const decidedActions = decision === 'auto' ? (
     <span className="flv-plan__badge agent-plan__progress" data-tone={view.phase === 'running' ? 'running' : view.phase === 'failed' ? 'failed' : 'done'}>
@@ -131,7 +131,7 @@ export function AgentRunPlanCard({
   const footActions = pending ? (
     <>
       <AgentCardButton onClick={() => onDecide?.('manual', { session: false })}>{copy.planManualRun}</AgentCardButton>
-      <AgentCardButton title={copy.planAdjustHint} onClick={() => onDecide?.('adjust', { session: false })}>{copy.planAdjust}</AgentCardButton>
+      <AgentCardButton data-tip={copy.planAdjustHint} onClick={() => onDecide?.('adjust', { session: false })}>{copy.planAdjust}</AgentCardButton>
       <AgentCardButton variant="primary" enterHint className="agent-plan__primary" disabled={blocked} aria-label={costText ? `${copy.planAutoRun} · ${costText}` : undefined} onClick={() => onDecide?.('auto', { session: Boolean(offerMandate && session) })}>
         {primaryLabel}
       </AgentCardButton>
