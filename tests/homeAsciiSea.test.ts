@@ -1,4 +1,4 @@
-// 首页 ASCII 水面（2026-12-18）：纯函数部分。
+// 首页 ASCII 背景（2026-12-18，2026-12-20 改成整屏平铺）：纯函数部分。
 import { describe, expect, it } from 'vitest';
 import { SEA_RAMP, seaFishAt, seaRowText } from '../components/home/HomeAsciiSea';
 
@@ -9,10 +9,14 @@ describe('seaRowText', () => {
     expect([...row].every(ch => (SEA_RAMP as readonly string[]).includes(ch))).toBe(true);
     expect(seaRowText(120, 3, 30, 1.5)).toBe(row);
   });
-  it('moves over time and is sparser near the viewer than at the horizon', () => {
+  it('moves over time; flat (no perspective): top and bottom rows carry similar ink, and it stays sparse', () => {
     expect(seaRowText(200, 5, 30, 0)).not.toBe(seaRowText(200, 5, 30, 2));
     const ink = (s: string) => [...s].filter(ch => ch !== ' ').length;
-    expect(ink(seaRowText(400, 0, 30, 0))).toBeGreaterThan(ink(seaRowText(400, 29, 30, 0)));
+    const top = ink(seaRowText(400, 0, 30, 0));
+    const bottom = ink(seaRowText(400, 29, 30, 0));
+    expect(Math.abs(top - bottom)).toBeLessThan(120);
+    expect(top).toBeGreaterThan(20);
+    expect(top).toBeLessThan(400 * 0.8);
   });
 });
 

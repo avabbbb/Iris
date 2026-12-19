@@ -37,7 +37,6 @@ import {
   type HomeStripItem,
 } from './homeModel';
 import { PixelScatter, useFlyingMenu } from './FlyingMenu';
-import { HomePixelHorizon } from './HomePixelHorizon';
 import { HomeAsciiSea } from './HomeAsciiSea';
 import { BrailleLoader } from '../ui/BrailleLoader';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
@@ -751,7 +750,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
       </aside>
 
       <main className={'iris-home__stage'}>
-        <HomePixelHorizon />
+        <HomeAsciiSea />
         {!sidebarOpen && (
           <button type={'button'} className={'iris-home__reopen'} aria-label={zh ? '展开侧栏' : 'Expand sidebar'} title={zh ? '展开侧栏' : 'Expand sidebar'} onClick={() => setSidebarOpen(true)}>
             <img {...brandLogoImg(24)} />
@@ -786,7 +785,6 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
             </svg>
           )}
           <div className={'iris-home__shelf'} ref={shelfRef}>
-            <HomeAsciiSea />
             <span className={'iris-home__zone is-left'} aria-hidden={'true'}>{hasProjects ? (zh ? '最近项目' : 'Recent') : (zh ? '开始' : 'Start')}</span>
             <div className={'iris-home__shelf-clip'}>
             <div
