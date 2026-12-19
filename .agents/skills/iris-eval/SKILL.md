@@ -65,6 +65,17 @@ not a coding agent; the steps below are tuned for that.
    (`eval/experiments/phase1-pilot.json`) and `npm run eval:experiment -- plan` first
    (token estimate per arm, nothing sent). Switches without a real product
    toggle are refused, never faked.
+13. **Analyse failures from evidence.** `npm run eval:analyze` clusters
+   failed traces deterministically (layer + most consequential failed check +
+   tool error codes) into records with facts, evidence (trace / step / quote),
+   a separate root-cause *hypothesis*, a fix and a regression case; a record
+   without evidence is rejected. The evaluator is a layer too (human vs code
+   disagreements, mutants left to a judge, pending items). The optional LLM
+   pass stays off unless the user OKs the spend.
+14. **Holdout is acceptance-only.** Any task you look at to analyse failures
+   or tune prompts / skills / checks becomes dev. Run the holdout once, when a
+   conclusion is due, and read totals only. Before adding holdout families,
+   check for shared clauses / templates / assets with the regression set.
 
 ## Route: what situation are you in?
 
@@ -153,7 +164,10 @@ not a coding agent; the steps below are tuned for that.
   2. group critiques into failure modes → write `eval/review-data/patterns.json`
      as `{ "failureModes": [{ "id", "name", "description", "traceIds" }] }`
      (`EvalFailureMode` in `types/evalTrace.ts`; the workbench's 进度 view shows
-     it). There is no clustering script in the repo yet: you write this file;
+     it). `npm run eval:analyze` gives a deterministic first cut from the
+     failed checks, labels and mutation results (`failures.json`, shown in the
+     workbench's 「分析」 tab with coverage and the evaluator-check table); the
+     failure-mode names still come from the user's critiques;
   3. classify each mode's **layer**: 题目错 (task) / 检查错 (check) /
      标准不清 (rubric) / Iris 真错 — there is no layer field, so start the
      `description` with it, e.g. `[Iris 真错] …`;
@@ -194,6 +208,10 @@ labels; nothing is generated and nothing is paid for.
   Step 3; a VLM critic is a judge (Steps 5–6: one failure mode each, TPR / TNR
   against these labels); a repair loop is compared with best-of-N at equal
   spend using `group` and `attempt`.
+- Two outputs of the same group can be compared blind: 生成 → 方式「两两比较（匿名）」
+  shows only A / B (sides randomised per reviewer, model / version / id hidden
+  until saved); answers A 更好 / B 更好 / 差不多 / 都不能用 + optional reason,
+  stored in the library's `comparisons.jsonl`.
 
 ## Step 4 — Fix before automating
 

@@ -253,6 +253,17 @@ failure modes*, not by which tasks are cheap.
 certification runs. When a holdout task is exposed in the repository it graduates
 to regression, and its holdout slot must be replaced.
 
+**Holdout is acceptance-only (2026-12-20).** A holdout task that anyone looks at to
+analyse failures, or uses to tune prompts, skills or checks, is no longer holdout: it
+becomes a development task (here: `regression`, or `dev` if it also earns a smoke
+slot) and its holdout slot is replaced. Run the holdout once when a conclusion is
+due and read the totals, not single traces. Mutation testing (`eval:mutation`), the
+failure analyst (`eval:analyze`) and experiments (`eval:experiment`) use the
+regression set only. Before adding holdout families, audit them against the
+regression set for shared clauses, templates and assets (the 2026-12-20 audit found
+one local holdout family sharing a wardrobe-rule sentence with two regression
+families; it was moved to dev).
+
 The point of the split is that improving regression must not be confused with
 generalising. If a change improves `regression` while `holdout` stays flat, the
 change is overfitting to the public tasks.
