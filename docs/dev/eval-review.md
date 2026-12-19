@@ -92,6 +92,7 @@ npm run eval:review -- export            # annotations.jsonl
 npm run eval:review -- summary           # 数量、结论、任务状态、技能 / 工具族路由 precision / recall / F1（按 mock / real 分开）
 npm run eval:coverage                    # 覆盖度：任务、程序化通过、核实通过、有待检查项的任务、待检查项、真实运行（写 eval/review-data/coverage.json）
 npm run eval:core-intent -- --check      # 每条任务的核心意图和家族规则一致
+npm run eval:mutation                    # 变异测试：好回复的单点故障变体，评测有没有发现（写 eval/review-data/mutation.json）
 node scripts/eval-chat.mjs --mode mock --traces       # 任意 chat 评测顺带写轨迹
 npm run eval:review -- push-langfuse     # 把本地轨迹推到 Langfuse（需要 LANGFUSE_* 环境变量）
 ```

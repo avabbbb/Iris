@@ -50,6 +50,14 @@ not a coding agent; the steps below are tuned for that.
    checks it where it can (`chat.core_intent`: topic terms in the
    deliverable's content); otherwise it is a pending judge item. A new family
    needs a core-intent rule before its tasks can pass.
+11. **Test the evaluator, not just Iris.** `npm run eval:mutation` replays
+   single-fault mutants of good replies (off-topic, missing deliverable,
+   swapped reference, ignored last change, faked success, duplicate paid
+   submit, skill read but not followed, fix that breaks earlier content …)
+   and reports caught / pending / missed per mutant type with the layer that
+   should catch it. Close cheap misses with code checks derived from task data
+   (`eval/lib/derived-checks.mjs`). Mutants measure detectability, never how
+   often Iris makes the mistake.
 
 ## Route: what situation are you in?
 

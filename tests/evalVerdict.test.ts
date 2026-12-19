@@ -12,6 +12,7 @@ import { validateAll } from '../eval/lib/loader.mjs';
 import { explainChatPredicates, runChatCheck } from '../eval/graders/chat.mjs';
 import { createChatMockRunner, loadChatMocks } from '../eval/runners/chat.mjs';
 import { CORE_INTENT_KEY, applyCoreIntent, deriveCoreIntent } from '../eval/lib/core-intent.mjs';
+import { deriveChecks } from '../eval/lib/derived-checks.mjs';
 import { coverageSummary, taskVerdict } from '../eval/lib/verdict.mjs';
 import { routingSummary } from '../eval/review/trace.mjs';
 
@@ -55,7 +56,7 @@ describe('core intent', () => {
     for (const task of tasks) {
       const intent = deriveCoreIntent(task);
       expect(task.chat.coreIntent, task.id).toEqual(intent);
-      expect(applyCoreIntent(task, intent), task.id).toEqual(task);
+      expect(applyCoreIntent(task, intent, deriveChecks(task)), task.id).toEqual(task);
       expect(['code', 'judge']).toContain(intent.method);
       expect(Boolean(task.expected.predicates[CORE_INTENT_KEY]), task.id).toBe(intent.method === 'code');
     }

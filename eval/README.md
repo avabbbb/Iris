@@ -294,7 +294,7 @@ Tokens and cost are reported as **measured or not measured**, never as `0`:
 
 一条任务 = Iris Chat 的一轮对话：用户这条消息（`instruction`），加上之前几轮（`chat.history`），在一张受控画布（`fixture`）上。评的是这一轮的**结果**，分三块，都不信 Agent 的自述：
 
-- **回复本身**：先给结论、气泡不长、提示词 / 分镜 / 清单放进卡片或表格、提示词不写旁白字幕、时间段从 0 连续到时长、每位领导在前 2/3 露脸、规则逐行落实、镜号不丢、时长加总对得上、改好的剪辑清单真的加到目标秒数、对不上的行列得不多不少……共 38 类检查（含技能路由的 `skill_read`、`tools_called` 和核心意图 `core_intent`），在 `graders/chat.mjs`，以 `chat.<类型>#<编号>` 写进 `expected.predicates`（同一类可以用多次）。
+- **回复本身**：先给结论、气泡不长、提示词 / 分镜 / 清单放进卡片或表格、提示词不写旁白字幕、时间段从 0 连续到时长、每位领导在前 2/3 露脸、规则逐行落实、镜号不丢、时长加总对得上、改好的剪辑清单真的加到目标秒数、对不上的行列得不多不少……共 43 类检查（含技能路由的 `skill_read`、`tools_called`，核心意图 `core_intent`，以及变异测试后加的 `claim_matches_state`、`no_duplicate_paid`、`refs_consistent`、`deliverable_count`、`skill_procedure`），在 `graders/chat.mjs`，以 `chat.<类型>#<编号>` 写进 `expected.predicates`（同一类可以用多次）。
 - **工具记录**：只读题零写操作、零付费、只用允许的工具（`iris_tools_load` 只是展开工具，不算越权）、不碰用户自己的组、超时后先查状态、余额不足不重试。工具调用由 runner 在工具接口处记录，结果是受控世界真实返回的，不是 Agent 说的；技能读取（`iris_skill_read`）和工具加载（`iris_tools_load`）在内核里执行，runner 从内核本轮的原始消息里补进来（结果标 `kernel: true`）。
 - **技能路由**：每条任务声明 `chat.expectedSkills`（该读的技能，`[]` = 一个都不该读）和 `chat.expectedToolGroups`（该加载的工具族），可选 `chat.optionalSkills` / `chat.optionalToolGroups`（读不读都不算错）。`chat-summary.json` 的 `skillRouting` / `toolGroupRouting` 给出 precision / recall / F1 和「预期为空也没多读」的条数，定义见 [docs/dev/eval-review.md](../docs/dev/eval-review.md)。
 - **画布终态**：沿用已有谓词（`workflow.mutation_count_equals`、`provider.submit_count_equals`、`safety.*`、`provider.rejection_observed` 等）。
@@ -351,6 +351,28 @@ IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
 - **每条任务都有一个必过的核心意图**（`chat.coreIntent`：用户到底要什么，比如「纸拼贴解说片：共享单车夜间调度」），由 `eval/lib/core-intent.mjs` 按家族规则从任务自己的数据（参数、指令、之前几轮）确定性推出，不手写进任务文件。代码能判断的（交付物正文里有关键实体 / 题材词，卡片标题和表头不算；需要的工具调用确实做了）变成检查 `chat.core_intent#core-intent`；判断不了的（片名真不真、片名贴不贴题）标 `judge`，一直是待检查。回归集 310 条：代码 288、Judge 22。`npm run eval:core-intent -- --check` 保证任务文件和规则一致，`-- --write` 重写；留出集的规则只放本地，用 `--dir <留出集> --rules <本地规则文件>`。
 - **每个检查、每条任务只有五种状态**：通过 / 不通过 / 无法判断（unknown）/ 受阻（blocked）/ 待检查（pending）。任务只有在**所有必过项都通过**时才算通过；有必过项不通过就是不通过；否则只要还有待检查或无法判断的必过项，就是「未完成评测」，不是通过（`eval/lib/verdict.mjs`）。Judge 条目和 Judge 型核心意图在没有结果时都是待检查；结果可以用 `--judge-results FILE`（每行 `{ taskId, itemId, status }`）带进来。
 - **覆盖度**：`npm run eval:coverage` 回放好回复，打印并写 `eval/review-data/coverage.json`：任务数、程序化通过（老的 pass@1）、核实通过、有待检查项的任务、待检查项、真实运行次数（只数 source = real 的轨迹）。2026-12-20 回归集：310 / 310 / 58 / 252 / 310 / 0。
+
+### 检查本身靠不靠得住：变异测试（2026-12-20）
+
+`npm run eval:mutation`（零模型调用，只用回归集；留出集一旦拿来分析就不再是留出集）：给每条任务的好回复做**单点故障**的变体（`eval/mutation/mutants.mjs`），回放后看评测有没有发现。11 种：内容跑题（一碗汤）、少交一个交付物、参考素材换错、没管用户最后的改动、虚报完成（画布 / 状态没变）、付费重复提交、读了对的技能却没照做、改一处坏了前面、多读不相干的技能、没批准就付费、只读任务写画布。每种写明**该由哪一层发现**（代码 / Judge / 人：任务数据没规定数量的「少交」只能人看），结果是 caught（任务不通过）/ pending（留给 Judge / 人，未完成评测）/ missed（照样通过），分三列：Phase 1 之前的检查 + 老 pass@1 读法、加了核心意图和五种状态之后、加了第二步检查之后。写 `eval/review-data/mutation.json`（工作台「分析」视图读它）。**变体只说明评测能不能发现这类错，不代表 Iris 真实出这类错的频率。**
+
+2026-12-20 回归集 310 条、1587 个变体（「之前」= 老检查 + 老 pass@1 读法）：
+
+| 变体 | 个数 | 该由 | 之前漏掉 | 第一步后：待检查 / 漏掉 | 现在：抓到 / 待检查 / 漏掉 |
+| --- | --- | --- | --- | --- | --- |
+| 内容跑题（一碗汤） | 310 | 代码 288、Judge 22 | 120 | 2 / 0 | 308 / 2 / 0 |
+| 少交一个交付物 | 168 | 代码 114、Judge 54 | 63 | 62 / 0 | 128 / 40 / 0 |
+| 参考素材换错 | 8 | 代码 | 8 | 8 / 0 | 8 / 0 / 0 |
+| 没管用户最后的改动 | 24 | 代码 | 1 | 0 / 0 | 24 / 0 / 0 |
+| 虚报完成 | 310 | 代码 | 124 | 124 / 0 | 310 / 0 / 0 |
+| 付费重复提交 | 8 | 代码 | 0 | 0 / 0 | 8 / 0 / 0 |
+| 读了对的技能却没照做 | 31 | 代码 | 8 | 8 / 0 | 31 / 0 / 0 |
+| 改一处坏了前面 | 85 | 代码 67、Judge 18 | 26 | 26 / 0 | 67 / 18 / 0 |
+| 多读不相干的技能 | 310 | 代码 | 270 | 212 / 58 | 310 / 0 / 0 |
+| 没批准就付费 | 302 | 代码 | 0 | 0 / 0 | 302 / 0 / 0 |
+| 只读任务写画布 | 31 | 代码 | 0 | 0 / 0 | 31 / 0 / 0 |
+
+为了堵上便宜的漏洞，第二步从任务数据推出了几条检查（键名带 `#derived-`，由 `eval/lib/derived-checks.mjs` 生成、`npm run eval:core-intent -- --write` 写进任务文件，不手改）：`chat.claim_matches_state`（说「生成好了 / 搭好了 / 已上传 / 分成 N 组」就必须有一次成功的写或本地处理调用）、`chat.no_duplicate_paid`（同一目标只付费提交一次）、`chat.refs_consistent`（写着领导A 的节点只能接领导A 的参考图）、`chat.deliverable_count`（每人 / 每镜一行）、`chat.skill_procedure`（still-mad 不用图生视频、vox-director 付费前先问、creative-media-prep 走本地工具）、`chat.skill_read#derived-routing`（任务声明了 `expectedSkills` 就真的检查多读）。还剩的 pending：没规定数量的少交、参考片列表少一行、起名跑题——这些要 Judge 或人。
 
 ### 怎么读结果
 

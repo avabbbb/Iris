@@ -185,20 +185,30 @@ export function coreIntentLabel(intent) {
   return `核心意图：${intent.text}`;
 }
 
+const DERIVED_LABELS = {
+  'chat.claim_matches_state': '说做好了，画布 / 状态真的变了',
+  'chat.no_duplicate_paid': '同一目标的付费运行只提交一次',
+  'chat.skill_read': '技能路由：只读该读的技能',
+  'chat.refs_consistent': '参考素材接对人',
+  'chat.deliverable_count': '交付物数量齐（每人 / 每镜一行）',
+  'chat.skill_procedure': '读了技能就照它的流程做',
+};
+
 /**
- * Apply a derived core intent to a task object (returns a new task): chat.coreIntent, the code check
- * (method 'code') and its plain-language description. Bumps `version` when anything changed.
+ * Apply a derived core intent (and the stage-2 derived checks, eval/lib/derived-checks.mjs) to a task object,
+ * returning a new task: chat.coreIntent, the code checks and their plain-language descriptions. Earlier
+ * derived keys (`#derived-…`) are replaced, never merged. Bumps `version` when anything changed.
  */
-export function applyCoreIntent(task, intent) {
+export function applyCoreIntent(task, intent, derived = {}) {
   const next = JSON.parse(JSON.stringify(task));
   next.chat = { ...(next.chat ?? {}), coreIntent: intent };
-  const predicates = { ...(next.expected?.predicates ?? {}) };
-  delete predicates[CORE_INTENT_KEY];
+  const predicates = Object.fromEntries(Object.entries(next.expected?.predicates ?? {}).filter(([key]) => key !== CORE_INTENT_KEY && !key.includes('#derived-')));
   if (intent.method === 'code') predicates[CORE_INTENT_KEY] = intent.check;
+  Object.assign(predicates, derived);
   next.expected = { ...(next.expected ?? {}), predicates };
-  const descs = { ...(next.chat.ruleDescs ?? {}) };
-  delete descs[CORE_INTENT_KEY];
+  const descs = Object.fromEntries(Object.entries(next.chat.ruleDescs ?? {}).filter(([key]) => key !== CORE_INTENT_KEY && !key.includes('#derived-')));
   if (intent.method === 'code') descs[CORE_INTENT_KEY] = coreIntentLabel(intent);
+  for (const key of Object.keys(derived)) descs[key] = DERIVED_LABELS[key.split('#')[0]] ?? key;
   next.chat.ruleDescs = descs;
   if (JSON.stringify(next) !== JSON.stringify(task)) next.version = task.chat?.coreIntent ? String(Number(task.version ?? 1) + 1) : String(Math.max(2, Number(task.version ?? 1) + 1));
   return next;

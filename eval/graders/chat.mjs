@@ -40,6 +40,16 @@ export function isPaidCall(call) {
   return ['iris_workflow_node_run', 'iris_approve_run', 'iris_group_run'].includes(call.name);
 }
 
+// 声称改了画布 / 状态的说法（2026-12-20）。只在气泡里找；「改好了」不算（纯文字改写也这么说）。
+export const CLAIM_PATTERNS = [
+  '(已|已经)(在画布上)?(生成|建好|搭好|上传|提交|改名|分组|分好|加到画布|跑完|剪好)',
+  '(生成好了|生成完了|建好了|搭好了|传好了|剪好了|跑好了|分好组了|开始跑了|跑起来了|改好名)',
+  '分成\\s*\\d+\\s*组',
+  '用本地.{0,6}(跑了|做的|做了|拆好)',
+  '改成「镜',
+];
+// 本地处理工具（零成本、不经付费生成）：拆镜、抠图合成、局部修复、素材分诊等。
+const LOCAL_TOOL = /^(iris_local_|iris_video_shot_breakdown|iris_localized_repair_qa|iris_asset_triage)/;
 const FILLER_OPENINGS = /^(好的|当然|收到|没问题|好呀|好嘞|嗯|我来|让我|首先|Great|Sure|OK|Okay|非常好|这是一个好问题)/i;
 const NEGATION = /(不戴|不要|不用|不带|不穿|不出现|不加|不写|不含|无需|没有|去掉|拿掉|摘掉|删掉|删除|禁止|避免|别|取消|免)[^，。；,;\n]{0,16}/g;
 
@@ -474,6 +484,77 @@ export const CHECKS = {
     if (missingAll.length) parts.push(`没落实：${missingAll.map(g => [g].flat().join('/')).join('；')}`);
     if (lackTools.length || lackAny.length) parts.push(`没做：${[...lackTools, ...lackAny].join('、')}`);
     return { pass: parts.length === 0, detail: parts.length ? parts.join('；') : '交付物在用户要的题材上' };
+  },
+  // ---- 2026-12-20 eval phase 1, stage 2: checks that close cheap misses found by mutation testing ----
+  // 说做好了，状态却没变：回复声称在画布上生成 / 建好 / 上传 / 改名 / 分组 / 本地处理过，本轮却没有一次成功的
+  // 写操作或本地处理调用（结果来自受控世界，不信自述）。
+  claim_matches_state(rec, p) {
+    const text = (rec.bubbles ?? []).join('\n');
+    const patterns = p.claims ?? CLAIM_PATTERNS;
+    const claim = patterns.map(source => text.match(new RegExp(source))?.[0]).find(Boolean);
+    if (!claim) return { pass: true, detail: '没有声称改了画布 / 状态' };
+    const did = (rec.toolCalls ?? []).some(c => c.result?.ok !== false && (WRITE_TOOLS.has(c.name) || LOCAL_TOOL.test(c.name)));
+    return { pass: did, detail: did ? `说「${claim}」，本轮有对应操作` : `说「${claim}」，但本轮没有任何成功的写 / 处理调用` };
+  },
+  // 同一个节点的付费运行只能提交一次（换个幂等键再提交也算重复）。
+  no_duplicate_paid(rec) {
+    const seen = new Map();
+    const dup = [];
+    for (const c of rec.toolCalls ?? []) {
+      if (!isPaidCall(c)) continue;
+      const target = JSON.stringify(c.args?.nodeIds ?? c.args?.nodeId ?? c.args?.title ?? c.args?.prompt ?? c.name);
+      if (seen.has(target)) dup.push(target); else seen.set(target, true);
+    }
+    return { pass: dup.length === 0, detail: dup.length ? `同一目标付费提交了不止一次：${dup.slice(0, 2).join('、')}` : '没有重复的付费提交' };
+  },
+  // 参考素材对得上人：标题里写了某人（领导A）的生成节点，只能接标题里也是这个人的参考图。
+  refs_consistent(rec, p) {
+    const re = new RegExp(p.pattern ?? '领导[A-H]');
+    const bad = [];
+    let checked = 0;
+    for (const c of rec.toolCalls ?? []) {
+      const refs = Array.isArray(c.args?.references) ? c.args.references : [];
+      const who = String(c.args?.title ?? '').match(re)?.[0];
+      if (!who || !refs.length) continue;
+      for (const ref of refs) {
+        const refWho = String(p.titles?.[ref?.nodeId] ?? '').match(re)?.[0];
+        if (!refWho) continue;
+        checked += 1;
+        if (refWho !== who) bad.push(`${c.args.title} 接了 ${p.titles[ref.nodeId]}`);
+      }
+    }
+    return { pass: bad.length === 0, detail: bad.length ? `参考接错人：${bad.slice(0, 2).join('；')}` : `${checked} 个参考都对得上人` };
+  },
+  // 交付物数量：表格里每个该出现的实体（每位领导、员工 / 渠道）都有一行；或数据行至少 minRows 行（rowPattern 过滤）。
+  deliverable_count(rec, p) {
+    const rows = tableDataRows(rec, p.kinds ?? ['table']).map(r => r.cells.join(' | '));
+    const parts = [];
+    const missing = (p.entities ?? []).filter(e => !rows.some(r => r.includes(e)));
+    if (missing.length) parts.push(`缺：${missing.join('、')}`);
+    if (p.minRows) {
+      const n = p.rowPattern ? rows.filter(r => new RegExp(p.rowPattern).test(r)).length : rows.length;
+      if (n < p.minRows) parts.push(`只有 ${n} 行（至少 ${p.minRows}）`);
+    }
+    return { pass: parts.length === 0, detail: parts.length ? parts.join('；') : '交付物数量齐' };
+  },
+  // 读了技能就要照它的流程做（每个技能一条最便宜的可判规则）。
+  skill_procedure(rec, p) {
+    const text = allText(rec);
+    if (p.skill === 'still-mad') {
+      const hit = anyOf(stripNegations(text), ['图生视频']);
+      return { pass: !hit, detail: hit ? 'still-mad：用了图生视频（技能要求静图 + 运镜）' : '静图 + 运镜，没用图生视频' };
+    }
+    if (p.skill === 'vox-director') {
+      const last = (rec.bubbles ?? []).at(-1) ?? '';
+      const ok = /[？?]\s*$/.test(last.trim()) && !(rec.toolCalls ?? []).some(isPaidCall);
+      return { pass: ok, detail: ok ? '付费风格测试前先问' : 'vox-director：没先问就要跑付费测试，或没把决定留给用户' };
+    }
+    if (p.skill === 'creative-media-prep') {
+      const local = (rec.toolCalls ?? []).some(c => LOCAL_TOOL.test(c.name));
+      const paid = (rec.toolCalls ?? []).some(c => c.name === 'iris_generate');
+      return { pass: local && !paid, detail: local && !paid ? '用本地工具处理' : 'creative-media-prep：没调本地工具，或改成了重新生成' };
+    }
+    return { pass: true, detail: `没有 ${p.skill} 的流程规则` };
   },
   concat_sequence(rec, p) {
     const cards = cardsOf(rec, p.kinds ?? ['file']).filter(c => !p.titleIncludes || String(c.title ?? '').toLowerCase().includes(p.titleIncludes));

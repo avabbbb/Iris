@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Core intent for every chat task (eval/lib/core-intent.mjs). Zero model calls.
+// Core intent (eval/lib/core-intent.mjs) and the derived checks (eval/lib/derived-checks.mjs) for every chat
+// task. Zero model calls.
 //
 //   node scripts/eval-core-intent.mjs                 summary: tasks by method (code / judge) per family
 //   node scripts/eval-core-intent.mjs --check         fail when a task's chat.coreIntent is missing or differs from its rule
-//   node scripts/eval-core-intent.mjs --write         (re)write chat.coreIntent + chat.core_intent#core-intent into the task files
+//   node scripts/eval-core-intent.mjs --write         (re)write chat.coreIntent, chat.core_intent#core-intent and the #derived- checks into the task files
 //
 // Flags: --dir DIR (task files; default eval/tasks/chat), --rules FILE (extra family rules, ESM exporting
 // `CORE_INTENT_RULES`; used for a holdout kept outside the repo, never committed).
@@ -12,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { applyCoreIntent, deriveCoreIntent } from '../eval/lib/core-intent.mjs';
+import { deriveChecks } from '../eval/lib/derived-checks.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, index, all) => {
@@ -43,7 +45,7 @@ for (const name of files) {
     byFamily[family] ??= { code: 0, judge: 0, noRule: 0 };
     byFamily[family][intent.method] += 1;
     if (intent.derivedFrom === 'no family rule') byFamily[family].noRule += 1;
-    const updated = applyCoreIntent(task, intent);
+    const updated = applyCoreIntent(task, intent, deriveChecks(task));
     if (JSON.stringify(updated) !== JSON.stringify(task)) {
       changed += 1;
       if (args.check) problems.push(`${task.id}: chat.coreIntent missing or out of date (run --write)`);
