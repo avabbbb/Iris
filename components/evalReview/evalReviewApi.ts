@@ -13,6 +13,7 @@ import type {
   EvalTrace,
   EvalTraceSummary,
 } from '../../types/evalTrace';
+import type { EvalAnalysisData } from '../../types/evalAnalysis';
 
 export const EVAL_API = '/__iris_eval/';
 
@@ -27,6 +28,8 @@ export interface EvalReviewClient {
   createBatch(size?: number): Promise<EvalReviewBatch>;
   readPatterns(): Promise<EvalFailureMode[] | null>;
   exportAnnotations(): Promise<string>;
+  /** Offline analysis files (coverage, mutation, failures, experiments); null when there is no dev server. */
+  readAnalysis?(): Promise<EvalAnalysisData | null>;
   /** Browser mode only: load traces from a traces.jsonl file. */
   importTraces?(text: string): number;
 }
@@ -53,6 +56,7 @@ export function createDevClient(fetchImpl: typeof fetch = (input, init) => fetch
     listBatches: async () => (await get<{ batches: EvalReviewBatch[] }>('batches')).batches,
     createBatch: async (size = 20) => (await post<{ batch: EvalReviewBatch }>('batches', { size })).batch,
     readPatterns: async () => (await get<{ patterns: EvalFailureMode[] | null }>('patterns')).patterns,
+    readAnalysis: async () => (await get<{ analysis: EvalAnalysisData }>('analysis')).analysis,
     exportAnnotations: async () => {
       const response = await fetchImpl(EVAL_API + 'export/annotations.jsonl');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -115,6 +119,7 @@ export function createBrowserClient(): EvalReviewClient {
       return batch;
     },
     readPatterns: async () => null,
+    readAnalysis: async () => null,
     exportAnnotations: async () => readLs<EvalAnnotation[]>(LS_ANNOTATIONS, []).map(row => JSON.stringify(annotationExportRow(row))).join('\n'),
   };
 }

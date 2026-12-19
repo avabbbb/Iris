@@ -13,8 +13,12 @@
  *   POST /__iris_eval/batches                 sample the next batch ({ size?, seed? })
  *   GET  /__iris_eval/patterns                failure modes from the offline taxonomy script, or null
  *   GET  /__iris_eval/export/annotations.jsonl  flat export for that script
+ *   GET  /__iris_eval/analysis                coverage / mutation / failures / experiment plan + report JSON written
+ *                                             offline into eval/review-data/ (each null until its script ran)
  *   /__iris_eval/gen/*                        the 生成 queue's frozen generation library (server/genLibraryMiddleware.ts)
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect, Plugin } from 'vite';
 import { createReviewStore } from '../eval/review/store.mjs';
@@ -44,6 +48,22 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
     chunks.push(chunk as Buffer);
   }
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+}
+
+/** The offline analysis files the 「分析」 / 「实验」 tabs read; a missing or unreadable file is null. */
+export function readAnalysisFiles(dataDir: string) {
+  const read = (name: string) => {
+    const file = join(dataDir, name);
+    if (!existsSync(file)) return null;
+    try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; }
+  };
+  return {
+    coverage: read('coverage.json'),
+    mutation: read('mutation.json'),
+    failures: read('failures.json'),
+    experimentPlan: read('experiment-plan.json'),
+    experimentReport: read('experiment-report.json'),
+  };
 }
 
 /** POSTs must come from this dev server's own page (no cross-site writes into the store). */
@@ -92,6 +112,7 @@ export function createEvalReviewMiddleware(getStore: () => EvalReviewStore & { l
           const saved = await store.saveBatch(batch).catch(() => batch);
           return send(res, 200, { ok: true, batch: saved, lastSync: store.lastSync ?? null });
         }
+        if (method === 'GET' && path === 'analysis') return send(res, 200, { ok: true, analysis: readAnalysisFiles(join(root, 'eval', 'review-data')) });
         if (method === 'GET' && path === 'patterns') return send(res, 200, { ok: true, patterns: await store.readPatterns() });
         if (method === 'GET' && path === 'export/annotations.jsonl') {
           const rows = (await store.listAnnotations()).map(annotationExportRow);

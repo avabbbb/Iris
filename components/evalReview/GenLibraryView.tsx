@@ -4,8 +4,8 @@
 import { ChevronLeft, ChevronRight, Download, FileUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EvalVerdict } from '../../types/evalTrace';
-import type { GenAnnotation, GenItem, GenLibraryInfo } from '../../types/evalGen';
-import { GEN_ANNOTATION_SCHEMA, genGroups, genLibrarySummary } from '../../eval/review/gen-shape.mjs';
+import type { GenAnnotation, GenComparison, GenComparisonChoice, GenItem, GenLibraryInfo } from '../../types/evalGen';
+import { GEN_ANNOTATION_SCHEMA, GEN_COMPARISON_SCHEMA, genGroups, genLibrarySummary, genPairs } from '../../eval/review/gen-shape.mjs';
 import { isoTime } from '../../eval/review/shape.mjs';
 import { createGenBrowserClient, detectGenLibraryClient, GEN_EXPORT_NAME, type GenLibraryClient } from './genLibraryApi';
 import { VERDICT_LABELS, VerdictBar } from './VerdictBar';
@@ -49,6 +49,8 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
   const [source, setSource] = useState('all');
   const [kind, setKind] = useState<'all' | 'image' | 'video'>('all');
   const [onlyTodo, setOnlyTodo] = useState(false);
+  const [mode, setMode] = useState<'single' | 'ab'>('single');
+  const [comparisons, setComparisons] = useState<GenComparison[]>([]);
   const drafts = useRef(new Map<string, Draft>());
   const anchor = useRef<HTMLSpanElement>(null);
   // Opening an item (or going back) starts at the workbench's top, not wherever the long list was scrolled to.
@@ -65,10 +67,11 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
   const reload = useCallback(async (active: GenLibraryClient) => {
     setLoading(true);
     try {
-      const [summary, list, notes] = await Promise.all([active.info(), active.listItems(), active.listAnnotations()]);
+      const [summary, list, notes, chosen] = await Promise.all([active.info(), active.listItems(), active.listAnnotations(), active.listComparisons?.() ?? Promise.resolve([])]);
       setInfo(summary);
       setItems(list);
       setLabels(notes);
+      setComparisons(chosen);
       setError('');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -91,6 +94,9 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
   const mine = useMemo(() => new Map(labels.filter(row => row.reviewer === reviewer).map(row => [row.itemId, row])), [labels, reviewer]);
   const groups = useMemo(() => genGroups(items) as Map<string, string[]>, [items]);
   const sources = useMemo(() => [...new Set(items.map(item => item.source))].sort(), [items]);
+  const pairs = useMemo(() => genPairs(items, { salt: reviewer }) as Array<{ id: string; group: string; a: string; b: string }>, [items, reviewer]);
+  const compared = useMemo(() => new Map(comparisons.filter(row => row.reviewer === reviewer).map(row => [row.pairId, row])), [comparisons, reviewer]);
+  const canCompare = Boolean(client?.saveComparison) && pairs.length > 0;
   const rows = items.filter(item => (source === 'all' || item.source === source) && (kind === 'all' || item.kind === kind) && (!onlyTodo || !mine.has(item.id)));
 
   const importFiles = async (files: File[]) => {
@@ -119,6 +125,13 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
     if (!client) return null;
     const saved = await client.saveAnnotation(annotation);
     setLabels(list => [...list.filter(row => !(row.itemId === saved.itemId && row.reviewer === saved.reviewer)), saved]);
+    return saved;
+  };
+
+  const saveComparison = async (comparison: GenComparison) => {
+    if (!client?.saveComparison) return null;
+    const saved = await client.saveComparison(comparison);
+    setComparisons(list => [...list.filter(row => !(row.pairId === saved.pairId && row.reviewer === saved.reviewer)), saved]);
     return saved;
   };
 
@@ -157,10 +170,33 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
 
   const summary = genLibrarySummary(items);
   const done = items.filter(item => mine.has(item.id)).length;
+  const modeField = canCompare ? (
+    <label className="evr-field">
+      <span>方式</span>
+      <select value={mode} onChange={event => setMode(event.target.value as 'single' | 'ab')} data-testid="evr-gen-mode">
+        <option value="single">逐个检查</option>
+        <option value="ab">两两比较（匿名）</option>
+      </select>
+    </label>
+  ) : null;
+  if (mode === 'ab' && canCompare && client) {
+    return (
+      <div className="evr-queue" data-testid="evr-gen-ab-queue">
+        <span ref={anchor} hidden />
+        <div className="evr-toolbar">
+          {modeField}
+          <span className="evr-toolbar__spacer" />
+          <span className="evr-count" data-testid="evr-ab-count">已比较 {pairs.filter(pair => compared.has(pair.id)).length} / {pairs.length} 对</span>
+        </div>
+        <GenCompare client={client} items={items} pairs={pairs} compared={compared} reviewer={reviewer} onSave={saveComparison} />
+      </div>
+    );
+  }
   return (
     <div className="evr-queue" data-testid="evr-gen-queue">
       <span ref={anchor} hidden />
       <div className="evr-toolbar">
+        {modeField}
         <label className="evr-field">
           <span>来源</span>
           <select value={source} onChange={event => setSource(event.target.value)} data-testid="evr-gen-source">
@@ -219,16 +255,18 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
 }
 
 function ImportButton({ onImport, quiet = false }: { onImport: (files: File[]) => void; quiet?: boolean }) {
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    // Folder picking: non-standard attributes React does not pass through.
-    input.current?.setAttribute('webkitdirectory', '');
-    input.current?.setAttribute('directory', '');
+  const input = useRef<HTMLInputElement | null>(null);
+  // Folder picking: non-standard attributes React does not pass through. Set in the ref callback (commit phase), so
+  // they are there as soon as the input is, not one effect later.
+  const attach = useCallback((node: HTMLInputElement | null) => {
+    input.current = node;
+    node?.setAttribute('webkitdirectory', '');
+    node?.setAttribute('directory', '');
   }, []);
   return (
     <>
       <input
-        ref={input}
+        ref={attach}
         type="file"
         multiple
         hidden
@@ -264,12 +302,12 @@ function Thumb({ client, item }: { client: GenLibraryClient | null; item: GenIte
     : <img className="evr-gen-thumb" src={url} alt="" loading="lazy" />;
 }
 
-function GenMedia({ client, item }: { client: GenLibraryClient; item: GenItem }) {
+function GenMedia({ client, item, anonymous = false }: { client: GenLibraryClient; item: GenItem; anonymous?: boolean }) {
   const url = item.placeholder ? null : client.mediaUrl(item.media);
   if (!url) {
     return (
       <div className="evr-gen-stage__media evr-media--placeholder" role="img" aria-label="占位：没有媒体文件" data-testid="evr-gen-placeholder">
-        {item.placeholder ? '示例：没有真实媒体，这里只是占位' : `找不到这个文件：${item.media}`}
+        {item.placeholder ? '示例：没有真实媒体，这里只是占位' : anonymous ? '找不到这个文件' : `找不到这个文件：${item.media}`}
       </div>
     );
   }
@@ -413,6 +451,122 @@ function GenReview({ client, item, siblings, position, reviewer, existing, draft
         status={status}
         placeholder="理由：对照任务，哪里对、哪里不对（手、脸、文字、构图、和参考图不一致……）。写具体的，后面会据此归纳失败类型。"
       />
+    </div>
+  );
+}
+
+const CHOICES: Array<{ id: GenComparisonChoice; label: string; key: string }> = [
+  { id: 'a', label: 'A 更好', key: 'A' },
+  { id: 'b', label: 'B 更好', key: 'B' },
+  { id: 'same', label: '差不多', key: 'S' },
+  { id: 'neither', label: '都不能用', key: 'N' },
+];
+
+/**
+ * Anonymous A/B: the brief and references are shown (they are the task), the two outputs only as 「A」 / 「B」.
+ * Model, version, id and source are hidden until this pair has a saved choice, then shown under each side.
+ */
+function GenCompare({ client, items, pairs, compared, reviewer, onSave }: {
+  client: GenLibraryClient;
+  items: GenItem[];
+  pairs: Array<{ id: string; group: string; a: string; b: string }>;
+  compared: Map<string, GenComparison>;
+  reviewer: string;
+  onSave: (comparison: GenComparison) => Promise<GenComparison | null>;
+}) {
+  const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
+  const firstOpen = Math.max(pairs.findIndex(pair => !compared.has(pair.id)), 0);
+  const [at, setAt] = useState(firstOpen);
+  const pair = pairs[Math.min(at, pairs.length - 1)];
+  const saved = pair ? compared.get(pair.id) ?? null : null;
+  const [choice, setChoice] = useState<GenComparisonChoice | null>(saved?.choice ?? null);
+  const [reason, setReason] = useState(saved?.reason ?? '');
+  const [status, setStatus] = useState('');
+  const [shownFor, setShownFor] = useState(pair?.id);
+  if (pair && shownFor !== pair.id) {
+    setShownFor(pair.id);
+    setChoice(saved?.choice ?? null);
+    setReason(saved?.reason ?? '');
+    setStatus('');
+  }
+  const go = useCallback((delta: number) => setAt(value => (value + delta + pairs.length) % pairs.length), [pairs.length]);
+  const save = useCallback(async (andNext: boolean) => {
+    if (!pair) return;
+    if (!choice) { setStatus('先选「A 更好 / B 更好 / 差不多 / 都不能用」'); return; }
+    const row = await onSave({ schema: GEN_COMPARISON_SCHEMA, pairId: pair.id, group: pair.group, a: pair.a, b: pair.b, choice, reason, reviewer, timestamp: isoTime() })
+      .catch(failure => { setStatus(failure instanceof Error ? failure.message : String(failure)); return null; });
+    if (!row) return;
+    setStatus('已保存');
+    if (andNext) go(1);
+  }, [pair, choice, reason, reviewer, onSave, go]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      const hit = CHOICES.find(entry => entry.key.toLowerCase() === key);
+      if (hit) setChoice(hit.id);
+      else if (key === 'j' || event.key === 'ArrowRight') go(1);
+      else if (key === 'k' || event.key === 'ArrowLeft') go(-1);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [go]);
+
+  if (!pair) return <p className="evr__muted">没有可以比较的同组版本。</p>;
+  const sideA = byId.get(pair.a);
+  const sideB = byId.get(pair.b);
+  if (!sideA || !sideB) return <p className="evr__muted">这一对里有产物不在生成库里了。</p>;
+  const references = sideA.references ?? [];
+  const reveal = (item: GenItem) => [item.model || '模型未记录', (item.attempt ?? 1) > 1 ? `第 ${item.attempt} 版` : null, item.id].filter(Boolean).join(' · ');
+  return (
+    <div className="evr-trace evr-ab" data-testid="evr-gen-ab">
+      <header className="evr-facts">
+        <div className="evr-facts__top">
+          <div className="evr-facts__task">
+            <h2 className="evr-facts__title" data-testid="evr-ab-brief">{sideA.brief || '没有记录任务：只比画面本身'}</h2>
+            <p className="evr-facts__meta">
+              <span className="evr-tag">{KIND_LABELS[sideA.kind]}</span>
+              {sideA.family && <span className="evr-tag">{sideA.family}</span>}
+              <span className="evr-tag">匿名 · 左右随机</span>
+            </p>
+          </div>
+          <div className="evr-facts__nav">
+            <button type="button" className="evr__icon" onClick={() => go(-1)} aria-label="上一对（K）" data-tip="上一对（K）"><ChevronLeft size={16} aria-hidden="true" /></button>
+            <span className="evr-count">{Math.min(at, pairs.length - 1) + 1} / {pairs.length}</span>
+            <button type="button" className="evr__icon" onClick={() => go(1)} aria-label="下一对（J）" data-tip="下一对（J）"><ChevronRight size={16} aria-hidden="true" /></button>
+          </div>
+        </div>
+        {references.length > 0 && <p className="evr__muted">参考：{references.map(ref => [ref.role, ref.note].filter(Boolean).join(' · ') || ref.path || '没有保留文件').join('；')}</p>}
+      </header>
+      <div className="evr-ab__pair">
+        {([['A', sideA], ['B', sideB]] as Array<[string, GenItem]>).map(([label, item]) => (
+          <figure key={label} className="evr-ab__side" data-testid={`evr-ab-side-${label.toLowerCase()}`}>
+            <figcaption className="evr-ab__label">{label}{saved ? <span className="evr__muted"> · {reveal(item)}</span> : null}</figcaption>
+            <div className="evr-gen-stage"><GenMedia client={client} item={item} anonymous /></div>
+          </figure>
+        ))}
+      </div>
+      <div className="evr-verdict" data-testid="evr-ab-verdict">
+        <div className="evr-verdict__buttons" role="radiogroup" aria-label="哪个更好">
+          {CHOICES.map(entry => (
+            <button key={entry.id} type="button" role="radio" aria-checked={choice === entry.id} className="evr-verdict__btn" data-verdict={entry.id === 'neither' ? 'fail' : entry.id === 'same' ? 'unknown' : 'pass'} data-testid={`evr-ab-${entry.id}`} onClick={() => setChoice(entry.id)}>
+              {entry.label}<kbd>{entry.key}</kbd>
+            </button>
+          ))}
+        </div>
+        <label className="evr-verdict__critique">
+          <span className="conn-sr">理由（可选）</span>
+          <textarea value={reason} onChange={event => setReason(event.target.value)} placeholder="理由（可选）：哪里更好，或者为什么都不能用。" rows={2} data-testid="evr-ab-reason" />
+        </label>
+        <div className="evr-verdict__actions">
+          <button type="button" className="evr__btn evr__btn--quiet" onClick={() => void save(false)}>保存</button>
+          <button type="button" className="evr__btn evr__btn--primary" onClick={() => void save(true)} data-testid="evr-ab-save-next">保存并下一对</button>
+        </div>
+        {status && <p className="evr-verdict__status" role="status">{status}</p>}
+      </div>
     </div>
   );
 }

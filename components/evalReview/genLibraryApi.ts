@@ -3,12 +3,13 @@
 //            labels are appended to labels.jsonl next to the manifest.
 //   browser  anywhere else: the reviewer picks the library folder (manifest.jsonl + media/ + refs/); files stay in this
 //            browser as object URLs, labels in localStorage, and leave as an annotations.export.jsonl download.
-import { GEN_ANNOTATION_SCHEMA, genAnnotationError, genExportJsonl, latestGenAnnotations, parseGenManifest, safeLibraryPath } from '../../eval/review/gen-shape.mjs';
-import type { GenAnnotation, GenItem, GenLibraryInfo } from '../../types/evalGen';
+import { GEN_ANNOTATION_SCHEMA, GEN_COMPARISON_SCHEMA, genAnnotationError, genComparisonError, genExportJsonl, latestGenAnnotations, latestGenComparisons, parseGenManifest, safeLibraryPath } from '../../eval/review/gen-shape.mjs';
+import type { GenAnnotation, GenComparison, GenItem, GenLibraryInfo } from '../../types/evalGen';
 
 export const GEN_API = '/__iris_eval/gen/';
 export const GEN_EXPORT_NAME = 'annotations.export.jsonl';
 const LS_GEN_LABELS = 'iris.evalReview.gen.labels.v1';
+const LS_GEN_COMPARISONS = 'iris.evalReview.gen.comparisons.v1';
 
 export interface GenImportResult { items: number; problems: number; missing: string[] }
 
@@ -21,6 +22,9 @@ export interface GenLibraryClient {
   listAnnotations(): Promise<GenAnnotation[]>;
   saveAnnotation(annotation: GenAnnotation): Promise<GenAnnotation>;
   exportAnnotations(): Promise<string>;
+  /** Anonymous A/B choices (newest per pair + reviewer). Optional: a client without them hides 两两比较. */
+  listComparisons?(): Promise<GenComparison[]>;
+  saveComparison?(comparison: GenComparison): Promise<GenComparison>;
   /** Browser mode: load a picked library folder (or loose files including manifest.jsonl). */
   importFiles?(files: File[]): Promise<GenImportResult>;
 }
@@ -45,6 +49,10 @@ export function createGenDevClient(fetchImpl: typeof fetch = (input, init) => fe
     saveAnnotation: async annotation => (await fetchImpl(GEN_API + 'annotations', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(annotation),
     }).then(json<{ annotation: GenAnnotation }>)).annotation,
+    listComparisons: async () => (await get<{ comparisons: GenComparison[] }>('comparisons')).comparisons,
+    saveComparison: async comparison => (await fetchImpl(GEN_API + 'comparisons', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(comparison),
+    }).then(json<{ comparison: GenComparison }>)).comparison,
     exportAnnotations: async () => {
       const response = await fetchImpl(GEN_API + 'export/' + GEN_EXPORT_NAME);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -58,6 +66,13 @@ function readLabels(): GenAnnotation[] {
 }
 function writeLabels(rows: GenAnnotation[]) {
   try { localStorage.setItem(LS_GEN_LABELS, JSON.stringify(rows)); } catch { /* quota: export still works */ }
+}
+
+function readComparisons(): GenComparison[] {
+  try { const raw = localStorage.getItem(LS_GEN_COMPARISONS); return raw ? JSON.parse(raw) as GenComparison[] : []; } catch { return []; }
+}
+function writeComparisons(rows: GenComparison[]) {
+  try { localStorage.setItem(LS_GEN_COMPARISONS, JSON.stringify(rows)); } catch { /* quota */ }
 }
 
 function readText(file: File): Promise<string> {
@@ -117,6 +132,14 @@ export function createGenBrowserClient(urlFactory: (file: File) => string = file
       const problem = genAnnotationError(row);
       if (problem) throw new Error(problem);
       writeLabels([...readLabels().filter(entry => !(entry.itemId === row.itemId && entry.reviewer === row.reviewer)), row]);
+      return row;
+    },
+    listComparisons: async () => latestGenComparisons(readComparisons()) as GenComparison[],
+    saveComparison: async comparison => {
+      const row = { ...comparison, schema: GEN_COMPARISON_SCHEMA } as GenComparison;
+      const problem = genComparisonError(row);
+      if (problem) throw new Error(problem);
+      writeComparisons([...readComparisons().filter(entry => !(entry.pairId === row.pairId && entry.reviewer === row.reviewer)), row]);
       return row;
     },
     exportAnnotations: async () => genExportJsonl(latestGenAnnotations(readLabels()), items),

@@ -9,12 +9,14 @@
  *   GET  /__iris_eval/gen/annotations                  newest label per (item, reviewer)
  *   POST /__iris_eval/gen/annotations                  save one label (通过 / 不通过 / 无法判断 + critique)
  *   GET  /__iris_eval/gen/export/annotations.export.jsonl  flat export (also written into the library)
+ *   GET  /__iris_eval/gen/comparisons                  newest anonymous A/B choice per (pair, reviewer)
+ *   POST /__iris_eval/gen/comparisons                  save one (A 更好 / B 更好 / 差不多 / 都不能用 + optional reason)
  */
 import { createReadStream, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect } from 'vite';
 import { displayStoreLocation } from '../eval/review/shape.mjs';
-import type { GenAnnotation, GenItem } from '../types/evalGen';
+import type { GenAnnotation, GenComparison, GenItem } from '../types/evalGen';
 
 export const GEN_LIBRARY_PREFIX = '/__iris_eval/gen/';
 const MAX_BODY = 64_000;
@@ -26,6 +28,8 @@ export interface GenLibraryBackend {
   listAnnotations(): Promise<GenAnnotation[]>;
   saveAnnotation(annotation: GenAnnotation): Promise<GenAnnotation>;
   exportAnnotations(options?: { write?: boolean }): Promise<string>;
+  listComparisons?(): Promise<GenComparison[]>;
+  saveComparison?(comparison: GenComparison): Promise<GenComparison>;
 }
 
 function send(res: ServerResponse, status: number, body: unknown, type = 'application/json; charset=utf-8') {
@@ -111,6 +115,16 @@ export function createGenLibraryMiddleware(getLibrary: () => GenLibraryBackend, 
             throw error;
           });
           return send(res, 200, { ok: true, annotation: saved });
+        }
+        if (method === 'GET' && path === 'comparisons') return send(res, 200, { ok: true, comparisons: library.listComparisons ? await library.listComparisons() : [] });
+        if (method === 'POST' && path === 'comparisons') {
+          if (!library.saveComparison) return send(res, 404, { ok: false, error: 'comparisons not supported' });
+          const body = (await readJson(req)) as GenComparison;
+          const saved = await library.saveComparison(body).catch((error: { code?: string; message?: string }) => {
+            if (error?.code === 'INVALID_ANNOTATION') throw Object.assign(new Error(error.message), { status: 400 });
+            throw error;
+          });
+          return send(res, 200, { ok: true, comparison: saved });
         }
         if (method === 'GET' && path === 'export/annotations.export.jsonl') {
           return send(res, 200, await library.exportAnnotations({ write: true }), 'application/x-ndjson; charset=utf-8');

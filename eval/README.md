@@ -388,7 +388,7 @@ IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
 | `--compaction` | on / off | 内核选项 `compaction.enabled = false`；单轮任务很少到阈值 |
 | `--tool-feedback` | structured | **未实现**：产品里没有能关掉的开关，给 plain 会被拒绝，不假装跑过 |
 
-**实验配置**（`eval/experiments/*.json`）固定任务、模型、预算、采样 / 种子、k（Pass^k）和各臂开关。`npm run eval:experiment -- plan <配置>` 只打印计划和每臂 token 估算，不发任何请求；`-- run <配置> --mock` 用每臂指定的 mock 回复离线跑通管道；`-- run <配置> --real` 打印每臂的 eval-chat 命令，加 `--yes` 且 eval-chat 的付费开关齐全才会真跑；`-- report <配置>` 给每臂 Pass@1、Pass^k、虚报完成率、提问 / 需要用户介入率、每次成功的花费、延迟，以及臂间差异和翻转的例子（写 `eval/review-data/experiment-report.json`，工作台「实验」读它）。
+**实验配置**（`eval/experiments/*.json`）固定任务、模型、预算、采样 / 种子、k（Pass^k）和各臂开关。`npm run eval:experiment -- plan <配置>` 只打印计划和每臂 token 估算（同时写 `eval/review-data/experiment-plan.json`，工作台「实验」读它），不发任何请求；`-- run <配置> --mock` 用每臂指定的 mock 回复离线跑通管道；`-- run <配置> --real` 打印每臂的 eval-chat 命令，加 `--yes` 且 eval-chat 的付费开关齐全才会真跑；`-- report <配置>` 给每臂 Pass@1、Pass^k、虚报完成率、提问 / 需要用户介入率、每次成功的花费、延迟，以及臂间差异和翻转的例子（写 `eval/review-data/experiment-report.json`，工作台「实验」读它）。
 
 `eval/experiments/phase1-pilot.json`：67 条（S40–S43 全部 40 条 + 其余 27 个家族各一条种子）× k=3，四臂（产品默认、技能关、给定正确技能、eager），三组对比。2026-12-20 估算（按离线量到的首轮前缀 lazy 9,466 / eager 27,894 token，其余是以前在 DeepSeek eager 下量的假设）：产品默认约 666 万 token、技能关约 626 万、给定技能约 651 万、eager 约 1,460 万，四臂合计约 3,400 万（每臂 201 个试次）。还没跑（要用户点头和上限）。
 

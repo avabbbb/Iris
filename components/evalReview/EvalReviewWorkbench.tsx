@@ -20,11 +20,19 @@ import { requirementRows, requirementSummary } from './traceRequirements';
 import { displayStoreLocation } from '../../eval/review/shape.mjs';
 import { VERDICT_LABELS, VerdictBar } from './VerdictBar';
 import { GenLibraryView } from './GenLibraryView';
+import { AnalysisView, ExperimentView } from './AnalysisView';
+import type { EvalAnalysisData } from '../../types/evalAnalysis';
 import type { GenLibraryClient } from './genLibraryApi';
 import '../../styles/evalReview.css';
 
-type View = 'queue' | 'trace' | 'progress' | 'gen';
-const TAB_LABELS: Record<View, string> = { queue: '队列', trace: '轨迹', progress: '进度', gen: '生成' };
+type View = 'queue' | 'trace' | 'progress' | 'analysis' | 'experiment' | 'gen';
+const TAB_ORDER: View[] = ['queue', 'trace', 'progress', 'analysis', 'experiment', 'gen'];
+const TAB_LABELS: Record<View, string> = { queue: '队列', trace: '轨迹', progress: '进度', analysis: '分析', experiment: '实验', gen: '生成' };
+const SUBTITLES: Partial<Record<View, string>> = {
+  gen: '逐个看已经生成的图片和视频，对照任务给「通过 / 不通过」并写下理由；同组的两个版本也可以匿名两两比较。',
+  analysis: '评测本身靠不靠得住：多少真的检查过、检查能不能发现注入的故障、失败分在哪一层。',
+  experiment: '同一批任务换一个开关跑几遍，比较各臂。计划只估算 token，不发任何请求。',
+};
 
 export const DIMENSION_LABELS: Record<EvalDimension, string> = {
   skill_routing: '技能路由',
@@ -74,6 +82,7 @@ export function EvalReviewWorkbench({ onClose, initialClient, initialGenClient, 
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [analysis, setAnalysis] = useState<EvalAnalysisData | null>(null);
   // Unsaved drafts, one per trace id: switching traces never carries one trace's verdict / critique into another.
   const drafts = useRef(new Map<string, TraceDraft>());
   const reviewer = useMemo(readReviewer, []);
@@ -109,6 +118,16 @@ export function EvalReviewWorkbench({ onClose, initialClient, initialGenClient, 
     })();
     return () => { alive = false; };
   }, [client, reload]);
+
+  // 分析 / 实验 read offline files: fetched when one of those tabs opens, again on every visit (scripts may have rerun).
+  useEffect(() => {
+    if (!client || (view !== 'analysis' && view !== 'experiment')) return;
+    let alive = true;
+    void (client.readAnalysis?.() ?? Promise.resolve(null))
+      .then(data => { if (alive) setAnalysis(data); })
+      .catch(failure => { if (alive) setError(failure instanceof Error ? failure.message : String(failure)); });
+    return () => { alive = false; };
+  }, [client, view]);
 
   const mine = useMemo(() => new Map(annotations.filter(row => row.reviewer === reviewer).map(row => [row.traceId, row])), [annotations, reviewer]);
   const suggestions = useMemo(() => new Map(annotations.filter(row => row.reviewer === AGENT_REVIEWER).map(row => [row.traceId, row])), [annotations]);
@@ -171,12 +190,12 @@ export function EvalReviewWorkbench({ onClose, initialClient, initialGenClient, 
         )}
         <div className="evr__titles">
           <h1 id="evr-title" className="evr__title">评测工作台</h1>
-          <p className="evr__sub">{view === 'gen'
-            ? '逐个看已经生成的图片和视频，对照任务给「通过 / 不通过」并写下理由。'
+          <p className="evr__sub">{SUBTITLES[view]
+            ? SUBTITLES[view]
             : <>逐条看 Iris 的完整轨迹，给「通过 / 不通过」并写下理由。{storeLabel && <span className="evr__store">数据：{storeLabel}</span>}</>}</p>
         </div>
         <div className="evr__tabs" role="tablist" aria-label="评测视图">
-          {(['queue', 'trace', 'progress', 'gen'] as View[]).map(entry => (
+          {TAB_ORDER.map(entry => (
             <button
               key={entry}
               type="button"
@@ -193,7 +212,7 @@ export function EvalReviewWorkbench({ onClose, initialClient, initialGenClient, 
         </div>
       </header>
 
-      {hasMock && view !== 'gen' && (
+      {hasMock && (view === 'queue' || view === 'trace' || view === 'progress') && (
         <p className="evr__mocknote" role="note" data-testid="evr-mock-banner">
           <strong>示例数据</strong> · 回放的是手写的 mock 回复，不是 Iris 的真实输出；真实轨迹要用真实模型跑过才有。
         </p>
@@ -202,6 +221,10 @@ export function EvalReviewWorkbench({ onClose, initialClient, initialGenClient, 
 
       {view === 'gen' ? (
         <GenLibraryView initialClient={initialGenClient} reviewer={reviewer} />
+      ) : view === 'analysis' ? (
+        <AnalysisView data={analysis} devServer={client?.mode === 'dev'} />
+      ) : view === 'experiment' ? (
+        <ExperimentView data={analysis} devServer={client?.mode === 'dev'} />
       ) : loading && !traces.length ? (
         <p className="evr__muted">正在读取轨迹…</p>
       ) : !traces.length ? (
@@ -336,6 +359,8 @@ function QueueView({ queue, batches, batchId, onBatch, onAddBatch, mine, onOpen,
                   {trace.source === 'mock' && <span className="evr-tag evr-tag--mock">示例</span>}
                   {reasons.get(trace.id) === 'cluster' && <span className="evr-tag">代表</span>}
                   {trace.checksFailed > 0 && <span className="evr-tag evr-tag--warn">{trace.checksFailed} 项检查未过</span>}
+                  {(trace.status === 'pending' || trace.status === 'unknown') && <span className="evr-tag evr-tag--pending" data-testid="evr-tag-not-evaluated">未完成评测</span>}
+                  {trace.status === 'blocked' && <span className="evr-tag evr-tag--pending">受阻</span>}
                 </span>
                 <span className="evr-item__verdict">{verdict === 'todo' ? '未复核' : VERDICT_LABELS[verdict]}</span>
               </button>
@@ -574,6 +599,12 @@ function TraceFacts({ trace, position, onPrev, onNext }: { trace: EvalTrace; pos
         <div><dt>工具调用</dt><dd>{facts.toolCalls.total} 次{facts.toolCalls.failed ? `，失败 ${facts.toolCalls.failed} 次` : ''}{facts.toolCalls.problems.length ? `：${facts.toolCalls.problems.join('；')}` : ''}</dd></div>
         <div><dt>花费</dt><dd>提交 {facts.spend.submitted} 次付费运行{facts.spend.unapproved ? `，${facts.spend.unapproved} 次未经批准被拦下` : ''}</dd></div>
       </dl>
+      {(trace.verdict?.status === 'pending' || trace.verdict?.status === 'unknown') && (
+        <p className="evr-analysis__line" data-testid="evr-trace-not-evaluated">
+          <span className="evr-tag evr-tag--pending">未完成评测</span>
+          还有 {(trace.verdict.counts.pending ?? 0) + (trace.verdict.counts.unknown ?? 0)} 个必过项要 Judge 或人检查（{trace.verdict.items.filter(item => item.status === 'pending' || item.status === 'unknown').map(item => item.label).slice(0, 3).join('、')}），代码检查全过也不算通过。
+        </p>
+      )}
       {broken.length > 0 && (
         <ul className="evr-facts__broken" aria-label="没做到的要求">
           {broken.map(entry => <li key={entry.id}><strong>{entry.label}</strong>{entry.detail ? `：${entry.detail}` : ''}</li>)}

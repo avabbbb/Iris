@@ -7,7 +7,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isoTime } from './shape.mjs';
-import { GEN_ANNOTATION_SCHEMA, genAnnotationError, genExportJsonl, genMediaType, latestGenAnnotations, parseGenManifest, safeLibraryPath } from './gen-shape.mjs';
+import { GEN_ANNOTATION_SCHEMA, GEN_COMPARISON_SCHEMA, genAnnotationError, genComparisonError, genExportJsonl, genMediaType, latestGenAnnotations, latestGenComparisons, parseGenManifest, safeLibraryPath } from './gen-shape.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DEFAULT_GEN_LIBRARY_DIR = join(REPO_ROOT, 'eval', 'review-data', 'gen-library');
@@ -28,6 +28,7 @@ export class GenLibraryStore {
     this.files = {
       manifest: join(this.dir, 'manifest.jsonl'),
       labels: join(this.dir, 'labels.jsonl'),
+      comparisons: join(this.dir, 'comparisons.jsonl'),
       export: join(this.dir, 'annotations.export.jsonl'),
     };
   }
@@ -76,6 +77,23 @@ export class GenLibraryStore {
     mkdirSync(this.dir, { recursive: true });
     appendFileSync(this.files.labels, JSON.stringify(row) + '\n');
     return row;
+  }
+
+  /** Anonymous A/B: both items must exist and share the comparison's group. Append-only comparisons.jsonl. */
+  async saveComparison(comparison) {
+    const row = { schema: GEN_COMPARISON_SCHEMA, ...comparison, timestamp: comparison?.timestamp || isoTime() };
+    const problem = genComparisonError(row);
+    if (problem) throw Object.assign(new Error(problem), { code: 'INVALID_ANNOTATION' });
+    const byId = new Map(this.read().items.map(item => [item.id, item]));
+    if (byId.get(row.a)?.group !== row.group || byId.get(row.b)?.group !== row.group) throw Object.assign(new Error('a and b must be items of the same group'), { code: 'INVALID_ANNOTATION' });
+    mkdirSync(this.dir, { recursive: true });
+    appendFileSync(this.files.comparisons, JSON.stringify(row) + '\n');
+    return row;
+  }
+
+  /** Newest comparison per (pair, reviewer). */
+  async listComparisons() {
+    return latestGenComparisons(readJsonl(this.files.comparisons));
   }
 
   /** Newest label per (item, reviewer). */

@@ -55,7 +55,10 @@ function plan() {
     assumptions: config.estimate.assumptions, promptSizes: config.estimate.promptSizes,
     note: 'Estimate only. Nothing was sent to any model.',
   };
-  if (args.json) writeFileSync(path.resolve(String(args.json)), JSON.stringify(out, null, 2) + '\n');
+  // The workbench's 「实验」 tab reads the plan from eval/review-data/experiment-plan.json (gitignored).
+  const planFile = args.json ? path.resolve(String(args.json)) : path.join(root, 'eval', 'review-data', 'experiment-plan.json');
+  mkdirSync(path.dirname(planFile), { recursive: true });
+  writeFileSync(planFile, JSON.stringify(out, null, 2) + '\n');
   console.log(`experiment ${config.id} · model ${config.model} · ${tasks.length} tasks (expected ${config.tasks.expectedCount ?? '?'}) × k=${config.k} · nothing sent`);
   console.log('arm            switches                  trials  calls   prompt tok    (uncached)   completion   total');
   for (const entry of perArm) console.log(`${entry.arm.padEnd(14)} ${entry.switches.padEnd(22)} ${String(entry.trials).padStart(7)} ${String(entry.modelCalls).padStart(6)} ${fmt(entry.promptTokens).padStart(12)} ${fmt(entry.uncachedPromptTokens).padStart(12)} ${fmt(entry.completionTokens).padStart(12)} ${fmt(entry.totalTokens).padStart(12)}`);

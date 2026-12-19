@@ -279,6 +279,8 @@ export interface EvalTraceSummary {
   instruction: string;
   dimensions: EvalDimension[];
   checksFailed: number;
+  /** Task verdict status when the trace carries one (pending / unknown show as 「未完成评测」). */
+  status?: EvalItemStatus;
   clusterKey: string;
   createdAt: string;
 }

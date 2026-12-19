@@ -19,6 +19,7 @@ export function summarizeTrace(trace) {
     instruction: trace.task.instruction,
     dimensions: trace.task.dimensions,
     checksFailed: trace.checks.failed.length,
+    ...(trace.verdict?.status ? { status: trace.verdict.status } : {}),
     clusterKey: trace.clusterKey,
     createdAt: trace.createdAt,
   };

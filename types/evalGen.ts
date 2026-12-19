@@ -85,3 +85,21 @@ export interface GenLibraryInfo {
   items: number;
   configured: boolean;
 }
+
+/** Anonymous A/B choice between two outputs of the same group (A 更好 / B 更好 / 差不多 / 都不能用). */
+export type GenComparisonChoice = 'a' | 'b' | 'same' | 'neither';
+
+export interface GenComparison {
+  schema: 'iris.gen-comparison/1';
+  /** Unordered pair id: the two item ids sorted and joined with 「~」. */
+  pairId: string;
+  group: string;
+  /** The item shown as A and the item shown as B (sides were randomised). */
+  a: string;
+  b: string;
+  choice: GenComparisonChoice;
+  /** Optional free-text reason. */
+  reason: string;
+  reviewer: string;
+  timestamp: string;
+}
