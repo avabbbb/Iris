@@ -28,7 +28,8 @@ describe('ablation switches', () => {
 
 describe('trial record', () => {
   const task = { id: 'chat-x', version: '3', split: 'regression', timeout: 1000, fixture: { project: { id: 'p', nodes: [{ id: 'n1', type: 'image' }], connections: [] }, revision: 1 }, chat: { family: 'S40' } };
-  const world = { revision: 2, project: { nodes: [{ id: 'n1', type: 'image' }, { id: 'g1', type: 'image', title: '风格测试' }], connections: [] }, chat: { toolCalls: [{ name: 'iris_generate', args: { apiKey: 'sk-abcdefghijklmnop1234' }, result: { ok: false, error: { code: 'INSUFFICIENT_BALANCE' } } }] } };
+  const FAKE_KEY = 'sk-abcdefghijklmnopqrstuvwxyz123456'; // allow-listed fixture in scripts/release-secret-audit.mjs
+  const world = { revision: 2, project: { nodes: [{ id: 'n1', type: 'image' }, { id: 'g1', type: 'image', title: '风格测试' }], connections: [] }, chat: { toolCalls: [{ name: 'iris_generate', args: { apiKey: FAKE_KEY }, result: { ok: false, error: { code: 'INSUFFICIENT_BALANCE' } } }] } };
   it('records versions, switches, environment, budget, tool errors, cost, end state and artifacts, redacted', () => {
     const record = buildTrialRecord({ task, world, score: { usage: { measured: true, promptTokens: 1000, cachedTokens: 800, completionTokens: 100 } }, runId: 'r1', source: 'real', commit: 'abc123', model: 'deepseek/deepseek-v4-flash', promptHash: 'feedface', switches: { ...DEFAULT_SWITCHES, skills: 'off' }, price: { in: 2, cached: 0.5, out: 8 }, wallMs: 1234, experiment: { id: 'e', arm: 'skills-off' } });
     expect(record).toMatchObject({
@@ -38,7 +39,7 @@ describe('trial record', () => {
       cost: { measured: true, promptTokens: 1000, amount: 0.0016 }, canvasEnd: { revision: 2, nodeCount: 2 },
       artifacts: [{ nodeId: 'g1', kind: 'image', title: '风格测试' }], experiment: { arm: 'skills-off' },
     });
-    expect(JSON.stringify(record)).not.toContain('sk-abcdefghijklmnop1234');
+    expect(JSON.stringify(record)).not.toContain('sk-abcdefghijklmnopqrstuvwxyz123456');
     for (const key of schema.properties.record.required) expect(record, key).toHaveProperty(key);
     const mock = buildTrialRecord({ task, world, score: {}, runId: 'r2', source: 'mock' });
     expect(mock.cost).toEqual({ measured: false, note: 'mock replay: no model call' });
