@@ -18,9 +18,13 @@ import type {
 import { detectEvalReviewClient, type EvalReviewClient } from './evalReviewApi';
 import { requirementRows, requirementSummary } from './traceRequirements';
 import { displayStoreLocation } from '../../eval/review/shape.mjs';
+import { VERDICT_LABELS, VerdictBar } from './VerdictBar';
+import { GenLibraryView } from './GenLibraryView';
+import type { GenLibraryClient } from './genLibraryApi';
 import '../../styles/evalReview.css';
 
-type View = 'queue' | 'trace' | 'progress';
+type View = 'queue' | 'trace' | 'progress' | 'gen';
+const TAB_LABELS: Record<View, string> = { queue: '队列', trace: '轨迹', progress: '进度', gen: '生成' };
 
 export const DIMENSION_LABELS: Record<EvalDimension, string> = {
   skill_routing: '技能路由',
@@ -29,7 +33,6 @@ export const DIMENSION_LABELS: Record<EvalDimension, string> = {
   aesthetics: '审美',
   instruction_following: '指令遵循',
 };
-const VERDICT_LABELS: Record<EvalVerdict, string> = { pass: '通过', fail: '不通过', unknown: '无法判断' };
 const REVIEWER_KEY = 'iris.evalReview.reviewer';
 /** Annotations written by the offline suggestion script carry this reviewer; their spans are suggestions. */
 export const AGENT_REVIEWER = 'agent';
@@ -53,14 +56,20 @@ function newId(): string {
 }
 
 // ---------------------------------------------------------------- shell
-export function EvalReviewWorkbench({ onClose, initialClient }: { onClose?: () => void; initialClient?: EvalReviewClient }) {
+export function EvalReviewWorkbench({ onClose, initialClient, initialGenClient, initialView = 'queue' }: {
+  onClose?: () => void;
+  initialClient?: EvalReviewClient;
+  /** The 生成 queue's library client (tests); detected on first open otherwise. */
+  initialGenClient?: GenLibraryClient;
+  initialView?: View;
+}) {
   const [client, setClient] = useState<EvalReviewClient | null>(initialClient ?? null);
   const [traces, setTraces] = useState<EvalTraceSummary[]>([]);
   const [annotations, setAnnotations] = useState<EvalAnnotation[]>([]);
   const [batches, setBatches] = useState<EvalReviewBatch[]>([]);
   const [patterns, setPatterns] = useState<EvalFailureMode[] | null>(null);
   const [storeLabel, setStoreLabel] = useState('');
-  const [view, setView] = useState<View>('queue');
+  const [view, setView] = useState<View>(initialView);
   const [batchId, setBatchId] = useState<string | 'all'>('all');
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -162,10 +171,12 @@ export function EvalReviewWorkbench({ onClose, initialClient }: { onClose?: () =
         )}
         <div className="evr__titles">
           <h1 id="evr-title" className="evr__title">评测工作台</h1>
-          <p className="evr__sub">逐条看 Iris 的完整轨迹，给「通过 / 不通过」并写下理由。{storeLabel && <span className="evr__store">数据：{storeLabel}</span>}</p>
+          <p className="evr__sub">{view === 'gen'
+            ? '逐个看已经生成的图片和视频，对照任务给「通过 / 不通过」并写下理由。'
+            : <>逐条看 Iris 的完整轨迹，给「通过 / 不通过」并写下理由。{storeLabel && <span className="evr__store">数据：{storeLabel}</span>}</>}</p>
         </div>
         <div className="evr__tabs" role="tablist" aria-label="评测视图">
-          {(['queue', 'trace', 'progress'] as View[]).map(entry => (
+          {(['queue', 'trace', 'progress', 'gen'] as View[]).map(entry => (
             <button
               key={entry}
               type="button"
@@ -176,20 +187,22 @@ export function EvalReviewWorkbench({ onClose, initialClient }: { onClose?: () =
               disabled={entry === 'trace' && !queue.length}
               onClick={() => { if (entry === 'trace' && !currentId && queue[0]) setCurrentId(queue[0].id); setView(entry); }}
             >
-              {entry === 'queue' ? '队列' : entry === 'trace' ? '轨迹' : '进度'}
+              {TAB_LABELS[entry]}
             </button>
           ))}
         </div>
       </header>
 
-      {hasMock && (
+      {hasMock && view !== 'gen' && (
         <p className="evr__mocknote" role="note" data-testid="evr-mock-banner">
           <strong>示例数据</strong> · 回放的是手写的 mock 回复，不是 Iris 的真实输出；真实轨迹要用真实模型跑过才有。
         </p>
       )}
-      {error && <p className="evr__error" role="alert">{error}</p>}
+      {error && view !== 'gen' && <p className="evr__error" role="alert">{error}</p>}
 
-      {loading && !traces.length ? (
+      {view === 'gen' ? (
+        <GenLibraryView initialClient={initialGenClient} reviewer={reviewer} />
+      ) : loading && !traces.length ? (
         <p className="evr__muted">正在读取轨迹…</p>
       ) : !traces.length ? (
         <EmptyState client={client} onImport={importFile} />
@@ -470,39 +483,15 @@ function TraceReview({ client, traceId, position, reviewer, existing, suggestion
           ))}
         </aside>
       </div>
-      <div className="evr-verdict" data-testid="evr-verdict">
-        <div className="evr-verdict__buttons" role="radiogroup" aria-label="结论">
-          {(['pass', 'fail', 'unknown'] as EvalVerdict[]).map(entry => (
-            <button
-              key={entry}
-              type="button"
-              role="radio"
-              aria-checked={verdict === entry}
-              className="evr-verdict__btn"
-              data-verdict={entry}
-              data-testid={`evr-verdict-${entry}`}
-              onClick={() => setVerdict(entry)}
-            >
-              {VERDICT_LABELS[entry]}<kbd>{entry === 'pass' ? 'P' : entry === 'fail' ? 'F' : 'U'}</kbd>
-            </button>
-          ))}
-        </div>
-        <label className="evr-verdict__critique">
-          <span className="conn-sr">理由</span>
-          <textarea
-            value={critique}
-            onChange={event => setCritique(event.target.value)}
-            placeholder="理由：哪里好、哪里不对、用户会怎么想。写具体的，后面会据此归纳失败类型。"
-            rows={2}
-            data-testid="evr-critique"
-          />
-        </label>
-        <div className="evr-verdict__actions">
-          <button type="button" className="evr__btn evr__btn--quiet" onClick={() => void save(false)}>保存</button>
-          <button type="button" className="evr__btn evr__btn--primary" onClick={() => void save(true)} data-testid="evr-save-next">保存并下一条</button>
-        </div>
-        {status && <p className="evr-verdict__status" role="status">{status}</p>}
-      </div>
+      <VerdictBar
+        verdict={verdict}
+        onVerdict={setVerdict}
+        critique={critique}
+        onCritique={setCritique}
+        onSave={andNext => void save(andNext)}
+        status={status}
+        placeholder="理由：哪里好、哪里不对、用户会怎么想。写具体的，后面会据此归纳失败类型。"
+      />
     </div>
   );
 }

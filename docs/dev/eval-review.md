@@ -8,7 +8,7 @@
 
 ## 入口
 
-顶栏「连接」→「评测」组 →「评测工作台 · 打开」。没有新增顶栏，也不在设置里：连接页本来就是「接上外部东西」的地方，Langfuse 作为其中一条可选连接（状态 + 配置）放在同一组。
+顶栏「连接」→「评测」组 →「评测工作台 · 打开」。工作台有四个视图：队列 / 轨迹 / 进度（对话轨迹），生成（已经生成的图片 / 视频，见下文「生成」一节）。没有新增顶栏，也不在设置里：连接页本来就是「接上外部东西」的地方，Langfuse 作为其中一条可选连接（状态 + 配置）放在同一组。
 
 数据来源：
 
@@ -17,11 +17,45 @@
 | `npm run dev`（本地开发服务） | 开发服务 API `/__iris_eval/*`（`server/viteEvalReviewPlugin.ts`，只在 serve 模式挂载）→ 本地 store `eval/review-data/`（已 gitignore），或开了 Langfuse 时同时同步过去 |
 | 线上页面 / 桌面壳 | 没有开发服务：导入一个 `traces.jsonl`，批注存在这个浏览器（localStorage），用「导出」下载 `annotations.jsonl` |
 
-## 三个视图
+## 轨迹复核的三个视图
 
 - **队列**：当前批次（默认最新一批），按维度 / 任务族 / 未复核筛选；每行一个结论色点（薄荷 = 通过、珊瑚 = 不通过、阳光 = 无法判断、空心 = 未复核）、「示例」「代表」「N 项检查未过」标签。「再抽一批」= 约 65% 各类代表 + 35% 随机，排除已进批次的轨迹。
 - **轨迹**：顶部事实条（技能、工具族各一行：「预期 X / 实际 Y / 多读 / 漏读」；任务要求：代码能判断的做到几条、没做到哪条；工具调用；花费）；下面按顺序是之前几轮、这一轮用户消息、Iris 每条消息和卡片、工具调用（名字醒目，参数和长结果可折叠）、花费事件、生成的图片 / 视频（内联显示，mock 显示占位）、画布前后差异。选中任意文字 →「批注这段」→ 右侧批注栏写理由；脚本建议的批注用阳光色单独标出，可「采纳 / 忽略」。底部：通过 / 不通过 / 无法判断 + 理由，快捷键 `P` `F` `U`，`J` / `→` 下一条，`K` / `←` 上一条（在文本框里打字时不触发）。
 - **进度**：已复核数与三种结论数、失败类型（有 `patterns.json` 时）、按任务族和按维度的覆盖。
+
+## 生成（检查已经生成的图片 / 视频）
+
+第四个视图「生成」：逐个看**已经生成好**的图片和视频，对照当时的任务给「通过 / 不通过 / 无法判断」+ 一句理由。这里不生成、不花钱；它是生成质量评测的第一步——先有人的标注，之后的 VLM 自动检查（按失败类型算 TPR / TNR）、修复循环 vs 多抽几张（best-of-N，同样花费下比修好率、改坏率、停得对不对、每个合格产物的成本）、多镜头一致性，都拿这些标注做对照。
+
+**生成库**是一个本地文件夹，只放在自己电脑上，**不进仓库**：
+
+| 文件 | 内容 |
+| --- | --- |
+| `manifest.jsonl` | 每行一个产物（`GenItem`，`types/evalGen.ts`，schema `eval/schema/gen-item.schema.json`）：`id`、`kind`（image / video）、`media`（库内相对路径）、`brief`（当时的任务，没记录就是 null）、`prompt`、`references`、`model` / `provider`、`source`、`group`（同一个任务 / 同一镜的不同版本共用）、`attempt` / `parentId`（重出的第几版、改的是哪一版）、尺寸 / 时长 / 花费，`history`（原项目里后来怎么样了——只留给分析，**标注时不显示**，免得带偏） |
+| `media/`、`refs/` | 产物和参考图，按 manifest 里的相对路径 |
+| `labels.jsonl` | 工作台写入的标注（`iris.gen-annotation/1`：`itemId, group, verdict, critique, reviewer, timestamp`），追加写，同一产物同一人以最新为准 |
+| `annotations.export.jsonl` | `npm run eval:review -- gen-export` 写出的扁平导出：`item_id, group, kind, source, model, attempt, verdict, critique, reviewer, timestamp` |
+
+怎么打开：
+
+- 本地开发：生成库放在 `eval/review-data/gen-library/`（已 gitignore），或 `IRIS_GEN_LIBRARY=<文件夹> npm run dev`；连接 → 评测 → 评测工作台 → 「生成」。开发服务 API 在 `/__iris_eval/gen/*`（`server/genLibraryMiddleware.ts`，只在 serve 模式挂载，只给库内的媒体文件，支持视频拖动进度）。
+- 没有开发服务（线上页面 / 桌面壳）：「生成」里点「导入生成库文件夹」，选整个文件夹；文件只在这个浏览器里读，标注存 localStorage，「导出」下载 `gen-annotations.export.jsonl`。
+
+怎么标：
+
+- 列表：缩略图、任务（没记录任务的写明「只看画面本身」）、模型 · 来源 · id，「同组 N 个」标出有多个版本的任务；按来源 / 类型筛选，「只看未检查」。
+- 单个产物：左边大图或可播放的视频，右边是任务、提示词（标明来源和可信度）、参考图、同组其他版本（点一下切过去比较）；底部和轨迹复核同一条结论栏。快捷键 `P` `F` `U`，`J` / `→` 下一个，`K` / `←` 上一个，`Esc` 回列表；没保存的草稿按产物分开保存。
+- 理由写对照任务看到的具体问题（「手指 6 根」「和参考图不是同一个人」「画面里出字了」「第 3 秒脸变了」），之后从理由里归纳失败类型。不打分，没有维度表。
+
+命令（都不花钱）：
+
+```bash
+npm run eval:review -- gen-demo     # 写一个 mock 生成库到 eval/review-data/gen-library-demo（代码画的占位图，没有真实媒体）
+npm run eval:review -- gen-check    # 数量（按类型 / 来源）、有多个版本的组、缺文件；--library DIR 指定别的库
+npm run eval:review -- gen-export   # annotations.export.jsonl 写进生成库
+```
+
+仓库里只有 mock：`eval/review/fixtures/gen-library/manifest.jsonl`（`source: "mock"`，不带任何媒体），测试里的图是现写的 1×1 PNG。
 
 ## 数据
 

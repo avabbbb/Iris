@@ -19,6 +19,7 @@ loader is the executable validator.
 | `AigcItem` | `eval/aigc/items/*.json`, schema `aigc-item.schema.json`, rules `eval/aigc/lib/dataset.mjs` | `id`, `version`, `domain`, `scenario`, `taskGroup?`, `capabilities`, `difficulty`, `split`, `prompt`, `assets` (by role), `constraints`, `checks`, `rubrics`, `source`, `status?` |
 | `AigcTake` | schema `aigc-take.schema.json` | `itemId`, `takeId`, `candidate` (model, route, params, skillVersion, rewrittenPrompt, seed), `outputs`, `costYuan`, `latencyMs`, `alternatesOf`, `pick` |
 | `AigcRating` | schema `aigc-rating.schema.json` | `takeId`, `itemId`, `rater`, `raterKind`, `dim`, `score` (1–5; `taskFollowing` 1–3), `audit?` |
+| `GenItem` | schema `gen-item.schema.json`, rules `eval/review/gen-shape.mjs`, types `types/evalGen.ts` | one line of a local generation library's `manifest.jsonl` (评测工作台 → 生成): `id`, `group`, `kind`, `media`, `brief`, `prompt?`, `references?`, `model?`, `provider?`, `source`, `attempt?`, `parentId?` |
 | `FailureClassification` | `eval/lib/engine.mjs` `FAILURE_CLASSES` | `failureClass` on each score |
 
 ## Invariants the schema encodes

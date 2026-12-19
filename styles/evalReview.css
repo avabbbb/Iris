@@ -385,6 +385,38 @@
 .evr-table thead th { color: var(--isl-ink-ghost); font-weight: 600; }
 .evr-table tbody tr { box-shadow: inset 0 -1px 0 var(--craft-tools-stroke); }
 
+/* ── 生成 (frozen generation library): the media is the subject, so it gets the wide column; brief, prompt and
+   references sit in the side column like the trace's notes. Same wells, tags and verdict bar as the trace review. ── */
+.evr-item--gen { grid-template-columns: 8px 48px minmax(0, 1fr) auto auto; }
+.evr-gen-thumb { display: block; width: 48px; height: 48px; border-radius: var(--craft-r-sm); object-fit: cover; background: var(--craft-content); }
+.evr-gen-thumb--empty { box-shadow: inset 0 0 0 1px var(--craft-tools-stroke); }
+.evr-gen__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--craft-s-4); align-items: start; }
+.evr-gen-stage {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  margin: 0;
+  border-radius: var(--craft-r-lg);
+  padding: var(--craft-s-2);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
+}
+.evr-gen-stage__media { display: block; max-width: 100%; max-height: max(320px, min(calc(100vh - 400px), 720px)); border-radius: var(--craft-r-md); object-fit: contain; background: var(--craft-content); }
+.evr-gen-stage .evr-media--placeholder { width: 100%; }
+/* a video has no size until its metadata arrives: hold the stage width so the frame never jumps */
+.evr-gen-stage video.evr-gen-stage__media { width: 100%; }
+.evr-gen__side { position: sticky; top: var(--craft-s-3); display: grid; gap: var(--craft-s-4); align-content: start; min-width: 0; }
+.evr-gen__block { display: grid; gap: var(--craft-s-1); min-width: 0; }
+.evr-gen__brief { margin: 0; color: var(--isl-ink); font-size: var(--craft-t-body); line-height: 20px; overflow-wrap: anywhere; user-select: text; }
+.evr-gen__prompt { max-height: 240px; }
+.evr-gen__refs { display: grid; gap: var(--craft-s-2); margin: 0; padding: 0; list-style: none; }
+.evr-gen__ref { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: var(--craft-s-2); min-width: 0; }
+.evr-gen__ref img { display: block; width: 48px; height: 48px; border-radius: var(--craft-r-sm); object-fit: cover; background: var(--craft-content); }
+.evr-gen__ref-text { min-width: 0; color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; overflow-wrap: anywhere; }
+.evr-gen__sibling { width: 100%; border: 0; border-radius: var(--craft-r-sm); padding: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.evr-gen__sibling:hover .evr-gen__ref-text { color: var(--isl-ink); }
+.evr-gen__sibling:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+
 /* ── Optical alignment (2026-12-18, measured from screenshots) ──
    Outer axis = the cards' outer edge: the back arrow's ink, the 示例数据 line, the toolbar, 之前的对话 / 这一轮,
    Iris's labels and replies all start on it. Inside a card everything starts on its padding edge (title, tags,
@@ -408,7 +440,11 @@
 /* ── Narrow workbench: margin under the timeline, verdict bar stacks ── */
 @container evr (max-width: 900px) {
   .evr-facts__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .evr-trace__grid { grid-template-columns: minmax(0, 1fr); }
+  .evr-trace__grid, .evr-gen__grid { grid-template-columns: minmax(0, 1fr); }
+  .evr-gen__side { position: static; }
+  .evr-item.evr-item--gen { grid-template-columns: 8px 48px minmax(0, 1fr) auto; }
+  .evr-item--gen .evr-item__tags { grid-column: 3; }
+  .evr-item--gen .evr-item__verdict { grid-column: 4; }
   .evr-margin { position: static; }
   .evr-verdict { grid-template-columns: minmax(0, 1fr); }
   .evr-item { grid-template-columns: 8px minmax(0, 1fr) auto; }

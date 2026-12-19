@@ -99,6 +99,12 @@ describe('optical alignment · 评测工作台', () => {
     expect(evr()).toMatch(/\.evr-trace__body > \.evr-sep:first-child \{ margin-top: 0; \}/);
     expect(evr()).toMatch(/\.evr-verdict::after \{[^}]*background: var\(--app-bg\)/);
   });
+  it('生成 queue: rows keep the dot as the first column and bullet of the title line; media and side column share the trace grid edges', () => {
+    expect(evr()).toMatch(/\.evr-item--gen \{ grid-template-columns: 8px 48px minmax\(0, 1fr\) auto auto; \}/);
+    expect(evr()).toMatch(/\.evr-item__dot \{ transform: translateY\(-9px\); \}/);
+    expect(evr()).toMatch(/\.evr-gen__grid \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(260px, 320px\)[^}]*gap: var\(--craft-s-4\)/);
+    expect(evr()).toMatch(/\.evr-gen-stage__media \{[^}]*object-fit: contain/);
+  });
   it('tables put their first and last columns on the panel text edges', () => {
     expect(evr()).toMatch(/\.evr-table tr > :first-child \{ padding-left: 0; \}/);
     expect(evr()).toMatch(/\.evr-table tr > :last-child \{ padding-right: 0; \}/);

@@ -137,6 +137,37 @@ not a coding agent; the steps below are tuned for that.
 - Stop when new batches stop producing new failure modes. Output: a table of
   failure mode × count × layer.
 
+### Generation outputs (images / videos): the 生成 queue
+
+Same rules, applied to what Iris (or a project) already generated. Step 1 only
+labels; nothing is generated and nothing is paid for.
+
+- The **frozen generation library** is a local folder: `manifest.jsonl`
+  (`GenItem`, `types/evalGen.ts`, schema `eval/schema/gen-item.schema.json`)
+  plus the media it points at. One row per existing output: id, kind
+  (image / video), media path, brief, prompt, references, model / provider,
+  source, `group` (variants of the same brief / shot share it), `attempt` /
+  `parentId` for redos. It stays on the reviewer's machine
+  (`eval/review-data/gen-library/` or `IRIS_GEN_LIBRARY`): never commit media,
+  prompts with real names, or source data. `npm run eval:review -- gen-demo`
+  writes a mock library (code-drawn placeholders) to try the UI.
+- Check it: `npm run eval:review -- gen-check` (counts by kind / source, groups
+  with variants, missing files). Report the real count; never generate to pad it.
+- The user labels in 连接 → 评测 → 评测工作台 → 生成 (dev server:
+  `IRIS_GEN_LIBRARY=<folder> npm run dev`; elsewhere 「导入生成库文件夹」).
+  Each item: the media large, its brief / prompt / references and other
+  versions in the group; `通过 / 不通过 / 无法判断` + one critique written
+  against the brief (P / F / U, J / K, Esc back to the list). Items with no
+  recorded brief can only be judged on visible defects. The original
+  project's history of an output is in the manifest but never shown while
+  labeling.
+- `npm run eval:review -- gen-export` → `annotations.export.jsonl` in the
+  library (`item_id, group, kind, source, model, attempt, verdict, critique,
+  reviewer, timestamp`). From there: group critiques into failure modes as in
+  Step 3; a VLM critic is a judge (Steps 5–6: one failure mode each, TPR / TNR
+  against these labels); a repair loop is compared with best-of-N at equal
+  spend using `group` and `attempt`.
+
 ## Step 4 — Fix before automating
 
 - If the prompt/skill never asked for the behavior, fix the prompt/skill

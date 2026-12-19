@@ -13,6 +13,7 @@
  *   POST /__iris_eval/batches                 sample the next batch ({ size?, seed? })
  *   GET  /__iris_eval/patterns                failure modes from the offline taxonomy script, or null
  *   GET  /__iris_eval/export/annotations.jsonl  flat export for that script
+ *   /__iris_eval/gen/*                        the 生成 queue's frozen generation library (server/genLibraryMiddleware.ts)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect, Plugin } from 'vite';
@@ -20,6 +21,8 @@ import { createReviewStore } from '../eval/review/store.mjs';
 import { sampleBatch } from '../eval/review/sampling.mjs';
 import { annotationExportRow } from '../eval/review/trace.mjs';
 import { displayStoreLocation } from '../eval/review/shape.mjs';
+import { createGenLibraryStore } from '../eval/review/gen-store.mjs';
+import { createGenLibraryMiddleware, type GenLibraryBackend } from './genLibraryMiddleware';
 import type { EvalAnnotation, EvalReviewBatch, EvalReviewStore, EvalTraceSummary } from '../types/evalTrace';
 
 export const EVAL_REVIEW_PREFIX = '/__iris_eval/';
@@ -110,10 +113,14 @@ export function publicStoreInfo<T extends { location: string }>(info: T, root: s
 export function evalReviewPlugin(): Plugin {
   let store: (EvalReviewStore & { lastSync?: unknown }) | null = null;
   const getStore = () => (store ??= createReviewStore({ env: process.env }) as unknown as EvalReviewStore & { lastSync?: unknown });
+  let library: GenLibraryBackend | null = null;
+  const getLibrary = () => (library ??= createGenLibraryStore({ env: process.env }) as unknown as GenLibraryBackend);
   return {
     name: 'iris-eval-review',
     apply: 'serve',
     configureServer(server) {
+      // gen/* first: the trace API answers 404 for routes it does not know.
+      server.middlewares.use(createGenLibraryMiddleware(getLibrary, server.config.root));
       server.middlewares.use(createEvalReviewMiddleware(getStore, server.config.root));
     },
   };

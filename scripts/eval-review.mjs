@@ -6,11 +6,17 @@
 //   npm run eval:review -- export [--out FILE]   annotations.jsonl for the offline failure-mode script
 //   npm run eval:review -- summary               counts, verdicts, skill and tool-group routing precision / recall / F1
 //   npm run eval:review -- push-langfuse         mirror every local trace to Langfuse (needs the LANGFUSE_* env)
+//   npm run eval:review -- gen-check             the 生成 library: counts by kind / source, groups with variants, missing files
+//   npm run eval:review -- gen-export            write annotations.export.jsonl (the 生成 labels) into the library
+//   npm run eval:review -- gen-demo              write a mock library (code-drawn SVG placeholders, no real media)
+//
+// 生成 flags: --library DIR (default eval/review-data/gen-library or IRIS_GEN_LIBRARY; gen-demo defaults to
+// eval/review-data/gen-library-demo so it never overwrites a real library). Nothing here generates media.
 //
 // Flags: --dir DIR (store directory; default eval/review-data or IRIS_EVAL_REVIEW_DIR), --limit N (seed),
 // --seed N (sampling seed). Seed traces are replays of hand-written replies: source "mock", never real
 // Iris output, and the workbench says so.
-import { writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -22,6 +28,8 @@ import { explainChatPredicates } from '../eval/graders/chat.mjs';
 import { buildEvalTrace, skillRoutingSummary, toolGroupRoutingSummary, annotationExportRow, isoTime } from '../eval/review/trace.mjs';
 import { sampleBatch } from '../eval/review/sampling.mjs';
 import { createReviewStore, LangfuseStore, LocalJsonlStore, langfuseEnv } from '../eval/review/store.mjs';
+import { createGenLibraryStore, GenLibraryStore } from '../eval/review/gen-store.mjs';
+import { genLibrarySummary, parseGenManifest } from '../eval/review/gen-shape.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [command = 'help', ...rest] = process.argv.slice(2);
@@ -161,9 +169,49 @@ async function pushLangfuse() {
   console.log(`pushed ${pushed} traces to ${lf.host}`);
 }
 
-const commands = { seed, batch, export: exportAnnotations, summary, 'push-langfuse': pushLangfuse };
+const genLibrary = () => (args.library ? new GenLibraryStore({ dir: path.resolve(String(args.library)) }) : createGenLibraryStore());
+
+async function genCheck() {
+  const library = genLibrary();
+  if (!library.configured()) { console.error(`no manifest.jsonl in ${library.dir} (run gen-demo, or pass --library DIR / IRIS_GEN_LIBRARY)`); process.exitCode = 3; return; }
+  const { items, problems } = library.read();
+  const missing = items.filter(item => !item.placeholder && !library.mediaFile(item.media)).map(item => item.id);
+  const missingRefs = items.flatMap(item => (item.references ?? []).filter(ref => ref.path && !library.mediaFile(ref.path)).map(ref => `${item.id}:${ref.path}`));
+  const labels = await library.listAnnotations();
+  console.log(JSON.stringify({ library: library.dir, ...genLibrarySummary(items), problems, missingMedia: missing, missingReferences: missingRefs, labels: labels.length }, null, 2));
+  if (problems.length || missing.length) process.exitCode = 1;
+}
+
+async function genExport() {
+  const library = genLibrary();
+  const text = await library.exportAnnotations({ write: true });
+  console.log(`${text ? text.trim().split('\n').length : 0} labels → ${library.files.export}`);
+}
+
+/** A mock library from eval/review/fixtures/gen-library: SVG placeholders drawn here, never real media. */
+async function genDemo() {
+  const target = path.resolve(String(args.library ?? path.join(root, 'eval', 'review-data', 'gen-library-demo')));
+  const fixture = readFileSync(path.join(root, 'eval', 'review', 'fixtures', 'gen-library', 'manifest.jsonl'), 'utf8');
+  const { items } = parseGenManifest(fixture);
+  const svg = (label, shade) => `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="800" viewBox="0 0 640 800"><rect width="640" height="800" fill="rgb(${shade},${shade},${shade})"/><circle cx="320" cy="360" r="150" fill="rgb(20,20,20)"/><text x="320" y="700" font-family="sans-serif" font-size="36" text-anchor="middle" fill="rgb(90,90,90)">${label}</text></svg>`;
+  const files = new Set();
+  for (const item of items) {
+    if (!item.placeholder && item.media.endsWith('.svg')) files.add(item.media);
+    for (const ref of item.references ?? []) if (ref.path?.endsWith('.svg')) files.add(ref.path);
+  }
+  [...files].forEach((file, index) => {
+    const full = path.join(target, ...file.split('/'));
+    mkdirSync(path.dirname(full), { recursive: true });
+    writeFileSync(full, svg(`示例 · ${path.basename(file, '.svg')}`, 236 - index * 12));
+  });
+  mkdirSync(target, { recursive: true });
+  if (!existsSync(path.join(target, 'manifest.jsonl')) || args.force) writeFileSync(path.join(target, 'manifest.jsonl'), fixture);
+  console.log(`mock library (${items.length} items, ${files.size} placeholder images) → ${target}\nIRIS_GEN_LIBRARY=${target} npm run dev   → 连接 → 评测 → 评测工作台 → 生成`);
+}
+
+const commands = { seed, batch, export: exportAnnotations, summary, 'push-langfuse': pushLangfuse, 'gen-check': genCheck, 'gen-export': genExport, 'gen-demo': genDemo };
 if (!commands[command]) {
-  console.log('usage: node scripts/eval-review.mjs seed | batch | export | summary | push-langfuse [--dir DIR]');
+  console.log('usage: node scripts/eval-review.mjs seed | batch | export | summary | push-langfuse [--dir DIR] | gen-check | gen-export | gen-demo [--library DIR]');
   process.exitCode = command === 'help' ? 0 : 2;
 } else {
   await commands[command]();

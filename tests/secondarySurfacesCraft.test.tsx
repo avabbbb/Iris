@@ -140,7 +140,7 @@ describe('secondary surfaces · no coloured side stripes (eval workbench, Connec
     expect(strip(read(path))).not.toMatch(stripe);
   });
   it('eval workbench and connection components set no inline side borders', () => {
-    for (const path of ['components/evalReview/EvalReviewWorkbench.tsx', 'components/agent/ConnectionRow.tsx', 'components/agent/LiveCreativeHostsPanel.tsx']) {
+    for (const path of ['components/evalReview/EvalReviewWorkbench.tsx', 'components/evalReview/GenLibraryView.tsx', 'components/evalReview/VerdictBar.tsx', 'components/agent/ConnectionRow.tsx', 'components/agent/LiveCreativeHostsPanel.tsx']) {
       expect(read(path)).not.toMatch(/border(?:Left|Right|InlineStart|InlineEnd)\b/);
     }
   });

@@ -1,0 +1,87 @@
+// Frozen generation library for the eval workbench's 生成 queue (连接 → 评测 → 评测工作台 → 生成).
+// One manifest row per existing generated image / video: what was asked (brief / prompt / references), what made it,
+// and a group key that ties variants of the same brief together (pairwise, best-of-N, repair attempts later).
+// The library and its media live only on the reviewer's machine (eval/review-data/gen-library/ or IRIS_GEN_LIBRARY),
+// never in the repository. Schema: eval/schema/gen-item.schema.json; helpers: eval/review/gen-shape.mjs.
+import type { EvalVerdict } from './evalTrace';
+
+export type GenMediaKind = 'image' | 'video';
+
+export interface GenReference {
+  /** Path relative to the library directory, or null when the reference was not kept (note says what it was). */
+  path: string | null;
+  /** What the reference was for: subject, style, first_frame, composition, … */
+  role?: string;
+  note?: string;
+}
+
+export interface GenItem {
+  schema: 'iris.gen-item/1';
+  id: string;
+  /** Same brief / same shot → same group. Variants and repair attempts share it. */
+  group: string;
+  kind: GenMediaKind;
+  /** Path relative to the library directory. */
+  media: string;
+  /** The task as the person asked for it. null when it was never recorded (then only artifacts can be judged). */
+  brief: string | null;
+  /** The prompt sent to the model, when known. */
+  prompt?: string | null;
+  /** Where the prompt came from / how far to trust it. */
+  promptNote?: string | null;
+  references?: GenReference[];
+  model?: string | null;
+  provider?: string | null;
+  params?: Record<string, unknown> | null;
+  /** Where the output came from (a project export, an Iris canvas run, a user upload, a mock fixture …). */
+  source: string;
+  /** Kind of task, for filtering (keyframe, logo-img2img, live2d-idle-i2v …). */
+  family?: string | null;
+  /** Multi-shot work: which project / shot this output belongs to (consistency checks later). */
+  sequence?: { project: string; shot: string | null } | null;
+  /** 1 = first try; 2+ = a later attempt at the same group (e.g. after feedback). */
+  attempt?: number;
+  /** The attempt this one revised, when known. */
+  parentId?: string | null;
+  width?: number | null;
+  height?: number | null;
+  durationSec?: number | null;
+  costYuan?: number | null;
+  createdAt?: string | null;
+  sha256?: string | null;
+  /** What happened to this output in the original project. Kept for analysis, never shown while labeling. */
+  history?: string | null;
+  /** Mock fixture with no real media: the workbench draws a placeholder. */
+  placeholder?: boolean;
+}
+
+export interface GenAnnotation {
+  schema: 'iris.gen-annotation/1';
+  itemId: string;
+  group: string;
+  verdict: EvalVerdict;
+  critique: string;
+  reviewer: string;
+  timestamp: string;
+}
+
+/** Flat export row (annotations.export.jsonl in the library directory), joined to the manifest by item_id. */
+export interface GenAnnotationExportRow {
+  item_id: string;
+  group: string;
+  kind: GenMediaKind | null;
+  source: string | null;
+  model: string | null;
+  attempt: number | null;
+  verdict: EvalVerdict;
+  critique: string;
+  reviewer: string;
+  timestamp: string;
+}
+
+export interface GenLibraryInfo {
+  /** Shown on the page: never an absolute path. */
+  location: string;
+  items: number;
+  configured: boolean;
+}
