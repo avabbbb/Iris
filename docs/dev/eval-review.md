@@ -63,6 +63,10 @@ npm run eval:review -- gen-export   # annotations.export.jsonl 写进生成库
 - 批注：`eval/schema/eval-annotation.schema.json`；导出给归纳脚本的扁平格式是 `annotations.jsonl`：`trace_id, verdict, critique, span_quotes, reviewer, timestamp`（不含 `agent` 建议）。
 - 失败类型：归纳脚本写 `eval/review-data/patterns.json`（`[{ id, name, description?, traceIds }]` 或 `{ failureModes: [...] }`），进度视图读它。脚本本身还没写（下一步，离线、不调模型）。
 
+### 任务状态：通过 / 不通过 / 未完成评测（2026-12-20）
+
+每条轨迹带 `verdict`（`eval/lib/verdict.mjs`）：每个必过项（代码检查、核心意图、Judge 条目）一个状态——通过 / 不通过 / 无法判断 / 受阻 / 待检查。任务只有所有必过项都通过才算「通过」；有一项不通过就是「不通过」；否则还有待检查或无法判断的项就是「未完成评测」。老的「代码检查全过」另记为 `programmatic`，不再当作通过。每条任务都有一个必过的**核心意图**（`chat.coreIntent`，用户到底要什么）：代码能判断的是检查 `chat.core_intent#core-intent`，判断不了的是待检查的 Judge 项。见 eval/README.md 的「核心意图与未完成评测」。
+
 ### 工作型 Agent 维度
 
 技能路由、找全找准、语义理解、审美、指令遵循：只是**标签**，用来筛选，由任务已有的标签和检查推出来（`taskDimensions`，任务可用 `chat.dimensions` 覆盖）。能用代码判断的只给事实：
@@ -71,7 +75,7 @@ npm run eval:review -- gen-export   # annotations.export.jsonl 写进生成库
   - **技能**：`chat.expectedSkills` 对比本轮 `iris_skill_read` 读了哪些技能（`community.xxx` 算 `xxx`）。
   - **工具族**：`chat.expectedToolGroups` 对比本轮加载的工具族——和产品同一个定义（`agentToolLoading.loadedFamiliesFromMessages`）：`iris_tools_load({"families":[…]})` 点名的族，加上调用过的非核心工具所在的族；只算点名的另记在 `requested`。族表在 `eval/review/tool-families.mjs`，单测保证和 `services/agentToolLoading.ts` 一致。
   - `[]` 也是声明：「一个都不该读」，读了就算多读（误报）。没声明的任务不计。`chat.optionalSkills` / `chat.optionalToolGroups` 读不读都不算错（只给拿不准的题，比如 S12、S22 可能会读 `creative-media-prep`，`chat.routingNote` 写了原因）。
-  - 每条轨迹的事实：预期 / 实际 / 多读 / 漏读。一次运行：tp = 预期且读了，fp = 多读，fn = 漏读，precision = tp / (tp + fp)、recall = tp / (tp + fn)、F1，分母为 0 时是 null；「预期为空、也没多读」记为正确（`bothEmpty`），不进分母，只报条数。`npm run eval:review -- summary` 打印两组数字，并按来源（mock / real）分开——mock 只证明管道通了，不代表 Iris。
+  - 每条轨迹的事实：预期 / 实际 / 多读 / 漏读。一次运行：tp = 预期且读了，fp = 多读，fn = 漏读，precision = tp / (tp + fp)、recall = tp / (tp + fn)（分母为 0 时是 null），F1 = 2tp / (2tp + fp + fn)——tp = 0 但有预期或多读时是 0（2026-12-20 修：以前是 null），三者都为 0 时才是 null；「预期为空、也没多读」记为正确（`bothEmpty`），不进分母，只报条数。`npm run eval:review -- summary` 打印两组数字，并按来源（mock / real）分开——mock 只证明管道通了，不代表 Iris。
   - 真实运行里技能读取和工具加载是内核自带工具，不经评测的工具桥：runner 从内核本轮的原始消息里取（`scripts/bench/chat-eval-entry.ts` 订阅 `message_end`），合进 `chat.toolCalls`（`mergeKernelToolCalls`，结果标 `kernel: true`）。以前取的是 `snapshot()`（面板视图，不带工具参数），真实轨迹的工具步骤和已读技能因此一直是空的。
   - 真实运行默认和产品一样用 **lazy** 工具加载（首轮只给核心工具，其余经 `iris_tools_load` 展开）；`--tool-loading eager` 显式退回一次全给，轨迹记 `toolLoading`。
   - `iris-eval` 是给写代码的 Agent 用的开发技能，已从 Iris Chat 的技能索引里排除（`SKILL_INDEX_EXCLUDED_IDS`，仍可按 id 读）。
@@ -85,7 +89,9 @@ npm run eval:review -- gen-export   # annotations.export.jsonl 写进生成库
 npm run eval:review:seed                 # 310 条 mock 轨迹（good / bad1 / bad2 按任务 id 固定混合）+ 代码给的建议批注 + 第一批 20 条
 npm run eval:review -- batch --size 20   # 再抽一批
 npm run eval:review -- export            # annotations.jsonl
-npm run eval:review -- summary           # 数量、结论、技能 / 工具族路由 precision / recall / F1（按 mock / real 分开）
+npm run eval:review -- summary           # 数量、结论、任务状态、技能 / 工具族路由 precision / recall / F1（按 mock / real 分开）
+npm run eval:coverage                    # 覆盖度：任务、程序化通过、核实通过、有待检查项的任务、待检查项、真实运行（写 eval/review-data/coverage.json）
+npm run eval:core-intent -- --check      # 每条任务的核心意图和家族规则一致
 node scripts/eval-chat.mjs --mode mock --traces       # 任意 chat 评测顺带写轨迹
 npm run eval:review -- push-langfuse     # 把本地轨迹推到 Langfuse（需要 LANGFUSE_* 环境变量）
 ```

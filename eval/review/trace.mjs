@@ -118,7 +118,8 @@ function round(value) {
 /**
  * Run-level routing numbers for one question (`skills` or `toolGroups` in trace.facts), micro-averaged:
  *   tp = expected and loaded, fp = loaded but neither expected nor optional (多读), fn = expected not loaded (漏读).
- *   precision = tp / (tp + fp), recall = tp / (tp + fn), f1 = harmonic mean; null when the denominator is 0.
+ *   precision = tp / (tp + fp), recall = tp / (tp + fn), each null when its denominator is 0;
+ *   f1 = 2tp / (2tp + fp + fn), which is 0 when tp = 0 and anything was expected or extra, null only when tp = fp = fn = 0.
  * Traces whose expectation is undeclared are skipped (counted in `undeclared`). A declared trace where
  * nothing was expected and nothing extra was loaded is correct (`bothEmpty`); it adds nothing to tp / fp / fn,
  * so it never moves precision or recall, and is reported as a count instead.
@@ -150,7 +151,9 @@ export function routingSummary(traces, key = 'skills') {
   }
   const precision = tp + fp ? tp / (tp + fp) : null;
   const recall = tp + fn ? tp / (tp + fn) : null;
-  const f1 = precision === null || recall === null ? null : precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+  // F1 = 2tp / (2tp + fp + fn): 0 (not null) when something was expected or read but nothing matched (tp = 0);
+  // null only when there is nothing to score at all.
+  const f1 = 2 * tp + fp + fn ? (2 * tp) / (2 * tp + fp + fn) : null;
   return {
     declared, undeclared, exact, withExtra, withMissing, bothEmpty, expectNone, expectNoneWithExtra,
     tp, fp, fn, precision: round(precision), recall: round(recall), f1: round(f1),
@@ -311,6 +314,8 @@ export function buildFacts({ task, toolCalls, world, score, ruleDescs = {}, deta
     const kept = passed.has(name) ? true : failed.has(name) ? false : null;
     constraints.push({ id: name, label: checkLabel(name, ruleDescs), kept, ...(kept === false && detail[name]?.detail ? { detail: String(detail[name].detail) } : {}) });
   }
+  const intent = task?.chat?.coreIntent;
+  if (intent && intent.method !== 'code') constraints.push({ id: 'core-intent', label: `核心意图：${intent.text}`, kept: null, detail: '代码判断不了，需要 Judge / 人检查' });
   for (const item of task?.chat?.judgeItems ?? []) {
     constraints.push({ id: `judge:${item.id ?? item.item}`, label: String(item.desc ?? item.item), kept: null, detail: '需要人判断' });
   }
@@ -364,8 +369,10 @@ export function clusterKeyFor(task, failedNames) {
  * @param {'lazy'|'eager'} [input.toolLoading] real runs: how the kernel offered tools (product default: lazy)
  * @param {object} [input.ruleDescs]    plain-language check descriptions for this family
  * @param {number} [input.trial]
+ * @param {object} [input.verdict]      taskVerdict() output (eval/lib/verdict.mjs): pass / fail / 未完成评测 / blocked
+ * @param {object} [input.record]       trial record (eval/lib/trial-record.mjs): versions, switches, budget, cost
  */
-export function buildEvalTrace({ task, world, score, detail = {}, runId, source, variant, model, ordered, toolLoading, ruleDescs = {}, trial = 1, createdAt = isoTime() }) {
+export function buildEvalTrace({ task, world, score, detail = {}, runId, source, variant, model, ordered, toolLoading, ruleDescs = {}, trial = 1, createdAt = isoTime(), verdict = null, record = null }) {
   const chat = world?.chat ?? { bubbles: [], cards: [], toolCalls: [] };
   const before = task?.fixture?.project ?? { nodes: [], connections: [] };
   const after = world?.project ?? { nodes: [], connections: [] };
@@ -406,7 +413,20 @@ export function buildEvalTrace({ task, world, score, detail = {}, runId, source,
       failed: (score?.predicates?.failed ?? []).map(entry => ({ name: entry.name, detail: detail[entry.name]?.detail ?? null })),
     },
     ...(score?.usage ? { usage: { promptTokens: score.usage.promptTokens, completionTokens: score.usage.completionTokens, cachedTokens: score.usage.cachedTokens, measured: Boolean(score.usage.measured) } } : {}),
+    ...(verdict ? { verdict: verdictView(verdict) } : {}),
+    ...(record ? { record } : {}),
     clusterKey: clusterKeyFor(task, failedNames),
+  };
+}
+
+/** The verdict as stored on a trace: task status plus each required item's status (eval/lib/verdict.mjs). */
+export function verdictView(verdict) {
+  return {
+    status: verdict.status,
+    label: verdict.label,
+    programmatic: verdict.programmatic,
+    counts: verdict.counts,
+    items: verdict.items.map(item => ({ id: item.id, kind: item.kind, required: item.required, status: item.status, label: item.label, ...(item.coreIntent ? { coreIntent: true } : {}), ...(item.detail ? { detail: item.detail } : {}) })),
   };
 }
 

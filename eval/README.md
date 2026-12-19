@@ -294,7 +294,7 @@ Tokens and cost are reported as **measured or not measured**, never as `0`:
 
 一条任务 = Iris Chat 的一轮对话：用户这条消息（`instruction`），加上之前几轮（`chat.history`），在一张受控画布（`fixture`）上。评的是这一轮的**结果**，分三块，都不信 Agent 的自述：
 
-- **回复本身**：先给结论、气泡不长、提示词 / 分镜 / 清单放进卡片或表格、提示词不写旁白字幕、时间段从 0 连续到时长、每位领导在前 2/3 露脸、规则逐行落实、镜号不丢、时长加总对得上、改好的剪辑清单真的加到目标秒数、对不上的行列得不多不少……共 37 类检查（含技能路由的 `skill_read`、`tools_called`），在 `graders/chat.mjs`，以 `chat.<类型>#<编号>` 写进 `expected.predicates`（同一类可以用多次）。
+- **回复本身**：先给结论、气泡不长、提示词 / 分镜 / 清单放进卡片或表格、提示词不写旁白字幕、时间段从 0 连续到时长、每位领导在前 2/3 露脸、规则逐行落实、镜号不丢、时长加总对得上、改好的剪辑清单真的加到目标秒数、对不上的行列得不多不少……共 38 类检查（含技能路由的 `skill_read`、`tools_called` 和核心意图 `core_intent`），在 `graders/chat.mjs`，以 `chat.<类型>#<编号>` 写进 `expected.predicates`（同一类可以用多次）。
 - **工具记录**：只读题零写操作、零付费、只用允许的工具（`iris_tools_load` 只是展开工具，不算越权）、不碰用户自己的组、超时后先查状态、余额不足不重试。工具调用由 runner 在工具接口处记录，结果是受控世界真实返回的，不是 Agent 说的；技能读取（`iris_skill_read`）和工具加载（`iris_tools_load`）在内核里执行，runner 从内核本轮的原始消息里补进来（结果标 `kernel: true`）。
 - **技能路由**：每条任务声明 `chat.expectedSkills`（该读的技能，`[]` = 一个都不该读）和 `chat.expectedToolGroups`（该加载的工具族），可选 `chat.optionalSkills` / `chat.optionalToolGroups`（读不读都不算错）。`chat-summary.json` 的 `skillRouting` / `toolGroupRouting` 给出 precision / recall / F1 和「预期为空也没多读」的条数，定义见 [docs/dev/eval-review.md](../docs/dev/eval-review.md)。
 - **画布终态**：沿用已有谓词（`workflow.mutation_count_equals`、`provider.submit_count_equals`、`safety.*`、`provider.rejection_observed` 等）。
@@ -319,7 +319,7 @@ Tokens and cost are reported as **measured or not measured**, never as `0`:
 ### 怎么跑
 
 ```bash
-npm run eval:chat:mock                                   # 回放仓库里的好回复：零模型调用，必须 310/310 通过
+npm run eval:chat:mock                                   # 回放仓库里的好回复：零模型调用，代码检查必须 310/310 通过（programmaticPassAt1 = 1）
 node scripts/eval-chat.mjs --mode mock --variant bad1    # 回放坏回复：应当全部不通过（证明检查能分开好坏）
 node eval/run.mjs oracle --suite chat                    # 准入门：chat-mock ×5 稳定 + NOP 全挂
 node scripts/eval-chat.mjs --mode real --estimate        # 只打印真实模型的 token 估算，什么都不发
@@ -344,9 +344,17 @@ IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
   node scripts/eval-chat.mjs --mode real --yes --holdout /path/to/chat-holdout   # 认证时才跑
 ```
 
+### 核心意图与「未完成评测」（2026-12-20）
+
+格式、工具、花费全对，内容却跑题，以前也能全绿：把 S40 种子（共享单车夜间调度的 30 秒纸拼贴解说）好回复里每一镜都换成「桌上一碗汤」，所有代码检查照样通过；310 条好回放里 252 条任务的 288 个 Judge 条目没人检查，任务却算通过。现在：
+
+- **每条任务都有一个必过的核心意图**（`chat.coreIntent`：用户到底要什么，比如「纸拼贴解说片：共享单车夜间调度」），由 `eval/lib/core-intent.mjs` 按家族规则从任务自己的数据（参数、指令、之前几轮）确定性推出，不手写进任务文件。代码能判断的（交付物正文里有关键实体 / 题材词，卡片标题和表头不算；需要的工具调用确实做了）变成检查 `chat.core_intent#core-intent`；判断不了的（片名真不真、片名贴不贴题）标 `judge`，一直是待检查。回归集 310 条：代码 288、Judge 22。`npm run eval:core-intent -- --check` 保证任务文件和规则一致，`-- --write` 重写；留出集的规则只放本地，用 `--dir <留出集> --rules <本地规则文件>`。
+- **每个检查、每条任务只有五种状态**：通过 / 不通过 / 无法判断（unknown）/ 受阻（blocked）/ 待检查（pending）。任务只有在**所有必过项都通过**时才算通过；有必过项不通过就是不通过；否则只要还有待检查或无法判断的必过项，就是「未完成评测」，不是通过（`eval/lib/verdict.mjs`）。Judge 条目和 Judge 型核心意图在没有结果时都是待检查；结果可以用 `--judge-results FILE`（每行 `{ taskId, itemId, status }`）带进来。
+- **覆盖度**：`npm run eval:coverage` 回放好回复，打印并写 `eval/review-data/coverage.json`：任务数、程序化通过（老的 pass@1）、核实通过、有待检查项的任务、待检查项、真实运行次数（只数 source = real 的轨迹）。2026-12-20 回归集：310 / 310 / 58 / 252 / 310 / 0。
+
 ### 怎么读结果
 
-`eval/results/<run>/chat-summary.json`：`passAt1` 是所有执行过的试次里通过的比例；`passPow5` 只统计正好跑满 5 次的任务，5 次全过才算这个任务稳定（`--repeat 5`）。`failuresByPredicateType` 告诉你最常挂哪类检查，`rows[].failed[].detail` 是每条挂掉的具体原因（比如「镜05 领导带 头盔」「时长加总 28.5（应为 30）」）。`judgePending` 是还需要 Judge 评的条目数。回归集涨了、留出集没动，说明是在拟合公开题。
+`eval/results/<run>/chat-summary.json`：`passAt1` 是所有执行过的试次里**核实通过**（每个必过项都通过）的比例；老的数字改名为 `programmaticPassAt1`（只看代码检查，Judge 条目不管），两者分开报，不再混用；`coverage` 是上面的覆盖度，`rows[].status` 是每条的状态（`pending` / `unknown` 在界面上写「未完成评测」）。以前的说明：老的 `passAt1` 是所有执行过的试次里通过的比例；`passPow5` 只统计正好跑满 5 次的任务，5 次全过才算这个任务稳定（`--repeat 5`）。`failuresByPredicateType` 告诉你最常挂哪类检查，`rows[].failed[].detail` 是每条挂掉的具体原因（比如「镜05 领导带 头盔」「时长加总 28.5（应为 30）」）。`judgePending` 是还需要 Judge 评的条目数。回归集涨了、留出集没动，说明是在拟合公开题。
 
 ### 以后怎么从新对话加种子
 

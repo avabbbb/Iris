@@ -30,6 +30,7 @@ import { sampleBatch } from '../eval/review/sampling.mjs';
 import { createReviewStore, LangfuseStore, LocalJsonlStore, langfuseEnv } from '../eval/review/store.mjs';
 import { createGenLibraryStore, GenLibraryStore } from '../eval/review/gen-store.mjs';
 import { genLibrarySummary, parseGenManifest } from '../eval/review/gen-shape.mjs';
+import { taskVerdict } from '../eval/lib/verdict.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [command = 'help', ...rest] = process.argv.slice(2);
@@ -92,7 +93,8 @@ async function seed() {
     });
     if (!controlled) continue;
     const detail = explainChatPredicates(worldNormalized, task.expected.predicates);
-    traces.push(buildEvalTrace({ task, world: controlled.world, score, detail, runId, source: 'mock', variant, ruleDescs: ruleDescsByFamily.get(task.chat?.family) ?? {} }));
+    const verdict = taskVerdict({ task, score, detail });
+    traces.push(buildEvalTrace({ task, world: controlled.world, score, detail, runId, source: 'mock', variant, ruleDescs: ruleDescsByFamily.get(task.chat?.family) ?? {}, verdict }));
   }
   await store.putTraces(traces);
   let suggested = 0;
@@ -136,6 +138,9 @@ async function summary() {
     batches: (await store.listBatches()).length,
     labels: labels.length,
     verdicts,
+    // Task status per trace (eval/lib/verdict.mjs): 「未完成评测」 = a required item is still pending / unknown.
+    taskStatus: traces.reduce((acc, trace) => { const key = trace.verdict?.status ?? 'not recorded'; return { ...acc, [key]: (acc[key] ?? 0) + 1 }; }, {}),
+    pendingItems: traces.reduce((n, trace) => n + (trace.verdict?.counts?.pending ?? 0), 0),
     // Code facts, split by source: mock replays prove the harness, they say nothing about Iris.
     skillRouting: skillRoutingSummary(traces),
     toolGroupRouting: toolGroupRoutingSummary(traces),

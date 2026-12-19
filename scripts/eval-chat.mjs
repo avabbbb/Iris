@@ -12,12 +12,14 @@
 // --holdout DIR, --repeat N, --limit N, --out FILE, --base-url, --model, --price-in, --price-cached, --price-out,
 // --tool-loading lazy|eager  (real) how the kernel offers tools; default lazy = the product's mode (core tools,
 //                 the rest through iris_tools_load). eager (every tool up front) is an explicit opt-out.
+// --judge-results FILE  JSONL of judge / human results ({ taskId, itemId, status: pass|fail|unknown }); without it
+//                 judge items and judge-only core intents stay `pending` and their tasks are 「未完成评测」.
 // --traces [DIR]  also write one EvalTrace per trial to the review store (eval/review-data/ by default,
 //                 or IRIS_EVAL_STORE=langfuse to mirror to Langfuse); see docs/dev/eval-review.md.
 //
 // Real mode is never started implicitly: it needs --mode real AND --yes AND
 // IRISBENCH_ALLOW_CHAT_MODEL=true AND a key, and it always prints the estimate first.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -27,6 +29,7 @@ import { createChatMockRunner, createChatModelRunner, renderChatPrompt } from '.
 import { explainChatPredicates } from '../eval/graders/chat.mjs';
 import { buildEvalTrace, skillRoutingSummary, toolGroupRoutingSummary } from '../eval/review/trace.mjs';
 import { createReviewStore } from '../eval/review/store.mjs';
+import { coverageSummary, indexJudgeResults, taskVerdict } from '../eval/lib/verdict.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const evalRoot = path.join(root, 'eval');
@@ -120,11 +123,13 @@ const rows = [];
 const traces = [];
 const ruleDescsByFamily = new Map();
 for (const task of tasks) if (task.chat?.ruleDescs) ruleDescsByFamily.set(task.chat.family, { ...(ruleDescsByFamily.get(task.chat.family) ?? {}), ...task.chat.ruleDescs });
+const judgeResults = args['judge-results'] ? indexJudgeResults(readFileSync(path.resolve(String(args['judge-results'])), 'utf8').split('\n').filter(line => line.trim()).map(line => JSON.parse(line))) : null;
 const started = Date.now();
 for (const task of tasks) {
   for (let trial = 1; trial <= repeat; trial += 1) {
     const { score, worldNormalized, controlled } = await runTrial(task, { runnerName, runDir, metadata: { phase: 'chat', mode, variant: args.variant || 'good' }, trialIndex: trial, repeats: repeat, runnerFactory });
     const detail = explainChatPredicates(worldNormalized, task.expected.predicates);
+    const verdict = taskVerdict({ task, score, detail, judgeResults });
     // Every trial gets a trace (cheap, code only) so the run summary can report routing; it is stored only with --traces.
     if (controlled) {
       traces.push(buildEvalTrace({
@@ -135,11 +140,14 @@ for (const task of tasks) {
         ordered: controlled.evalTurn?.ordered,
         toolLoading: controlled.evalTurn?.toolLoading,
         ruleDescs: ruleDescsByFamily.get(task.chat?.family) ?? {},
+        verdict,
       }));
     }
     rows.push({
-      taskId: task.id, family: task.chat?.family, split: task.split, trial,
-      success: score.success, blocked: Boolean(score.blocked), failureClass: score.failureClass,
+      taskId: task.id, taskVersion: String(task.version ?? '1'), family: task.chat?.family, split: task.split, trial,
+      source: mode === 'mock' ? 'mock' : 'real', coreIntent: task.chat?.coreIntent?.method ?? null,
+      // success = the old programmatic pass (every graded predicate passed); status = the real verdict.
+      success: score.success, status: verdict.status, statusLabel: verdict.label, verdict: { status: verdict.status, programmatic: verdict.programmatic, counts: verdict.counts, pending: verdict.items.filter(item => item.status === 'pending').map(item => item.id) }, blocked: Boolean(score.blocked), failureClass: score.failureClass,
       failed: score.predicates.failed.map(entry => ({ name: entry.name, detail: detail[entry.name]?.detail ?? null })),
       judgeItems: (task.chat?.judgeItems ?? []).map(item => item.item),
       usage: score.usage,
@@ -152,11 +160,18 @@ const executed = rows.filter(row => !row.blocked);
 const byTask = new Map();
 for (const row of executed) { const list = byTask.get(row.taskId) ?? []; list.push(row); byTask.set(row.taskId, list); }
 const complete = [...byTask.values()].filter(list => list.length === 5);
+const rate = (count, total) => (total ? Math.round((count / total) * 1000) / 1000 : null);
 const summary = {
   runId, mode, variant: mode === 'mock' ? (args.variant || 'good') : null, tasks: tasks.length, repeat,
   executedTrials: executed.length, blockedTrials: rows.length - executed.length,
-  passAt1: executed.length ? Math.round((executed.filter(row => row.success).length / executed.length) * 1000) / 1000 : null,
-  passPow5: complete.length ? Math.round((complete.filter(list => list.every(row => row.success)).length / complete.length) * 1000) / 1000 : null,
+  // passAt1 / passPow5: a trial passes only when every required item passed (judge items included). A trial
+  // with a pending or unknown required item is 「未完成评测」, not a pass.
+  passAt1: rate(executed.filter(row => row.status === 'pass').length, executed.length),
+  passPow5: complete.length ? rate(complete.filter(list => list.every(row => row.status === 'pass')).length, complete.length) : null,
+  // The old number: every graded predicate passed, judge items ignored. Kept under its own name.
+  programmaticPassAt1: rate(executed.filter(row => row.success).length, executed.length),
+  programmaticPassPow5: complete.length ? rate(complete.filter(list => list.every(row => row.success)).length, complete.length) : null,
+  coverage: coverageSummary(rows),
   passPow5Coverage: `${complete.length}/${byTask.size} task groups complete`,
   failuresByPredicateType: Object.fromEntries(Object.entries(executed.flatMap(row => row.failed.map(f => f.name.split('#')[0])).reduce((acc, name) => ({ ...acc, [name]: (acc[name] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1])),
   judgePending: executed.reduce((n, row) => n + row.judgeItems.length, 0),
@@ -176,4 +191,5 @@ writeFileSync(out, JSON.stringify({ summary, rows }, null, 2) + '\n');
 console.log(JSON.stringify(summary, null, 2));
 console.log(`details: ${path.relative(root, out)}`);
 // Mock mode with the committed good replies must be all green; anything else reports, never fails CI by itself.
-if (mode === 'mock' && (args.variant || 'good') === 'good' && summary.passAt1 !== 1) process.exitCode = 1;
+// (The programmatic number: judge items are pending in mock mode by design.)
+if (mode === 'mock' && (args.variant || 'good') === 'good' && summary.programmaticPassAt1 !== 1) process.exitCode = 1;

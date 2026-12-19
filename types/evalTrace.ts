@@ -155,8 +155,44 @@ export interface EvalTrace {
   /** The automated checks (chat.* predicates) that ran on this trial. Called 检查, never scores. */
   checks: { passed: string[]; failed: Array<{ name: string; detail: string | null }> };
   usage?: { promptTokens?: number; completionTokens?: number; cachedTokens?: number; measured?: boolean };
+  /**
+   * Task verdict (eval/lib/verdict.mjs). A task passes only when every required item passed; a pending or
+   * unknown required item makes it 「未完成评测」. `programmatic` is the old number (graded checks only).
+   * Absent on traces written before 2026-12-20.
+   */
+  verdict?: EvalTraceVerdict;
+  /** Trial record: versions, switches, budget, cost (eval/lib/trial-record.mjs). Absent before 2026-12-20. */
+  record?: EvalTrialRecord;
   /** Embedding-free cluster key used by the sampler (family + check-failure signature). */
   clusterKey: string;
+}
+
+/** Status of one required item and of a whole task. Labels: 通过 / 不通过 / 未完成评测 / 受阻. */
+export type EvalItemStatus = 'pass' | 'fail' | 'unknown' | 'blocked' | 'pending';
+
+export interface EvalVerdictItem {
+  id: string;
+  kind: 'code' | 'judge' | 'human';
+  required: boolean;
+  status: EvalItemStatus;
+  label: string;
+  /** The task's core-intent item (what the user actually asked for). */
+  coreIntent?: boolean;
+  detail?: string;
+}
+
+export interface EvalTraceVerdict {
+  status: EvalItemStatus;
+  label: string;
+  programmatic: boolean | null;
+  counts: Record<EvalItemStatus, number>;
+  items: EvalVerdictItem[];
+}
+
+/** Placeholder until the trial record lands (stage 3); kept open so older readers ignore it. */
+export interface EvalTrialRecord {
+  schema: 'iris.trial-record/1';
+  [key: string]: unknown;
 }
 
 export type EvalVerdict = 'pass' | 'fail' | 'unknown';

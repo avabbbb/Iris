@@ -106,7 +106,7 @@ describe('EvalTrace builder', () => {
     expect(noisy.facts.toolGroups).toMatchObject({ missing: ['research'] });
     const undeclared = { facts: { skills: { expected: [], loaded: ['x'], missing: [], unexpected: [] } } };
     const summary = skillRoutingSummary([ok, noisy, undeclared]);
-    expect(summary).toMatchObject({ declared: 2, undeclared: 1, bothEmpty: 1, expectNone: 2, expectNoneWithExtra: 1, tp: 0, fp: 2, fn: 0, precision: 0, recall: null, f1: null });
+    expect(summary).toMatchObject({ declared: 2, undeclared: 1, bothEmpty: 1, expectNone: 2, expectNoneWithExtra: 1, tp: 0, fp: 2, fn: 0, precision: 0, recall: null, f1: 0 });
     expect(toolGroupRoutingSummary([ok, noisy])).toMatchObject({ declared: 2, tp: 1, fp: 0, fn: 1, precision: 1, recall: 0.5, f1: 0.667, withMissing: 1 });
     // Both sets empty everywhere: correct, counted, and no precision / recall to report.
     expect(routingSummary([ok], 'skills')).toMatchObject({ bothEmpty: 1, exact: 1, precision: null, recall: null, f1: null });

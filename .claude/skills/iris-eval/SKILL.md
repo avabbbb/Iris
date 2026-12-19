@@ -38,6 +38,18 @@ not a coding agent; the steps below are tuned for that.
 8. **Report honestly.** Mock traces are labeled mock; never present mock pass
    rates as Iris quality. Don't quote other people's benchmark numbers as
    verified.
+9. **Pending is not pass.** Every check and every task is pass / fail /
+   unknown / blocked / pending (`eval/lib/verdict.mjs`). A task passes only
+   when every required item passed; a pending or unknown required item makes
+   it 「未完成评测」. Report `programmaticPassAt1` (code checks only) and
+   `passAt1` (verified) separately, plus `npm run eval:coverage` (tasks,
+   programmatic pass, tasks with pending items, pending items, real runs).
+10. **Every task has a required core intent** (`chat.coreIntent`, what the
+   user actually asked for), derived from the task's own data by
+   `eval/lib/core-intent.mjs` (`npm run eval:core-intent -- --check`). Code
+   checks it where it can (`chat.core_intent`: topic terms in the
+   deliverable's content); otherwise it is a pending judge item. A new family
+   needs a core-intent rule before its tasks can pass.
 
 ## Route: what situation are you in?
 

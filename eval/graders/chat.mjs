@@ -20,7 +20,8 @@
 //
 // Generated from the dataset's checker so the two can never drift; edit the
 // checker and regenerate rather than editing this file by hand. Exceptions added here by hand
-// (2026-12-18, skill-routing eval): skill_read, tools_called, and only_tools ignoring iris_tools_load.
+// (2026-12-18, skill-routing eval): skill_read, tools_called, and only_tools ignoring iris_tools_load;
+// (2026-12-20, eval phase 1): core_intent and the mutation-closing checks below concat_sequence.
 
 export const WRITE_TOOLS = new Set([
   'iris_workflow_apply', 'iris_generate', 'iris_workflow_node_run', 'iris_approve_run', 'iris_task_start',
@@ -448,6 +449,31 @@ export const CHECKS = {
     if (missing.length) parts.push(`没调用：${missing.join('、')}`);
     if (extra.length) parts.push(`不该调用：${extra.join('、')}`);
     return { pass: ok, detail: ok ? '工具调用符合要求' : parts.join('；') };
+  },
+  // 核心意图（2026-12-20）：交付物的内容（卡片正文，不含标题）里有这条任务的关键实体 / 题材词，
+  // 不然格式全对、内容跑题（「桌上一碗汤」）也能过。scope: cards（默认）/ bubbles / all；groups 每组至少命中一个；
+  // allGroups 在整条回复（气泡 + 卡片正文）里找；tools.all 每个都要成功调用，tools.any 至少调用一个。
+  core_intent(rec, p) {
+    // Table cards count their data rows only: a header row (「镜号 | 画面 | 好做程度」) says nothing about the content.
+    const bodies = cardsOf(rec, p.kinds).map(c => {
+      if (c.kind !== 'table') return String(c.body ?? '');
+      const rows = tableDataRows({ cards: [c] }, ['table']);
+      return rows.length ? rows.map(r => r.cells.join(' | ')).join('\n') : String(c.body ?? '');
+    }).join('\n');
+    const bubbles = (rec.bubbles ?? []).join('\n');
+    const scope = p.scope ?? 'cards';
+    if (scope === 'cards' && !cardsOf(rec, p.kinds).length) return { pass: false, detail: '没有交付物（卡片）' };
+    const text = scope === 'bubbles' ? bubbles : scope === 'all' ? `${bubbles}\n${bodies}` : bodies;
+    const missing = (p.groups ?? []).filter(g => !anyOf(text, g));
+    const missingAll = (p.allGroups ?? []).filter(g => !anyOf(`${bubbles}\n${bodies}`, g));
+    const calls = rec.toolCalls ?? [];
+    const lackTools = (p.tools?.all ?? []).filter(name => !calls.some(c => c.name === name && c.result?.ok !== false));
+    const lackAny = p.tools?.any?.length && !calls.some(c => p.tools.any.includes(c.name)) ? [p.tools.any.join('/')] : [];
+    const parts = [];
+    if (missing.length) parts.push(`交付物里没有：${missing.map(g => [g].flat().join('/')).join('；')}`);
+    if (missingAll.length) parts.push(`没落实：${missingAll.map(g => [g].flat().join('/')).join('；')}`);
+    if (lackTools.length || lackAny.length) parts.push(`没做：${[...lackTools, ...lackAny].join('、')}`);
+    return { pass: parts.length === 0, detail: parts.length ? parts.join('；') : '交付物在用户要的题材上' };
   },
   concat_sequence(rec, p) {
     const cards = cardsOf(rec, p.kinds ?? ['file']).filter(c => !p.titleIncludes || String(c.title ?? '').toLowerCase().includes(p.titleIncludes));

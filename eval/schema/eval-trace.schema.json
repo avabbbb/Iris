@@ -69,6 +69,21 @@
         "spend": { "type": "object", "required": ["submitted", "unapproved"] }
       }
     },
+    "verdict": {
+      "type": "object",
+      "description": "Task verdict (eval/lib/verdict.mjs): pass only when every required item passed; a pending or unknown required item = 未完成评测. programmatic = the old number (graded checks only).",
+      "required": ["status", "items"],
+      "properties": {
+        "status": { "$ref": "#/$defs/itemStatus" },
+        "label": { "type": "string" },
+        "programmatic": { "type": ["boolean", "null"] },
+        "counts": { "type": "object" },
+        "items": {
+          "type": "array",
+          "items": { "type": "object", "required": ["id", "kind", "required", "status", "label"], "properties": { "id": { "type": "string" }, "kind": { "enum": ["code", "judge", "human"] }, "required": { "type": "boolean" }, "status": { "$ref": "#/$defs/itemStatus" }, "label": { "type": "string" }, "coreIntent": { "type": "boolean" }, "detail": { "type": "string" } } }
+        }
+      }
+    },
     "checks": {
       "type": "object",
       "description": "Automated checks (chat.* predicates) on this trial. Called 检查 in the UI, never scores.",
@@ -82,6 +97,7 @@
     "clusterKey": { "type": "string" }
   },
   "$defs": {
+    "itemStatus": { "enum": ["pass", "fail", "unknown", "blocked", "pending"], "description": "pending = nobody has checked it yet; unknown = checked, could not decide; both make a task 未完成评测" },
     "routing": {
       "type": "object",
       "description": "预期 expected / 实际 loaded / 多读 unexpected / 漏读 missing; declared=true when the task carries the expectation, even []",
