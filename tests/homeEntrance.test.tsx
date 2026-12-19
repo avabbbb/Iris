@@ -32,12 +32,12 @@ describe('home entrance', () => {
     expect(() => getByTestId('home-boot')).toThrow();
   });
 
-  it('has a blinking caret after the headline and the pixel horizon, and no creature', () => {
+  it('has a blinking caret after the headline and the ASCII background, and no creature', () => {
     const { getByTestId, container } = render(<ProjectHome language={'zho'} onOpenSettings={() => {}} onOpenProject={() => {}} />);
     const caret = getByTestId('home-caret');
     expect(caret.getAttribute('aria-hidden')).toBe('true');
     expect(caret.parentElement?.tagName).toBe('H1');
-    expect(getByTestId('home-horizon').getAttribute('aria-hidden')).toBe('true');
+    expect(getByTestId('home-ground').getAttribute('aria-hidden')).toBe('true');
     // 首页没有奶蛙（logo 是静态图标，不是 NaiwaAgent / 像素精灵）。
     expect(container.querySelector('.naiwa, .naiq, [data-testid=naiwa-presence]')).toBeNull();
   });
