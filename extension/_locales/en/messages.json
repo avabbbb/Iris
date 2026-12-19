@@ -1,9 +1,9 @@
 {
   "extension_name": {
-    "message": "Iris"
+    "message": "Iris - Send Images & Videos to Your AI Canvas"
   },
   "extension_description": {
-    "message": "Send images and videos from any page to your Iris canvas or Iris Desktop, or reverse prompts in place. Keys stay on this device."
+    "message": "Right-click any web image or video to send it to your Iris AI canvas, or turn it into a prompt. Keys stay encrypted on this device."
   },
   "action_title": {
     "message": "Iris · Send to canvas"
