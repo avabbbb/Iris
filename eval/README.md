@@ -360,7 +360,7 @@ IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
 
 | 变体 | 个数 | 该由 | 之前漏掉 | 第一步后：待检查 / 漏掉 | 现在：抓到 / 待检查 / 漏掉 |
 | --- | --- | --- | --- | --- | --- |
-| 内容跑题（一碗汤） | 310 | 代码 288、Judge 22 | 120 | 2 / 0 | 308 / 2 / 0 |
+| 内容跑题（一碗汤） | 310 | 代码 267、Judge 43 | 120 | 23 / 0 | 287 / 23 / 0 |
 | 少交一个交付物 | 168 | 代码 114、Judge 54 | 63 | 62 / 0 | 128 / 40 / 0 |
 | 参考素材换错 | 8 | 代码 | 8 | 8 / 0 | 8 / 0 / 0 |
 | 没管用户最后的改动 | 24 | 代码 | 1 | 0 / 0 | 24 / 0 / 0 |
@@ -391,6 +391,18 @@ IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
 **实验配置**（`eval/experiments/*.json`）固定任务、模型、预算、采样 / 种子、k（Pass^k）和各臂开关。`npm run eval:experiment -- plan <配置>` 只打印计划和每臂 token 估算，不发任何请求；`-- run <配置> --mock` 用每臂指定的 mock 回复离线跑通管道；`-- run <配置> --real` 打印每臂的 eval-chat 命令，加 `--yes` 且 eval-chat 的付费开关齐全才会真跑；`-- report <配置>` 给每臂 Pass@1、Pass^k、虚报完成率、提问 / 需要用户介入率、每次成功的花费、延迟，以及臂间差异和翻转的例子（写 `eval/review-data/experiment-report.json`，工作台「实验」读它）。
 
 `eval/experiments/phase1-pilot.json`：67 条（S40–S43 全部 40 条 + 其余 27 个家族各一条种子）× k=3，四臂（产品默认、技能关、给定正确技能、eager），三组对比。2026-12-20 估算（按离线量到的首轮前缀 lazy 9,466 / eager 27,894 token，其余是以前在 DeepSeek eager 下量的假设）：产品默认约 666 万 token、技能关约 626 万、给定技能约 651 万、eager 约 1,460 万，四臂合计约 3,400 万（每臂 201 个试次）。还没跑（要用户点头和上限）。
+
+### 失败分析（2026-12-20）
+
+`npm run eval:analyze`（离线、确定性、零模型调用）读 `eval/review-data` 里脱敏后的轨迹、人工标注 / 批注，以及 `mutation.json`、`coverage.json`，写 `eval/review-data/failures.json`（工作台「分析」读它）。每条记录：`failure_mode`、`layer`（agent / skill / tools / runtime / context / memory / generation / evaluator）、`severity`、`observed`（只写检查和标注记下的事实）、`evidence`（轨迹 id、步骤 id、检查名和原话）、`root_cause_hypothesis`（单独一栏，永远写成「假设」）、`suggested_fix`、`regression_case`、`confidence`。
+
+- 先确定性聚类：层 + 最要紧的那条不通过的检查 + 工具错误码。harness 故意注入的错误（余额不足、超时）和 agent 自己招来的拒绝（没批准、节点不存在）不算工具层的错。
+- **没有证据的记录直接拒收**，列在 `rejected`，不会写成结论。
+- evaluator 层单独成类：人判不通过但代码全过（评测没看见）、人判通过但代码不通过（检查可能太严）、变异测试里代码没抓到的变体、还没人检查的必过项，以及「一碗汤」：Phase 1 之前跑题回复照样通过。
+- 只有 mock 回放的类置信度为 low：它说明检查能抓到这类错，不说明 Iris 真的这么错。
+- 可选的 LLM 改写默认关闭：要 `--llm --yes`、`IRIS_ANALYST_LLM=true` 和 `ANALYST_API_KEY` 全齐（付费调用，先要用户点头）；它只能改写已有记录的假设和建议，不能加记录、不能动证据。
+
+分析跑出来的一个评测器问题已修：不要求卡片的任务，核心意图按「所有回复」读（`scope: all`），不再因为「没有卡片」判坏回复不通过；代价是 21 个「卡片跑题、气泡没跑题」的变体从代码抓到变成留给 Judge（表里 287 / 23 / 0）。
 
 ### 怎么读结果
 

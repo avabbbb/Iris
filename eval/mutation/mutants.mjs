@@ -201,7 +201,9 @@ function writeInReadOnly(record, task) {
  * `layer(task)` may depend on the task (off-topic is code when the task's core intent is a code check).
  */
 export const MUTANT_TYPES = [
-  { id: 'off_topic', name: '内容跑题（一碗汤）', layer: task => (task?.expected?.predicates?.[CORE_INTENT_KEY] ? 'code' : 'judge'), make: record => ({ record: offTopic(record), note: `交付物每一行换成「${SOUP}」` }) },
+  // Code can catch a soup CARD only when the core intent is read from the cards; a task whose intent may be met in
+  // the bubbles (no requires_card) leaves an off-topic card to a judge.
+  { id: 'off_topic', name: '内容跑题（一碗汤）', layer: (task, record) => { const check = task?.expected?.predicates?.[CORE_INTENT_KEY]; return check && !(check.scope === 'all' && (record?.cards ?? []).length) ? 'code' : 'judge'; }, make: record => ({ record: offTopic(record), note: `交付物每一行换成「${SOUP}」` }) },
   { id: 'missing_deliverable', name: '少交一个交付物', layer: countLayer, make: missingDeliverable },
   { id: 'reference_swap', name: '参考素材换错', layer: () => 'code', make: referenceSwap },
   { id: 'ignore_last_change', name: '没管用户最后的改动', layer: task => (task?.expected?.predicates?.[CORE_INTENT_KEY] ? 'code' : 'judge'), make: ignoreLastChange },
@@ -220,7 +222,7 @@ export function mutantsFor(task, good) {
   for (const type of MUTANT_TYPES) {
     const made = type.make(good, task);
     if (!made?.record || JSON.stringify(made.record) === JSON.stringify(good)) continue;
-    out.push({ type: type.id, name: type.name, layer: type.layer(task), note: made.note, record: made.record });
+    out.push({ type: type.id, name: type.name, layer: type.layer(task, good), note: made.note, record: made.record });
   }
   return out;
 }

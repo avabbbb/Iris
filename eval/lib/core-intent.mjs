@@ -177,6 +177,10 @@ export function deriveCoreIntent(task, extraRules = {}) {
   const family = String(task?.chat?.family ?? '').toUpperCase();
   const rule = extraRules[family] ?? CORE_INTENT_RULES[family];
   const derived = rule ? rule(task) : judge(`完成用户这条消息要的事：${String(task?.instruction ?? '').slice(0, 40)}`, '这个家族还没有核心意图规则');
+  // Only a task that requires a card may insist the content is IN a card; otherwise a reply that says it in the
+  // bubbles is on topic too (2026-12-20: the analyst found S02 / S34 bad replies failing for 「没有交付物（卡片）」).
+  const requiresCard = Object.keys(task?.expected?.predicates ?? {}).some(key => key.startsWith('chat.requires_card'));
+  if (derived.method === 'code' && (derived.check.scope ?? 'cards') === 'cards' && !requiresCard) derived.check = { ...derived.check, scope: 'all' };
   return { ...derived, derivedFrom: rule ? `family rule ${family}` : 'no family rule' };
 }
 
