@@ -366,3 +366,35 @@ a.conn-link { text-decoration: none; }
   .conn-page .conn-row__main > .conn-row__action--toggle { grid-column: 2; grid-row: 2; justify-self: start; }
   .conn-page .conn-row__main > .conn-row__more { grid-column: 3; grid-row: 1; }
 }
+
+/* ── Settings, 2026-12-19 optical alignment (the Connections rules, measured from screenshots, not boxes) ──
+   Two levels. Frame: the dialog title, lede and the first tab label sit on the well edge, like the form tabs' fields.
+   Text: inside a tab, section titles / details / notes / empty-state lines share the row TEXT edge
+   (well 4 + row 14 + dot 8 + gap 12 = 38) and the status dots hang in the gutter left of it, on the first text line. */
+.settings-dialog { --conn-edge: 38px; }
+.settings-dialog .settings-dialog__tabs [role='tab']:first-child { padding-left: 0; }
+.settings-dialog .settings-dialog__tabs [role='tab']:first-child > .settings-dialog__tab-indicator { left: 0; }
+.settings-dialog .settings-group__head,
+.settings-dialog .settings-group > .settings-group__note,
+.settings-dialog .settings-stack > .settings-group__note,
+.settings-dialog .settings-group > .settings-group__title { padding-left: var(--conn-edge); }
+/* the AI-services header already insets 4px; only its title moves, its actions keep the frame (they stack on a phone) */
+.settings-dialog .settings-api-section__header > .settings-group__title { padding-left: calc(var(--conn-edge) - var(--craft-s-1)); }
+.settings-dialog .conn-status-line { padding-left: calc(var(--conn-edge) - var(--craft-s-1)); }
+/* Trailing columns as on Connections: labelled actions end on col 3, col 4 is always a 32px slot (chevron), and a
+   switch ends on that slot's edge. */
+.settings-dialog .conn-row__main { grid-template-columns: 8px minmax(0, 1fr) auto 32px; }
+.settings-dialog .conn-row__main > .conn-row__action--toggle { grid-column: 3; }
+.settings-dialog .conn-row__main > .conn-switch { grid-column: 3 / 5; justify-self: end; }
+/* Dot on the first text line whatever the text's height (a wrapping state, a row without a name): the text block and
+   the dot both start at the top of one row that is centred in the row's height; the dot drops by half a line. */
+.settings-dialog .conn-row__main { align-content: center; }
+.settings-dialog .conn-row__main > .conn-row__text { align-self: start; }
+.settings-dialog .conn-row__main > .conn-row__dot { align-self: start; margin-top: 5px; }
+@container connwell (max-width: 440px) {
+  .settings-dialog .conn-row__main { grid-template-columns: 8px minmax(0, 1fr) 32px; }
+  .settings-dialog .conn-row__main > .conn-row__action--toggle { grid-column: 2; grid-row: 2; justify-self: start; }
+  .settings-dialog .conn-row__main > .conn-row__more,
+  .settings-dialog .conn-row__main > .conn-row__chevcell { grid-column: 3; grid-row: 1; }
+  .settings-dialog .conn-row__main > .conn-switch { grid-column: 3; grid-row: 1; }
+}
