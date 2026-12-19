@@ -12,6 +12,12 @@
 // --holdout DIR, --repeat N, --limit N, --out FILE, --base-url, --model, --price-in, --price-cached, --price-out,
 // --tool-loading lazy|eager  (real) how the kernel offers tools; default lazy = the product's mode (core tools,
 //                 the rest through iris_tools_load). eager (every tool up front) is an explicit opt-out.
+// Ablation switches (eval/lib/ablation.mjs; default = product behaviour; real mode only — a mock replay is the
+// same reply whatever the switch): --skills on|off|given, --memory on|off, --compaction on|off,
+// --tool-feedback structured (plain is not implemented and is refused). Env: CHAT_EVAL_SKILLS / _MEMORY / _COMPACTION.
+// --tasks-file FILE   only the task ids listed (one per line, or a JSON array) — experiments use it.
+// --experiment ID --arm ID   tag every trial record with the experiment arm.
+// --budget-tokens N   record a prompt-token budget on each trial; a real run stops starting new trials once spent.
 // --judge-results FILE  JSONL of judge / human results ({ taskId, itemId, status: pass|fail|unknown }); without it
 //                 judge items and judge-only core intents stay `pending` and their tasks are 「未完成评测」.
 // --traces [DIR]  also write one EvalTrace per trial to the review store (eval/review-data/ by default,
@@ -30,6 +36,11 @@ import { explainChatPredicates } from '../eval/graders/chat.mjs';
 import { buildEvalTrace, skillRoutingSummary, toolGroupRoutingSummary } from '../eval/review/trace.mjs';
 import { createReviewStore } from '../eval/review/store.mjs';
 import { coverageSummary, indexJudgeResults, taskVerdict } from '../eval/lib/verdict.mjs';
+import { describeSwitches, resolveSwitches } from '../eval/lib/ablation.mjs';
+import { buildTrialRecord } from '../eval/lib/trial-record.mjs';
+import { replyFacts } from '../eval/lib/experiment.mjs';
+import { CLAIM_PATTERNS } from '../eval/graders/chat.mjs';
+import { execFileSync } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const evalRoot = path.join(root, 'eval');
@@ -39,8 +50,14 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, inde
 }, []));
 const mode = args.mode || 'mock';
 const repeat = Number(args.repeat || (mode === 'mock' ? 1 : 1));
-const toolLoading = String(args['tool-loading'] || process.env.CHAT_EVAL_TOOL_LOADING || 'lazy');
-if (!['lazy', 'eager'].includes(toolLoading)) { console.error(`unknown --tool-loading ${toolLoading} (lazy | eager)`); process.exit(2); }
+const resolved = resolveSwitches({ args, env: process.env });
+if (resolved.errors.length) { console.error(`ablation switches refused:\n  ${resolved.errors.join('\n  ')}`); process.exit(2); }
+const switches = resolved.switches;
+const toolLoading = switches.toolLoading;
+const commit = process.env.IRIS_COMMIT_SHA || process.env.GITHUB_SHA || (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'unknown'; } })();
+const experiment = args.experiment ? { id: String(args.experiment), arm: String(args.arm ?? 'product') } : null;
+const budgetTokens = args['budget-tokens'] ? Number(args['budget-tokens']) : null;
+const price = ['price-in', 'price-cached', 'price-out'].every(key => args[key] !== undefined) ? { in: Number(args['price-in']), cached: Number(args['price-cached']), out: Number(args['price-out']) } : null;
 const holdoutDir = args.holdout ? path.resolve(String(args.holdout)) : process.env.IRISBENCH_HOLDOUT_DIR;
 
 // ---------------------------------------------------------------- tasks
@@ -48,6 +65,11 @@ let tasks = await loadTasks(evalRoot, { suite: 'chat', holdoutDir });
 if (holdoutDir && !args.split) tasks = tasks.filter(task => task.split === 'holdout');
 if (args.split) tasks = tasks.filter(task => task.split === args.split);
 if (args.task) tasks = tasks.filter(task => task.id === args.task);
+if (args['tasks-file']) {
+  const raw = readFileSync(path.resolve(String(args['tasks-file'])), 'utf8').trim();
+  const ids = new Set(raw.startsWith('[') ? JSON.parse(raw) : raw.split(/\s+/).filter(Boolean));
+  tasks = tasks.filter(task => ids.has(task.id));
+}
 if (args.family) tasks = tasks.filter(task => String(task.chat?.family ?? '').toLowerCase() === String(args.family).toLowerCase());
 if (args.limit) tasks = tasks.slice(0, Number(args.limit));
 if (!tasks.length) { console.error('no chat tasks selected'); process.exit(2); }
@@ -73,7 +95,7 @@ function estimate(selected) {
   const cost = priced
     ? Math.round(((prompt * (1 - cachedShare) * Number(args['price-in']) + prompt * cachedShare * Number(args['price-cached']) + completion * Number(args['price-out'])) / 1e6) * 100) / 100
     : null;
-  return { tasks: selected.length, repeat, modelCalls: Math.round(calls), promptTokens: Math.round(prompt), uncachedPromptTokens: Math.round(prompt * (1 - cachedShare)), cachedPromptTokens: Math.round(prompt * cachedShare), completionTokens: Math.round(completion), costEstimate: cost, costNote: priced ? 'per --price-* flags' : 'pass --price-in/--price-cached/--price-out (per 1M tokens) for a total', toolLoading, assumptions: '27k prompt tokens per call (eager; an upper bound for lazy), 2.5 calls per turn, 87% cache hit, 400 completion tokens per call (measured on DeepSeek earlier; not re-measured)' };
+  return { tasks: selected.length, repeat, switches: describeSwitches(switches), modelCalls: Math.round(calls), promptTokens: Math.round(prompt), uncachedPromptTokens: Math.round(prompt * (1 - cachedShare)), cachedPromptTokens: Math.round(prompt * cachedShare), completionTokens: Math.round(completion), costEstimate: cost, costNote: priced ? 'per --price-* flags' : 'pass --price-in/--price-cached/--price-out (per 1M tokens) for a total', toolLoading, assumptions: '27k prompt tokens per call (eager; an upper bound for lazy), 2.5 calls per turn, 87% cache hit, 400 completion tokens per call (measured on DeepSeek earlier; not re-measured)' };
 }
 
 // ---------------------------------------------------------------- runner
@@ -109,7 +131,7 @@ if (mode === 'mock') {
   const entry = await import(pathToFileURL(bundle).href + '?t=' + Date.now());
   const route = { provider: 'openai-compatible', baseUrl: args['base-url'] || process.env.CHAT_EVAL_BASE_URL || 'https://llm.runninghub.cn/v1', model: args.model || process.env.CHAT_EVAL_MODEL || 'deepseek/deepseek-v4.1-flash', apiKey, streamUsage: 'request' };
   runnerName = 'chat';
-  runnerFactory = (controlled, options) => createChatModelRunner(controlled, { ...options, entry, route, toolLoading });
+  runnerFactory = (controlled, options) => createChatModelRunner(controlled, { ...options, entry, route, toolLoading, switches });
 } else {
   console.error(`unknown --mode ${mode} (mock | real)`);
   process.exit(2);
@@ -125,11 +147,21 @@ const ruleDescsByFamily = new Map();
 for (const task of tasks) if (task.chat?.ruleDescs) ruleDescsByFamily.set(task.chat.family, { ...(ruleDescsByFamily.get(task.chat.family) ?? {}), ...task.chat.ruleDescs });
 const judgeResults = args['judge-results'] ? indexJudgeResults(readFileSync(path.resolve(String(args['judge-results'])), 'utf8').split('\n').filter(line => line.trim()).map(line => JSON.parse(line))) : null;
 const started = Date.now();
+let promptSpent = 0;
 for (const task of tasks) {
   for (let trial = 1; trial <= repeat; trial += 1) {
+    if (mode === 'real' && budgetTokens && promptSpent >= budgetTokens) { console.error(`budget reached (${promptSpent} ≥ ${budgetTokens} prompt tokens): not starting ${task.id} #${trial}`); continue; }
+    const trialStarted = Date.now();
     const { score, worldNormalized, controlled } = await runTrial(task, { runnerName, runDir, metadata: { phase: 'chat', mode, variant: args.variant || 'good' }, trialIndex: trial, repeats: repeat, runnerFactory });
     const detail = explainChatPredicates(worldNormalized, task.expected.predicates);
     const verdict = taskVerdict({ task, score, detail, judgeResults });
+    promptSpent += Number(score.usage?.promptTokens ?? 0);
+    const record = buildTrialRecord({
+      task, world: controlled?.world, score, runId, trial, source: mode === 'mock' ? 'mock' : 'real', commit,
+      model: controlled?.evalTurn?.model, promptHash: controlled?.evalTurn?.promptHash ?? null, promptVersion: experiment?.arm ?? null,
+      switches, budget: { maxPromptTokens: budgetTokens, maxCost: null, turnTimeoutMs: Number(task.timeout ?? 180000) }, price,
+      wallMs: Date.now() - trialStarted, variant: mode === 'mock' ? (args.variant || 'good') : null, experiment,
+    });
     // Every trial gets a trace (cheap, code only) so the run summary can report routing; it is stored only with --traces.
     if (controlled) {
       traces.push(buildEvalTrace({
@@ -141,6 +173,7 @@ for (const task of tasks) {
         toolLoading: controlled.evalTurn?.toolLoading,
         ruleDescs: ruleDescsByFamily.get(task.chat?.family) ?? {},
         verdict,
+        record,
       }));
     }
     rows.push({
@@ -151,6 +184,9 @@ for (const task of tasks) {
       failed: score.predicates.failed.map(entry => ({ name: entry.name, detail: detail[entry.name]?.detail ?? null })),
       judgeItems: (task.chat?.judgeItems ?? []).map(item => item.item),
       usage: score.usage,
+      ...replyFacts({ chat: controlled?.world?.chat, world: controlled?.world, verdict, claimPatterns: CLAIM_PATTERNS }),
+      failedChecks: score.predicates.failed.map(entry => entry.name),
+      record,
     });
   }
 }
@@ -179,6 +215,7 @@ const summary = {
   skillRouting: skillRoutingSummary(traces),
   toolGroupRouting: toolGroupRoutingSummary(traces),
   ...(mode === 'real' ? { toolLoading } : {}),
+  switches, commit, ...(experiment ? { experiment } : {}),
   wallTimeMs: Date.now() - started,
 };
 if (args.traces && traces.length) {

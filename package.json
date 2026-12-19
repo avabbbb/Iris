@@ -65,6 +65,7 @@
     "eval:coverage": "node scripts/eval-coverage.mjs",
     "eval:core-intent": "node scripts/eval-core-intent.mjs",
     "eval:mutation": "node scripts/eval-mutation.mjs",
+    "eval:experiment": "node scripts/eval-experiment.mjs",
     "eval:aigc": "node eval/aigc/run.mjs",
     "eval:aigc:validate": "node eval/aigc/run.mjs validate --takes eval/aigc/samples/takes.sample.jsonl --ratings eval/aigc/samples/ratings.sample.jsonl",
     "eval:aigc:grade": "node eval/aigc/run.mjs grade",

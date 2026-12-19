@@ -58,6 +58,13 @@ not a coding agent; the steps below are tuned for that.
    should catch it. Close cheap misses with code checks derived from task data
    (`eval/lib/derived-checks.mjs`). Mutants measure detectability, never how
    often Iris makes the mistake.
+12. **Compare only comparable trials.** Every trial carries a record
+   (`eval/lib/trial-record.mjs`: task version, commit, model, prompt hash,
+   tool loading, switches, environment snapshot, budget, cost, canvas end
+   state). Ablations go through an experiment config
+   (`eval/experiments/phase1-pilot.json`) and `npm run eval:experiment -- plan` first
+   (token estimate per arm, nothing sent). Switches without a real product
+   toggle are refused, never faked.
 
 ## Route: what situation are you in?
 

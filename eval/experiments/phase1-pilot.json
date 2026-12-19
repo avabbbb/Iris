@@ -1,0 +1,31 @@
+{
+  "id": "phase1-pilot",
+  "title": "Phase 1 试点：技能开 / 关、检索 vs 给定技能、eager vs lazy",
+  "status": "planned — not run (needs the user's OK and a token cap; text-model credits exhausted since 2026-12-10)",
+  "tasks": {
+    "set": "regression",
+    "select": { "families": ["S40", "S41", "S42", "S43"], "seedOfEveryOtherFamily": true },
+    "expectedCount": 67,
+    "why": "40 skill-routing tasks (where the three switches matter) + the seed of each of the 27 other families (one control per family)"
+  },
+  "model": "deepseek/deepseek-v4-flash",
+  "budget": { "maxPromptTokens": 9000000, "turnTimeoutMs": 180000, "note": "stop starting new trials once the arm has spent this many prompt tokens" },
+  "sampling": { "seed": 20261220, "temperature": "product default (not overridden)", "note": "the seed fixes task order and mock variant choice; the model API may ignore a sampling seed" },
+  "k": 3,
+  "arms": [
+    { "id": "product", "label": "产品默认（技能检索 · lazy）", "switches": {}, "mockReplay": "good" },
+    { "id": "skills-off", "label": "技能关", "switches": { "skills": "off" }, "mockReplay": "bad1" },
+    { "id": "given-skill", "label": "给定正确技能（不检索）", "switches": { "skills": "given" }, "mockReplay": "good" },
+    { "id": "eager", "label": "工具一次全给（eager）", "switches": { "toolLoading": "eager" }, "mockReplay": "good" }
+  ],
+  "comparisons": [["product", "skills-off"], ["product", "given-skill"], ["product", "eager"]],
+  "estimate": {
+    "promptSizes": { "eager": 27894, "lazy": 9466, "measuredAt": "2026-12-20", "how": "node scripts/measure-agent-prompt.mjs --mode both (offline: a local fake model server records the first request; approximate tokens)" },
+    "callsPerTurn": 2.5,
+    "completionPerCall": 400,
+    "cachedShare": 0.87,
+    "price": null,
+    "assumptions": "2.5 model calls per turn, 400 completion tokens per call and 87% prompt-cache hits were measured on DeepSeek in eager mode earlier and are not re-measured; lazy turns that load tool groups carry every on-demand tool after the first call"
+  },
+  "mockNote": "mockReplay only exists so the report pipeline can be exercised offline: each arm replays a committed reply variant (good / bad1). Those numbers say nothing about Iris or about the switches."
+}

@@ -42,8 +42,13 @@ describe('iris-eval skill', () => {
 
   it('names only eval-chat flags the script reads', () => {
     const source = readFileSync(resolve(root, 'scripts/eval-chat.mjs'), 'utf8');
+    // Ablation switches (--skills, --tool-loading, …) are read through resolveSwitches(args) from eval/lib/ablation.mjs.
+    const ablation = readFileSync(resolve(root, 'eval/lib/ablation.mjs'), 'utf8');
     for (const match of skill.matchAll(/scripts\/eval-chat\.mjs ([^`\n]+)/g)) {
-      for (const flag of match[1].matchAll(/--([a-z-]+)/g)) expect(source, `--${flag[1]}`).toMatch(new RegExp(`args(?:\\.${flag[1]}\\b|\\['${flag[1]}'\\])`));
+      for (const flag of match[1].matchAll(/--([a-z-]+)/g)) {
+        if (ablation.includes(`flag: '${flag[1]}'`)) { expect(source, `--${flag[1]}`).toContain('resolveSwitches({ args'); continue; }
+        expect(source, `--${flag[1]}`).toMatch(new RegExp(`args(?:\\.${flag[1]}\\b|\\['${flag[1]}'\\])`));
+      }
     }
   });
 

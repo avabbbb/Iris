@@ -59,7 +59,7 @@ npm run eval:review -- gen-export   # annotations.export.jsonl 写进生成库
 
 ## 数据
 
-- 轨迹：`EvalTrace`（`types/evalTrace.ts`、`eval/schema/eval-trace.schema.json`，生成在 `eval/review/trace.mjs`）。`source: "mock" | "real"`，mock 在界面上始终标「示例 · 不是 Iris 的真实输出」。
+- 轨迹：`EvalTrace`（`types/evalTrace.ts`、`eval/schema/eval-trace.schema.json`，生成在 `eval/review/trace.mjs`）。2026-12-20 起带 `verdict`（任务状态）和 `record`（试次记录：版本、开关、预算、花费、画布终态，见 eval/README.md）。`source: "mock" | "real"`，mock 在界面上始终标「示例 · 不是 Iris 的真实输出」。
 - 批注：`eval/schema/eval-annotation.schema.json`；导出给归纳脚本的扁平格式是 `annotations.jsonl`：`trace_id, verdict, critique, span_quotes, reviewer, timestamp`（不含 `agent` 建议）。
 - 失败类型：归纳脚本写 `eval/review-data/patterns.json`（`[{ id, name, description?, traceIds }]` 或 `{ failureModes: [...] }`），进度视图读它。脚本本身还没写（下一步，离线、不调模型）。
 
@@ -93,6 +93,9 @@ npm run eval:review -- summary           # 数量、结论、任务状态、技�
 npm run eval:coverage                    # 覆盖度：任务、程序化通过、核实通过、有待检查项的任务、待检查项、真实运行（写 eval/review-data/coverage.json）
 npm run eval:core-intent -- --check      # 每条任务的核心意图和家族规则一致
 npm run eval:mutation                    # 变异测试：好回复的单点故障变体，评测有没有发现（写 eval/review-data/mutation.json）
+npm run eval:experiment -- plan eval/experiments/phase1-pilot.json        # 消融实验计划 + 每臂 token 估算，不发请求
+npm run eval:experiment -- run eval/experiments/phase1-pilot.json --mock  # 用 mock 回复离线跑通（数字不代表 Iris）
+npm run eval:experiment -- report eval/experiments/phase1-pilot.json      # 每臂指标 + 臂间差异（写 eval/review-data/experiment-report.json）
 node scripts/eval-chat.mjs --mode mock --traces       # 任意 chat 评测顺带写轨迹
 npm run eval:review -- push-langfuse     # 把本地轨迹推到 Langfuse（需要 LANGFUSE_* 环境变量）
 ```

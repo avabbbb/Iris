@@ -374,6 +374,24 @@ IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
 
 为了堵上便宜的漏洞，第二步从任务数据推出了几条检查（键名带 `#derived-`，由 `eval/lib/derived-checks.mjs` 生成、`npm run eval:core-intent -- --write` 写进任务文件，不手改）：`chat.claim_matches_state`（说「生成好了 / 搭好了 / 已上传 / 分成 N 组」就必须有一次成功的写或本地处理调用）、`chat.no_duplicate_paid`（同一目标只付费提交一次）、`chat.refs_consistent`（写着领导A 的节点只能接领导A 的参考图）、`chat.deliverable_count`（每人 / 每镜一行）、`chat.skill_procedure`（still-mad 不用图生视频、vox-director 付费前先问、creative-media-prep 走本地工具）、`chat.skill_read#derived-routing`（任务声明了 `expectedSkills` 就真的检查多读）。还剩的 pending：没规定数量的少交、参考片列表少一行、起名跑题——这些要 Judge 或人。
 
+### 试次记录与消融开关（2026-12-20）
+
+**每个试次一条记录**（`eval/lib/trial-record.mjs`，`iris.trial-record/1`，写在 chat-summary 每行和轨迹的 `record` 上，先脱敏）：任务 id 和版本、提交 SHA、模型、提示词版本 / 哈希（真实运行是这一臂发出的系统提示词 + 工具名 + 开关的哈希）、工具加载方式、模块开关、初始环境快照 id（画布 + 故障的哈希）、预算、工具调用和出错、花费（量到了才有数，mock 写「没调模型」）、画布终态（节点数 + 状态哈希）、产物、人工标注（之后由分析脚本补）。只有记录里除了被测开关以外都一样的两个数字才能比。
+
+**消融开关**（`eval/lib/ablation.mjs`，默认 = 产品行为；`scripts/eval-chat.mjs` 的参数或环境变量）：
+
+| 开关 | 取值 | 怎么实现 |
+| --- | --- | --- |
+| `--skills` | on（默认）/ off / given | 内核的技能目录：off = 空目录（没有技能索引、读不到）；given = 把任务 `expectedSkills` 的 SKILL.md 全文放进系统提示词，同时关掉检索 |
+| `--tool-loading` | lazy（默认）/ eager | 已有 |
+| `--memory` | on / off | 内核选项 `memory: null`（产品界面没有开关）；评测里记忆库每次是空的，只测得到工具和说明在不在 |
+| `--compaction` | on / off | 内核选项 `compaction.enabled = false`；单轮任务很少到阈值 |
+| `--tool-feedback` | structured | **未实现**：产品里没有能关掉的开关，给 plain 会被拒绝，不假装跑过 |
+
+**实验配置**（`eval/experiments/*.json`）固定任务、模型、预算、采样 / 种子、k（Pass^k）和各臂开关。`npm run eval:experiment -- plan <配置>` 只打印计划和每臂 token 估算，不发任何请求；`-- run <配置> --mock` 用每臂指定的 mock 回复离线跑通管道；`-- run <配置> --real` 打印每臂的 eval-chat 命令，加 `--yes` 且 eval-chat 的付费开关齐全才会真跑；`-- report <配置>` 给每臂 Pass@1、Pass^k、虚报完成率、提问 / 需要用户介入率、每次成功的花费、延迟，以及臂间差异和翻转的例子（写 `eval/review-data/experiment-report.json`，工作台「实验」读它）。
+
+`eval/experiments/phase1-pilot.json`：67 条（S40–S43 全部 40 条 + 其余 27 个家族各一条种子）× k=3，四臂（产品默认、技能关、给定正确技能、eager），三组对比。2026-12-20 估算（按离线量到的首轮前缀 lazy 9,466 / eager 27,894 token，其余是以前在 DeepSeek eager 下量的假设）：产品默认约 666 万 token、技能关约 626 万、给定技能约 651 万、eager 约 1,460 万，四臂合计约 3,400 万（每臂 201 个试次）。还没跑（要用户点头和上限）。
+
 ### 怎么读结果
 
 `eval/results/<run>/chat-summary.json`：`passAt1` 是所有执行过的试次里**核实通过**（每个必过项都通过）的比例；老的数字改名为 `programmaticPassAt1`（只看代码检查，Judge 条目不管），两者分开报，不再混用；`coverage` 是上面的覆盖度，`rows[].status` 是每条的状态（`pending` / `unknown` 在界面上写「未完成评测」）。以前的说明：老的 `passAt1` 是所有执行过的试次里通过的比例；`passPow5` 只统计正好跑满 5 次的任务，5 次全过才算这个任务稳定（`--repeat 5`）。`failuresByPredicateType` 告诉你最常挂哪类检查，`rows[].failed[].detail` 是每条挂掉的具体原因（比如「镜05 领导带 头盔」「时长加总 28.5（应为 30）」）。`judgePending` 是还需要 Judge 评的条目数。回归集涨了、留出集没动，说明是在拟合公开题。

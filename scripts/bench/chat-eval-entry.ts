@@ -7,6 +7,9 @@
 import { BrowserAgentKernel, createBrowserAgentTools, BROWSER_DEFAULT_SYSTEM_PROMPT } from '../../services/browserAgentKernel';
 import type { BrowserAgentTextRoute } from '../../services/browserAgentKernel';
 import type { AgentToolLoadingMode } from '../../services/agentToolLoading';
+import { createBundledSkillCatalog } from '../../services/agentSkillCatalog';
+import type { AgentSkillCatalog } from '../../services/agentSkills';
+import { createHash } from 'node:crypto';
 
 /** The product's default (services/browserAgentRuntime.ts): core tools first, the rest via iris_tools_load. */
 export const PRODUCT_TOOL_LOADING: AgentToolLoadingMode = 'lazy';
@@ -16,7 +19,35 @@ export interface ChatTaskUsage { promptTokens: number; completionTokens: number;
 export type ChatTaskStep =
   | { kind: 'message'; text: string }
   | { kind: 'tool_call'; name: string; args: unknown; result: unknown };
-export interface ChatTaskOutcome { text: string; usage: ChatTaskUsage; steps: ChatTaskStep[]; error?: string }
+export interface ChatTaskOutcome { text: string; usage: ChatTaskUsage; steps: ChatTaskStep[]; error?: string; promptHash?: string; ablation?: ChatTaskAblation }
+
+/**
+ * Eval ablation switches (eval/lib/ablation.mjs). Defaults are the product's behaviour. Each one maps to a real
+ * BrowserAgentKernel option; switches without a real option (structured tool feedback) are refused upstream.
+ *   skills: on    = bundled catalog, skill index in the prompt, the model retrieves with iris_skill_read (product)
+ *           off   = empty catalog: no skill index, nothing to read
+ *           given = the task's expected skills' SKILL.md put in the system prompt, empty catalog (no retrieval)
+ *   memory: off   = kernel memory: null (no iris_memory tool, no project memory backend)
+ *   compaction: off = kernel compaction.enabled = false
+ */
+export interface ChatTaskAblation { skills?: 'on' | 'off' | 'given'; givenSkills?: string[]; memory?: 'on' | 'off'; compaction?: 'on' | 'off' }
+
+const EMPTY_SKILL_CATALOG: AgentSkillCatalog = { list: () => [], read: async () => null, files: () => [] };
+
+async function ablatedPrompt(ablation: ChatTaskAblation): Promise<{ systemPrompt: string; skillCatalog?: AgentSkillCatalog }> {
+  if (ablation.skills === 'off') return { systemPrompt: BROWSER_DEFAULT_SYSTEM_PROMPT, skillCatalog: EMPTY_SKILL_CATALOG };
+  if (ablation.skills === 'given') {
+    const bundled = createBundledSkillCatalog();
+    const parts: string[] = [];
+    for (const id of ablation.givenSkills ?? []) {
+      const text = await bundled.read(id, 'SKILL.md');
+      if (text) parts.push(`### ${id}\n${text}`);
+    }
+    const given = parts.length ? `\n\n## 本轮已经为你加载的技能（全文，直接照做，不用再读）\n${parts.join('\n\n')}` : '';
+    return { systemPrompt: BROWSER_DEFAULT_SYSTEM_PROMPT + given, skillCatalog: EMPTY_SKILL_CATALOG };
+  }
+  return { systemPrompt: BROWSER_DEFAULT_SYSTEM_PROMPT };
+}
 
 let usage: ChatTaskUsage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, calls: 0 };
 const realFetch = globalThis.fetch;
@@ -101,7 +132,11 @@ export async function runChatTask(options: {
   turnTimeoutMs: number;
   /** How tools are offered to the model. Defaults to the product's mode ('lazy'); 'eager' is an explicit opt-out. */
   toolLoading?: AgentToolLoadingMode;
+  /** Ablation switches; omitted = product behaviour. */
+  ablation?: ChatTaskAblation;
 }): Promise<ChatTaskOutcome> {
+  const ablation = options.ablation ?? {};
+  const { systemPrompt, skillCatalog } = await ablatedPrompt(ablation);
   usage = { promptTokens: 0, completionTokens: 0, cachedTokens: 0, calls: 0 };
   if (globalThis.fetch === realFetch) installUsageProbe();
   // The simulated user does not click confirmation cards: a paid run only goes through when the
@@ -119,12 +154,18 @@ export async function runChatTask(options: {
     route: options.route,
     tools: tools as never,
     confirm: async () => false,
-    systemPrompt: BROWSER_DEFAULT_SYSTEM_PROMPT,
+    systemPrompt,
+    ...(skillCatalog ? { skillCatalog } : {}),
+    ...(ablation.memory === 'off' ? { memory: null } : {}),
+    ...(ablation.compaction === 'off' ? { compaction: { enabled: false } } : {}),
     getThinkingLevel: () => 'off',
     // Same as the product: lazy unless the caller opts out. iris_tools_load and iris_skill_read are kernel
     // builtins, so they never reach executeTool; the runner takes them from `steps`.
     toolLoading: options.toolLoading ?? PRODUCT_TOOL_LOADING,
   });
+  // Prompt version for the trial record: the system prompt this arm sends, the tool names it registers and the switches.
+  // The skill index and the memory tool come from the kernel's options, not the prompt string, so the switches go in too.
+  const promptHash = createHash('sha256').update(`${systemPrompt}\u0000${tools.map(tool => tool.name).sort().join(',')}\u0000${options.toolLoading ?? PRODUCT_TOOL_LOADING}\u0000${JSON.stringify({ skills: ablation.skills ?? 'on', memory: ablation.memory ?? 'on', compaction: ablation.compaction ?? 'on' })}`).digest('hex').slice(0, 16);
   await kernel.openSession();
   try {
     if (options.history?.length) await kernel.seedTranscript(options.history);
@@ -155,9 +196,9 @@ export async function runChatTask(options: {
     const replies = messages.slice(lastUser + 1).filter(message => message.role === 'assistant');
     const text = replies.map(textOf).filter(Boolean).join('\n\n');
     const failed = messages[messages.length - 1]?.error;
-    return { text, usage: { ...usage }, steps: turnSteps(turnMessages), ...(failed ? { error: failed } : {}) };
+    return { text, usage: { ...usage }, steps: turnSteps(turnMessages), promptHash, ablation, ...(failed ? { error: failed } : {}) };
   } catch (error) {
-    return { text: '', usage: { ...usage }, steps: [], error: error instanceof Error ? error.message : String(error) };
+    return { text: '', usage: { ...usage }, steps: [], promptHash, ablation, error: error instanceof Error ? error.message : String(error) };
   } finally {
     await kernel.close();
   }

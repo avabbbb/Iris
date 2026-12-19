@@ -277,6 +277,9 @@ export function renderChatPrompt(task) {
 }
 
 /**
+ * `switches` are the eval ablation switches (eval/lib/ablation.mjs: skills on / off / given, memory, compaction);
+ * omitted = product behaviour.
+ *
  * Real Iris Chat runner. `entry` is the bundled scripts/bench/chat-eval-entry.ts
  * (exports runChatTask), `route` the OpenAI-compatible endpoint. `toolLoading` defaults to the
  * product's 'lazy' (core tools first, the rest through iris_tools_load; services/browserAgentRuntime.ts);
@@ -284,7 +287,11 @@ export function renderChatPrompt(task) {
  * scripts/eval-chat.mjs; without them, or without the explicit opt-in, the
  * runner reports itself blocked instead of pretending to have run.
  */
-export function createChatModelRunner(controlled, { trajectory, entry, route, toolLoading } = {}) {
+/**
+ * @param {object} controlled
+ * @param {{ trajectory?: any, entry?: any, route?: any, toolLoading?: 'lazy' | 'eager', switches?: Record<string, string> }} [options]
+ */
+export function createChatModelRunner(controlled, { trajectory, entry, route, toolLoading, switches = {} } = {}) {
   const loading = toolLoading ?? 'lazy';
   return {
     name: 'chat',
@@ -303,13 +310,20 @@ export function createChatModelRunner(controlled, { trajectory, entry, route, to
         executeTool: async (name, params) => (await bridge.execute(name, params)).raw,
         turnTimeoutMs: Number(task.timeout ?? 180000),
         toolLoading: loading,
+        // Ablation switches (eval/lib/ablation.mjs); 'given' injects the task's expected skills instead of retrieval.
+        ablation: {
+          skills: switches.skills ?? 'on',
+          ...(switches.skills === 'given' ? { givenSkills: task.chat?.expectedSkills ?? [] } : {}),
+          memory: switches.memory ?? 'on',
+          compaction: switches.compaction ?? 'on',
+        },
       });
       const reply = parseReply(outcome.text ?? '');
       // Skill reads and tool loading run inside the kernel, not through the bridge: take them from the
       // kernel's steps so chat.toolCalls (and the trace's loaded skills / tool groups) is the whole turn.
       controlled.recordChat({ ...reply, toolCalls: mergeKernelToolCalls(outcome.steps ?? [], bridge.calls) });
       // Kernel-order steps for the review trace (eval/review/trace.mjs); not part of the graded world.
-      controlled.evalTurn = { ordered: outcome.steps ?? [], model: route.model, toolLoading: loading };
+      controlled.evalTurn = { ordered: outcome.steps ?? [], model: route.model, toolLoading: loading, promptHash: outcome.promptHash ?? null, switches: { ...switches, toolLoading: loading } };
       const usage = outcome.usage
         ? { promptTokens: outcome.usage.promptTokens, completionTokens: outcome.usage.completionTokens, cachedTokens: outcome.usage.cachedTokens, measured: true }
         : undefined;

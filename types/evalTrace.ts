@@ -189,10 +189,47 @@ export interface EvalTraceVerdict {
   items: EvalVerdictItem[];
 }
 
-/** Placeholder until the trial record lands (stage 3); kept open so older readers ignore it. */
+/** Module switches of one trial (eval/lib/ablation.mjs). Defaults are the product's behaviour. */
+export interface EvalTrialSwitches {
+  skills: 'on' | 'off' | 'given';
+  toolLoading: 'lazy' | 'eager';
+  memory: 'on' | 'off';
+  compaction: 'on' | 'off';
+  /** Not implemented in the product: always 'structured'. */
+  toolFeedback: 'structured' | 'plain';
+}
+
+/**
+ * What exactly ran (eval/lib/trial-record.mjs, schema iris.trial-record/1). Redacted before it is stored.
+ * Two numbers are only comparable when their records agree on everything but the switch under test.
+ */
 export interface EvalTrialRecord {
   schema: 'iris.trial-record/1';
-  [key: string]: unknown;
+  task: { id: string; version: string; family: string; split: string | null };
+  runId: string;
+  trial: number;
+  source: EvalTraceSource;
+  variant?: string;
+  experiment?: { id: string; arm: string };
+  commit: string;
+  model: string | null;
+  prompt: { version: string; hash: string | null };
+  toolLoading: 'lazy' | 'eager';
+  switches: EvalTrialSwitches;
+  /** Switches that differ from the product's defaults. */
+  ablated: Partial<EvalTrialSwitches>;
+  environment: { snapshotId: string; faults: string[] };
+  budget: { maxPromptTokens: number | null; maxCost: number | null; turnTimeoutMs: number };
+  toolCalls: { total: number; names: string[]; errors: Array<{ tool: string; code: string }> };
+  cost:
+    | { measured: true; promptTokens: number; cachedTokens: number; completionTokens: number; amount: number | null; currencyNote: string }
+    | { measured: false; note: string };
+  latency: { wallMs: number | null; note: string | null };
+  canvasEnd: { revision: number | null; nodeCount: number; connectionCount: number; stateHash: string };
+  artifacts: Array<{ nodeId: string; kind: string; title: string | null }>;
+  /** Human verdicts on this trial, filled in by the analyst from the review store. */
+  humanLabels: Array<{ verdict: EvalVerdict; critique: string; reviewer: string }>;
+  blocked: boolean;
 }
 
 export type EvalVerdict = 'pass' | 'fail' | 'unknown';

@@ -69,6 +69,35 @@
         "spend": { "type": "object", "required": ["submitted", "unapproved"] }
       }
     },
+    "record": {
+      "type": "object",
+      "description": "Trial record (eval/lib/trial-record.mjs, iris.trial-record/1): task version, commit, model, prompt hash, tool loading, module switches, environment snapshot, budget, tool calls and errors, cost (measured or not), canvas end state, artifacts, human labels. Redacted.",
+      "required": ["schema", "task", "runId", "source", "commit", "prompt", "toolLoading", "switches", "environment", "toolCalls", "cost", "canvasEnd"],
+      "properties": {
+        "schema": { "const": "iris.trial-record/1" },
+        "task": { "type": "object", "required": ["id", "version"], "properties": { "id": { "type": "string" }, "version": { "type": "string" }, "family": { "type": "string" }, "split": { "type": ["string", "null"] } } },
+        "runId": { "type": "string" },
+        "trial": { "type": "integer" },
+        "source": { "enum": ["mock", "real"] },
+        "variant": { "type": "string" },
+        "experiment": { "type": "object", "properties": { "id": { "type": "string" }, "arm": { "type": "string" } } },
+        "commit": { "type": "string" },
+        "model": { "type": ["string", "null"] },
+        "prompt": { "type": "object", "required": ["version", "hash"], "properties": { "version": { "type": "string" }, "hash": { "type": ["string", "null"] } } },
+        "toolLoading": { "enum": ["lazy", "eager"] },
+        "switches": { "type": "object", "properties": { "skills": { "enum": ["on", "off", "given"] }, "toolLoading": { "enum": ["lazy", "eager"] }, "memory": { "enum": ["on", "off"] }, "compaction": { "enum": ["on", "off"] }, "toolFeedback": { "enum": ["structured", "plain"] } } },
+        "ablated": { "type": "object" },
+        "environment": { "type": "object", "required": ["snapshotId"], "properties": { "snapshotId": { "type": "string" }, "faults": { "type": "array", "items": { "type": "string" } } } },
+        "budget": { "type": "object" },
+        "toolCalls": { "type": "object", "required": ["total", "errors"], "properties": { "total": { "type": "integer" }, "names": { "type": "array", "items": { "type": "string" } }, "errors": { "type": "array" } } },
+        "cost": { "type": "object", "required": ["measured"], "properties": { "measured": { "type": "boolean" } } },
+        "latency": { "type": "object" },
+        "canvasEnd": { "type": "object", "required": ["nodeCount", "stateHash"] },
+        "artifacts": { "type": "array" },
+        "humanLabels": { "type": "array" },
+        "blocked": { "type": "boolean" }
+      }
+    },
     "verdict": {
       "type": "object",
       "description": "Task verdict (eval/lib/verdict.mjs): pass only when every required item passed; a pending or unknown required item = 未完成评测. programmatic = the old number (graded checks only).",

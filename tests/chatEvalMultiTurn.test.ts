@@ -34,7 +34,9 @@ describe('chat eval multi-turn', () => {
     expect(calls[0].prompt).toBe('现在把第二镜改成雨天');
     expect(calls[0].history).toEqual([{ role: 'user', text: '第二镜是晴天' }, { role: 'assistant', text: '记下了：第二镜晴天' }]);
     expect(chatHistoryTurns(task)).toHaveLength(2);
-    expect((controlled as unknown as { evalTurn: { ordered: unknown[]; model: string } }).evalTurn).toEqual({ ordered: [{ kind: 'message', text: '好的' }], model: 'deepseek-test', toolLoading: 'lazy' });
+    expect((controlled as unknown as { evalTurn: { ordered: unknown[]; model: string } }).evalTurn).toEqual({ ordered: [{ kind: 'message', text: '好的' }], model: 'deepseek-test', toolLoading: 'lazy', promptHash: null, switches: { toolLoading: 'lazy' } });
+    // Ablation switches default to the product's behaviour.
+    expect(calls[0].ablation).toEqual({ skills: 'on', memory: 'on', compaction: 'on' });
     // Tools load the way the product does unless the run opts out.
     expect(calls[0].toolLoading).toBe('lazy');
   });
@@ -108,5 +110,40 @@ describe('chat eval multi-turn', () => {
     expect((calls[0] as { result?: { id?: string } }).result).toMatchObject({ id: 'still-mad', file: 'SKILL.md' });
     expect(loadedSkills(calls)).toEqual(['still-mad']);
     expect(loadedToolGroups(calls).loaded).toEqual(['media']);
+    expect(outcome.promptHash).toMatch(/^[0-9a-f]{16}$/);
   }, 30_000);
+
+  it('ablation: skills off drops the skill index, given puts the expected SKILL.md in the system prompt (no retrieval)', async () => {
+    const systems: Record<string, string> = {};
+    const hashes: Record<string, string | undefined> = {};
+    for (const skills of ['on', 'off', 'given'] as const) {
+      const bodies: Body[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init?: RequestInit) => { bodies.push(JSON.parse(String(init?.body ?? '{}'))); return reply('好'); }));
+      const outcome = await runChatTask({
+        route: route as never, prompt: '做个卡点短片', projectId: `p-${skills}`, turnTimeoutMs: 20_000,
+        executeTool: async () => ({ ok: true }), ablation: { skills, givenSkills: ['still-mad'] },
+      });
+      expect(outcome.error).toBeUndefined();
+      systems[skills] = bodies[0].messages.filter(message => message.role === 'system').map(message => text(message.content)).join('\n');
+      hashes[skills] = outcome.promptHash;
+      vi.unstubAllGlobals();
+    }
+    expect(systems.on).toContain('<skills>');
+    expect(systems.on).toContain('still-mad');
+    expect(systems.off).not.toContain('<skills>');
+    expect(systems.given).not.toContain('<skills>');
+    expect(systems.given).toContain('本轮已经为你加载的技能');
+    expect(new Set(Object.values(hashes)).size).toBe(3);
+  }, 30_000);
+
+  it('the runner passes ablation switches through and injects the task\'s expected skills for the given arm', async () => {
+    process.env.IRISBENCH_ALLOW_CHAT_MODEL = 'true';
+    const controlled = createControlledWorld({ fixture: { project: { id: 'p', nodes: [], connections: [] } }, idSeed: 't3' } as never);
+    const calls: Array<Record<string, unknown>> = [];
+    const entry = { runChatTask: async (options: Record<string, unknown>) => { calls.push(options); return { text: '好', usage: { promptTokens: 1, completionTokens: 1, cachedTokens: 0, calls: 1 }, steps: [], promptHash: 'abc' }; } };
+    const runner = createChatModelRunner(controlled, { entry, route, switches: { skills: 'given', memory: 'off' } });
+    await runner.run({ ...task, chat: { ...task.chat, expectedSkills: ['vox-director'] } });
+    expect(calls[0].ablation).toEqual({ skills: 'given', givenSkills: ['vox-director'], memory: 'off', compaction: 'on' });
+    expect((controlled as unknown as { evalTurn: { promptHash: string } }).evalTurn.promptHash).toBe('abc');
+  });
 });

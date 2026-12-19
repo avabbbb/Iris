@@ -31,6 +31,7 @@ import { createReviewStore, LangfuseStore, LocalJsonlStore, langfuseEnv } from '
 import { createGenLibraryStore, GenLibraryStore } from '../eval/review/gen-store.mjs';
 import { genLibrarySummary, parseGenManifest } from '../eval/review/gen-shape.mjs';
 import { taskVerdict } from '../eval/lib/verdict.mjs';
+import { buildTrialRecord } from '../eval/lib/trial-record.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [command = 'help', ...rest] = process.argv.slice(2);
@@ -94,7 +95,8 @@ async function seed() {
     if (!controlled) continue;
     const detail = explainChatPredicates(worldNormalized, task.expected.predicates);
     const verdict = taskVerdict({ task, score, detail });
-    traces.push(buildEvalTrace({ task, world: controlled.world, score, detail, runId, source: 'mock', variant, ruleDescs: ruleDescsByFamily.get(task.chat?.family) ?? {}, verdict }));
+    const record = buildTrialRecord({ task, world: controlled.world, score, runId, source: 'mock', variant, commit: process.env.IRIS_COMMIT_SHA || process.env.GITHUB_SHA || 'unknown' });
+    traces.push(buildEvalTrace({ task, world: controlled.world, score, detail, runId, source: 'mock', variant, ruleDescs: ruleDescsByFamily.get(task.chat?.family) ?? {}, verdict, record }));
   }
   await store.putTraces(traces);
   let suggested = 0;
