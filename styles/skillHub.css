@@ -976,3 +976,182 @@
   border-color: rgba(245, 158, 11, 0.42);
   background: rgba(245, 158, 11, 0.12);
 }
+
+/* ── Skill 封面、作者与来源、示例作品（2026-12-14）──
+   封面是内置 Skill 包 assets/ 下的插画或上游 showcase 截帧；没有封面时仍回退到图标方块。
+   作者 / 来源 / 许可对每个内置 Skill 都可见：外部改编的 Skill 必须让用户看到原作者与出处。 */
+.skill-hub__detail-cover {
+  position: relative;
+  margin: 0 0 var(--craft-s-3, 12px);
+  overflow: hidden;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-lg);
+  aspect-ratio: 16 / 6;
+  max-height: 220px;
+  background: var(--isl-surface-2);
+}
+.skill-hub__detail-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.skill-hub__detail-cover figcaption {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  border-radius: var(--isl-r-sm);
+  padding: 2px 6px;
+  color: var(--isl-ink-soft);
+  background: color-mix(in srgb, var(--isl-surface) 78%, transparent);
+  font-size: 10px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill-hub__credit { display: grid; gap: 2px; margin: 0 0 10px; color: var(--isl-ink-ghost); font-size: 11px; line-height: 16px; }
+.skill-hub__credit p { display: flex; flex-wrap: wrap; align-items: center; margin: 0; column-gap: 0; row-gap: 2px; }
+.skill-hub__credit p > * + *::before { content: '·'; margin: 0 6px; color: var(--isl-ink-ghost); }
+.skill-hub__credit-author { color: var(--isl-ink-soft); font-weight: 600; }
+.skill-hub__credit a { display: inline-flex; align-items: center; gap: 3px; color: var(--isl-mint); text-decoration: none; }
+.skill-hub__credit a:hover { color: var(--isl-mint-deep, var(--isl-mint)); text-decoration: underline; }
+.skill-hub__credit a:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--craft-focus); }
+.skill-hub__credit-note { display: grid !important; }
+.skill-hub__credit-note > * + *::before { content: none !important; }
+.skill-hub__gallery-strip {
+  display: grid;
+  grid-auto-columns: minmax(120px, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x mandatory;
+}
+.skill-hub__gallery-strip img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-sm);
+  object-fit: cover;
+  scroll-snap-align: start;
+}
+.skill-hub__preview-credit { margin-top: 4px; overflow: hidden; color: var(--isl-ink-ghost); font-size: 10px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+/* 图块里放的是封面图时：铺满整个圆角矩形，不留内边框里的椭圆。 */
+.agent-skill-mark:has(> img) { position: relative; overflow: hidden; border-radius: var(--isl-r-sm); background: var(--isl-surface-2); }
+.agent-skill-mark > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; object-fit: cover; }
+
+/* ── 作者头像（作品卡左下 / 详情署名）：本地字母头像，Iris 原创用 I。参照 Inspora 卡片上的作者小圆。 ── */
+.skill-author-avatar {
+  --avatar-bg: var(--isl-ink-soft);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--isl-card);
+  background: var(--avatar-bg);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+.skill-author-avatar[data-tone='mint'] { --avatar-bg: var(--isl-mint); }
+.skill-author-avatar[data-tone='sun'] { --avatar-bg: color-mix(in srgb, var(--isl-sun) 80%, var(--isl-ink)); }
+.skill-author-avatar[data-tone='coral'] { --avatar-bg: var(--isl-coral); }
+.skill-author-avatar[data-tone='iris'] { --avatar-bg: var(--isl-ink); }
+
+/* ── 资源窗口里的 Skill 详情（SkillDetail layout="stage"）——放在 StudioHub 原来的外壳里（左栏、顶栏「‹ Skills」不变），
+   只重排内容：大封面（完整显示、模糊同图垫底）+ 一排 4:3 示例作品缩略图；下面标题 + $handle、类别签、
+   署名（头像 · 作者 @账号 · 来源 owner/repo ↗ · 许可），右侧 ♡ 喜欢 / 更新 /唯一的实心「使用」；再往下说明、改编说明、其余信息。
+   颜色、圆角全部用 Iris craft / isl 令牌，与窗口一致。 ── */
+.skill-hub__detail[data-layout='stage'] { display: block; max-width: 920px; padding: 0 0 8px; color: var(--isl-ink); }
+.skill-hub__stage { display: grid; min-width: 0; gap: 8px; }
+.skill-hub__stage-media {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: clamp(220px, 50cqi, 400px);
+  margin: 0;
+  overflow: hidden;
+  place-items: center;
+  border-radius: var(--craft-r-md, 14px);
+  background: var(--craft-content-raised);
+  box-shadow: inset 0 0 0 1px var(--craft-tools-stroke);
+}
+.skill-hub__stage-media::before {
+  content: '';
+  position: absolute;
+  inset: -48px;
+  background: var(--shot) center / cover no-repeat;
+  filter: blur(40px) saturate(1.1);
+  opacity: .4;
+  pointer-events: none;
+}
+.skill-hub__stage-media img { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: contain; }
+.skill-hub__stage-media figcaption {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  border-radius: calc(var(--craft-r-md, 14px) - 6px);
+  padding: 3px 8px;
+  color: var(--isl-ink-soft);
+  background: color-mix(in srgb, var(--craft-neutral-card, #16171b) 82%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: var(--craft-t-meta, 11px);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill-hub__stage-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+.skill-hub__stage-thumbs::-webkit-scrollbar { display: none; }
+.skill-hub__stage-thumbs button {
+  width: 72px;
+  height: 54px;
+  flex: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--craft-r-xs, 6px);
+  padding: 0;
+  background: var(--craft-content-raised);
+  cursor: pointer;
+  opacity: .55;
+  transition: opacity var(--craft-d-1, .15s) var(--craft-ease-out, ease-out), box-shadow var(--craft-d-1, .15s);
+}
+.skill-hub__stage-thumbs button:hover { opacity: .85; }
+.skill-hub__stage-thumbs button[aria-pressed='true'] { box-shadow: 0 0 0 1.5px var(--isl-ink); opacity: 1; }
+.skill-hub__stage-thumbs button:focus-visible { outline: none; box-shadow: var(--craft-focus); opacity: 1; }
+.skill-hub__stage-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+
+.skill-hub__hero { display: flex; min-width: 0; align-items: flex-start; gap: 16px; margin: 16px 0 10px; }
+.skill-hub__hero > .agent-skill-mark { flex: none; }
+.skill-hub__hero-text { display: grid; min-width: 0; flex: 1; gap: 6px; }
+.skill-hub__detail[data-layout='stage'] .skill-hub__detail-title { display: flex; min-width: 0; align-items: baseline; gap: 8px; margin: 0; font-size: 20px; font-weight: 650; line-height: 26px; }
+.skill-hub__detail[data-layout='stage'] .skill-hub__detail-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-hub__detail[data-layout='stage'] .skill-hub__detail-title > em { flex: none; color: var(--isl-ink-ghost); font-family: var(--flv-mono, ui-monospace, monospace); font-size: var(--craft-t-meta, 11px); font-style: normal; font-weight: 400; }
+.skill-hub__hero-tags { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px; }
+.skill-hub__hero-tag { display: inline-flex; height: 22px; align-items: center; border-radius: var(--craft-r-xs, 6px); padding: 0 8px; color: var(--isl-ink-soft); background: var(--craft-hover); font-size: var(--craft-t-meta, 11px); font-weight: 500; }
+.skill-hub__hero-tag.is-featured { color: var(--isl-mint); background: color-mix(in srgb, var(--isl-mint) 12%, transparent); }
+.skill-hub__hero-meta { color: var(--isl-ink-ghost); font-size: var(--craft-t-meta, 11px); }
+.skill-hub__hero-credit { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 2px 0 0; color: var(--isl-ink-soft); font-size: var(--craft-t-small, 12px); line-height: 18px; }
+.skill-hub__hero-credit > .skill-author-avatar { margin-right: 8px; }
+.skill-hub__hero-credit > :not(.skill-author-avatar) + :not(.skill-author-avatar)::before { content: '·'; margin: 0 7px; color: var(--isl-ink-ghost); }
+.skill-hub__hero-credit a { display: inline-flex; align-items: center; gap: 3px; color: inherit; text-decoration: none; }
+.skill-hub__hero-credit a:hover { color: var(--isl-ink); text-decoration: underline; text-underline-offset: 2px; }
+.skill-hub__hero-credit a:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--craft-focus); }
+.skill-hub__hero-author { color: var(--isl-ink); font-weight: 600; }
+.skill-hub__hero-author em { margin-left: 5px; color: var(--isl-ink-ghost); font-style: normal; font-weight: 400; }
+.skill-hub__hero-key { margin-right: 4px; color: var(--isl-ink-ghost); }
+.skill-hub__hero-actions { display: flex; flex: none; align-items: center; gap: 6px; padding-top: 2px; }
+.skill-hub__hero-actions .skill-hub__ghost,
+.skill-hub__hero-actions .skill-hub__primary { height: 34px; border-radius: var(--craft-r-sm, 10px); padding: 0 14px; font-size: var(--craft-t-small, 12px); }
+.skill-hub__hero-actions .skill-hub__primary { min-width: 72px; justify-content: center; font-weight: 650; }
+.skill-hub__hero-actions .skill-hub__primary:focus-visible,
+.skill-hub__hero-actions .skill-hub__ghost:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.skill-hub__detail[data-layout='stage'] .skill-hub__detail-desc { max-width: 680px; margin: 0 0 8px; color: var(--isl-ink); font-size: 14px; line-height: 22px; }
+.skill-hub__hero-note { max-width: 680px; margin: 0 0 14px; color: var(--isl-ink-ghost); font-size: var(--craft-t-meta, 11px); line-height: 17px; }
+.skill-hub__detail[data-layout='stage'] .skill-hub__detail-info { border-top: 1px solid var(--craft-tools-stroke); padding-top: 14px; }
+.skill-hub__detail[data-layout='stage'] .skill-hub__actions { flex-wrap: wrap; margin: 0 0 12px; }
+@container hubscroll (max-width: 600px) {
+  .skill-hub__hero { flex-direction: column; gap: 10px; }
+  .skill-hub__stage-media { height: auto; aspect-ratio: 4 / 3; }
+}

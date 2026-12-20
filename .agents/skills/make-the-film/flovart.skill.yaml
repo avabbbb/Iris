@@ -1,0 +1,47 @@
+schemaVersion: flovart.production-skill/1
+id: community.make-the-film
+version: 1.0.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - image.generate
+  - video.generate
+  - audio.music
+  - media.render
+  - media.verify
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+license: Apache-2.0
+provenance:
+  source: https://github.com/JamesDimachkie/make-the-film
+  adaptation: iris-adapted
+  author: "James Dimachkie (@JamesDimachkie)"
+  authorUrl: https://github.com/JamesDimachkie
+  commit: 04f6df4952349a4f6a3abfb4e542f7e1d3817f78
+  permalink: https://github.com/JamesDimachkie/make-the-film/blob/04f6df4952349a4f6a3abfb4e542f7e1d3817f78/skills/make-the-film/SKILL.md
+  changes: "中文翻译；生成与渲染改走 Iris 画布；去掉本机渲染器 / GPU 段落与对上游 TOOLING.md 的引用；封面与展示图为上游 README 预览动图（.github/media/preview.webp）截帧。"
+  notice: LICENSE
+presentation:
+  cover: assets/cover.webp
+  tags: [video, motion]
+  coverCredit: "上游 README 预览动图 .github/media/preview.webp 截帧（make-the-film 的示例成片，Apache-2.0，© James Dimachkie）"
+  gallery:
+    - assets/gallery-1.webp
+    - assets/gallery-2.webp
+    - assets/gallery-3.webp
+    - assets/gallery-4.webp
+    - assets/gallery-5.webp
+  i18n:
+    en:
+      name: "Make the Film"
+      description: "From a one-line brief to a finished film with sound: rough cut, review, delivery"
+confirmPrompt: 先给我方案供确认；未经确认，不要开始付费生成。
+trustTier: bundled-example
+inputs:
+  - id: brief
+    label: 一句话 Brief
+    kind: longtext
+    required: true
+    placeholder: 在这里填写一句话 Brief

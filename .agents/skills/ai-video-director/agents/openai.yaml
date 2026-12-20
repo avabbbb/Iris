@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI 视频导演"
+  short_description: "把想法写成分镜、镜头清单与可直接生成的视频提示词"
+  default_prompt: "Use $ai-video-director to turn my idea into a storyboard and video prompts."

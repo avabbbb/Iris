@@ -1,6 +1,12 @@
 ---
 name: vox-director
 description: Compile a topic, brief, article, or research artifact into a provider-neutral Iris ProductionSpec for a VOX-inspired editorial paper-collage explainer. Use for torn-paper collage videos, motion-collage explainers, narrated editorial shorts, scrapbook-style ads, or any request that needs an image-first collage workflow with style bake-off, wide/detail shot cadence, stable typography, keyframe review, narration, music, captions, and delivery verification.
+license: MIT
+metadata:
+  author: Alisa Qian (@Alisa0808)
+  source: https://github.com/Alisa0808/vox-director
+  commit: 6a85a7c341610442a6a5b1885e6e0217ab82a11f
+  adapted: Iris 改编版（Provider 中立 ProductionSpec；不含上游 Atlas Cloud / ffmpeg 脚本）
 ---
 
 # VOX Skill
@@ -15,12 +21,15 @@ Turn one topic into a concise editorial paper-collage ProductionSpec. Direct the
 - Request only the capabilities declared in `flovart.skill.yaml`.
 - Keep style-specific fields under `extensions.community.vox-director`.
 
+> Adapted from [Alisa0808/vox-director](https://github.com/Alisa0808/vox-director) by Alisa Qian (MIT, commit `6a85a7c`). Modified for Iris: provider calls, credentials, and local scripts removed; see `LICENSE`.
+
 ## Prepare
 
 1. Read `references/creative-direction.md` before drafting prompts or shots.
 2. Inspect the Iris command registry and the `production.dry-run` schema.
 3. If the topic depends on current discourse, collect a provenance-preserving research artifact through Iris before writing the story.
 4. Use `examples/production-spec.json` as the structural example, not as reusable story content.
+5. Pick the input mode before writing beats. A topic is **B-roll** (the default described below). A talking-head video is **A-roll**, a single photo of a person or product is **C-roll**, and an on-screen digital presenter is **host mode**. For anything other than B-roll, read `references/input-modes.md` first.
 
 ## Compile the ProductionSpec
 

@@ -1,6 +1,6 @@
 schemaVersion: flovart.production-skill/1
 id: community.vox-director
-version: 1.0.0
+version: 1.1.0
 productionSpec:
   coreVersion: "1"
   extensionSchema: schemas/extension.schema.json
@@ -30,8 +30,29 @@ evals:
   entry: evals/cases.json
 license: MIT
 provenance:
-  source: https://github.com/avabbbb/vox-director
+  source: https://github.com/Alisa0808/vox-director
   adaptation: iris-provider-neutral-example
+  author: Alisa Qian (@Alisa0808)
+  authorUrl: https://github.com/Alisa0808
+  commit: 6a85a7c341610442a6a5b1885e6e0217ab82a11f
+  permalink: https://github.com/Alisa0808/vox-director/tree/6a85a7c341610442a6a5b1885e6e0217ab82a11f
+  changes: 改写为 Iris 的 Provider 中立 ProductionSpec 流程；去掉 Atlas Cloud 调用、API Key 与本地 ffmpeg / Python 脚本；按上游 6a85a7c 补入 A-roll / C-roll / 主持人三种输入模式（references/input-modes.md）；showcase 缩略图原样收录，封面为其中一张的裁切。
+  notice: LICENSE
+presentation:
+  cover: assets/cover.jpg
+  tags: [video, copywriting]
+  coverCredit: 上游 README showcase（How football conquered the world）截帧裁切
+  featured: true
+  gallery:
+    - assets/showcase/football.jpg
+    - assets/showcase/mexican.jpg
+    - assets/showcase/money.jpg
+    - assets/showcase/silicon-valley.jpg
+    - assets/showcase/tang.jpg
+  i18n:
+    en:
+      name: "VOX Skill"
+      description: "Compile any topic into a reviewable VOX paper-collage short production plan"
 trustTier: bundled-example
 inputs:
   - id: topic

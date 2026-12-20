@@ -6,6 +6,8 @@ export interface SkillLaunchInfo {
   version?: string;
   defaultPrompt?: string;
   inputs?: readonly SkillInputSlot[];
+  /** 起始提示词的确认句；缺省为 VOX 的叙事节拍 + 视觉主题确认。 */
+  confirmPrompt?: string;
 }
 
 export function productionSkillHandle(skill: SkillLaunchInfo): string {
@@ -22,6 +24,7 @@ function slotLine(slot: SkillInputSlot): string {
 
 export function buildProductionSkillStarterPrompt(skill: SkillLaunchInfo): string {
   const handle = productionSkillHandle(skill);
-  if (!skill.inputs?.length) return '使用 ' + handle + '，把【在这里填写主题或粘贴 Brief】制作成 30 秒中文短片。' + CONFIRM_LINE;
-  return ['使用 ' + handle + '，按以下输入制作：', ...skill.inputs.map(slotLine), CONFIRM_LINE].join('\n');
+  const confirm = skill.confirmPrompt || CONFIRM_LINE;
+  if (!skill.inputs?.length) return '使用 ' + handle + '，把【在这里填写主题或粘贴 Brief】制作成 30 秒中文短片。' + confirm;
+  return ['使用 ' + handle + '，按以下输入制作：', ...skill.inputs.map(slotLine), confirm].join('\n');
 }

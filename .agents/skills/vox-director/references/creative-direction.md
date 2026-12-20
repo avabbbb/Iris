@@ -1,9 +1,10 @@
 # VOX editorial collage direction
 
 This Iris adaptation preserves the creative method of the MIT-licensed
-[`avabbbb/vox-director`](https://github.com/avabbbb/vox-director) project while
-removing its Provider, credential, polling, download, retry, and local rendering
-implementation.
+[`Alisa0808/vox-director`](https://github.com/Alisa0808/vox-director) project
+by Alisa Qian (first imported via the fork `avabbbb/vox-director`; synced with
+upstream commit `6a85a7c`) while removing its Provider, credential, polling,
+download, retry, and local rendering implementation.
 
 ## Story layer
 

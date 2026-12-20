@@ -1,0 +1,4 @@
+interface:
+  display_name: "图生视频提示词"
+  short_description: "用 @ 引用给每个素材定用途，写分时段的图生视频提示词"
+  default_prompt: "Use $seedance-prompt to write an image-to-video prompt for the assets I @ reference."

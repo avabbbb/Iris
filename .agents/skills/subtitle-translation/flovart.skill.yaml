@@ -1,0 +1,37 @@
+schemaVersion: flovart.production-skill/1
+id: community.subtitle-translation
+version: 1.0.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - text.generate
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+license: MIT
+provenance:
+  source: https://github.com/jianshuo/claude-skills
+  adaptation: iris-adapted
+  author: "Jianshuo Wang 王建硕 (@jianshuo)"
+  authorUrl: https://github.com/jianshuo
+  commit: bcc009747d2d2ef01b642d03b7d0f0c4f69a032d
+  permalink: https://github.com/jianshuo/claude-skills/blob/bcc009747d2d2ef01b642d03b7d0f0c4f69a032d/wjs-translating-subtitles/SKILL.md
+  changes: "译为中文并精简，去掉与上游其它 wjs-* Skill 的衔接，结果写回画布。"
+  notice: LICENSE
+presentation:
+  cover: assets/cover.webp
+  tags: [subtitles, copywriting]
+  coverCredit: "Iris 制作的示意输出帧（非上游作品）"
+  i18n:
+    en:
+      name: "Subtitle Translation & Line Breaks"
+      description: "Translate SRT to Chinese, English or bilingual, re-break lines and check timecodes"
+confirmPrompt: 先给我方案供确认；未经确认，不要开始付费生成。
+trustTier: bundled-example
+inputs:
+  - id: srt
+    label: SRT 或逐字稿
+    kind: longtext
+    required: true
+    placeholder: 在这里填写SRT 或逐字稿

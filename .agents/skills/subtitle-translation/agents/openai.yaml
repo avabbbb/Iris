@@ -1,0 +1,4 @@
+interface:
+  display_name: "字幕翻译与断句"
+  short_description: "SRT 翻成中文 / 英文 / 双语，按标点重新断句并校验时间码"
+  default_prompt: "Use $subtitle-translation to translate and re-segment my SRT."

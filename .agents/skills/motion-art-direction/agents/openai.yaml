@@ -1,0 +1,4 @@
+interface:
+  display_name: "动效美术指导"
+  short_description: "开工前定动态语言：缓动、时长、转场、层级与克制"
+  default_prompt: "Use $motion-art-direction to define the motion language for my piece."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "短片成片方法"
+  short_description: "一句话 brief 到带声音的成片：粗剪、看改、验收交付"
+  default_prompt: "Use $make-the-film to make a short film from my one-line brief."

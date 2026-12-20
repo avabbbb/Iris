@@ -1,0 +1,38 @@
+schemaVersion: flovart.production-skill/1
+id: community.beat-sync-editing
+version: 1.0.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - media.render
+  - media.verify
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+license: MIT
+provenance:
+  source: https://github.com/iart-ai/motion-design-skills
+  adaptation: iris-adapted
+  author: "iart.ai (@iart-ai)"
+  authorUrl: https://github.com/iart-ai
+  commit: 1af52293e16d104cf95e2f56f8b13b73a1e5d476
+  permalink: https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/beat-sync-editing/SKILL.md
+  changes: "译为中文并精简，计划落到 Iris 画布与渲染，去掉 NLE / After Effects 专属操作。"
+  notice: LICENSE
+presentation:
+  cover: assets/cover.webp
+  tags: [editing, audio]
+  coverCredit: "Iris 制作的示意输出帧（非上游作品）"
+  i18n:
+    en:
+      name: "Beat-Sync Editing"
+      description: "Frame-accurate cut points, transitions and speed ramps from the BPM"
+confirmPrompt: 先给我方案供确认；未经确认，不要开始付费生成。
+trustTier: bundled-example
+inputs:
+  - id: music
+    label: 音乐与 BPM（可写第一拍偏移）
+    kind: longtext
+    required: true
+    placeholder: 在这里填写音乐与 BPM（可写第一拍偏移）

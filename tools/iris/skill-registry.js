@@ -21,7 +21,19 @@ import {
 } from './skill-package.js';
 
 // Bundled skills ship inside the repository and cannot be uninstalled.
-export const BUNDLED_SKILL_IDS = Object.freeze(['community.vox-director']);
+export const BUNDLED_SKILL_IDS = Object.freeze([
+  'community.vox-director',
+  'community.still-mad',
+  'community.creative-media-prep',
+  'community.ai-video-director',
+  'community.beat-sync-editing',
+  'community.lyric-writer',
+  'community.make-the-film',
+  'community.motion-art-direction',
+  'community.seedance-prompt',
+  'community.short-video-script',
+  'community.subtitle-translation',
+]);
 
 export function defaultSkillRoots(repoRoot) {
   const roots = [

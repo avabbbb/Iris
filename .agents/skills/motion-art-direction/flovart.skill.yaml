@@ -1,0 +1,43 @@
+schemaVersion: flovart.production-skill/1
+id: community.motion-art-direction
+version: 1.0.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - media.render
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+license: MIT
+provenance:
+  source: https://github.com/iart-ai/motion-design-skills
+  adaptation: iris-adapted
+  author: "iart.ai (@iart-ai)"
+  authorUrl: https://github.com/iart-ai
+  commit: 1af52293e16d104cf95e2f56f8b13b73a1e5d476
+  permalink: https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/motion-art-direction/SKILL.md
+  changes: "译为中文并精简，规格与导演笔记落到画布文本节点，可交给 Code Motion 节点执行；封面与展示图为上游仓库 showcase.gif 截帧。"
+  notice: LICENSE
+presentation:
+  cover: assets/cover.webp
+  tags: [motion]
+  coverCredit: 上游 showcase.gif 截帧（motion-design-skills 的示例输出，MIT，© 2026 iart.ai）
+  gallery:
+    - assets/gallery-1.webp
+    - assets/gallery-2.webp
+    - assets/gallery-3.webp
+    - assets/gallery-4.webp
+    - assets/gallery-5.webp
+  i18n:
+    en:
+      name: "Motion Art Direction"
+      description: "Set the motion language first: easing, timing, transitions, hierarchy, restraint"
+confirmPrompt: 先给我方案供确认；未经确认，不要开始付费生成。
+trustTier: bundled-example
+inputs:
+  - id: brief
+    label: 动效片的 Brief 或品牌
+    kind: longtext
+    required: true
+    placeholder: 在这里填写动效片的 Brief 或品牌

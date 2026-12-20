@@ -1,0 +1,4 @@
+interface:
+  display_name: "歌词写作"
+  short_description: "按韵律、押韵与主副歌对比写歌词，自检后交给音乐生成"
+  default_prompt: "Use $lyric-writer to write lyrics and a style brief for my song."

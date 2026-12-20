@@ -24,7 +24,7 @@ describe('bundled Production Skill catalog', () => {
     expect(skills.map(skill => skill.id)).toContain('community.vox-director');
     expect(vox).toMatchObject({
       id: 'community.vox-director',
-      version: '1.0.0',
+      version: '1.1.0',
       displayName: 'VOX Skill',
       trustTier: 'bundled-example',
       license: 'MIT',

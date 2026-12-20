@@ -1,0 +1,38 @@
+schemaVersion: flovart.production-skill/1
+id: community.short-video-script
+version: 1.0.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - audio.tts
+  - image.generate
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+license: MIT
+provenance:
+  source: https://github.com/yanhua1010/self-media-content-workflow
+  adaptation: iris-adapted
+  author: "Yanhua (@yanhua1010)"
+  authorUrl: https://github.com/yanhua1010
+  commit: 351b5a276a014b8f216c6a1d489dd0430ec37de0
+  permalink: https://github.com/yanhua1010/self-media-content-workflow/blob/351b5a276a014b8f216c6a1d489dd0430ec37de0/skills/self-media-short-video/SKILL.md
+  changes: "保留原则、结构、分镜与输出包；去掉数字人平台上传、发布与上游其它 Skill 的衔接，生成与配音改走 Iris。"
+  notice: LICENSE
+presentation:
+  cover: assets/cover.webp
+  tags: [copywriting, video, subtitles]
+  coverCredit: "Iris 制作的示意输出帧（非上游作品）"
+  i18n:
+    en:
+      name: "Short Video Script & Voiceover"
+      description: "Three opening hooks, a voiceover script, shots and captions that stand on their own"
+confirmPrompt: 先给我方案供确认；未经确认，不要开始付费生成。
+trustTier: bundled-example
+inputs:
+  - id: topic
+    label: 核心判断或文案
+    kind: longtext
+    required: true
+    placeholder: 在这里填写核心判断或文案

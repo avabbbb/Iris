@@ -24,6 +24,14 @@ license: MIT
 provenance:
   source: https://github.com/avabbbb/Iris
   adaptation: iris-original
+presentation:
+  cover: assets/cover.webp
+  tags: [video, editing, motion]
+  coverCredit: "Iris 制作的示意输出帧（非上游作品）"
+  i18n:
+    en:
+      name: "Still-Image MAD"
+      description: "Cut a song and still images into a beat-synced MAD with push-ins, shakes and flashes"
 trustTier: bundled-example
 inputs:
   - id: music

@@ -1,0 +1,38 @@
+schemaVersion: flovart.production-skill/1
+id: community.ai-video-director
+version: 1.0.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - video.generate
+  - image.generate
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+license: CC-BY-4.0
+provenance:
+  source: https://github.com/smixs/visual-skills
+  adaptation: iris-adapted
+  author: "Serge Shima (@smixs)"
+  authorUrl: https://sergeshima.com
+  commit: df65a20f68f46ec36314a0b77fbf446da86b1f23
+  permalink: https://github.com/smixs/visual-skills/blob/df65a20f68f46ec36314a0b77fbf446da86b1f23/video/SKILL.md
+  changes: "SKILL.md 译为中文并精简、加入 Iris 边界与画布落地；references/ 下 13 个参考文件为上游原文未改动。"
+  notice: LICENSE, NOTICE
+presentation:
+  cover: assets/cover.webp
+  tags: [video]
+  coverCredit: "Iris 制作的示意输出帧（非上游作品）"
+  i18n:
+    en:
+      name: "AI Video Director"
+      description: "Turn an idea into storyboards, a shot list and ready-to-run video prompts"
+confirmPrompt: 先给我方案供确认；未经确认，不要开始付费生成。
+trustTier: bundled-example
+inputs:
+  - id: idea
+    label: 想法、剧本或要改的提示词
+    kind: longtext
+    required: true
+    placeholder: 在这里填写想法、剧本或要改的提示词

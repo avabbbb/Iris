@@ -1,0 +1,37 @@
+schemaVersion: flovart.production-skill/1
+id: community.lyric-writer
+version: 1.0.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - audio.music
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+license: CC0-1.0
+provenance:
+  source: https://github.com/bitwize-music-studio/claude-ai-music-skills
+  adaptation: iris-adapted
+  author: "bitwize-music-studio (@bitwize-music-studio)"
+  authorUrl: https://github.com/bitwize-music-studio
+  commit: 7510d0e57da1f0dc86ec45beb4e5e3a69013538c
+  permalink: https://github.com/bitwize-music-studio/claude-ai-music-skills/blob/7510d0e57da1f0dc86ec45beb4e5e3a69013538c/skills/lyric-writer/SKILL.md
+  changes: "译为中文并精简；去掉上游 MCP 工具、专辑目录与覆盖文件机制；加入中文声调提示；音乐生成走 Iris。"
+  notice: LICENSE
+presentation:
+  cover: assets/cover.webp
+  tags: [audio, copywriting]
+  coverCredit: "Iris 制作的示意输出帧（非上游作品）"
+  i18n:
+    en:
+      name: "Lyric Writer"
+      description: "Lyrics with meter, rhyme and verse/chorus contrast, self-checked for music generation"
+confirmPrompt: 先给我方案供确认；未经确认，不要开始付费生成。
+trustTier: bundled-example
+inputs:
+  - id: idea
+    label: 歌曲用途、主题与曲风
+    kind: longtext
+    required: true
+    placeholder: 在这里填写歌曲用途、主题与曲风

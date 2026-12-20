@@ -1,0 +1,4 @@
+interface:
+  display_name: "素材整理与本地质检"
+  short_description: "零成本本地处理：拆镜头、抠图合成、局部修复、去重与动效迭代"
+  default_prompt: "Use $creative-media-prep to prepare and check my media locally before any paid generation."

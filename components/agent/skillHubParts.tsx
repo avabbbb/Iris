@@ -1,8 +1,8 @@
 import { Check, Clapperboard, ExternalLink, Film, Heart, Layers, Palette, Pencil, Plus, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Trash2, WandSparkles } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { scanSkillSafety } from '../../services/agentHarnessEngine';
 
-import { createProductionSkillAttachment, createSkillAttachment, getBundledProductionSkill, listBundledProductionSkills, type ProductionSkillAttachment } from '../../services/productionSkillCatalog';
+import { createProductionSkillAttachment, createSkillAttachment, getBundledProductionSkill, listBundledProductionSkills, type ProductionSkillAttachment, type SkillCategory, type SkillCredit } from '../../services/productionSkillCatalog';
 import type { SkillInputSlot } from '../../services/skillInputs';
 import { userSkillAttachment } from '../../services/userSkillContext';
 import { createLocalSkillRegistry, skillRegistryErrorMessage, type LocalSkillManifest } from '../../services/localSkillRegistry';
@@ -110,6 +110,28 @@ export const SKILL_COPY = {
     favoritesEmpty: 'Like a Skill to keep it here.',
     hubSource: 'Skill Hub source',
     templateLabel: (name: string) => `Template: ${name}`,
+    byAuthor: (name: string) => `By ${name}`,
+    creditSource: 'Source',
+    creditLicense: 'License',
+    creditAdapted: 'Adapted for Iris',
+    creditOriginal: 'Made for Iris',
+    creditChanges: 'Changes',
+    showcase: 'Showcase',
+    showcaseItem: (index: number) => `Showcase ${index}`,
+    coverCredit: 'Cover',
+    featured: 'Featured',
+    category: 'Category',
+    categoryFilter: 'Filter by category',
+    stateFilter: 'Filter by state',
+    stateAny: 'Any state',
+    showcaseShow: (index: number) => `Show showcase ${index}`,
+    detailVersion: 'Version',
+    detailSource: 'Source',
+    detailLicense: 'License',
+    detailAuthor: 'Author',
+    gates: 'Review gates',
+    filterCategory: 'Category',
+    filterState: 'State',
   },
   zho: {
     installedDescription: '本地已安装的 Production Skill。',
@@ -207,8 +229,36 @@ export const SKILL_COPY = {
     favoritesEmpty: '点 ♡ 喜欢的 Skill 会出现在这里',
     hubSource: 'Skill Hub 源',
     templateLabel: (name: string) => `模板：${name}`,
+    byAuthor: (name: string) => `作者 ${name}`,
+    creditSource: '来源',
+    creditLicense: '许可',
+    creditAdapted: '已为 Iris 改编',
+    creditOriginal: 'Iris 原创',
+    creditChanges: '改动',
+    showcase: '示例作品',
+    showcaseItem: (index: number) => `示例作品 ${index}`,
+    coverCredit: '封面',
+    featured: '精选',
+    category: '类别',
+    categoryFilter: '按类别筛选',
+    stateFilter: '按状态筛选',
+    stateAny: '全部状态',
+    showcaseShow: (index: number) => `查看示例作品 ${index}`,
+    detailVersion: '版本',
+    detailSource: '来源',
+    detailLicense: '许可',
+    detailAuthor: '作者',
+    gates: '审核关口',
+    filterCategory: '类别',
+    filterState: '状态',
   },
 } as const;
+
+/** 类别标签文案（manifest presentation.tags → 界面）。顺序即筛选条顺序。 */
+export const SKILL_CATEGORY_LABELS: Record<'en' | 'zho', Record<SkillCategory, string>> = {
+  en: { video: 'Video', editing: 'Editing', motion: 'Motion', audio: 'Audio', subtitles: 'Subtitles', copywriting: 'Copy' },
+  zho: { video: '视频', editing: '剪辑', motion: '动效', audio: '音频', subtitles: '字幕', copywriting: '文案' },
+};
 
 export type SkillCopy = (typeof SKILL_COPY)[keyof typeof SKILL_COPY];
 type Copy = SkillCopy;
@@ -226,6 +276,15 @@ export interface DeckSkill {
   version: string | null;
   handle: string;
   cover?: string;
+  /** 原作者、来源与许可（内置 Skill 都有；外部改编的必须写全）。 */
+  credit?: SkillCredit;
+  coverCredit?: string;
+  /** 详情里的示例作品图。 */
+  gallery?: readonly string[];
+  /** 类别（内置 Skill 的 presentation.tags）；我的 / 本机 / Hub 的 Skill 没有类别，只在「全部」里。 */
+  tags?: readonly SkillCategory[];
+  /** 精选（VOX）：标签里多一个「精选」，排在前面。 */
+  featured?: boolean;
   seed: number;
   source: SkillSource;
   installed: boolean;
@@ -267,7 +326,7 @@ type ManifestState = { status: 'idle' | 'loading' } | { status: 'ready'; manifes
 
 export function SkillDetail({
   skill, copy, language, attached, hubUrl, installing,
-  onUse, onToggleEnabled, onEdit, onDelete, onUninstall, onInstall, onRefresh, favorite, onToggleFavorite, plan,
+  onUse, onToggleEnabled, onEdit, onDelete, onUninstall, onInstall, onRefresh, favorite, onToggleFavorite, plan, layout = 'compact', useUnavailable,
 }: {
   skill: DeckSkill;
   copy: Copy;
@@ -286,6 +345,13 @@ export function SkillDetail({
   onToggleFavorite?: () => void;
   /** 详情里「这个 Skill 会做什么」的计划步骤（StudioHub 传入 PlanSteps）；没有就不显示。 */
   plan?: ReactNode;
+  /**
+   * compact：Composer 浮层里的窄详情（封面横幅 + 文字）。
+   * stage：资源窗口（StudioHub 原来的外壳）里的作品页——大封面 + 示例作品切换，下面标题、类别、署名、唯一的「使用」，再往下说明与其余信息。
+   */
+  layout?: 'compact' | 'stage';
+  /** 不能使用时的原因（例如没有打开 Agent 输入框）：「使用」置灰并以此为提示。 */
+  useUnavailable?: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -341,16 +407,137 @@ export function SkillDetail({
     }
   };
 
-  return (
-    <div className="skill-hub__detail">
-      <div className="skill-hub__detail-head">
-        <SkillMark seed={skill.seed} cover={skill.cover} large />
-        <div className="skill-hub__text">
-          <strong><span>{skill.name}</span><em>{skill.handle}</em></strong>
-          <small>{sourceLabel}{(skill.version || ready?.version) ? ` · ${copy.version} ${skill.version || ready?.version}` : ''}</small>
-        </div>
+  const stage = layout === 'stage';
+  const shots = useMemo(() => [skill.cover, ...(skill.gallery || [])].filter((url): url is string => Boolean(url)), [skill.cover, skill.gallery]);
+  const [shot, setShot] = useState(0);
+  const author = skill.credit?.author ? splitAuthor(skill.credit.author) : null;
+  const categoryLabels = SKILL_CATEGORY_LABELS[language];
+  const versionLabel = skill.version || ready?.version || '';
+
+  const head = (
+    <div className="skill-hub__detail-head">
+      <SkillMark seed={skill.seed} cover={skill.cover} large />
+      <div className="skill-hub__text">
+        <strong><span>{skill.name}</span><em>{skill.handle}</em></strong>
+        <small>{sourceLabel}{versionLabel ? ` · ${copy.version} ${versionLabel}` : ''}</small>
       </div>
-      {skill.description && <p className="skill-hub__detail-desc">{skill.description}</p>}
+    </div>
+  );
+
+  const coverCaption = skill.coverCredit ? <figcaption>{copy.coverCredit} · {skill.coverCredit}</figcaption> : null;
+
+  const media = stage ? (
+    shots.length > 0 && (
+      // 大封面：完整显示（contain），同一张图放大模糊垫底；示例作品用下面一排 4:3 缩略图切换。
+      <div className="skill-hub__stage">
+        <figure className="skill-hub__stage-media" data-testid="skill-detail-cover" style={{ '--shot': `url("${shots[shot]}")` } as CSSProperties}>
+          <img key={shots[shot]} src={shots[shot]} alt={shot === 0 ? '' : copy.showcaseItem(shot)} draggable={false} />
+          {shot === 0 && coverCaption}
+        </figure>
+        {shots.length > 1 && (
+          <div className="skill-hub__stage-thumbs" role="group" aria-label={copy.showcase} data-testid="skill-detail-gallery">
+            {shots.map((url, index) => (
+              <button key={url} type="button" aria-pressed={shot === index} aria-label={index === 0 ? copy.coverCredit : copy.showcaseShow(index)} onClick={() => setShot(index)}>
+                <img src={url} alt={index === 0 ? '' : copy.showcaseItem(index)} loading="lazy" draggable={false} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  ) : (
+    <>
+      {skill.cover && (
+        <figure className="skill-hub__detail-cover" data-testid="skill-detail-cover">
+          <img src={skill.cover} alt="" loading="lazy" draggable={false} />
+          {coverCaption}
+        </figure>
+      )}
+    </>
+  );
+
+  const needsInstall = skill.source === 'hub' && (!skill.installed || skill.updateAvailable);
+  const primaryAction = canUse && (
+    <button type="button" className="skill-hub__primary" disabled={!skill.enabled || attached || Boolean(useUnavailable)} title={useUnavailable} onClick={onUse}>
+      {attached ? <><Check size={13} aria-hidden="true" /><span>{copy.inUse}</span></> : <span>{copy.use}</span>}
+    </button>
+  );
+  const installAction = needsInstall && (
+    // 页面上只留一个实心主按钮：已能使用（只是有更新）时「更新」退成描边按钮。
+    <button type="button" className={stage && canUse ? 'skill-hub__ghost' : 'skill-hub__primary'} disabled={installing} onClick={onInstall}>
+      {installing ? <RefreshCw size={12} className="is-spinning" aria-hidden="true" /> : <Plus size={13} aria-hidden="true" />}
+      <span>{skill.updateAvailable ? copy.update : copy.installShort}</span>
+    </button>
+  );
+  const likeAction = onToggleFavorite && (
+    <button type="button" className={`skill-hub__ghost${favorite ? ' is-liked' : ''}`} aria-pressed={Boolean(favorite)} onClick={onToggleFavorite}>
+      <Heart size={12} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" /><span>{favorite ? copy.unlike : copy.like}</span>
+    </button>
+  );
+  // 作品页标题下的署名：头像 + 作者（@账号）· 来源 owner/repo ↗ · 许可。外部改编的 Skill 必须看得见原作者与出处。
+  const original = !skill.credit || skill.credit.adaptation === 'iris-original';
+  const creditRow = (
+    <p className="skill-hub__hero-credit" data-testid="skill-credit">
+      <SkillAuthorAvatar credit={skill.credit} seed={skill.seed} size={18} />
+      {skill.credit ? (
+        <>
+          {author ? (
+            skill.credit.authorUrl
+              ? <a className="skill-hub__hero-author" href={skill.credit.authorUrl} target="_blank" rel="noreferrer noopener" title={copy.byAuthor(skill.credit.author!)}>{author.name}{author.handle && <em>{author.handle}</em>}</a>
+              : <span className="skill-hub__hero-author" title={copy.byAuthor(skill.credit.author!)}>{author.name}{author.handle && <em>{author.handle}</em>}</span>
+          ) : <span className="skill-hub__hero-author">{copy.creditOriginal}</span>}
+          {!original && (
+            <a href={skill.credit.permalink || skill.credit.sourceUrl} target="_blank" rel="noreferrer noopener">
+              <span className="skill-hub__hero-key">{copy.creditSource}</span>{creditSourceLabel(skill.credit.sourceUrl)}<ExternalLink size={11} aria-hidden="true" />
+            </a>
+          )}
+          <span><span className="skill-hub__hero-key">{copy.creditLicense}</span>{skill.credit.license}</span>
+        </>
+      ) : <span className="skill-hub__hero-author">{sourceLabel}</span>}
+    </p>
+  );
+  const tagRow = stage && (
+    <div className="skill-hub__hero-tags">
+      {(skill.tags || []).map(tag => <span key={tag} className="skill-hub__hero-tag">{categoryLabels[tag]}</span>)}
+      {skill.featured && <span className="skill-hub__hero-tag is-featured">{copy.featured}</span>}
+      <span className="skill-hub__hero-meta">{sourceLabel}{versionLabel ? ` · ${copy.version} ${versionLabel}` : ''}</span>
+    </div>
+  );
+
+  const actions = (
+    <div className="skill-hub__actions">
+      {!stage && primaryAction}
+      {!stage && installAction}
+      {canUse && (
+        <label className="skill-hub__switch">
+          <input type="checkbox" role="switch" checked={skill.enabled} onChange={event => onToggleEnabled(event.target.checked)} aria-label={copy.enabled} />
+          <span aria-hidden="true" />
+          <em>{copy.enabled}</em>
+        </label>
+      )}
+      {!stage && likeAction}
+      {skill.source === 'mine' && <button type="button" className="skill-hub__ghost" onClick={onEdit}><Pencil size={12} aria-hidden="true" /><span>{copy.edit}</span></button>}
+      {skill.source === 'local' && <button type="button" className="skill-hub__ghost" onClick={onRefresh}><RefreshCw size={12} aria-hidden="true" /><span>{copy.refresh}</span></button>}
+      {skill.source === 'hub' && hubUrl && (
+        <a className="skill-hub__ghost" href={hubSkillExternalUrl(hubUrl, skill.id)} target="_blank" rel="noreferrer"><ExternalLink size={12} aria-hidden="true" /><span>{copy.viewInHub}</span></a>
+      )}
+      {removable && !confirming && (
+        <button type="button" className="skill-hub__ghost is-danger" onClick={() => setConfirming(true)}>
+          <Trash2 size={12} aria-hidden="true" /><span>{skill.source === 'mine' ? copy.delete : copy.uninstall}</span>
+        </button>
+      )}
+    </div>
+  );
+  const body = (
+    <>
+      {confirming && (
+        <div className="skill-hub__confirm" role="alertdialog" aria-label={skill.source === 'mine' ? copy.confirmDelete(skill.name) : copy.confirmUninstall(skill.name)}>
+          <span>{skill.source === 'mine' ? copy.confirmDelete(skill.name) : copy.confirmUninstall(skill.name)}</span>
+          <button type="button" className="skill-hub__ghost" onClick={() => setConfirming(false)}>{copy.cancel}</button>
+          <button type="button" className="skill-hub__danger" disabled={busy} onClick={() => void confirmRemove()}>{skill.source === 'mine' ? copy.delete : copy.uninstall}</button>
+        </div>
+      )}
+      {error && <div className="skill-hub__error" role="alert">{error}</div>}
       {safetyReport && (
         <div
           className={`skill-hub__safety is-${safetyReport.riskLevel}`}
@@ -374,50 +561,6 @@ export function SkillDetail({
         </div>
       )}
       {plan}
-
-      <div className="skill-hub__actions">
-        {canUse && (
-          <button type="button" className="skill-hub__primary" disabled={!skill.enabled || attached} onClick={onUse}>
-            {attached ? <><Check size={13} aria-hidden="true" /><span>{copy.inUse}</span></> : <span>{copy.use}</span>}
-          </button>
-        )}
-        {skill.source === 'hub' && (!skill.installed || skill.updateAvailable) && (
-          <button type="button" className="skill-hub__primary" disabled={installing} onClick={onInstall}>
-            {installing ? <RefreshCw size={12} className="is-spinning" aria-hidden="true" /> : <Plus size={13} aria-hidden="true" />}
-            <span>{skill.updateAvailable ? copy.update : copy.installShort}</span>
-          </button>
-        )}
-        {canUse && (
-          <label className="skill-hub__switch">
-            <input type="checkbox" role="switch" checked={skill.enabled} onChange={event => onToggleEnabled(event.target.checked)} aria-label={copy.enabled} />
-            <span aria-hidden="true" />
-            <em>{copy.enabled}</em>
-          </label>
-        )}
-        {onToggleFavorite && (
-          <button type="button" className={`skill-hub__ghost${favorite ? ' is-liked' : ''}`} aria-pressed={Boolean(favorite)} onClick={onToggleFavorite}>
-            <Heart size={12} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" /><span>{favorite ? copy.unlike : copy.like}</span>
-          </button>
-        )}
-        {skill.source === 'mine' && <button type="button" className="skill-hub__ghost" onClick={onEdit}><Pencil size={12} aria-hidden="true" /><span>{copy.edit}</span></button>}
-        {skill.source === 'local' && <button type="button" className="skill-hub__ghost" onClick={onRefresh}><RefreshCw size={12} aria-hidden="true" /><span>{copy.refresh}</span></button>}
-        {skill.source === 'hub' && hubUrl && (
-          <a className="skill-hub__ghost" href={hubSkillExternalUrl(hubUrl, skill.id)} target="_blank" rel="noreferrer"><ExternalLink size={12} aria-hidden="true" /><span>{copy.viewInHub}</span></a>
-        )}
-        {removable && !confirming && (
-          <button type="button" className="skill-hub__ghost is-danger" onClick={() => setConfirming(true)}>
-            <Trash2 size={12} aria-hidden="true" /><span>{skill.source === 'mine' ? copy.delete : copy.uninstall}</span>
-          </button>
-        )}
-      </div>
-      {confirming && (
-        <div className="skill-hub__confirm" role="alertdialog" aria-label={skill.source === 'mine' ? copy.confirmDelete(skill.name) : copy.confirmUninstall(skill.name)}>
-          <span>{skill.source === 'mine' ? copy.confirmDelete(skill.name) : copy.confirmUninstall(skill.name)}</span>
-          <button type="button" className="skill-hub__ghost" onClick={() => setConfirming(false)}>{copy.cancel}</button>
-          <button type="button" className="skill-hub__danger" disabled={busy} onClick={() => void confirmRemove()}>{skill.source === 'mine' ? copy.delete : copy.uninstall}</button>
-        </div>
-      )}
-      {error && <div className="skill-hub__error" role="alert">{error}</div>}
 
       {record && (
         <>
@@ -469,6 +612,55 @@ export function SkillDetail({
           <pre className="skill-hub__code">{bundled.skillSource.slice(0, 1600)}</pre>
         </>
       )}
+    </>
+  );
+
+  if (stage) {
+    return (
+      <div className="skill-hub__detail" data-layout={layout} data-media={shots.length === 0 ? 'none' : undefined}>
+        {media}
+        <header className="skill-hub__hero">
+          {shots.length === 0 && <SkillMark seed={skill.seed} large />}
+          <div className="skill-hub__hero-text">
+            <h3 className="skill-hub__detail-title"><span>{skill.name}</span><em>{skill.handle}</em></h3>
+            {tagRow}
+            {creditRow}
+          </div>
+          <div className="skill-hub__hero-actions">{likeAction}{installAction}{primaryAction}</div>
+        </header>
+        {skill.description && <p className="skill-hub__detail-desc">{skill.description}</p>}
+        {skill.credit && (
+          <p className="skill-hub__hero-note">
+            {original ? copy.creditOriginal : copy.creditAdapted}{skill.credit.commit ? ` · ${skill.credit.commit.slice(0, 7)}` : ''}
+            {!original && skill.credit.changes && <><br /><span>{copy.creditChanges}：{skill.credit.changes}</span></>}
+          </p>
+        )}
+        <div className="skill-hub__detail-info">
+          {actions}
+          {body}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="skill-hub__detail" data-layout={layout}>
+      <div className="skill-hub__detail-info">
+      {head}
+      {media}
+      {skill.description && <p className="skill-hub__detail-desc">{skill.description}</p>}
+      {skill.credit && <SkillCreditLine credit={skill.credit} copy={copy} detailed />}
+      {skill.gallery && skill.gallery.length > 0 && (
+        <section className="skill-hub__gallery" aria-label={copy.showcase} data-testid="skill-detail-gallery">
+          <h4 className="skill-hub__label">{copy.showcase}</h4>
+          <div className="skill-hub__gallery-strip">
+            {skill.gallery.map((url, index) => <img key={url} src={url} alt={copy.showcaseItem(index + 1)} loading="lazy" draggable={false} />)}
+          </div>
+        </section>
+      )}
+      {actions}
+      {body}
+      </div>
     </div>
   );
 }
@@ -543,6 +735,64 @@ export function SkillEditor({ copy, initial, onCancel, onSave }: {
         <button type="submit" className="skill-hub__primary" disabled={saving || (draftSafety !== null && !draftSafety.safe)}>{copy.save}</button>
       </div>
     </form>
+  );
+}
+
+/** GitHub 链接显示成 owner/repo，其它链接显示主机名。 */
+export function creditSourceLabel(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname === 'github.com') return parsed.pathname.split('/').filter(Boolean).slice(0, 2).join('/');
+    return parsed.hostname;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * 作者与来源：「作者 X · 来源 owner/repo ↗ · 许可 MIT」。详情里再加一行改编说明（已改编 / Iris 原创 + 改动）。
+ * 外部改编的 Skill 必须让用户看得见原作者与出处（用户 2026-12-14 要求）。
+ */
+export function SkillCreditLine({ credit, copy, detailed = false }: { credit: SkillCredit; copy: SkillCopy; detailed?: boolean }) {
+  const original = credit.adaptation === 'iris-original';
+  const link = credit.permalink || credit.sourceUrl;
+  return (
+    <div className="skill-hub__credit" data-testid="skill-credit">
+      <p>
+        {credit.author && <span className="skill-hub__credit-author">{copy.byAuthor(credit.author)}</span>}
+        {!original && (
+          <a href={link} target="_blank" rel="noreferrer noopener">
+            {copy.creditSource} {creditSourceLabel(credit.sourceUrl)}<ExternalLink size={10} aria-hidden="true" />
+          </a>
+        )}
+        <span>{copy.creditLicense} {credit.license}</span>
+      </p>
+      {detailed && (
+        <p className="skill-hub__credit-note">
+          <span>{original ? copy.creditOriginal : copy.creditAdapted}{credit.commit ? ` · ${credit.commit.slice(0, 7)}` : ''}</span>
+          {!original && credit.changes && <span>{copy.creditChanges}：{credit.changes}</span>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** 「Serge Shima (@smixs)」→ { name: 'Serge Shima', handle: '@smixs' }；没有括号里的账号时 handle 为空。 */
+export function splitAuthor(author: string): { name: string; handle: string } {
+  const match = /^(.*?)\s*\((@[^)]+)\)\s*$/.exec(author.trim());
+  return match ? { name: match[1].trim() || match[2], handle: match[2] } : { name: author.trim(), handle: '' };
+}
+
+/**
+ * 卡片上的作者头像：本地生成的字母头像（不去网络拉 GitHub 头像，离线也一致）；Iris 原创用 Iris 字标。
+ * 参照 Inspora 卡片左下角的作者头像（只是一枚安静的小圆）。
+ */
+export function SkillAuthorAvatar({ credit, seed, size = 18 }: { credit?: SkillCredit; seed: number; size?: number }) {
+  const original = !credit || credit.adaptation === 'iris-original' || !credit.author;
+  const label = original ? 'I' : (Array.from(splitAuthor(credit!.author!).name.replace(/^@/, ''))[0] || '?').toUpperCase();
+  const tone = TONES[seed % TONES.length];
+  return (
+    <span className="skill-author-avatar" data-tone={original ? 'iris' : tone} style={{ width: size, height: size, fontSize: Math.round(size * 0.5) }} aria-hidden="true">{label}</span>
   );
 }
 
@@ -650,18 +900,17 @@ export interface SkillCatalog {
 }
 
 /** 三个来源合成一份目录：我的（用户自建）、已安装（内置 + 本机包）、Hub。 */
-export function useSkillCatalog(copy: SkillCopy): SkillCatalog {
+export function useSkillCatalog(copy: SkillCopy, language: 'en' | 'zho' = copy === SKILL_COPY.en ? 'en' : 'zho'): SkillCatalog {
   const hubSkills = useSkillHubStore(state => state.hubSkills);
   const localSkills = useSkillHubStore(state => state.localSkills);
   const userSkills = useUserSkillsStore(state => state.skills);
   const disabledIds = useUserSkillsStore(state => state.disabledIds);
   const favoriteIds = useUserSkillsStore(state => state.favoriteIds);
   const bundledSkills = listBundledProductionSkills();
-  const bundledId = bundledSkills[0]?.id || '';
-  const localProduction = useMemo(
-    () => localSkills.filter(skill => skill.kind === 'production' && skill.id !== bundledId),
-    [localSkills, bundledId],
-  );
+  const localProduction = useMemo(() => {
+    const bundledIds = new Set(listBundledProductionSkills().map(skill => skill.id));
+    return localSkills.filter(skill => skill.kind === 'production' && !bundledIds.has(skill.id));
+  }, [localSkills]);
   const enabledState = useMemo(() => ({ skills: userSkills, disabledIds }), [userSkills, disabledIds]);
 
   const mine = useMemo<DeckSkill[]>(() => userSkills.map(skill => ({
@@ -682,10 +931,17 @@ export function useSkillCatalog(copy: SkillCopy): SkillCatalog {
     ...bundledSkills.map((skill): DeckSkill => ({
       key: `bundled:${skill.id}`,
       id: skill.id,
-      name: skill.displayName,
-      description: skill.description,
+      // 英文界面用 manifest presentation.i18n.en（缺省回退到中文名）。
+      name: (language === 'en' && skill.localized.en?.name) || skill.displayName,
+      description: (language === 'en' && skill.localized.en?.description) || skill.description,
       version: skill.version,
       handle: productionSkillHandle(skill),
+      cover: skill.cover,
+      credit: skill.credit,
+      coverCredit: skill.coverCredit,
+      gallery: skill.gallery,
+      tags: skill.tags,
+      featured: skill.featured,
       seed: seedOf(skill.id),
       source: 'bundled',
       installed: true,
@@ -705,7 +961,7 @@ export function useSkillCatalog(copy: SkillCopy): SkillCatalog {
       updateAvailable: false,
       enabled: isSkillEnabled(enabledState, skill.id),
     })),
-  ], [bundledSkills, localProduction, copy.installedDescription, enabledState]);
+  ], [bundledSkills, localProduction, copy.installedDescription, enabledState, language]);
 
   const hub = useMemo<DeckSkill[]>(() => hubSkills.map(skill => ({
     key: `hub:${skill.id}`,

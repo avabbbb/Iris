@@ -1,0 +1,37 @@
+schemaVersion: flovart.production-skill/1
+id: community.seedance-prompt
+version: 1.0.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - video.generate
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+license: MIT
+provenance:
+  source: https://github.com/dexhunter/seedance2-skill
+  adaptation: iris-adapted
+  author: "Dex (@dexhunter)"
+  authorUrl: https://github.com/dexhunter
+  commit: 516284d5bab58361bfdfed3cc96cee3e837d4c44
+  permalink: https://github.com/dexhunter/seedance2-skill/blob/516284d5bab58361bfdfed3cc96cee3e837d4c44/zh/SKILL.md
+  changes: "@ 引用改为对齐 Iris 输入框引用画布素材；去掉平台上传细节，保留结构、运镜词表与避坑清单；模板库留在上游原文。"
+  notice: LICENSE
+presentation:
+  cover: assets/cover.webp
+  tags: [video]
+  coverCredit: "Iris 制作的示意输出帧（非上游作品）"
+  i18n:
+    en:
+      name: "Image-to-Video Prompts"
+      description: "Give every asset a role with @ references and write timed image-to-video prompts"
+confirmPrompt: 先给我方案供确认；未经确认，不要开始付费生成。
+trustTier: bundled-example
+inputs:
+  - id: idea
+    label: 想做的视频（用 @ 引用素材）
+    kind: longtext
+    required: true
+    placeholder: 在这里填写想做的视频（用 @ 引用素材）

@@ -1,0 +1,25 @@
+schemaVersion: flovart.production-skill/1
+id: community.creative-media-prep
+version: 1.0.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - media.render
+  - media.verify
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+license: MIT
+provenance:
+  source: https://github.com/avabbbb/Iris
+  adaptation: iris-original
+presentation:
+  cover: assets/cover.webp
+  tags: [editing]
+  coverCredit: "Iris 制作的示意输出帧（非上游作品）"
+  i18n:
+    en:
+      name: "Media Prep & Local QC"
+      description: "Free local processing: split shots, cut out, inpaint, dedupe and iterate motion"
+trustTier: bundled-example
