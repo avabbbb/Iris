@@ -1,5 +1,5 @@
 import type { UserApiKey } from '../../types';
-import { getKeyModelIds } from '../../services/modelRefs';
+import { getKeySelectedModelIds } from '../../services/modelRefs';
 import { ConnectionRow } from '../agent/ConnectionRow';
 
 interface ChannelListProps {
@@ -49,7 +49,7 @@ export function ChannelList({ userApiKeys, editingKeyId, providerLabel, onEdit, 
         const statusTitle = item.status === 'ok'
           ? t('settingsExtra.api.verified')
           : item.status === 'error' ? t('settingsExtra.api.verificationFailed') : t('settingsExtra.api.unverified');
-        const models = getKeyModelIds(item).length;
+        const models = getKeySelectedModelIds(item).length;
         const address = displayAddress(item.baseUrl) || t('settingsExtra.api.localConfiguration');
         const protocol = item.extraConfig?.requestFormat || item.provider;
         return (

@@ -13,6 +13,8 @@
     "keyring-metadata",
     "managed-agent-connection",
     "browser-import",
-    "desktop-files"
+    "desktop-files",
+    "desktop-network",
+    "local-access"
   ]
 }

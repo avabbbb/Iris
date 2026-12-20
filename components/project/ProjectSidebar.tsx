@@ -1,4 +1,4 @@
-import { Hash, Library, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Radio, Search, SquarePen, Trash2, User, X } from 'lucide-react';
+import { AlarmClock, Check, ChevronRight, Hash, Library, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, SquarePen, Trash2, Undo2, User, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
@@ -11,28 +11,43 @@ import { useStudioHubStore } from '../../stores/useStudioHubStore';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { AuthModal } from '../auth/AuthModal';
 import { NaiwaAgent } from '../brand/NaiwaAgent';
-import { NaiwaTeam } from '../brand/NaiwaTeam';
-import { naiwaTeamLeader, naiwaTeamMembersFromCanvasLive } from '../brand/naiwaTeamModel';
 import { naiwaStateForSessionRow, naiwaTintFor } from '../brand/naiwaAgentModel';
 import { requestWorkflowAgentDrawer } from '../workflow/agentDrawerRequest';
-import { requestCanvasCoordinatorDesk } from '../workflow/CanvasAgentCoordinatorBar';
+import { agentSessionCardIndex, deriveSidebarSessionStatus, sidebarSessionStatusLabel, type SidebarSessionCardState, type SidebarSessionStatus } from '../workflow/agentSessionTrace';
 import { canvasLabel, projectCanvases } from '../workflow/projectCanvases';
 import { useWorkflowStore } from '../workflow/store';
 import type { WorkflowProject } from '../workflow/types';
 import { timelineRelativeTime } from '../workflow/timeline';
 import { useProjectSidebarDock, useProjectSidebarOverlay } from './projectSidebarOverlay';
+import { arrangeSidebarSessions, snoozeChoiceLabel, snoozeUntil, snoozeWakeLabel, type SnoozeChoice } from './sessionSidebarArrange';
+import { useSessionSidebarPrefsStore, type SessionSidebarPref } from '../../stores/useSessionSidebarPrefsStore';
 import '../../styles/projectSidebar.css';
 import { brandLogoImg } from '../../utils/brandLogo';
 
 export { PROJECT_SIDEBAR_STORAGE_KEY } from './projectSidebarOverlay';
 
 /**
+ * 会话行尾 14px 的状态列（Raycast taste P0-1，颜色用 Iris 自己的 token）：
+ * 需要你 = 暖橙圆 + 三个小点 · 出错 = 珊瑚点 · 运行中 = 转动的虚线圈 · 有新结果 = 薄荷点 · 空闲 = 空位（保持对齐）。
+ */
+function SessionStatusMark({ status, language }: { status: SidebarSessionStatus; language: 'en' | 'zho' }) {
+  const label = sidebarSessionStatusLabel(status, language);
+  return (
+    <span className={'project-sidebar__status'} data-status={status} data-testid={'project-session-status'} {...(label ? { role: 'img', 'aria-label': label, title: label } : { 'aria-hidden': true })}>
+      {status === 'approval' && <><i /><i /><i /></>}
+    </span>
+  );
+}
+
+/**
  * 项目内左侧栏（TapNow 式，Iris 皮肤；画布与聊天视图显示）：logo 返回首页 + 项目名 + 收起；
  * 新对话 / 搜索 / 素材库；「画布」分区列出本项目的全部画布（一个项目多张画布，components/workflow/projectCanvases.ts），
  * 每张画布下嵌套它自己的 Agent 会话（会话按画布 id 存）。当前画布的会话
  * （会话目录由 IrisAgentPanel 投影，见 stores/useAgentSessionDirectoryStore.ts），每条一个奶家人头像（按会话 id 稳定取家人与身份色，
- * 带 TapNow 侧栏的列表记号 listMark：在做 = 身份色弧、做完 / 空闲 = 灰下去）与未读点；画布上有 Agent 会话卡在活动时，
- * 「总台」下面多一行团队（NaiwaTeam compact：领队奶蛙 + 活动中的家人 +「2 在做 · 1 等你」）；底部是用户。只调用现有动作，不碰画布内部。
+ * 带 TapNow 侧栏的列表记号 listMark：在做 = 身份色弧、做完 / 空闲 = 灰下去）与行尾状态列；底部是用户。只调用现有动作，不碰画布内部。
+ * 2026-12-20（Raycast taste 余项）：侧栏是「谁在做什么」的主位置之一（另一处是对话里的子 Agent 卡），原来的「总台」行
+ * （它发的打开事件早已没有监听者，点了没反应）和团队行（与状态列重复）去掉；会话可以置顶、稍后处理、标为完成，
+ * 「稍后处理 N ›」「已完成 N ›」收在列表底部，7 天没动的空闲会话也自动收进「已完成」，列表保持短。
  *
  * overlay：画布视图不常驻这个侧栏（不再有 48px 图标栏）；左上角 logo 菜单（components/studio/CanvasLogoMenu.tsx）
  * 的「项目侧栏 / 搜索」把它以展开的浮层打开，收起 = 关掉浮层（Esc、遮罩、收起按钮、打开画布或会话后都会关）。
@@ -73,13 +88,44 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
 
   const directory = useAgentSessionDirectoryStore();
 
-  // 画布上活动中的 Agent 会话卡 = 领队奶蛙带着的家人（只读 useCanvasAgentStore.live，不另存状态）。
-
   const canvasLive = useCanvasAgentStore(state => state.live);
-
-  // 只看当前画布上的卡片：live 按卡片 id 存，别的画布的 Agent 不进这张画布的团队行。
-  const teamMembers = useMemo(() => naiwaTeamMembersFromCanvasLive(canvasLiveFor(canvasLive, activeProjectId, new Set((project?.nodes || []).map(node => node.id))), language), [canvasLive, language, activeProjectId, project?.nodes]);
   const drawerVisible = useCanvasAgentStore(state => state.drawerOpen);
+  const cardSeen = useCanvasAgentStore(state => state.seen);
+  const mainRun = useCanvasAgentStore(state => state.mainRun);
+  // 每张画布：会话 id → 绑定它的会话卡此刻的实时状态（前台面板或画布后台运行时写进 live）。
+  // 会话目录只有标题 / 时间；运行中 / 等你 / 新结果从 useCanvasAgentStore 按卡片 metadata.agentSession.sessionId 对上，不另存状态。
+  const cardStatesByCanvas = useMemo(() => {
+    const result = new Map<string, Map<string, SidebarSessionCardState[]>>();
+    for (const canvas of canvases) {
+      const index = agentSessionCardIndex(canvas.nodes);
+      if (!index.size) continue;
+      const lives = canvasLiveFor(canvasLive, canvas.id, new Set(canvas.nodes.map(node => node.id)));
+      const bySession = new Map<string, SidebarSessionCardState[]>();
+      index.forEach((cardIds, sessionId) => {
+        const states = cardIds.flatMap(cardId => {
+          const live = lives[cardId];
+          if (!live) return [];
+          return [{
+            phase: live.phase,
+            approvalPending: Boolean(live.approval),
+            conflicts: live.trace?.conflicts || 0,
+            ...(live.completedKey ? { completedKey: live.completedKey } : {}),
+            ...(cardSeen[cardId] ? { seenKey: cardSeen[cardId] } : {}),
+          }];
+        });
+        if (states.length) bySession.set(sessionId, states);
+      });
+      if (bySession.size) result.set(canvas.id, bySession);
+    }
+    return result;
+  }, [canvases, canvasLive, cardSeen]);
+  const sessionStatus = (canvasId: string, sessionId: string, input: { panelActive: boolean; directoryUnread: boolean }): SidebarSessionStatus => deriveSidebarSessionStatus({
+    panelActive: input.panelActive,
+    panelBusy: input.panelActive && directory.projectId === canvasId && directory.busy,
+    ...(input.panelActive && mainRun && (!mainRun.projectId || mainRun.projectId === canvasId) ? { panelPhase: mainRun.phase } : {}),
+    cards: cardStatesByCanvas.get(canvasId)?.get(sessionId) || [],
+    directoryUnread: input.directoryUnread,
+  });
   const sessions = useMemo(() => (directory.projectId === activeProjectId ? [...directory.sessions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : []), [activeProjectId, directory.projectId, directory.sessions]);
   // 正在看的会话（对话可见且是当前会话）随时算已读。
   const active = sessions.find(session => session.id === directory.activeId);
@@ -166,6 +212,118 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
     if (ok) deleteProjects([canvas.id]);
   };
 
+  // —— 会话列表：置顶 / 稍后处理 / 已完成（Raycast taste 余项）——
+  const prefs = useSessionSidebarPrefsStore(state => state.prefs);
+  const prefActions = useSessionSidebarPrefsStore.getState;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(timer); }, []);
+  const [folds, setFolds] = useState<Record<string, { snoozed?: boolean; done?: boolean }>>({});
+  const toggleFold = (canvasId: string, lane: 'snoozed' | 'done') => setFolds(current => ({ ...current, [canvasId]: { ...current[canvasId], [lane]: !current[canvasId]?.[lane] } }));
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const menuRootRef = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    if (!menuFor) return;
+    const onDown = (event: MouseEvent) => { if (!menuRootRef.current?.contains(event.target as Node)) setMenuFor(null); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); setMenuFor(null); } };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey, true);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey, true); };
+  }, [menuFor]);
+  const SNOOZE_CHOICES: SnoozeChoice[] = ['hour', 'evening', 'tomorrow', 'activity'];
+
+  const renderSessionRow = (canvas: WorkflowProject, session: AgentSessionDirectoryItem, status: SidebarSessionStatus, lane: 'main' | 'snoozed' | 'done', isCurrent: boolean) => {
+    const isActive = isCurrent && session.id === directory.activeId;
+    const pref: SessionSidebarPref | undefined = prefs[session.id];
+    const pinned = pref?.pinnedAt !== undefined;
+    const title = session.title || (zh ? '新对话' : 'New chat');
+    const key = `${canvas.id}\u0000${session.id}`;
+    const menuOpen = menuFor === key;
+    const close = () => setMenuFor(null);
+    const trailing = status !== 'idle' ? null : lane === 'snoozed' ? snoozeWakeLabel(pref, language, now) : timelineRelativeTime(session.updatedAt, zh ? 'zho' : 'en', now);
+    return (
+      <li key={session.id} className={'project-sidebar__session-item'} data-lane={lane} data-menu-open={menuOpen ? 'true' : undefined} ref={menuOpen ? menuRootRef : undefined}>
+        <button
+          type={'button'}
+          className={'project-sidebar__session' + (isActive ? ' is-active' : '')}
+          onClick={() => openSession(canvas.id, session.id)}
+          title={session.title}
+          aria-current={isActive ? 'true' : undefined}
+          data-state={status !== 'idle' ? status : isActive ? 'active' : 'idle'}
+          data-pinned={pinned ? 'true' : undefined}
+          data-testid={'project-session'}
+        >
+          <span className={'project-sidebar__avatar'} aria-hidden={'true'}>
+            <NaiwaAgent state={naiwaStateForSessionRow({ running: status === 'running', unread: status === 'unread' })} tint={naiwaTintFor(session.id)} size={'avatar'} listMark />
+          </span>
+          <span className={'project-sidebar__session-title'}>{title}</span>
+          {pinned && <Pin size={10} className={'project-sidebar__pin'} aria-label={zh ? '已置顶' : 'Pinned'} />}
+          {trailing && <span className={'project-sidebar__time'}>{trailing}</span>}
+          <SessionStatusMark status={status} language={language} />
+        </button>
+        <button
+          type={'button'}
+          className={'project-sidebar__session-more'}
+          aria-label={zh ? `更多操作：${title}` : `More actions: ${title}`}
+          title={zh ? '置顶 / 稍后 / 完成' : 'Pin / snooze / done'}
+          aria-haspopup={'menu'}
+          aria-expanded={menuOpen}
+          data-testid={'project-session-more'}
+          onClick={() => setMenuFor(menuOpen ? null : key)}
+        ><MoreHorizontal size={13} /></button>
+        {menuOpen && (
+          <div className={'project-sidebar__session-menu'} role={'menu'} aria-label={zh ? `${title} 的操作` : `Actions for ${title}`} data-testid={'project-session-menu'}>
+            <button type={'button'} role={'menuitem'} onClick={() => { prefActions().pin(session.id, !pinned); close(); }}>{pinned ? <PinOff size={13} /> : <Pin size={13} />}<span>{pinned ? (zh ? '取消置顶' : 'Unpin') : (zh ? '置顶' : 'Pin to top')}</span></button>
+            {lane === 'snoozed'
+              ? <button type={'button'} role={'menuitem'} onClick={() => { prefActions().unsnooze(session.id); close(); }}><Undo2 size={13} /><span>{zh ? '取消稍后，放回列表' : 'Unsnooze'}</span></button>
+              : <>
+                <div className={'project-sidebar__session-menu-label'} role={'presentation'}>{zh ? '稍后处理' : 'Snooze'}</div>
+                {SNOOZE_CHOICES.map(choice => (
+                  <button key={choice} type={'button'} role={'menuitem'} data-snooze={choice} onClick={() => { prefActions().snooze(session.id, { until: snoozeUntil(choice, Date.now()), updatedAt: session.updatedAt }); close(); }}><AlarmClock size={13} /><span>{snoozeChoiceLabel(choice, language)}</span></button>
+                ))}
+              </>}
+            <div className={'project-sidebar__session-menu-sep'} role={'separator'} />
+            {lane === 'done'
+              ? <button type={'button'} role={'menuitem'} onClick={() => { prefActions().reopen(session.id); close(); }}><Undo2 size={13} /><span>{zh ? '移回列表' : 'Move back'}</span></button>
+              : <button type={'button'} role={'menuitem'} onClick={() => { prefActions().markDone(session.id, session.updatedAt); close(); }}><Check size={13} /><span>{zh ? '标为完成' : 'Mark as done'}</span></button>}
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  const renderSessionList = (canvas: WorkflowProject, label: string, list: AgentSessionDirectoryItem[], isCurrent: boolean) => {
+    // 当前画布：面板状态 + 目录未读；别的画布：没有面板，也没有目录未读，只看这张画布上会话卡（后台运行时）的实时状态。
+    const statusOf = (session: AgentSessionDirectoryItem): SidebarSessionStatus => {
+      if (!isCurrent) return sessionStatus(canvas.id, session.id, { panelActive: false, directoryUnread: false });
+      const isActive = session.id === directory.activeId;
+      const directoryUnread = !isActive || !drawerVisible ? isAgentSessionUnread(session, directory.seenAt) : false;
+      return sessionStatus(canvas.id, session.id, { panelActive: isActive, directoryUnread });
+    };
+    const statuses = new Map(list.map(session => [session.id, statusOf(session)]));
+    // 搜索时全部摊开（找得到稍后 / 已完成里的会话）。
+    const arranged = q
+      ? { pinned: [], active: list, snoozed: [], done: [] }
+      : arrangeSidebarSessions({ sessions: list, prefs, statusOf: session => statuses.get(session.id) || 'idle', activeId: isCurrent ? directory.activeId : undefined, now });
+    const fold = folds[canvas.id] || {};
+    const lanes: Array<{ lane: 'snoozed' | 'done'; rows: AgentSessionDirectoryItem[]; text: string }> = [
+      { lane: 'snoozed', rows: arranged.snoozed, text: zh ? `稍后处理 ${arranged.snoozed.length}` : `Snoozed ${arranged.snoozed.length}` },
+      { lane: 'done', rows: arranged.done, text: zh ? `已完成 ${arranged.done.length}` : `Done ${arranged.done.length}` },
+    ];
+    return (
+      <ul className={'project-sidebar__sessions'} aria-label={zh ? `${label} 的 Agent 会话` : `Agent sessions in ${label}`}>
+        {[...arranged.pinned, ...arranged.active].map(session => renderSessionRow(canvas, session, statuses.get(session.id) || 'idle', 'main', isCurrent))}
+        {lanes.filter(item => item.rows.length > 0).map(item => (
+          <li key={item.lane} className={'project-sidebar__fold'} data-lane={item.lane}>
+            <button type={'button'} className={'project-sidebar__fold-toggle'} aria-expanded={Boolean(fold[item.lane])} data-testid={`project-sidebar-${item.lane}-toggle`} onClick={() => toggleFold(canvas.id, item.lane)}>
+              <span>{item.text}</span><ChevronRight size={12} aria-hidden={'true'} />
+            </button>
+            {fold[item.lane] && <ul className={'project-sidebar__sessions project-sidebar__fold-list'}>{item.rows.map(session => renderSessionRow(canvas, session, statuses.get(session.id) || 'idle', item.lane, isCurrent))}</ul>}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
   const userLabel = isLoggedIn ? (user?.username || (zh ? '已登录' : 'Signed in')) : (zh ? '登录' : 'Sign in');
 
   // 聊天视图（非浮层）收起 = 整个不见（不留图标栏）；开关和 Home 在顶栏左上角（StudioTopMenu）。
@@ -243,82 +401,7 @@ export function ProjectSidebar({ language, overlay = false }: { language: 'en' |
                     )}
                   </div>
                 )}
-                {!collapsed && isCurrent && (
-                  <ul className={'project-sidebar__sessions'} aria-label={zh ? `${label} 的 Agent 会话` : `Agent sessions in ${label}`}>
-                    <li>
-                      <button
-                        type={'button'}
-                        className={'project-sidebar__session'}
-                        data-testid={'project-sidebar-coordinator'}
-                        title={zh ? '打开总台：查看并行会话与派发任务' : 'Open Coordinator Desk'}
-                        onClick={() => {
-                          setCanvasView('spatial');
-                          requestCanvasCoordinatorDesk();
-                          if (overlay) hideOverlay();
-                        }}
-                      >
-                        <Radio size={13} aria-hidden={'true'} />
-                        <span className={'project-sidebar__session-title'}>{zh ? '总台' : 'Coordinator'}</span>
-                      </button>
-                    </li>
-                    {teamMembers.length > 0 && (
-                      <li className={'project-sidebar__team'} data-testid={'project-sidebar-team'}>
-                        <NaiwaTeam variant={'compact'} leader={naiwaTeamLeader(directory.busy ? 'working' : 'idle', language)} members={teamMembers} language={language} />
-                      </li>
-                    )}
-                    {visible.map(session => {
-                      const isActive = isCurrent && session.id === directory.activeId;
-                      const running = isActive && directory.busy;
-                      const unread = isCurrent && (!isActive || !drawerVisible) ? isAgentSessionUnread(session, directory.seenAt) : false;
-                      return (
-                        <li key={session.id}>
-                          <button
-                            type={'button'}
-                            className={'project-sidebar__session' + (isActive ? ' is-active' : '')}
-                            onClick={() => openSession(canvas.id, session.id)}
-                            title={session.title}
-                            aria-current={isActive ? 'true' : undefined}
-                            data-state={running ? 'running' : unread ? 'unread' : isActive ? 'active' : 'idle'}
-                            data-testid={'project-session'}
-                          >
-                            <span className={'project-sidebar__avatar'} aria-hidden={'true'}>
-                              <NaiwaAgent state={naiwaStateForSessionRow({ running, unread })} tint={naiwaTintFor(session.id)} size={'avatar'} listMark />
-                            </span>
-                            <span className={'project-sidebar__session-title'}>{session.title || (zh ? '新对话' : 'New chat')}</span>
-                            {running && <span className={'project-sidebar__marker'} aria-hidden={'true'} />}
-                            {unread
-                              ? <span className={'project-sidebar__unread project-sidebar__badge'} role={'status'} aria-label={zh ? '有新回复' : 'New reply'}>{zh ? '新' : 'New'}</span>
-                              : <span className={'project-sidebar__time'}>{running ? (zh ? '进行中' : 'Running') : timelineRelativeTime(session.updatedAt, zh ? 'zho' : 'en')}</span>}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                {!collapsed && !isCurrent && visible.length > 0 && (
-                  <ul className={'project-sidebar__sessions'} aria-label={zh ? `${label} 的 Agent 会话` : `Agent sessions in ${label}`}>
-                    {visible.map(session => {
-                      return (
-                        <li key={session.id}>
-                          <button
-                            type={'button'}
-                            className={'project-sidebar__session'}
-                            onClick={() => openSession(canvas.id, session.id)}
-                            title={session.title}
-                            data-state={'idle'}
-                            data-testid={'project-session'}
-                          >
-                            <span className={'project-sidebar__avatar'} aria-hidden={'true'}>
-                              <NaiwaAgent state={'idle'} tint={naiwaTintFor(session.id)} size={'avatar'} listMark />
-                            </span>
-                            <span className={'project-sidebar__session-title'}>{session.title || (zh ? '新对话' : 'New chat')}</span>
-                            <span className={'project-sidebar__time'}>{timelineRelativeTime(session.updatedAt, zh ? 'zho' : 'en')}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                {!collapsed && (isCurrent || visible.length > 0) && renderSessionList(canvas, label, visible, isCurrent)}
               </li>
             );
           })}

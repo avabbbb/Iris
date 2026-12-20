@@ -7,20 +7,33 @@
  *   Tier 3: External Personal Agent Delegation (`agent/external-agent-bridge.js`: Codex / Claude Code)
  *
  * Security Invariants (AGENTS.md §5):
- *   1. Approval-gated: `approved !== true` is ALWAYS rejected (`EXEC_APPROVAL_REQUIRED`, HTTP 403).
- *   2. Directory-scoped: execution `cwd`, relative script paths, and output directories are strictly
- *      confined within the user-authorized project folder (`assertInsideDir`, zero `..` escapes).
+ *   1. Approval-gated (local-access P0, 2026-12-20): every run needs a one-time approval token signed by
+ *      this Runtime when the user clicked "allow" (`agent/approval-tokens.js`), bound to tool + args hash
+ *      + grantId, 60s TTL, single use. A self-reported `approved: true` in the body has NO effect.
+ *   2. Grant-scoped: the body carries only a `grantId` issued by the local launcher after the user picked
+ *      the folder in the system dialog (`agent/folder-grants.js`). A raw `authorizedDir` is rejected.
+ *      `cwd`, relative script paths and output directories are resolved server-side (realpath, no `..`,
+ *      no symlink escape).
  *   3. Credential-isolated: child process environment is scrubbed of ALL `*KEY*`, `*TOKEN*`, `*SECRET*`,
  *      `*PASSWORD*`, `IRIS_AGENT_*`, and `FLOVART_AGENT_*` variables before spawn.
  *   4. Zero shell injection: ALWAYS spawns with `shell: false` and explicit `argv` vectors.
  *   5. Resource-budgeted: hard wall-clock timeout (default 30s, max 120s), hard stdout/stderr byte cap
  *      (256 KiB), and automatic SHA-256 artifact harvesting for `/agent-inbox` (`Agent Assets`).
+ *   6. OS-sandboxed (hardening, 2026-12-20, `agent/local-exec-sandbox.js`): macOS sandbox-exec / Linux bwrap
+ *      (fs limited to grant + per-run tmp) / Windows Job Object; whitelist env; network OFF unless the call
+ *      sets `allowNetwork: true`, which is part of the approval hash AND needs its own native confirmation
+ *      (token issued with `network: true`). Children run in their own process group (POSIX) so timeout and
+ *      the kill switch also take down grandchildren.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { FolderGrantError } from './folder-grants.js';
+import { ApprovalTokenError } from './approval-tokens.js';
+import { buildSandboxPlan, normalizeSandboxMode, probeSandboxAvailability, sandboxAuditSummary } from './local-exec-sandbox.js';
 
 export const ALLOWED_LOCAL_RUNTIMES = new Set(['ffmpeg', 'ffprobe', 'node', 'python']);
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -64,6 +77,80 @@ export class LocalExecError extends Error {
       message: this.message,
       ...(this.details ? { details: this.details } : {}),
     };
+  }
+}
+
+/** Grant / approval errors surface with the same code + HTTP status as LocalExecError. */
+export function asLocalExecError(error) {
+  if (error instanceof LocalExecError) return error;
+  if (error instanceof FolderGrantError || error instanceof ApprovalTokenError) {
+    return new LocalExecError(error.code, error.message, error.status, error.details);
+  }
+  return error;
+}
+
+function guarded(fn) {
+  try {
+    return fn();
+  } catch (error) {
+    throw asLocalExecError(error);
+  }
+}
+
+/** Tracks spawned local child processes so the kill switch can terminate all of them. */
+export class LocalProcessTracker {
+  constructor() {
+    this.children = new Map();
+    this.nextId = 1;
+  }
+
+  add(child, meta = {}) {
+    const id = this.nextId++;
+    this.children.set(id, { child, meta, startedAt: Date.now() });
+    const remove = () => { this.children.delete(id); };
+    child.once?.('close', remove);
+    child.once?.('error', remove);
+    return remove;
+  }
+
+  list() {
+    return [...this.children.values()].map(({ child, meta, startedAt }) => ({ pid: child.pid ?? null, ...meta, startedAt }));
+  }
+
+  killAll(signal = 'SIGKILL') {
+    let killed = 0;
+    for (const [id, { child, meta }] of this.children) {
+      if (killChildTree(child, meta, signal)) killed += 1;
+      this.children.delete(id);
+    }
+    return killed;
+  }
+
+  get size() {
+    return this.children.size;
+  }
+}
+
+/**
+ * Kill a child and, when it leads its own process group (POSIX `detached: true`), the whole group, so
+ * grandchildren spawned by node/python die too. Windows children sit in a Job Object (kill-on-close),
+ * so killing the wrapper is enough.
+ */
+export function killChildTree(child, meta = {}, signal = 'SIGKILL') {
+  let killed = false;
+  if (meta?.processGroup && process.platform !== 'win32' && Number.isInteger(child?.pid) && child.pid > 0) {
+    try { process.kill(-child.pid, signal); killed = true; } catch { /* group already gone */ }
+  }
+  try {
+    if (child?.kill?.(signal) !== false) killed = true;
+  } catch { /* already gone */ }
+  return killed;
+}
+
+/** Refuse raw paths in the request body: only a server-side grantId names a folder. */
+export function rejectRawAuthorizedDir(input) {
+  if (input && (input.authorizedDir !== undefined || input.cwd !== undefined)) {
+    throw new LocalExecError('RAW_PATH_NOT_ALLOWED', '不再接受请求体里的目录路径（authorizedDir / cwd）；请传系统对话框授权后得到的 grantId。', 400);
   }
 }
 
@@ -138,27 +225,34 @@ function resolveRuntimeBinary(runtime, probed = probeLocalExecRuntimes()) {
   return info.binary;
 }
 
-function validateArgsForContainment(runtime, args, authorizedDir) {
+const NETWORK_MEDIA_PROTOCOL = /^(tcp|udp|rtp|rtsp|rtmp|http|https):/i;
+const ALWAYS_BLOCKED_MEDIA_PROTOCOL = /^(concat|pipe|subfile|crypto|file):/i;
+
+function validateArgsForContainment(runtime, args, grant, grants, allowNetwork = false) {
   if (!Array.isArray(args)) {
     throw new LocalExecError('INVALID_ARGS', 'args 必须是字符串数组。', 400);
   }
   const normalized = args.map(a => String(a));
-  // Guard against direct absolute paths outside authorizedDir & unsafe FFmpeg network/device protocols
+  // Guard against paths outside the grant (absolute, `..`, or symlinks pointing out) & unsafe FFmpeg network/device protocols
   for (let i = 0; i < normalized.length; i++) {
     const token = normalized[i];
     if (token.includes('\0')) {
       throw new LocalExecError('INVALID_ARGS', '参数包含非法空字符。', 400);
     }
     if (runtime === 'ffmpeg' || runtime === 'ffprobe') {
-      if (/^(tcp|udp|rtp|rtsp|rtmp|http|https|concat|pipe|subfile|crypto):/i.test(token)) {
+      if (ALWAYS_BLOCKED_MEDIA_PROTOCOL.test(token) || (!allowNetwork && NETWORK_MEDIA_PROTOCOL.test(token))) {
         throw new LocalExecError('UNSAFE_MEDIA_PROTOCOL', `受控本地 FFmpeg 禁止外部网络/管道协议参数：${token}`, 403);
       }
     }
-    // Check path-like tokens (containing path separators or file extensions) for escaping authorizedDir
-    if (path.isAbsolute(token)) {
-      assertInsideDir(authorizedDir, token, `arg[${i}]`);
-    } else if (/(^|[\\/])\.\.([\\/]|$)/.test(token)) {
-      assertInsideDir(authorizedDir, token, `arg[${i}]`);
+    if (path.isAbsolute(token) || /(^|[\\/])\.\.([\\/]|$)/.test(token)) {
+      guarded(() => grants.resolveInside(grant, token, `arg[${i}]`));
+      continue;
+    }
+    // Relative token naming an existing entry: make sure it is not a symlink that escapes the grant.
+    if (token && !token.startsWith('-') && token.length < 1024) {
+      let exists = false;
+      try { fs.lstatSync(path.join(grant.path, token)); exists = true; } catch { exists = false; }
+      if (exists) guarded(() => grants.resolveInside(grant, token, `arg[${i}]`));
     }
   }
   return normalized;
@@ -234,51 +328,71 @@ export function harvestArtifactsFromDir(rootDir, scanDir, beforeSnapshot, meta =
 }
 
 /**
- * Execute a bounded, approval-gated local runtime command inside `authorizedDir`
+ * Execute a bounded, approval-gated local runtime command inside a server-side folder grant
  * and automatically harvest newly generated artifacts for Iris `Agent Assets`.
+ *
+ * options.grants (FolderGrantStore) and options.approvals (ApprovalTokenStore) are required: without
+ * them the runner fails closed. options.processTracker lets the kill switch terminate the child.
  */
 export async function runControlledLocalExec(input, options = {}) {
-  if (input?.approved !== true) {
-    throw new LocalExecError(
-      'EXEC_APPROVAL_REQUIRED',
-      '本地受控执行必须经过显式用户批准（approved: true），拒绝无人值守执行。',
-      403,
-    );
+  const { grants, approvals } = options;
+  if (!grants || !approvals) {
+    throw new LocalExecError('LOCAL_ACCESS_NOT_CONFIGURED', '本地执行未接入文件夹授权与批准凭证，拒绝执行。', 503);
   }
+  rejectRawAuthorizedDir(input);
+  const grant = guarded(() => grants.require(input?.grantId, 'exec'));
   const runtime = String(input.runtime || '').trim().toLowerCase();
-  const authorizedDir = String(input.authorizedDir || '').trim();
-  if (!authorizedDir || !fs.existsSync(authorizedDir) || !fs.statSync(authorizedDir).isDirectory()) {
-    throw new LocalExecError('AUTHORIZED_DIR_INVALID', '必须提供存在且已授权的本机项目目录（authorizedDir）。', 400);
-  }
-  const resolvedRoot = path.resolve(authorizedDir);
-  if (Array.isArray(options.allowedRoots) && options.allowedRoots.length > 0) {
-    const insideAllowed = options.allowedRoots.some(root => {
-      const rel = path.relative(path.resolve(root), resolvedRoot);
-      return !rel.startsWith('..') && !path.isAbsolute(rel);
-    });
-    if (!insideAllowed) {
-      throw new LocalExecError('AUTHORIZED_DIR_NOT_GRANTED', '目标目录不在已授权工作区白名单内。', 403);
-    }
-  }
+  const resolvedRoot = grant.path;
 
   const outputDir = input.outputSubdir
-    ? assertInsideDir(resolvedRoot, String(input.outputSubdir), 'outputSubdir')
+    ? guarded(() => grants.resolveInside(grant, String(input.outputSubdir), 'outputSubdir'))
     : resolvedRoot;
-  fs.mkdirSync(outputDir, { recursive: true });
 
+  const allowNetwork = input.allowNetwork === true;
   const binary = resolveRuntimeBinary(runtime, options.probedRuntimes);
-  const args = validateArgsForContainment(runtime, input.args || [], resolvedRoot);
+  const args = validateArgsForContainment(runtime, input.args || [], grant, grants, allowNetwork);
+  const sandboxOptions = options.sandbox || {};
+  const platform = sandboxOptions.platform || process.platform;
+  const mode = normalizeSandboxMode(sandboxOptions.mode ?? process.env.IRIS_LOCAL_EXEC_SANDBOX);
+  const available = sandboxOptions.available || (mode === 'off' ? {} : probeSandboxAvailability({ platform }));
+  const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(sandboxOptions.tmpRoot || os.tmpdir(), 'iris-exec-')));
+  const cleanupTmp = () => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* best effort */ } };
+  let plan;
+  let approval;
+  try {
+    plan = buildSandboxPlan({ platform, binary, args, grantDir: resolvedRoot, tmpDir, allowNetwork, baseEnv: sanitizeChildEnv(process.env), available, mode });
+    if (plan.refused) {
+      throw new LocalExecError('SANDBOX_UNAVAILABLE', `IRIS_LOCAL_EXEC_SANDBOX=required，但本机无法建立 OS 级沙箱：${plan.notes.join('；')}`, 503, { sandbox: sandboxAuditSummary(plan) });
+    }
+    // Consume the one-time approval last, right before spawning: it is bound to this exact tool + args + grant.
+    approval = guarded(() => approvals.consume({
+      token: input.approvalToken,
+      tool: 'local.exec',
+      args: input,
+      grantId: grant.id,
+    }));
+    if (allowNetwork && approval.network !== true) {
+      throw new LocalExecError('NETWORK_APPROVAL_REQUIRED', '这次执行要求联网，但批准凭证没有单独的联网确认，已拒绝。', 403);
+    }
+  } catch (error) {
+    cleanupTmp();
+    throw error;
+  }
+  fs.mkdirSync(outputDir, { recursive: true });
   const timeoutMs = Math.max(1000, Math.min(MAX_TIMEOUT_MS, Number(input.timeoutMs) || DEFAULT_TIMEOUT_MS));
   const before = snapshotFiles(outputDir);
   const t0 = performance.now();
+  const trackerMeta = { kind: 'local.exec', runtime, grantId: grant.id, sandbox: plan.kind, network: allowNetwork, processGroup: plan.processGroup };
 
   const result = await new Promise((resolve, reject) => {
-    const child = (options.spawnImpl || spawn)(binary, args, {
+    const child = (options.spawnImpl || spawn)(plan.command, plan.args, {
       cwd: resolvedRoot,
-      env: sanitizeChildEnv(process.env),
+      env: plan.env,
       shell: false,
       windowsHide: true,
+      detached: plan.processGroup,
     });
+    options.processTracker?.add(child, trackerMeta);
 
     let stdout = '';
     let stderr = '';
@@ -286,7 +400,7 @@ export async function runControlledLocalExec(input, options = {}) {
 
     const timer = setTimeout(() => {
       timedOut = true;
-      try { child.kill('SIGKILL'); } catch { /* ignore */ }
+      killChildTree(child, trackerMeta, 'SIGKILL');
     }, timeoutMs);
 
     child.stdout?.on('data', chunk => {
@@ -305,6 +419,8 @@ export async function runControlledLocalExec(input, options = {}) {
     });
     child.on('close', code => {
       clearTimeout(timer);
+      // Leftover grandchildren in the group (daemonised by the script) are killed when the leader exits.
+      if (trackerMeta.processGroup) { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* group gone */ } }
       resolve({
         exitCode: typeof code === 'number' ? code : -1,
         stdout,
@@ -312,7 +428,7 @@ export async function runControlledLocalExec(input, options = {}) {
         timedOut,
       });
     });
-  });
+  }).finally(cleanupTmp);
 
   const elapsedMs = Math.round(performance.now() - t0);
   if (result.timedOut) {
@@ -337,5 +453,9 @@ export async function runControlledLocalExec(input, options = {}) {
     stdout: result.stdout,
     stderr: result.stderr,
     artifacts,
+    grantId: grant.id,
+    approval,
+    sandbox: sandboxAuditSummary(plan),
+    network: allowNetwork,
   };
 }

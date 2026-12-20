@@ -82,6 +82,46 @@ describe('browser agent harness', () => {
     expect(systemOf(bodies[1])).toBe(system);
   });
 
+  it('@ 的技能只作用于这一轮：目录里的完整读取、目录外的原文随本轮消息，按顺序去重，不绑定会话，下一轮不再带', async () => {
+    const { useUserSkillsStore } = await import('../stores/useUserSkillsStore');
+    const { userSkillAttachment } = await import('../services/userSkillContext');
+    const skill = { id: 'user-oral', name: '口播', description: '', prompt: '用口语化短句，每句不超过 12 字。', enabled: true } as never;
+    const previous = useUserSkillsStore.getState().skills;
+    useUserSkillsStore.setState({ skills: [skill] });
+    try {
+      const bodies: Body[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => { bodies.push(JSON.parse(String(init.body))); return reply('好的'); }));
+      kernel = make();
+      await kernel.openSession();
+      const oral = userSkillAttachment(skill);
+      // 同一个技能 @ 了两次：只注入一次。
+      const first = await kernel.send('使用 @Demo 技能 使用 @口播 技能 写一段', [], undefined, null, [attachment, oral, attachment]) as { boundProductionSkill?: unknown; messages: Array<{ role: string; toolName?: string }> };
+      expect(first.boundProductionSkill ?? null).toBeNull();
+      const firstRequest = bodies[0];
+      expect(firstRequest.messages.filter(message => message.role === 'tool')).toHaveLength(1);
+      expect(JSON.stringify(firstRequest.messages)).toContain('最后一行：结尾用品牌色。');
+      // 目录外（我的 Skill）：原文在本轮用户消息里，不进系统提示词。
+      expect(lastUserOf(firstRequest)).toContain('<iris_turn_skills>');
+      expect(lastUserOf(firstRequest)).toContain('用口语化短句，每句不超过 12 字。');
+      expect(systemOf(firstRequest)).not.toContain('用口语化短句');
+      expect(lastUserOf(firstRequest)).toContain('[本轮指定技能] demo, 口播');
+
+      // 下一轮不 @：没有新的技能读取，也没有本轮技能段 / 本轮指定技能。
+      await kernel.send('再来一版');
+      const second = bodies[1];
+      expect(second.messages.filter(message => message.role === 'tool')).toHaveLength(1); // 只剩上一轮历史里那一次
+      expect(lastUserOf(second)).not.toContain('<iris_turn_skills>');
+      expect(lastUserOf(second)).not.toContain('[本轮指定技能]');
+
+      // 再 @ 一次：哪怕之前读过，也在这一轮重新完整读取（用户这一轮点名了它）。
+      await kernel.send('再按 @Demo 技能 做', [], undefined, null, [attachment]);
+      expect(bodies[2].messages.filter(message => message.role === 'tool')).toHaveLength(2);
+      expect(lastUserOf(bodies[2])).toContain('[本轮指定技能] demo');
+    } finally {
+      useUserSkillsStore.setState({ skills: previous });
+    }
+  });
+
   it('puts a bound user Skill (not in the catalog) into the system prompt instead of a forced read', async () => {
     const { useUserSkillsStore } = await import('../stores/useUserSkillsStore');
     const { userSkillAttachment } = await import('../services/userSkillContext');

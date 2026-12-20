@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "local-access"
+description = "Local access P0: lets the main Iris WebUI ask the user to grant a folder through the native dialog, request a one-time approval token when the user clicks allow, and trigger the stop-all kill switch. Grants and approvals are issued by the Managed Agent over the launcher channel, never from a raw path supplied by the page."
+commands.allow = ["local_access_pick_folder", "local_access_issue_approval", "local_access_stop_all"]

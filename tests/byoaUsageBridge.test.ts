@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { delegateToExternalAgent } from '../agent/external-agent-bridge.js';
+import { grantedDelegate } from './helpers/grantedDelegate';
 import {
   estimateCodexCostUsd,
   findCodexRolloutFile,
@@ -59,7 +59,7 @@ describe('external agent run usage', () => {
     placeRollout(home, 'rollout-baseline.jsonl', SUCCESS_ID); // 只为了模型名
     fs.writeFileSync(path.join(home, 'auth.json'), JSON.stringify({ auth_mode: 'chatgpt', tokens: { access_token: 'x' } }));
     const calls: string[] = [];
-    const res = await delegateToExternalAgent(
+    const res = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: '整理分镜', authorizedDir: dir },
       { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent(calls, printFile(path.join(FIX, 'exec-success.jsonl'))) },
     );
@@ -80,7 +80,7 @@ describe('external agent run usage', () => {
     const script = `console.log(JSON.stringify({type:"thread.started",thread_id:${JSON.stringify(KILLED_ID)}}));setTimeout(()=>{},60000);`;
     let error: { code?: string; details?: Record<string, any> } | undefined;
     try {
-      await delegateToExternalAgent(
+      await grantedDelegate(
         { approved: true, agent: 'codex', prompt: '一直不结束', authorizedDir: dir, timeoutMs: 5000 },
         { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent(calls, script), runIdImpl: () => 'run-killed' },
       );
@@ -98,7 +98,7 @@ describe('external agent run usage', () => {
     const calls: string[] = [];
     let error: { details?: Record<string, any> } | undefined;
     try {
-      await delegateToExternalAgent(
+      await grantedDelegate(
         { approved: true, agent: 'codex', prompt: '一直不结束', authorizedDir: dir, timeoutMs: 5000 },
         { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent(calls, 'setTimeout(()=>{},60000);') },
       );
@@ -116,7 +116,7 @@ describe('external agent run usage', () => {
       `console.log(JSON.stringify({type:"thread.started",thread_id:${JSON.stringify(BASE_ID)}}));`,
       report ? 'console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:12500,cached_input_tokens:8000,output_tokens:1700,reasoning_output_tokens:600}}));' : 'process.exitCode=1;',
     ].join('');
-    const ok = await delegateToExternalAgent(
+    const ok = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: '再补一镜', authorizedDir: dir, resumeThreadId: BASE_ID },
       { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent([], appendAndReport(true)) },
     );
@@ -126,7 +126,7 @@ describe('external agent run usage', () => {
 
     // 失败退出（没有 turn.completed）：同样按会话记录取差。先把会话记录恢复到 10000 的基线，再让假 Agent 追加到 14200。
     fs.copyFileSync(path.join(FIX, 'rollout-baseline.jsonl'), rollout);
-    const failed = await delegateToExternalAgent(
+    const failed = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: '再补一镜', authorizedDir: dir, resumeThreadId: BASE_ID },
       { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent([], appendAndReport(false)) },
     );
@@ -137,7 +137,7 @@ describe('external agent run usage', () => {
 
   it('resumed thread with no readable baseline: reports the whole-session number and says so (includesEarlierTurns)', async () => {
     const script = `console.log(JSON.stringify({type:"thread.started",thread_id:${JSON.stringify(BASE_ID)}}));console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:12500,cached_input_tokens:8000,output_tokens:1700}}));`;
-    const res = await delegateToExternalAgent(
+    const res = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: 'x', authorizedDir: dir, resumeThreadId: BASE_ID },
       { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent([], script) },
     );
@@ -151,13 +151,13 @@ describe('external agent run usage', () => {
       { primary: { usedPercent: 45, windowMins: 300, resetsAt: 1765700000000 }, secondary: { usedPercent: 13, windowMins: 10080, resetsAt: null } },
     ];
     let i = 0;
-    const res = await delegateToExternalAgent(
+    const res = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: 'x', authorizedDir: dir },
       { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent([], printFile(path.join(FIX, 'exec-success.jsonl'))), rateLimitsImpl: async () => readings[i++] },
     );
     expect(res.rateLimits).toEqual({ before: readings[0], after: readings[1] });
 
-    const none = await delegateToExternalAgent(
+    const none = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: 'x', authorizedDir: dir },
       { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent([], printFile(path.join(FIX, 'exec-success.jsonl'))), rateLimitsImpl: async () => { throw new Error('app-server down'); } },
     );
@@ -166,7 +166,7 @@ describe('external agent run usage', () => {
 
     // 生产路径：agent/index.js 注入 codex app-server 调用，Bridge 发的是 account/rateLimits/read。
     const methods: string[] = [];
-    const viaRpc = await delegateToExternalAgent(
+    const viaRpc = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: 'x', authorizedDir: dir },
       {
         probedAgents: probed, codexHome: home, spawnImpl: fakeAgent([], printFile(path.join(FIX, 'exec-success.jsonl'))),
@@ -180,7 +180,7 @@ describe('external agent run usage', () => {
   it('API-key login + priced model: estimatedCostUsd; unknown model: tokens only', async () => {
     placeRollout(home, 'rollout-baseline.jsonl', SUCCESS_ID);
     fs.writeFileSync(path.join(home, 'auth.json'), JSON.stringify({ OPENAI_API_KEY: 'sk-test-not-real' }));
-    const res = await delegateToExternalAgent(
+    const res = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: 'x', authorizedDir: dir },
       { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent([], printFile(path.join(FIX, 'exec-success.jsonl'))) },
     );
@@ -195,7 +195,7 @@ describe('external agent run usage', () => {
       'console.log(JSON.stringify({type:"system",subtype:"init",model:"claude-sonnet-4-5"}));',
       'console.log(JSON.stringify({type:"result",result:"done",usage:{input_tokens:100,cache_read_input_tokens:900,cache_creation_input_tokens:0,output_tokens:50}}));',
     ].join('');
-    const res = await delegateToExternalAgent(
+    const res = await grantedDelegate(
       { approved: true, agent: 'claude', prompt: 'x', authorizedDir: dir },
       { probedAgents: probed, codexHome: home, spawnImpl: fakeAgent([], script) },
     );

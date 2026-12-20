@@ -1,0 +1,202 @@
+/*
+ * 对话里每一轮的回执（2026-12-20，Raycast taste P1）：「改动」卡 + 子 Agent 一行卡。
+ * 结构学 taste/raycast-agents 的 Changes 卡与 Subagent 卡；颜色只用 Iris token（薄荷新增 / 珊瑚删除 / sun 修改，暖橙 = sun 混 coral），
+ * 圆角用 --isl-r-control，不写 hex。弹性布局：整条链 min-width:0，名字与任务截断，动作按钮可以换行，绝不裁切。
+ */
+.agent-changes,
+.agent-subagent {
+  --rc-line: color-mix(in srgb, var(--isl-ink) 8%, transparent);
+  --rc-hover: color-mix(in srgb, var(--isl-ink) 6%, transparent);
+  --rc-mute: color-mix(in srgb, var(--isl-ink-soft) 82%, transparent);
+  --rc-add: var(--isl-mint-deep, var(--isl-mint));
+  --rc-remove: var(--isl-coral-deep, var(--isl-coral));
+  --rc-change: color-mix(in srgb, var(--isl-sun) 62%, var(--isl-ink));
+  --rc-needs: color-mix(in srgb, var(--isl-sun) 50%, var(--isl-coral));
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+:root[data-theme='dark'] .agent-changes,
+:root[data-theme='dark'] .agent-subagent { --rc-add: var(--isl-mint); --rc-remove: var(--isl-coral); --rc-change: var(--isl-sun); }
+
+/* —— 改动卡 —— */
+.agent-changes {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 10px;
+  border: 1px solid var(--rc-line);
+  border-radius: var(--isl-r-control, 10px);
+  padding: 8px 12px 6px;
+  background: var(--isl-card);
+  color: var(--isl-ink);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.agent-changes__head { display: flex; min-width: 0; align-items: center; gap: 8px; height: 20px; }
+.agent-changes__title { flex: 0 0 auto; color: var(--isl-ink-soft); font-size: 12px; font-weight: 500; }
+.agent-changes__counts,
+.agent-changes__rev,
+.agent-subagent__time {
+  font-family: var(--font-machine, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.agent-changes__counts { display: inline-flex; flex: 0 0 auto; gap: 6px; font-size: 11px; }
+.agent-changes__counts [data-kind='add'] { color: var(--rc-add); }
+.agent-changes__counts [data-kind='remove'] { color: var(--rc-remove); }
+.agent-changes__counts [data-kind='change'] { color: var(--rc-change); }
+.agent-changes__agents { min-width: 0; flex: 0 1 auto; overflow: hidden; color: var(--rc-mute); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.agent-changes__rev { margin-left: auto; flex: 0 0 auto; color: var(--rc-mute); font-size: 10.5px; }
+/* 这一轮还在跑：右上角 2px 细线从左往右填满（Raycast 的进度线，颜色换成 Iris 薄荷）；减弱动效时静止为满格的淡线。 */
+.agent-changes__progress {
+  position: relative;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 2px;
+  margin-left: auto;
+  overflow: hidden;
+  border-radius: var(--isl-r-round, 999px);
+  background: color-mix(in srgb, var(--isl-mint) 18%, transparent);
+}
+.agent-changes__progress i {
+  position: absolute;
+  inset: 0;
+  background: var(--isl-mint);
+  transform-origin: left;
+  animation: agent-changes-fill 2.6s cubic-bezier(.2, .7, .2, 1) infinite;
+}
+@keyframes agent-changes-fill { 0% { transform: scaleX(0); } 70%, 100% { transform: scaleX(1); } }
+
+.agent-changes__rows { display: grid; margin: 2px 0 0; padding: 0; list-style: none; }
+.agent-changes__row { display: flex; min-width: 0; align-items: baseline; gap: 8px; margin: 0 -6px; border-radius: 6px; padding: 2px 6px; }
+.agent-changes__mark { flex: 0 0 10px; font-family: var(--font-machine, ui-monospace, monospace); font-size: 11.5px; text-align: center; }
+.agent-changes__row[data-marker='add'] .agent-changes__mark { color: var(--rc-add); }
+.agent-changes__row[data-marker='remove'] .agent-changes__mark { color: var(--rc-remove); }
+.agent-changes__row[data-marker='change'] .agent-changes__mark { color: var(--rc-change); }
+.agent-changes__row[data-marker='link'] .agent-changes__mark { color: var(--rc-mute); }
+.agent-changes__row[data-marker='remove'] .agent-changes__name { color: var(--isl-ink-soft); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--isl-coral) 55%, transparent); }
+.agent-changes__name { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-changes__what { min-width: 0; flex: 1 1 auto; overflow: hidden; color: var(--rc-mute); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.agent-changes__row.is-more { padding-left: 24px; color: var(--rc-mute); font-size: 11.5px; }
+
+.agent-changes__actions { display: flex; min-width: 0; flex-wrap: wrap; gap: 2px; margin: 4px -6px 0; border-top: 1px solid var(--rc-line); padding-top: 4px; }
+.agent-changes__btn,
+.agent-subagent__stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 7px;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.agent-changes__btn:hover:not(:disabled),
+.agent-subagent__stop:hover { background: var(--rc-hover); color: var(--isl-ink); }
+.agent-changes__btn:focus-visible,
+.agent-subagent__stop:focus-visible,
+.agent-subagent__hit:focus-visible { outline: 2px solid color-mix(in srgb, var(--isl-mint) 60%, transparent); outline-offset: 1px; }
+.agent-changes__btn:disabled { opacity: .45; cursor: not-allowed; }
+.agent-changes__btn svg { flex: 0 0 auto; }
+
+/* —— 子 Agent 卡 —— */
+.agent-subagents { display: grid; gap: 4px; margin: 6px 0; }
+.agent-subagent {
+  border: 1px solid var(--rc-line);
+  border-radius: var(--isl-r-control, 10px);
+  background: var(--isl-card);
+  color: var(--isl-ink);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.agent-subagent__line { display: flex; min-width: 0; align-items: center; border-radius: calc(var(--isl-r-control, 10px) - 1px); }
+/* 悬停整行变亮（含右侧停止按钮的那一格）；展开时只圆上面两个角，和下面的步骤接上。 */
+.agent-subagent__line:hover { background: var(--rc-hover); }
+.agent-subagent[data-expanded='true'] .agent-subagent__line { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.agent-subagent__hit {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  grid-template-columns: 14px auto minmax(0, 1fr) auto 13px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: inherit;
+  padding: 7px 10px 7px 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agent-subagent__role { font-weight: 600; white-space: nowrap; }
+.agent-subagent__task { min-width: 0; overflow: hidden; color: var(--isl-ink-soft); text-overflow: ellipsis; white-space: nowrap; }
+.agent-subagent__meta { color: var(--rc-mute); font-size: 11px; white-space: nowrap; }
+.agent-subagent__needs { color: var(--rc-needs); font-weight: 600; }
+.agent-subagent__chevron { color: var(--rc-mute); transition: transform 160ms ease-out; }
+.agent-subagent__chevron[data-open='true'] { transform: rotate(90deg); }
+.agent-subagent__stop { flex: 0 0 auto; width: 24px; margin-right: 6px; justify-content: center; padding: 0; }
+
+/* 状态标记：和侧栏状态列（styles/projectSidebar.css .project-sidebar__status）同一套形状与 token。 */
+.agent-subagent__status { position: relative; display: inline-grid; width: 14px; height: 14px; place-items: center; }
+.agent-subagent__status[data-status='running']::before {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--isl-ink) 55%, transparent);
+  border-radius: var(--isl-r-round, 999px);
+  content: '';
+  animation: agent-subagent-spin 2.4s linear infinite;
+}
+.agent-subagent__status[data-status='needs'] {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  margin: 0 1px;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5px;
+  border-radius: var(--isl-r-round, 999px);
+  background: var(--rc-needs);
+}
+.agent-subagent__status[data-status='needs'] i { display: block; width: 2px; height: 2px; border-radius: 50%; background: var(--isl-on-accent); }
+.agent-subagent__status[data-status='done']::before {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--isl-r-round, 999px);
+  background: var(--isl-mint);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--isl-mint) 22%, transparent);
+  content: '';
+}
+.agent-subagent__status[data-status='error']::before { width: 7px; height: 7px; border-radius: var(--isl-r-round, 999px); background: var(--isl-coral); content: ''; }
+.agent-subagent__status[data-status='stopped']::before {
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--rc-mute);
+  border-radius: var(--isl-r-round, 999px);
+  content: '';
+}
+@keyframes agent-subagent-spin { to { transform: rotate(360deg); } }
+
+.agent-subagent__steps { display: grid; gap: 2px; margin: 0; border-top: 1px solid var(--rc-line); padding: 6px 12px 8px 34px; list-style: none; font-size: 11.5px; }
+.agent-subagent__steps li { display: flex; min-width: 0; gap: 8px; }
+.agent-subagent__step-label { flex: 0 0 auto; color: var(--isl-ink-soft); }
+.agent-subagent__step-say { min-width: 0; overflow: hidden; color: var(--rc-mute); text-overflow: ellipsis; white-space: nowrap; }
+.agent-subagent__steps li.is-empty { color: var(--rc-mute); }
+.agent-subagent__steps li.is-summary .agent-subagent__step-say { color: var(--isl-ink); white-space: normal; overflow-wrap: anywhere; }
+
+@container (max-width: 360px) {
+  .agent-subagent__hit { grid-template-columns: 14px minmax(0, auto) minmax(0, 1fr) auto 13px; }
+  .agent-changes__agents { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-changes__progress i { animation: none; transform: scaleX(1); opacity: .6; }
+  .agent-subagent__status[data-status='running']::before { animation: none; }
+  .agent-subagent__chevron { transition: none; }
+}

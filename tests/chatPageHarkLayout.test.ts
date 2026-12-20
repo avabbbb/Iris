@@ -76,7 +76,8 @@ describe('chat page · Hark layout', () => {
 
   it('finished multi-step turns fold into a one-line receipt (expand on demand)', () => {
     const steps = readFileSync(resolve(root, 'components/agent/AgentToolSteps.tsx'), 'utf8');
-    expect(steps).toMatch(/data-testid="agent-steps-receipt" aria-expanded=\{open\}/);
+    // 2026-12-14：单调用组没有可展开的输出时收据不可点（aria-expanded 不写），其余照旧由 open 控制。
+    expect(steps).toMatch(/data-testid="agent-steps-receipt"\s+aria-expanded=\{receiptInteractive \? open : undefined\}/);
     // 2026-12-08 B2：展开直接是一条时间线（不再有「结果卡 → 查看步骤」两层）——收起时清单一定隐藏。
     expect(steps).toMatch(/const listHidden = folded;/);
     expect(steps).toMatch(/hidden=\{listHidden\}/);

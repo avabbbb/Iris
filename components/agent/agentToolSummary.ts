@@ -167,9 +167,9 @@ export function summarizeToolCall(input: AgentToolSummaryInput): AgentToolSummar
     const target = file === 'SKILL.md' ? '' : ` · ${file}`;
     if (status === 'pending') return { text: pick(language, `正在读取 ${id} 技能${target}`, `Reading skill ${id}${target}`), thumbnails: [] };
     const already = /\n已读过/.test(text);
-    const forced = args?.forced === true || asRecord(asRecord(input.result)?.details)?.forced === true;
     if (already) return { text: pick(language, `${id} 技能已读过${target}`, `Skill ${id} already read${target}`), thumbnails: [] };
-    return { text: pick(language, `已读取 ${id} 技能${target}${forced ? '（强制使用）' : ''}`, `Read skill ${id}${target}${forced ? ' (pinned)' : ''}`), thumbnails: [] };
+    // 2026-12-14：@ 选的本轮技能与 / 绑定的技能都走同一次「强制」读取（args.forced），面板统一写「使用技能 X」，不再挂「（强制使用）」。
+    return { text: pick(language, `使用技能 ${id}${target}`, `Used skill ${id}${target}`), thumbnails: [] };
   }
 
   if (status === 'pending') return none;
@@ -302,4 +302,152 @@ export function toolStepsHeadline(statuses: ReadonlyArray<'pending' | 'success' 
   if (running && !failed) return { count, state: pick(language, '思考中', 'Thinking'), tone: 'active' };
   if (failed) return { count, state: pick(language, `${failed} 个失败`, `${failed} failed`), tone: 'error' };
   return { count, state: pick(language, '已完成', 'Done'), tone: 'done' };
+}
+
+// ---------------------------------------------------------------------------
+// Codex 式工具活动行（2026-12-14，用户「你看看 codex 是咋样的」）
+// Codex TUI（openai/codex codex-rs/tui/src/exec_cell/render.rs）：「• Explored └ Read a.md, b.md」「• Ran pnpm test └ 输出前几行 … +N lines」；
+// Codex 桌面版：一轮的工具折成一行汇总「Edited 3 files, explored 2 files, 2 searches」「Ran 2 commands ›」，点开是一行一个调用，
+// 每行再点开才看输出。这里给每个调用一个「动词 + 对象」，给一组调用一句汇总，给展开后的输出一个截断预览。只从真实参数与结果推出。
+// ---------------------------------------------------------------------------
+
+export type ToolActivityKind = 'skill' | 'explore' | 'edit' | 'run' | 'ask';
+
+export interface ToolActivity {
+  kind: ToolActivityKind;
+  /** 动词短语（「使用技能」「读取画布」「查找节点」）。 */
+  verb: string;
+  /** 对象（技能 id、搜索词、节点名、「5 个节点 · 2 条连线」）；没有就为空串。 */
+  target: string;
+}
+
+const EXPLORE_TOOLS = new Set([
+  'iris_workflow_inspect', 'iris_workflow_selection_get', 'iris_workflow_media_view', 'iris_workflow_search_nodes',
+  'iris_workflow_focus_nodes', 'iris_web_search', 'iris_grep', 'iris_node_tool_list', 'iris_pipeline_run_get',
+  'iris_canvas_summary', 'iris_canvas_lineage', 'iris_workflow_history', 'iris_skill_search', 'iris_tool_search', 'iris_tools_load',
+]);
+const EDIT_TOOLS = new Set(['iris_workflow_apply', 'iris_note_write', 'iris_canvas_layout']);
+
+function clip(text: string, max = 60): string {
+  const value = text.replace(/\s+/g, ' ').trim();
+  return value.length > max ? value.slice(0, max - 1) + '…' : value;
+}
+
+/** 一次工具调用的「动词 + 对象」。title 是面板里的中文工具名（agentToolLabel），未登记的工具用它当动词。 */
+export function describeToolActivity(input: AgentToolSummaryInput & { title?: string }): ToolActivity {
+  const language: Lang = input.language === 'en' ? 'en' : 'zho';
+  const name = String(input.toolName || '');
+  const args = asRecord(input.args);
+  const status = input.status || 'pending';
+  const text = status === 'pending' ? '' : toolResultText(input.result);
+  const title = (input.title || name || pick(language, '工具调用', 'Tool call')).trim();
+  const ok = status === 'success';
+
+  if (name === 'iris_skill_read') {
+    const header = skillReadHeaderOf(text);
+    const id = header?.id || String(args?.id || '').trim();
+    const file = header?.file || String(args?.file || 'SKILL.md');
+    const target = id + (file && file !== 'SKILL.md' ? ` · ${file}` : '');
+    const already = ok && /\n已读过/.test(text);
+    return { kind: 'skill', verb: pick(language, '使用技能', 'Used skill'), target: target + (already ? pick(language, '（已读过）', ' (already read)') : '') };
+  }
+  if (name === 'iris_ask') {
+    const answer = ok ? answerSummary(input.result, language).replace(/^(你的回答：|Answered: )/, '') : '';
+    return { kind: 'ask', verb: pick(language, '向你提问', 'Asked you'), target: clip(answer) };
+  }
+  if (name === 'iris_workflow_inspect') {
+    const json = ok ? parseJson(text) : undefined;
+    const nodes = countOf(json, 'nodes') ?? (Array.isArray(json) ? json.length : undefined);
+    const edges = countOf(json, 'edges') ?? countOf(json, 'connections');
+    const target = nodes === undefined ? '' : pick(language, `${nodes} 个节点`, `${nodes} node${nodes === 1 ? '' : 's'}`)
+      + (edges === undefined ? '' : pick(language, ` · ${edges} 条连线`, ` · ${edges} link${edges === 1 ? '' : 's'}`));
+    return { kind: 'explore', verb: title, target };
+  }
+  if (name === 'iris_workflow_selection_get') {
+    const json = ok ? parseJson(text) : undefined;
+    const titles = nodeTitles(json);
+    const nodes = countOf(json, 'nodes') ?? (Array.isArray(json) ? json.length : undefined);
+    const target = titles.length ? joinNames(titles, language) : ok && !nodes ? pick(language, '没有选中节点', 'nothing selected') : nodes ? pick(language, `${nodes} 个节点`, `${nodes} nodes`) : '';
+    return { kind: 'explore', verb: title, target };
+  }
+  if (name === 'iris_workflow_media_view') {
+    const names = ok ? mediaViewNames(text) : [];
+    const ids = Array.isArray(args?.nodeIds) ? args!.nodeIds.length : 0;
+    const target = names.length ? joinNames(names, language) : ids ? pick(language, `${ids} 个节点`, `${ids} node${ids === 1 ? '' : 's'}`) : '';
+    return { kind: 'explore', verb: title, target };
+  }
+  if (name === 'iris_workflow_apply') {
+    const operations = Array.isArray(args?.operations) ? args!.operations.length : Array.isArray(args?.ops) ? args!.ops.length : 0;
+    return { kind: 'edit', verb: title, target: operations ? pick(language, `${operations} 项修改`, `${operations} change${operations === 1 ? '' : 's'}`) : '' };
+  }
+  if (name === 'iris_memory') {
+    const action = String(args?.action || '');
+    const query = String(args?.query || '').trim();
+    if (action === 'add' || action === 'delete') return { kind: 'edit', verb: action === 'add' ? pick(language, '写入记忆', 'Saved memory') : pick(language, '删除记忆', 'Deleted memory'), target: clip(String(args?.text || args?.content || args?.id || '')) };
+    const count = (text.match(/^- \[/gm) || []).length;
+    return { kind: 'explore', verb: action === 'search' ? pick(language, '搜索记忆', 'Searched memory') : pick(language, '查看记忆', 'Read memory'), target: query ? clip(query) : count ? pick(language, `${count} 条`, `${count}`) : '' };
+  }
+  if (name === 'iris_generate') {
+    const type = String(args?.type || '');
+    const verb = type === 'image' ? pick(language, '生成图片', 'Generated image') : type === 'video' ? pick(language, '生成视频', 'Generated video') : type === 'audio' ? pick(language, '生成音频', 'Generated audio') : title;
+    return { kind: 'run', verb, target: clip(String(args?.title || args?.prompt || '')) };
+  }
+  const query = String(args?.query || args?.pattern || args?.q || '').trim();
+  const kind: ToolActivityKind = EXPLORE_TOOLS.has(name) ? 'explore' : EDIT_TOOLS.has(name) ? 'edit' : 'run';
+  if (query) return { kind, verb: title, target: clip(query) };
+  const nodeTitle = String(args?.title || args?.nodeTitle || '').trim();
+  if (nodeTitle) return { kind, verb: title, target: clip(nodeTitle) };
+  // 画布类 JSON 结果（iris_canvas_summary 等）：数节点。
+  const json = ok ? asRecord(parseJson(text)) : undefined;
+  const nodeCount = typeof json?.nodeCount === 'number' ? json.nodeCount : Array.isArray(json?.nodes) ? json!.nodes.length : undefined;
+  if (nodeCount !== undefined) return { kind, verb: title, target: pick(language, `${nodeCount} 个节点`, `${nodeCount} node${nodeCount === 1 ? '' : 's'}`) };
+  // 其余：结果首行（JSON 不算）做对象，避免把结果原文塞进标题。
+  const line = ok && parseJson(text) === undefined ? firstLine(text) : '';
+  return { kind, verb: title, target: line && line !== title ? clip(line) : '' };
+}
+
+type ActivityStatus = 'pending' | 'success' | 'error' | 'denied' | undefined;
+
+/**
+ * 一组调用的一行汇总（Codex 桌面版「Edited 3 files, explored 2 files, 2 searches」）。
+ * 单个调用直接写「动词 对象」（「使用技能 vox-director」）；多个按类别数：使用了 1 个技能，已浏览 2 项，已修改 1 处，已执行 1 项，提问 1 次。
+ * 失败 / 中断写在括号里。
+ */
+export function toolActivityHeadline(items: ReadonlyArray<ToolActivity & { status?: ActivityStatus }>, language: Lang = 'zho'): string {
+  if (!items.length) return '';
+  const failed = items.filter(item => item.status === 'error' || item.status === 'denied').length;
+  const pending = items.filter(item => !item.status || item.status === 'pending').length;
+  let base: string;
+  if (items.length === 1) {
+    base = [items[0].verb, items[0].target].filter(Boolean).join(' ');
+  } else {
+    const count = (kind: ToolActivityKind) => items.filter(item => item.kind === kind).length;
+    const en = language === 'en';
+    const parts: string[] = [];
+    const add = (n: number, zho: string, enText: string) => { if (n) parts.push(en ? enText : zho); };
+    add(count('skill'), `使用了 ${count('skill')} 个技能`, `used ${count('skill')} skill${count('skill') === 1 ? '' : 's'}`);
+    add(count('explore'), `已浏览 ${count('explore')} 项`, `explored ${count('explore')}`);
+    add(count('edit'), `已修改 ${count('edit')} 处`, `edited ${count('edit')}`);
+    add(count('run'), `已执行 ${count('run')} 项`, `ran ${count('run')}`);
+    add(count('ask'), `提问 ${count('ask')} 次`, `asked ${count('ask')}`);
+    base = parts.join(en ? ', ' : '，');
+    if (en) base = base.charAt(0).toUpperCase() + base.slice(1);
+  }
+  if (language === 'en') return base + (failed ? ` (${failed} failed)` : '') + (pending ? ' (stopped)' : '');
+  return base + (failed ? `（${failed} 个失败）` : '') + (pending ? '（已中断）' : '');
+}
+
+/**
+ * 展开某一行后的输出预览（Codex：最多 5 行，其余写「… +N lines」）。技能读取预览原文（去掉标题行）；
+ * 其余是结果文字（JSON 先缩进、长串先截断）。图片只在缩略图里，不进预览。
+ */
+export function toolOutputPreview(toolName: string | undefined, result: unknown, status: ActivityStatus, language: Lang = 'zho', maxLines = 5): { lines: string[]; omitted: number } {
+  if (!status || status === 'pending') return { lines: [], omitted: 0 };
+  let text = skillReadContent(toolName, result) || toolResultText(result);
+  const json = parseJson(text);
+  if (json !== undefined) text = JSON.stringify(sanitizeToolDetail(json, language), null, 2);
+  const all = text.replace(/\r/g, '').split('\n').map(line => (line.length > 160 ? line.slice(0, 159) + '…' : line));
+  while (all.length && !all[0].trim()) all.shift();
+  while (all.length && !all[all.length - 1].trim()) all.pop();
+  return { lines: all.slice(0, maxLines), omitted: Math.max(0, all.length - maxLines) };
 }

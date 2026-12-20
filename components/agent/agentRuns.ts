@@ -109,7 +109,7 @@ export function agentRunsFrom(input: {
   for (const id of subIds) {
     const sub = input.subs![id];
     // 做完的子 Agent 不占任务条（结论已经回到主对话的工具收据里）；出错的留着，让用户看到。
-    if (sub.phase === 'done') continue;
+    if (sub.phase === 'done' || sub.phase === 'stopped') continue;
     const member = members.get(id)!;
     const phase: AgentRunPhase = sub.phase === 'waiting' ? 'waiting' : sub.phase === 'error' ? 'error' : 'running';
     out.push({

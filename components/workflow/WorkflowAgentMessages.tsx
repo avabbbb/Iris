@@ -8,7 +8,7 @@ import { AgentToolSteps } from '../agent/AgentToolSteps';
 import { AgentCanvasResultCard } from '../agent/AgentCanvasResultCard';
 import { AgentAskAnswered } from '../agent/AgentAskAnswered';
 import type { WorkflowAgentDisplayAttachment, WorkflowAgentDisplayMessage } from '../../services/agentDisplayTypes';
-import { AgentMediaTiles, AgentMentionPill, findReferenceNode } from '../agent/AgentMediaTiles';
+import { AgentMediaTiles, AgentMentionPill, AgentSkillPill, findReferenceNode } from '../agent/AgentMediaTiles';
 import { splitMentions, stripReferenceLine, type AgentMessageReference } from '../agent/agentMessageRefs';
 import type { WorkflowNode } from './types';
 import { AgentReasoningBlock } from '../agent/AgentReasoningBlock';
@@ -234,17 +234,20 @@ export function WorkflowAgentMessages({ messages, running, working, turnStartedA
 /** 用户正文：开头的引用块单独显示；去掉「引用：…」行（改由素材卡展示），@名称 换成缩略图胶囊。 */
 function UserText({ message, nodes, onOpenReference, quotedLabel }: { message: WorkflowAgentDisplayMessage; nodes?: readonly WorkflowNode[]; onOpenReference?: (reference: AgentMessageReference) => void; quotedLabel: string }) {
   const refs = message.references || [];
+  const skills = message.skills || [];
   const { quote, body } = splitQuote(message.text);
   const text = refs.length ? stripReferenceLine(body) : body;
   const quoteBlock = quote ? <blockquote className="workflow-agent__quote" aria-label={quotedLabel}>{quote}</blockquote> : null;
   if (!text) return quoteBlock;
-  if (!refs.length) return <>{quoteBlock}<p>{text}</p></>;
-  const segments = splitMentions(text, refs.map(ref => ref.label));
+  if (!refs.length && !skills.length) return <>{quoteBlock}<p>{text}</p></>;
+  // 画布引用与 @ 的技能共用一次切分（最长优先），各自画成胶囊。
+  const segments = splitMentions(text, [...refs.map(ref => ref.label), ...skills.map(skill => skill.label)]);
   return (
     <>{quoteBlock}<p>
       {segments.map((segment, index) => {
         if (segment.type === 'text') return <span key={index}>{segment.text}</span>;
-        const ref = refs.find(item => item.label === segment.label)!;
+        const ref = refs.find(item => item.label === segment.label);
+        if (!ref) return <AgentSkillPill key={index} label={segment.label} />;
         const node = findReferenceNode(ref, nodes);
         return <AgentMentionPill key={index} label={segment.label} node={node} onOpen={onOpenReference ? () => onOpenReference(ref) : undefined} />;
       })}

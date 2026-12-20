@@ -90,13 +90,19 @@ describe('secondary surfaces · Settings, Skill Hub, Agent assets', () => {
     expect(read('components/settings/ExtensionPairingSection.tsx')).not.toMatch(/#[0-9A-Fa-f]{6}/);
   });
 
-  it('Skill Hub: skills are one quiet well of rows (no card grid, no lift, no floating disc); secondary bits wait for hover', () => {
+  it('Skill Hub: skills are clean 4:3 cover tiles in the original pane (no frame, no lift, no shadow); the title / credit pill and actions wait for hover or focus', () => {
     const hub = strip(read('styles/studioHub.css'));
-    expect(hub).toMatch(/\.studio-hub__grid \{[^}]*flex-direction: column;[^}]*border-radius: var\(--conn-well-r\)/);
-    expect(hub).toMatch(/\.studio-hub__card \{[^}]*border-radius: var\(--conn-row-r, 16px\)/);
-    expect(hub).not.toMatch(/\.studio-hub__card \{[^}]*(border: 1px|box-shadow)/);
-    expect(hub).not.toMatch(/\.studio-hub__card:hover[^{]*\{[^}]*transform/);
-    expect(hub).toMatch(/\.studio-hub__card-more \{[^}]*grid-column: 3/);
+    const rule = (sel: string) => hub.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}'))?.[1] ?? '';
+    expect(rule('.studio-hub__grid')).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(224px, 1fr\)\)/);
+    expect(rule('.studio-hub__grid')).toMatch(/--card-r: var\(--craft-r-md, 14px\)/);
+    expect(rule('.studio-hub__card')).toMatch(/aspect-ratio: 4 \/ 3/);
+    expect(rule('.studio-hub__card')).toMatch(/border-radius: var\(--card-r, 14px\)/);
+    expect(rule('.studio-hub__card')).not.toMatch(/box-shadow|border:/);
+    expect(hub).not.toMatch(/\.studio-hub__card:hover[^{]*\{[^}]*(translateY\(-|box-shadow)/);
+    expect(rule('.studio-hub__card-cover img')).toMatch(/object-position: center top/);
+    expect(rule('.studio-hub__card-credit')).toMatch(/flex: none/);
+    expect(hub).toMatch(/\.studio-hub__card-label,\s*\.studio-hub__card-foot > \* \{ opacity: 0;/);
+    expect(hub).toMatch(/\.studio-hub__card-open:focus-visible::after \{ box-shadow: inset 0 0 0 2px var\(--isl-mint\)/);
     expect(hub).toMatch(/@media \(hover: none\)/);
     expect(hub).toMatch(/\.studio-hub__library \.local-folder-hint \{[^}]*font-size: var\(--craft-t-small\)/);
   });

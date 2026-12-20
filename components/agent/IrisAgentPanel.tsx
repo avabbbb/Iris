@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AtSign, BookMarked, Box, Check, ChevronDown, ChevronLeft, Copy, GitBranch, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Plus, Quote, RotateCw, Send, Square, Trash2, Video, X, Zap } from 'lucide-react';
+import { AtSign, BookMarked, Box, Check, ChevronDown, ChevronLeft, Copy, FolderOpen, Hand, Image as ImageIcon, KeyRound, LayoutGrid, Mic, MicOff, Paperclip, Plus, Quote, RotateCw, Send, Sparkles, Square, Trash2, Video, X, Zap } from 'lucide-react';
 import { playNaiwaChime } from '../../services/naiwaSpriteAudio';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { AgentVoiceRibbon } from './AgentVoiceRibbon';
@@ -17,6 +17,9 @@ import {
 import { setAgentGateKeysProvider, WorkflowAgentBridge } from '../../services/workflowAgentBridge';
 import { notifyAgentLinkDecision, notifyAgentLinkRunner, registerAgentLinkHost } from '../../services/link/agentLinkHost';
 import { WorkflowAgentMessages, type WorkflowAgentDisplayMessage } from '../workflow/WorkflowAgentMessages';
+import { AgentChangesCard } from './AgentChangesCard';
+import { AgentSubagentCards } from './AgentSubagentCard';
+import { subagentCardsByTurn, turnChangeReceipts, type SubagentCardModel, type TurnChangeReceipt } from './agentTurnReceipts';
 import { AgentStepsVariantContext } from './agentStepsVariant';
 import type { AgentCompactionLive } from './AgentCompaction';
 import type { WorkflowNode, WorkflowProject } from '../workflow/types';
@@ -35,7 +38,7 @@ import {
   getBundledProductionSkill,
   type ProductionSkillAttachment,
 } from '../../services/productionSkillCatalog';
-import { canvasSkillDraftPayload, canvasSkillId, createLocalSkillRegistry } from '../../services/localSkillRegistry';
+import { canvasSkillDraftPayload, canvasSkillId, createLocalSkillRegistry, skillRegistryErrorMessage } from '../../services/localSkillRegistry';
 import { consumePendingProductionSkill } from '../../stores/useProductionSkillComposerStore';
 import { useAgentSessionDirectoryStore } from '../../stores/useAgentSessionDirectoryStore';
 import { BROWSER_DEFAULT_SYSTEM_PROMPT, resolveBrowserAgentTextRoute, type AgentAskRequest, type AgentAskResult } from '../../services/browserAgentKernel';
@@ -50,7 +53,7 @@ import { useWorkspaceStore } from '../../stores/useWorkspaceStore';
 import { translations } from '../../utils/translations';
 import type { AssetLibrary, UserApiKey } from '../../types';
 import { naiwaTeamLeader, naiwaTeamMembersFromCanvasLive } from '../brand/naiwaTeamModel';
-import { AgentEmptyState, CreationModeMenuSection, CreationModeTag, type AgentModelSelection, type AgentQuickAction } from './AgentComposerExtras';
+import { AgentEmptyState, CreationModeMenuSection, CreationModeTag, PermissionModePicker, type AgentModelSelection, type AgentQuickAction } from './AgentComposerExtras';
 import { AgentModelPicker } from './AgentModelPicker';
 import { CodexQuotaMeter } from './ByoaUsageChip';
 import { resolveAgentTextRoutes } from '../../services/agentTextRoutes';
@@ -58,7 +61,7 @@ import { isComposingEvent, useMenuKeyboard } from '../../hooks/useListboxKeyboar
 import { applyAgentTurnPreamble, recipeFromNodes, skillFromRecipe, type AgentCreationMode } from '../../services/canvasSkillRecipe';
 import { formatVisualRegionDirective, useAgentGroupInboxStore, type AgentGroupPayload } from '../../stores/useAgentGroupInboxStore';
 import { useUserSkillsStore } from '../../stores/useUserSkillsStore';
-import { isUserSkillAttachment, skillSystemContext } from '../../services/userSkillContext';
+import { isUserSkillAttachment, skillSystemContext, turnSkillsBlock } from '../../services/userSkillContext';
 import { AgentReferenceChip } from './AgentReferenceChip';
 import { CanvasSelectionChips, canvasSelectionReferenceNodes } from './CanvasSelectionChips';
 import { ContextCardReview, defaultContextCardTitle, type ContextCardReviewDraft } from './ContextCardReview';
@@ -74,12 +77,22 @@ import { thinkingLevelText } from './ThinkingLevelBadge';
 import type { AgentMessageReference } from './agentMessageRefs';
 import { copyToClipboard, transcriptMarkdown } from './agentTranscript';
 import { resolveSearchCredential } from '../../services/agentWebSearch';
-import { readApprovalMode, readUserToolPolicy, resolveToolApproval, sessionGrantKey, toolApprovalFor, writeApprovalMode, writeUserToolPolicy, type ApprovalContext, type ApprovalMode, type ToolPolicy } from '../../services/agentToolPolicy';
-import { AgentHeaderLeadingContext } from './agentHeaderSlot';
+import { addProjectGrant, approvalModeForSession, hasProjectGrant, readApprovalMode, readUserToolPolicy, rememberDefaultApprovalMode, resolveToolApproval, sessionGrantKey, toolApprovalFor, writeSessionApprovalMode, writeUserToolPolicy, type ApprovalContext, type ApprovalMode, type ToolPolicy } from '../../services/agentToolPolicy';
+import { AgentHeaderBelowContext, AgentHeaderLeadingContext } from './agentHeaderSlot';
+import { AgentNextStepChips } from './AgentNextStepChips';
+import { nextStepChips } from './agentNextSteps';
+import { notifyToolPolicyChanged, TOOL_POLICY_EVENT, TOOL_POLICY_TOOLS } from './agentApprovalGrants';
+import { AgentRunChip } from './AgentRunChip';
+import { useAgentThreadFeedStore } from './agentThreadFeedStore';
+import { useAgentApprovalGrantsStore } from '../../stores/useAgentApprovalGrantsStore';
 import { DrawerChromeCollapse, DrawerChromeGrip, DrawerChromeMode, DrawerChromeTabs } from '../studio/drawerChrome';
 import { AgentConfirmCard } from './AgentConfirmCard';
 import { ReferencePreview } from './AgentReferencePreview';
+import { AgentMentionMenu, MentionPillLayer, type MentionMenuCategory, type MentionMenuFocus, type MentionMenuItem } from './AgentMentionMenu';
+import { SKILL_COPY, SkillMark, resolveSkillAttachment, skillMatches, useSkillCatalog, type DeckSkill } from './skillHubParts';
+import { getLocalFolderPermission, isLocalFolderSupported, listLocalFolderSources, pickLocalFolder, readLocalFolderFile, requestLocalFolderPermission, scanLocalFolder, type LocalFolderEntry } from '../../services/localFolderSource';
 import { matchesReference, nextHighlight } from './pickerNavigation';
+import { disambiguateLabels, hasMentionToken, insertMentionText, mentionQueryBeforeCaret, mentionsInTextOrder, mentionTokenBeforeCaret, removeMentionToken, renameMentionToken, uniqueMentionLabel } from './agentInlineMentions';
 import { AgentAskCard } from './AgentAskCard';
 import '../../styles/agentComposer.css';
 import '../../styles/hoverFeedback.css';
@@ -89,19 +102,18 @@ import '../../styles/canvasAgentPanelTapnow.css';
 // 聊天整页空会话与外框（2026-12-07）：在共用玻璃层之后，覆盖它的空会话规则；只管 .iris-chat-page，不碰画布框。
 import '../../styles/chatEmptyHark.css';
 import { parseAgentAskHtml, type AgentAskForm } from './agentAskForm';
-import { confirmGrantKey, confirmScopesFor, type AgentConfirmScope } from './agentConfirmCopy';
+import { confirmGrantKey, confirmScopeLabel, confirmScopesFor, type AgentConfirmScope } from './agentConfirmCopy';
 import { displayUserTurnText, agentToolLabel, userAttachmentThumbs, withoutAttachmentLine } from './agentTurnText';
 import { applyThinkingDelta, applyTextDelta, carryLiveState, finishThinking } from './agentStreamMessages';
 import { agentWorkingMeta, agentWorkingPhase } from './agentWorkingPhase';
 import { AgentMediaTiles } from './AgentMediaTiles';
-import { referenceLineLabels, userTurnReferences } from './agentMessageRefs';
+import { referenceLineLabels, splitMentions, turnSkillsContextBlock, userTurnReferences, userTurnSkills } from './agentMessageRefs';
 import type { ImageContent } from '@earendil-works/pi-ai';
 import { buildTurnContextDraft, sentNodeMedia, turnContextReferences, type NodeMediaSent, type TurnContextDraft, type TurnContextRecord } from '../../services/turnContext';
 import { abortedNoticeText, isAbortMessage } from './agentAbort';
 import { AgentInputQueueTray } from './AgentInputQueueTray';
-import { AgentRunStrip } from './AgentRunStrip';
 import { agentRunsFrom } from './agentRuns';
-import { draftHasContent, draftIsEmpty, draftPreview, mergeDrafts, moveToFront, popLastQueued, promoteToSteer, queuedCount, removeInput, requeueSteers, routeRunningSubmit, shiftQueued, trayOrder, type ComposerDraft, type PendingInput, type RunningSubmitKey } from './agentInputQueue';
+import { draftHasContent, draftIsEmpty, draftPreview, mergeDrafts, moveToFront, popLastQueued, promoteToSteer, queuedCount, removeInput, requeueSteers, routeRunningSubmit, shiftQueued, trayOrder, type ComposerDraft, type DraftSkill, type PendingInput, type RunningSubmitKey } from './agentInputQueue';
 import { AgentRunPlanCard } from './AgentRunPlanCard';
 import { isRunPlanRequest, runPlanApproved, runPlanNodeIds, type RunPlanDecision } from './agentRunPlan';
 import { clearRunPlans, readRunPlans, saveRunPlan } from './agentRunPlanStore';
@@ -115,7 +127,7 @@ import { DEFAULT_KEEP_RECENT_TURNS, parseCompactCommand } from '../../services/a
 import { AgentContextMeter, type AgentContextMeterCopy } from './AgentContextMeter';
 import { useTooltipLayer } from '../ui/tooltipLayer';
 import { attachmentFile, errorRetryTarget } from './agentErrorRetry';
-import { activityAfterConfirmation, advanceConfirmation, agentLayerReducer, blockerAfterCredentialSignal, closedLayers, enqueueConfirmation, needsCredential, rejectAllConfirmations, useAgentTurn, type ConfirmationQueue } from './agentPanelState';
+import { activityAfterConfirmation, advanceConfirmation, agentLayerReducer, blockerAfterCredentialSignal, closedLayers, denyAllPendingConfirmations, enqueueConfirmation, needsCredential, rejectAllConfirmations, useAgentTurn, type ConfirmationQueue } from './agentPanelState';
 
 interface IrisAgentPanelProps {
   project: WorkflowProject;
@@ -147,7 +159,17 @@ interface AgentReference {
   mediaType?: string;
   /** 来自画布「添加到 Agent」分组：发送时冻结进本轮来源记录。 */
   group?: { label: string; batchId?: string };
+  /** 经由输入框里的 @ 选中：正文里有对应的「@名称」token，token 删掉时引用一并移除（同 Prompt Bar）。 */
+  inline?: boolean;
 }
+
+/** @ 菜单的一级分类（顺序即显示顺序）；local 只在浏览器支持本地文件夹直读时出现。 */
+type MentionCategoryId = 'upload' | 'canvas' | 'skill' | 'assets' | 'local';
+/** @ 菜单里能选的一项：画布节点 / 保存资产（引用）、技能、本地文件夹里的文件。上传文件是动作，不在列表里。 */
+type MentionCandidate =
+  | { kind: 'reference'; reference: AgentReference }
+  | { kind: 'skill'; skill: DeckSkill }
+  | { kind: 'local'; entry: LocalFolderEntry };
 
 function isAgentTextConfigurationError(error?: string) {
   const message = String(error || '').toLowerCase();
@@ -241,6 +263,7 @@ function displayMessages(snapshot: {
     ...(message.role === 'tool' ? { toolName: message.toolName, toolCallId: message.toolCallId, ...(typeof message.spend === 'boolean' ? { spend: message.spend } : {}) } : {}),
     // 结构化来源记录优先（P0）；旧会话没有记录时才从文本里的「引用上下文」解析。
     ...(message.role === 'user' ? (message.turnContext?.sources.length ? { references: turnContextReferences(message.turnContext) } : userReferences(message.text)) : {}),
+    ...(message.role === 'user' ? userSkills(message.text) : {}),
     ...(thumbs.length ? { attachments: thumbs } : {}),
     ...(message.compaction ? { compaction: message.compaction } : {}),
     ...(message.role === 'assistant' && message.usage ? { usage: message.usage } : {}),
@@ -254,6 +277,12 @@ function userReferences(storedText: string): Pick<WorkflowAgentDisplayMessage, '
   if (withIds.length) return { references: withIds };
   const labels = referenceLineLabels(displayUserTurnText(storedText));
   return labels.length ? { references: labels.map(label => ({ kind: 'node' as const, label })) } : {};
+}
+
+/** 用户消息里 @ 的技能（「本轮技能：」段）：气泡里正文的 @名称 画成技能胶囊。 */
+function userSkills(storedText: string): Pick<WorkflowAgentDisplayMessage, 'skills'> {
+  const skills = userTurnSkills(storedText);
+  return skills.length ? { skills } : {};
 }
 
 function errorMessage(error: unknown) {
@@ -318,11 +347,22 @@ const userApiKeysRef = useRef(userApiKeys);
   const [userToolPolicy, setUserToolPolicy] = useState<Record<string, ToolPolicy>>(() => readUserToolPolicy());
   const userToolPolicyRef = useRef(userToolPolicy);
   userToolPolicyRef.current = userToolPolicy;
+  // 设置里撤销了一条「始终允许」（或别的标签页改了）：重读，不用刷新页面。
+  useEffect(() => {
+    const reload = () => setUserToolPolicy(readUserToolPolicy());
+    const onStorage = (event: StorageEvent) => { if (!event.key || event.key === 'iris.agent.toolApproval') reload(); };
+    window.addEventListener(TOOL_POLICY_EVENT, reload);
+    window.addEventListener('storage', onStorage);
+    return () => { window.removeEventListener(TOOL_POLICY_EVENT, reload); window.removeEventListener('storage', onStorage); };
+  }, []);
   const approvalContext = useRef((): ApprovalContext => ({
     mode: modeRef.current,
     userPolicy: userToolPolicyRef.current,
-    isGranted: (tool, tier) => sessionGrantsRef.current.has(sessionGrantKey(tool, tier)),
+    // 「只在这个项目」的始终允许（本机存值）也算；只在按 tier 询问的那一步生效，碰不到硬闸和本机动作。
+    isGranted: (tool, tier) => sessionGrantsRef.current.has(sessionGrantKey(tool, tier)) || hasProjectGrant(projectRef.current.id, sessionGrantKey(tool, tier)),
   })).current;
+  /** 会话授权或项目授权已覆盖这一类确认（askConfirmation 的快速放行与排队里的同类卡共用）。 */
+  const grantCovers = (key: string | null) => Boolean(key && (sessionGrantsRef.current.has(key) || hasProjectGrant(projectRef.current.id, key)));
   // 内核工具（media_view）在会话期间读取最新画布节点。
   const projectRef = useRef(project);
   projectRef.current = project;
@@ -366,13 +406,22 @@ const userApiKeysRef = useRef(userApiKeys);
   const [mandate, setMandate] = useState<AgentSpendMandate | null>(null);
   const [mandateTasks, setMandateTasks] = useState(10);
   const [mode, setMode] = useState<ApprovalMode>(initialMode);
-  // 审批模式只有这一个入口：图标菜单与输入框底部的 手动 / 智能 / 自动 开关都走这里，写回同一个本机存值。
-  const selectApprovalMode = (item: ApprovalMode) => {
+  // 会话 id 还没落定（新对话第一轮之前）时选的模式：落定后记到这段对话上。
+  const pendingSessionModeRef = useRef<ApprovalMode | null>(null);
+  const applyApprovalMode = (item: ApprovalMode) => {
     modeRef.current = item;
-    // 手动确认模式不使用付费授权；切过去时撤销已有授权。
+    // 询问模式不使用付费授权；切过去时撤销已有授权。
     if (item === 'always-ask') { mandateRef.current = null; setMandate(null); }
-    writeApprovalMode(item);
     setMode(item);
+  };
+  // 权限模式只有这一个入口：输入框的 询问 / 自动 / 完全访问 按钮与底部三段开关都走这里。
+  // 2026-12-20 起按对话记（writeSessionApprovalMode）；新对话的默认跟着最近一次选择，但完全访问不往外带。
+  const selectApprovalMode = (item: ApprovalMode) => {
+    applyApprovalMode(item);
+    const sessionId = activeSessionIdRef.current;
+    if (sessionId) writeSessionApprovalMode(projectRef.current.id, sessionId, item);
+    else pendingSessionModeRef.current = item;
+    rememberDefaultApprovalMode(item);
   };
   const hasMessages = messages.length > 0;
   // 「回到最新消息」：离底超过 1/3 屏时显示。跟随底部只在用户没往上翻时生效，流式输出不会把人拉回底部。
@@ -469,7 +518,7 @@ const userApiKeysRef = useRef(userApiKeys);
     // 刚授予的本会话授权覆盖排队里的同类调用：直接放行，不再弹同一张卡。
     const following = advanceConfirmation(confirmationRef.current, item => {
       const key = confirmGrantKey(item.request);
-      return Boolean(key && !item.blocked && confirmScopesFor(item.request).includes('session') && sessionGrantsRef.current.has(key));
+      return Boolean(key && !item.blocked && confirmScopesFor(item.request).includes('session') && grantCovers(key));
     });
     setQueuedConfirmations(confirmationRef.current.waiting.length);
     setConfirmation(following);
@@ -486,6 +535,23 @@ const userApiKeysRef = useRef(userApiKeys);
     setQueuedConfirmations(0);
     setConfirmation(undefined);
     clearPendingConfirm(projectRef.current.id, activeSessionIdRef.current);
+  };
+  /**
+   * 「全部拒绝」与「直接打字 = 拒绝并告诉它怎么改」（2026-12-20，Raycast taste 审批余项）：
+   * 这一轮里所有等你确认的项（当前这张 + 排队的，包括子 Agent 经主面板确认卡排进来的）一起拒绝，这一轮继续往下走。
+   * 带说明时说明回给 Agent（不是笼统的「用户拒绝」）。返回拒绝了几项。
+   */
+  const denyAllConfirmations = (note?: string): number => {
+    const queue = confirmationRef.current;
+    if (!queue.current) return 0;
+    const nextActivity = activityAfterConfirmation(turnRef.current.phase);
+    const count = denyAllPendingConfirmations(queue, note ? { approved: false, note } : false);
+    setQueuedConfirmations(0);
+    setConfirmation(undefined);
+    clearPendingConfirm(projectRef.current.id, activeSessionIdRef.current);
+    dispatchTurn({ type: 'confirmResolved' });
+    if (nextActivity) activity.current(nextActivity);
+    return count;
   };
   const presentAsk = (request: AgentAskRequest): Promise<AgentAskResult> => {
     // 结构化提问已在内核里校验成表单；旧的 html 契约仍按受控字段解析。
@@ -519,11 +585,25 @@ const userApiKeysRef = useRef(userApiKeys);
         setMandate(granted);
       } else {
         const key = confirmGrantKey(request);
-        if (key && scope === 'session') sessionGrantsRef.current.add(key);
+        if (key && scope === 'project') {
+          // 「只在这个项目」：存本机，这个项目的每段对话都生效；设置里可撤销。本机动作拿不到这个选项（addProjectGrant 也会拒绝）。
+          addProjectGrant({ projectId: projectRef.current.id, key, label: confirmScopeLabel(request, language === 'zho' ? 'zho' : 'en') || request?.tool || request?.command || key, grantedAt: Date.now() });
+        }
+        if (key && scope === 'session') {
+          sessionGrantsRef.current.add(key);
+          // 设置里「已保存的允许」能看到并撤销它（范围：只在这段对话）。
+          useAgentApprovalGrantsStore.getState().addSessionGrant({ key, label: confirmScopeLabel(request, language === 'zho' ? 'zho' : 'en') || request?.tool || request?.command || key, projectId: projectRef.current.id, sessionId: activeSessionIdRef.current, grantedAt: Date.now() });
+        }
       }
     }
     settleConfirmation(pending, approved);
   };
+  // 设置里「已保存的允许」：撤销这段对话的会话授权 / 付费授权（面板内存里的那份才是权威）。
+  useEffect(() => useAgentApprovalGrantsStore.getState().register({
+    revokeSessionGrant: key => { sessionGrantsRef.current.delete(key); },
+    revokeMandate: () => { mandateRef.current = null; setMandate(null); },
+    resetSessionMode: () => selectApprovalMode('always-ask'),
+  }), []);
   /** 生成计划卡的三个选择：仍是同一个确认请求；只有「创建并自动生成」批准，另两个带说明拒绝。 */
   const decideRunPlan = (pending: PendingConfirmation, decision: RunPlanDecision, options: { session: boolean }) => {
     const request = pending.request;
@@ -552,7 +632,7 @@ const userApiKeysRef = useRef(userApiKeys);
       return Promise.resolve(true);
     }
     const grantKey = confirmGrantKey(request);
-    if (grantKey && !planBlocked(request) && confirmScopesFor(request).includes('session') && sessionGrantsRef.current.has(grantKey)) {
+    if (grantKey && !planBlocked(request) && confirmScopesFor(request).includes('session') && grantCovers(grantKey)) {
       return Promise.resolve(true);
     }
     return new Promise<AgentConfirmVerdict>(resolve => {
@@ -578,7 +658,18 @@ const userApiKeysRef = useRef(userApiKeys);
   const [activeSessionId, setActiveSessionId] = useState('');
   const activeSessionIdRef = useRef('');
   activeSessionIdRef.current = activeSessionId;
-  useEffect(() => { sessionGrantsRef.current.clear(); }, [activeSessionId]);
+  useEffect(() => { sessionGrantsRef.current.clear(); useAgentApprovalGrantsStore.getState().clearSession(); }, [activeSessionId]);
+  // 权限模式按对话：换到一段对话就用它记下的模式（没记过用默认）；会话 id 落定前选的模式记到这段新对话上。
+  useEffect(() => {
+    if (!activeSessionId) return;
+    const pending = pendingSessionModeRef.current;
+    pendingSessionModeRef.current = null;
+    if (pending) { writeSessionApprovalMode(project.id, activeSessionId, pending); applyApprovalMode(pending); return; }
+    applyApprovalMode(approvalModeForSession(project.id, activeSessionId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSessionId, project.id]);
+  // 设置「Agent 已保存的允许」显示这段对话的权限模式，可以改回「询问」。
+  useEffect(() => { useAgentApprovalGrantsStore.getState().setSessionMode(activeSessionId ? mode : null); }, [mode, activeSessionId]);
   // 换会话 / 项目：引用条不跟过来（会话 id 第一次落定时不算换）；计划卡换成那段会话自己保存的。
   const previousSessionId = useRef('');
   useEffect(() => {
@@ -605,6 +696,8 @@ const userApiKeysRef = useRef(userApiKeys);
   });
   // 确认卡按节点标题描述操作：读画布的实时节点，Agent 刚建的节点也能叫出名字。
   const liveNodes = useWorkflowStore(s => s.projects.find(item => item.id === project.id)?.nodes) || project.nodes;
+  // 「改动」回执读画布的最新 ChangeSet（写入在 store 里，props 上的 project 可能慢一拍）。
+  const liveChangeSets = useWorkflowStore(s => s.projects.find(item => item.id === project.id)?.draftChangeSets) || project.draftChangeSets;
   const languageRef = useRef(language);
   languageRef.current = language;
   const t = useCallback((key: string, ...args: Array<number | string>): string => {
@@ -632,27 +725,86 @@ const userApiKeysRef = useRef(userApiKeys);
   const referenceGroups = useMemo(() => {
     // @ 后实时筛选：名称子串（忽略空格）或类型词（图片 / 视频 / image…），见 pickerNavigation。
     const matches = (item: { label: string; mediaType?: string }) => matchesReference(item, mentionQuery);
-    return {
-      // 图片/视频节点排在前面，方便 @ 引用画面素材。
-      nodes: project.nodes
+    // 同名（如默认标题都叫「图片」）先编号成 图片1 / 图片2：@ 菜单、chip、正文 token、引用上下文用同一个名字，
+    // 正文里的「@图片1」才能唯一对上某个节点。编号在筛选前做，输入查询时名字不跳。
+    const all = disambiguateLabels<AgentReference>([
+      ...project.nodes
         .filter(node => node.isVisible !== false)
-        .map(node => ({ id: node.id, type: 'node' as const, label: node.title || '未命名节点', mediaType: node.type }))
+        .map(node => ({ id: node.id, type: 'node' as const, label: node.title || '未命名节点', mediaType: node.type })),
+      ...(assetLibrary?.items || [])
+        .map(item => ({ id: item.id, type: 'asset' as const, label: item.name || untitledAsset, mediaType: item.mimeType })),
+    ]);
+    return {
+      labels: all.map(item => item.label),
+      // 图片/视频节点排在前面，方便 @ 引用画面素材。
+      nodes: all
+        .filter(item => item.type === 'node')
         .filter(matches)
         .sort((a, b) => Number(a.mediaType !== 'image' && a.mediaType !== 'video') - Number(b.mediaType !== 'image' && b.mediaType !== 'video'))
         .slice(0, 60),
-      assets: (assetLibrary?.items || [])
-        .map(item => ({ id: item.id, type: 'asset' as const, label: item.name || untitledAsset, mediaType: item.mimeType }))
+      assets: all
+        .filter(item => item.type === 'asset')
         .filter(matches)
         .slice(0, 60),
     };
   }, [assetLibrary?.items, mentionQuery, project.nodes, untitledAsset]);
-  const mentionItems = useMemo<AgentReference[]>(() => [...referenceGroups.nodes, ...referenceGroups.assets], [referenceGroups]);
+  // ── 统一的 @ 菜单：上传文件 / 画布素材 / 技能 / 保存资产 / 本地文件 ──
+  // 每个分类给出同一种候选（MentionCandidate），选中都走 pickMention：加进本轮上下文 + 在光标处写入 @token。
+  const skillCopy = SKILL_COPY[language];
+  const skillCatalog = useSkillCatalog(skillCopy);
+  const mentionSkills = useMemo(
+    () => [...skillCatalog.mine, ...skillCatalog.installed].filter(skill => skill.enabled && skill.installed && skillMatches(skill, mentionQuery)).slice(0, 60),
+    [skillCatalog.mine, skillCatalog.installed, mentionQuery],
+  );
+  const localFolderAvailable = isLocalFolderSupported();
+  const [localFiles, setLocalFiles] = useState<{ status: 'idle' | 'loading' | 'ready' | 'no-folder' | 'needs-permission' | 'error'; entries: LocalFolderEntry[]; pendingFolderIds: string[]; error?: string }>({ status: 'idle', entries: [], pendingFolderIds: [] });
+  const mentionLocalEntries = useMemo(() => {
+    const query = mentionQuery.trim().toLowerCase();
+    return localFiles.entries.filter(entry => !query || entry.name.toLowerCase().includes(query) || entry.relativePath.toLowerCase().includes(query)).slice(0, 60);
+  }, [localFiles.entries, mentionQuery]);
+  const mentionCandidates = useMemo<Record<MentionCategoryId, MentionCandidate[] | undefined>>(() => ({
+    upload: undefined,
+    canvas: referenceGroups.nodes.map(reference => ({ kind: 'reference', reference })),
+    skill: mentionSkills.map(skill => ({ kind: 'skill', skill })),
+    assets: referenceGroups.assets.map(reference => ({ kind: 'reference', reference })),
+    local: localFolderAvailable ? mentionLocalEntries.map(entry => ({ kind: 'local', entry })) : undefined,
+  }), [referenceGroups, mentionSkills, mentionLocalEntries, localFolderAvailable]);
+  const mentionCategoryIds = useMemo<MentionCategoryId[]>(() => (['upload', 'canvas', 'skill', 'assets', 'local'] as const).filter(id => id !== 'local' || localFolderAvailable), [localFolderAvailable]);
+  const [mentionCategory, setMentionCategory] = useState<MentionCategoryId>('canvas');
+  const replaceTargetRef = useRef<AgentReference | null>(null);
+  replaceTargetRef.current = replaceTarget;
+  // 从「+ → 节点 / 素材」打开时已经选好分类，打开时不再重置。
+  const pickerOpenedFromButton = useRef(false);
+  const [mentionFocus, setMentionFocus] = useState<MentionMenuFocus>('sub');
   const [mentionHighlight, setMentionHighlight] = useState(-1);
   const mentionListId = useId();
-  const mentionOptionId = (reference: AgentReference) => `${mentionListId}-${reference.type}-${reference.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-  // 打开或改变筛选时默认高亮第一项（Enter 直接选中最可能的那个）。
-  useEffect(() => { setMentionHighlight(mentionItems.length ? 0 : -1); }, [mentionQuery, openLayer, mentionItems.length]);
-  const highlightedReference = mentionHighlight >= 0 ? mentionItems[mentionHighlight] : undefined;
+  const mentionOptionId = (categoryId: string, key: string) => `${mentionListId}-${categoryId}-${key.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const activeCandidates = mentionCandidates[mentionCategory] || [];
+  // 打开菜单：默认停在「画布素材」列表第一项（Enter 直接选中最可能的那个，与原来的 @ 列表一致）；
+  // 输入 @查询 后当前分类没有匹配时，跳到第一个有匹配的分类。
+  const mentionWasOpen = useRef(false);
+  useEffect(() => {
+    const justOpened = openLayer === 'mention' && !mentionWasOpen.current;
+    mentionWasOpen.current = openLayer === 'mention';
+    if (openLayer !== 'mention') return;
+    if (justOpened && !replaceTargetRef.current && !pickerOpenedFromButton.current) {
+      setMentionFocus('sub');
+      setMentionCategory(mentionCandidates.canvas?.length ? 'canvas' : mentionCategoryIds.find(id => mentionCandidates[id]?.length) || 'canvas');
+      return;
+    }
+    pickerOpenedFromButton.current = false;
+    setMentionCategory(current => {
+      if (mentionCandidates[current]?.length) return current;
+      return mentionCategoryIds.find(id => mentionCandidates[id]?.length) || current;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mentionQuery, openLayer]);
+  useEffect(() => { setMentionHighlight(activeCandidates.length ? 0 : -1); }, [mentionQuery, openLayer, mentionCategory, activeCandidates.length]);
+  const highlightedCandidate = mentionFocus === 'sub' && mentionHighlight >= 0 ? activeCandidates[mentionHighlight] : undefined;
+  const highlightedReference = highlightedCandidate?.kind === 'reference' ? highlightedCandidate.reference : undefined;
+  const candidateKey = (candidate: MentionCandidate) => candidate.kind === 'reference'
+    ? `${candidate.reference.type}:${candidate.reference.id}`
+    : candidate.kind === 'skill' ? `skill:${candidate.skill.key}` : `local:${candidate.entry.folderId}/${candidate.entry.relativePath}`;
 
   useEffect(() => { activity.current = onActivityChange; }, [onActivityChange]);
 
@@ -747,6 +899,7 @@ const userApiKeysRef = useRef(userApiKeys);
     setPendingAsk(undefined);
     mandateRef.current = null;
     sessionGrantsRef.current.clear();
+    useAgentApprovalGrantsStore.getState().clearSession();
     setMandate(null);
     setStatus('connecting');
     setSetupBlocker(null);
@@ -788,8 +941,8 @@ const userApiKeysRef = useRef(userApiKeys);
         systemPrompt: BROWSER_DEFAULT_SYSTEM_PROMPT + receiptContext,
         getNodes: () => projectRef.current.nodes,
         webSearch: searchCredential ?? undefined,
-        // 每个会话单独审批：沿用审批模式与按工具策略，但不继承面板会话的「本会话总是允许」。
-        getApproval: () => ({ mode: modeRef.current, userPolicy: userToolPolicyRef.current }),
+        // 每个会话单独审批：用这段会话自己记下的权限模式（没记过用默认），沿用按工具策略，不继承面板会话的「本会话总是允许」。
+        getApproval: () => ({ mode: session && session !== 'new' ? approvalModeForSession(project.id, session.id) : readApprovalMode(), userPolicy: userToolPolicyRef.current }),
         getDraftVersion: () => projectRef.current.draftVersion,
       }, { register: false, session });
       const runnerMandate = {
@@ -1408,11 +1561,14 @@ const userApiKeysRef = useRef(userApiKeys);
     placed.nodes.forEach(node => addReference({ id: node.id, type: 'node', label: node.title, mediaType: 'image' }));
   };
 
-  const removeAttachment = (attachment: AgentComposerAttachment) => {
+  const removeAttachment = (attachment: AgentComposerAttachment, options: { keepToken?: boolean } = {}) => {
     releaseComposerAttachment(attachment);
     const next = attachmentsRef.current.filter(item => item !== attachment);
     attachmentsRef.current = next;
     setAttachments(next);
+    // 从附件托盘删掉 @ 加入的文件：正文里的 @文件名 一起去掉（同删引用 chip）。
+    const label = attachment.mentionLabel;
+    if (label && !options.keepToken) setPrompt(current => removeMentionToken(current, label));
   };
 
   // 卸载时释放剩余附件的 object URL，避免内存泄漏。
@@ -1431,7 +1587,18 @@ const userApiKeysRef = useRef(userApiKeys);
     attachments: AgentComposerAttachment[];
     messageReferences: Array<{ id: string; kind: AgentReference['type']; label: string }>;
     displayAttachments: Array<{ id: string; name: string; previewUrl: string }>;
+    /** 这条消息 @ 的技能（正文顺序、去重）：只这一轮加载，气泡里显示成技能胶囊。 */
+    skills: DraftSkill[];
   };
+  /** 对话里这条用户消息（发送、排队补回、插话送达三处共用）。 */
+  const userMessageOf = (outgoing: OutgoingTurn): WorkflowAgentDisplayMessage => ({
+    id: outgoing.id,
+    role: 'user',
+    text: outgoing.displayText,
+    ...(outgoing.messageReferences.length ? { references: outgoing.messageReferences } : {}),
+    ...(outgoing.displayAttachments.length ? { attachments: outgoing.displayAttachments } : {}),
+    ...(outgoing.skills.length ? { skills: outgoing.skills } : {}),
+  });
   type QueueDraft = ComposerDraft<AgentReference, AgentComposerAttachment>;
   /** 待发送的一条：原始草稿（取回编辑 / 停止退回用）；插话还带着已解析好的请求（送达时显示）。 */
   type QueuedInput = PendingInput<AgentReference, AgentComposerAttachment> & { outgoing?: OutgoingTurn };
@@ -1451,9 +1618,17 @@ const userApiKeysRef = useRef(userApiKeys);
     setInputQueues(next);
   };
 
-  const composerDraft = (): QueueDraft => ({ text: prompt.trim(), quote: quote?.text ?? null, references: [...references, ...selectionReferences], attachments: attachmentsRef.current });
+  const composerDraft = (): QueueDraft => {
+    const text = prompt.trim();
+    // 本条消息的技能 = 正文里还在的 @技能 token（正文顺序、去重；对齐 oh-my-pi 的 /skill:<name>）。
+    const skills = mentionsInTextOrder(text, inlineSkillsRef.current, knownMentionLabels(), skill => skill.id);
+    return { text, quote: quote?.text ?? null, references: [...references, ...selectionReferences], attachments: attachmentsRef.current, ...(skills.length ? { skills } : {}) };
+  };
   const clearComposer = () => {
     setPrompt('');
+    // @ 的技能只作用于发出的这一条：输入框清掉，下一条不再带（要用再 @）。/ 选的技能不在这里，照旧随会话绑定。
+    inlineSkillsRef.current = [];
+    setInlineSkills([]);
     setQuote(null);
     setReferences([]);
     attachmentsRef.current = [];
@@ -1467,6 +1642,8 @@ const userApiKeysRef = useRef(userApiKeys);
     setReferences(draft.references);
     attachmentsRef.current = draft.attachments;
     setAttachments(draft.attachments);
+    inlineSkillsRef.current = draft.skills || [];
+    setInlineSkills(draft.skills || []);
     focusComposer();
   };
   // 带媒体（附件、@图片节点）需要异步取画面，不能插话，只能排队。
@@ -1493,9 +1670,12 @@ const userApiKeysRef = useRef(userApiKeys);
     const referenceContext = draftReferences.length ? `引用上下文：\n${draftReferences.map(reference => `- @${reference.label}（${reference.type === 'node' ? `工作流节点 nodeId=${reference.id}` : `我的素材 assetId=${reference.id}`}）`).join('\n')}` : '';
     const turnAttachments = draft.attachments;
     const attachmentContext = turnAttachments.length
-      ? `本轮附带的本地媒体（画面已作为图片内容一并发给你）：\n${turnAttachments.map(item => `- ${item.kind === 'image' ? '图片' : '视频'}「${item.name}」`).join('\n')}`
+      ? `本轮附带的本地媒体（画面已作为图片内容一并发给你）：\n${turnAttachments.map(item => `- ${item.kind === 'image' ? '图片' : '视频'}「${item.name}」${item.mentionLabel ? `（正文里的 @${item.mentionLabel}）` : ''}`).join('\n')}`
       : '';
-    const requestText = applyAgentTurnPreamble([text, referenceContext, attachmentContext].filter(Boolean).join('\n\n'), {
+    const draftSkills = draft.skills || [];
+    // 与「引用上下文」同理：把正文里的 @技能 对上技能 id；技能原文由内核 / 托管通道在这一轮注入。
+    const skillContext = turnSkillsContextBlock(draftSkills);
+    const requestText = applyAgentTurnPreamble([text, referenceContext, skillContext, attachmentContext].filter(Boolean).join('\n\n'), {
       creationMode,
       preferredModel: preferredModel ? { capability: preferredModel.capability, name: preferredModel.name } : null,
     });
@@ -1515,6 +1695,7 @@ const userApiKeysRef = useRef(userApiKeys);
       attachments: turnAttachments,
       messageReferences: draftReferences.map(reference => ({ id: reference.id, kind: reference.type, label: reference.label })),
       displayAttachments,
+      skills: [...draftSkills],
     };
   };
 
@@ -1581,7 +1762,8 @@ const userApiKeysRef = useRef(userApiKeys);
   const enqueueWhileRunning = (draft: QueueDraft, key: RunningSubmitKey) => {
     const id = crypto.randomUUID();
     const queueKey = conversationKeyRef.current;
-    const kind = routeRunningSubmit({ key, answerStreaming: answerStreamingRef.current, steerable: Boolean(kernelRef.current) });
+    // 带 @技能 的消息要在自己那一轮加载技能，插话通道带不了：排队。
+    const kind = routeRunningSubmit({ key, answerStreaming: answerStreamingRef.current, steerable: Boolean(kernelRef.current) && !draft.skills?.length });
     // 插话的气泡内容先备好：送达事件（steer_delivered）可能紧跟着就到。
     const outgoing = kind === 'steer' ? buildOutgoing(draft, id) : undefined;
     updateInputQueue(queueKey, items => [...items, { id, kind, draft, ...(outgoing ? { outgoing } : {}) }]);
@@ -1644,7 +1826,11 @@ const userApiKeysRef = useRef(userApiKeys);
     setGroupBanner(current => (current && current.nodeIds.length <= 1 ? null : current));
     clearComposer();
     if (phase !== 'idle') {
+      // 有确认卡在等你时直接打字发送 = 拒绝（这一轮里等确认的都拒绝）+ 把这句话作为插话交给 Agent（先排插话，再拒绝，
+      // 这样拒绝结果回到模型循环时插话已经在边界上等着）。Tab 仍是排队，不碰确认卡。
+      const steeringAway = key === 'enter' && Boolean(confirmationRef.current.current) && draftHasContent(draft);
       enqueueWhileRunning(draft, key);
+      if (steeringAway) denyAllConfirmations(steerDenialNote(languageRef.current === 'en' ? 'en' : 'zho'));
       return;
     }
     await dispatchOutgoing(buildOutgoing(draft));
@@ -1656,7 +1842,7 @@ const userApiKeysRef = useRef(userApiKeys);
     stickToBottom.current = true;
     // 用户已经往下说了：找回的卡片作废（内核那边对话也往下走了，不会再算「被打断」）。
     setInterruptedCard(null);
-    setMessages(items => [...items, { id: outgoing.id, role: 'user', text: outgoing.displayText, ...(outgoing.messageReferences.length ? { references: outgoing.messageReferences } : {}), ...(outgoing.displayAttachments.length ? { attachments: outgoing.displayAttachments } : {}) }]);
+    setMessages(items => [...items, userMessageOf(outgoing)]);
     await runTurn(outgoing);
   };
 
@@ -1672,7 +1858,7 @@ const userApiKeysRef = useRef(userApiKeys);
       const outgoing = item.outgoing;
       if (outgoing) {
         stickToBottom.current = true;
-        setMessages(list => list.some(entry => entry.id === outgoing.id) ? list : [...list, { id: outgoing.id, role: 'user', text: outgoing.displayText, ...(outgoing.messageReferences.length ? { references: outgoing.messageReferences } : {}), ...(outgoing.displayAttachments.length ? { attachments: outgoing.displayAttachments } : {}) }]);
+        setMessages(list => list.some(entry => entry.id === outgoing.id) ? list : [...list, userMessageOf(outgoing)]);
       }
       return;
     }
@@ -1700,7 +1886,7 @@ const userApiKeysRef = useRef(userApiKeys);
       void dispatchOutgoing(buildOutgoing(item.draft, item.id));
       return;
     }
-    if (kernelRef.current) {
+    if (kernelRef.current && !item.draft.skills?.length) {
       // 先在托盘里变成插话（行上显示「下一步工具结束后送达」），带画面的读完画面再交给内核。
       const outgoing = buildOutgoing(item.draft, item.id);
       updateInputQueue(key, list => promoteToSteer(list, id).map(entry => (entry.id === id ? { ...entry, outgoing } : entry)));
@@ -1751,7 +1937,7 @@ const userApiKeysRef = useRef(userApiKeys);
     turnConversationKey.current = turnKey;
     answerStreamingRef.current = false;
     // 排队的消息可能被上一轮结束时的快照刷掉：重新补上这条用户消息。
-    setMessages(items => items.some(item => item.id === outgoing.id) ? items : [...items, { id: outgoing.id, role: 'user', text: outgoing.displayText, ...(outgoing.messageReferences.length ? { references: outgoing.messageReferences } : {}), ...(outgoing.displayAttachments.length ? { attachments: outgoing.displayAttachments } : {}) }]);
+    setMessages(items => items.some(item => item.id === outgoing.id) ? items : [...items, userMessageOf(outgoing)]);
     const { turnId } = dispatchTurn({ type: 'send' });
     setTurnStartedAt(Date.now());
     setSetupBlocker(null);
@@ -1761,6 +1947,7 @@ const userApiKeysRef = useRef(userApiKeys);
     abort.current = controller;
     let failed = false;
     try {
+      const turnSkills = await resolveTurnSkills(outgoing.skills);
       if (kernelRef.current) {
         // 浏览器内置 PI 内核：事件已通过 subscribe 实时推送，这里只需等待完成并同步 snapshot
         // @引用的图片/视频节点自动附带画面（图片 ≤1024px，视频首/中/尾帧，最多 6 张）。
@@ -1768,7 +1955,9 @@ const userApiKeysRef = useRef(userApiKeys);
         turnAttachments.forEach(releaseComposerAttachment);
         const kernelText = media.notes.length > 0 ? requestText + '\n\n已附带画面：\n' + media.notes.join('\n') : requestText;
         const turnContext = turnContextFor(turnReferences, media.nodeSent);
-        if (turnContext) await kernelRef.current.send(kernelText, media.images, skillAttachment, turnContext);
+        // @ 的技能只给这一轮（第 5 个参数），/ 绑定的技能照旧走 skillAttachment。
+        if (turnSkills.length) await kernelRef.current.send(kernelText, media.images, skillAttachment, turnContext, turnSkills);
+        else if (turnContext) await kernelRef.current.send(kernelText, media.images, skillAttachment, turnContext);
         else await kernelRef.current.send(kernelText, media.images, skillAttachment);
         const snapshot = await kernelRef.current.snapshot() as IrisAgentSnapshot;
         if (latestTurnFailed(snapshot)) failed = true;
@@ -1781,7 +1970,9 @@ const userApiKeysRef = useRef(userApiKeys);
           : requestText;
         // 我的 Skill 只存在浏览器里，本机 Agent 的包注册表解析不到：把指令随本轮文本带过去，不绑定包。
         const userSkill = isUserSkillAttachment(skillAttachment);
-        const managedText = userSkill && skillAttachment ? skillSystemContext(skillAttachment) + '\n\n' + mediaText : mediaText;
+        // @ 的技能：托管通道的 skillAttachment 会绑定到会话，所以不走它，原文随本轮文本带过去（只这一轮）。
+        const withTurnSkills = turnSkills.length ? turnSkillsBlock(turnSkills) + '\n\n' + mediaText : mediaText;
+        const managedText = userSkill && skillAttachment ? skillSystemContext(skillAttachment) + '\n\n' + withTurnSkills : withTurnSkills;
         const remoteTurnId = crypto.randomUUID();
         managedTurnId.current = remoteTurnId;
         try {
@@ -1842,31 +2033,305 @@ const userApiKeysRef = useRef(userApiKeys);
     void Promise.resolve(cancelled).catch(() => undefined).finally(() => dispatchTurn({ type: 'settled', turnId }));
   };
 
-  const updatePrompt = (value: string) => {
+  // 正在输入的 @查询在正文里的区间（光标前的 @xxx），选中时用 token 替换它。
+  const mentionRange = useRef<{ start: number; end: number } | null>(null);
+  // 经由 @ 选中的技能（可以多个）：正文里有它的 @token；token 删掉就不再带上。只作用于发出的这一条消息
+  // （对齐 oh-my-pi 的 /skill:<name>），与 / 技能浮层的会话绑定（skillAttachment）互不相干。
+  const [inlineSkills, setInlineSkills] = useState<DraftSkill[]>([]);
+  const inlineSkillsRef = useRef(inlineSkills);
+  inlineSkillsRef.current = inlineSkills;
+  /** 选中时就开始解析的技能附件（按技能 id），发送时取用；同一个技能下次再 @ 直接复用。 */
+  const turnSkillAttachments = useRef(new Map<string, Promise<ProductionSkillAttachment>>());
+  const mentionFileInput = useRef<HTMLInputElement>(null);
+  /** 正文里由 @ 写入、要显示成胶囊并原子删除的 token 名（引用 / 技能 / 附件共用一套）。 */
+  const inlineMentionLabels = [
+    ...references.filter(item => item.inline).map(item => item.label),
+    ...inlineSkills.map(item => item.label),
+    ...attachments.flatMap(item => (item.mentionLabel ? [item.mentionLabel] : [])),
+  ];
+  /** 正文里可能出现的所有 @ 名称（判断 @图片1 / @图片10 这类前缀遮挡）。 */
+  const knownMentionLabels = () => [...referenceGroups.labels, ...references.map(item => item.label), ...inlineMentionLabels];
+  // 输入框里的 @token 画成胶囊：textarea 下面垫一层同排版的镜像（MentionPillLayer），只给 token 加底色。
+  const inlineLabelKey = inlineMentionLabels.join('\u0000');
+  const pillSegments = useMemo(() => {
+    if (!inlineLabelKey) return [];
+    const inline = new Set(inlineLabelKey.split('\u0000'));
+    return splitMentions(prompt, [...referenceGroups.labels, ...inline])
+      .map(segment => (segment.type === 'mention' && !inline.has(segment.label) ? { type: 'text' as const, text: `@${segment.label}` } : segment));
+  }, [prompt, inlineLabelKey, referenceGroups.labels]);
+  const showPills = pillSegments.some(segment => segment.type === 'mention');
+  const pillLayer = useRef<HTMLDivElement>(null);
+  const [pillStyle, setPillStyle] = useState<React.CSSProperties>();
+  useLayoutEffect(() => {
+    const el = textarea.current;
+    if (!showPills || !el) return;
+    const measure = () => {
+      const css = window.getComputedStyle(el);
+      setPillStyle({
+        top: el.offsetTop + el.clientTop,
+        left: el.offsetLeft + el.clientLeft,
+        width: el.clientWidth,
+        height: el.clientHeight,
+        paddingTop: css.paddingTop,
+        paddingRight: css.paddingRight,
+        paddingBottom: css.paddingBottom,
+        paddingLeft: css.paddingLeft,
+        fontFamily: css.fontFamily,
+        fontSize: css.fontSize,
+        fontWeight: css.fontWeight as React.CSSProperties['fontWeight'],
+        lineHeight: css.lineHeight,
+        letterSpacing: css.letterSpacing,
+        textIndent: css.textIndent,
+        tabSize: css.tabSize as React.CSSProperties['tabSize'],
+      });
+      if (pillLayer.current) pillLayer.current.scrollTop = el.scrollTop;
+    };
+    measure();
+    const onScroll = () => { if (pillLayer.current) pillLayer.current.scrollTop = el.scrollTop; };
+    el.addEventListener('scroll', onScroll);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    return () => { el.removeEventListener('scroll', onScroll); observer?.disconnect(); };
+  }, [showPills, prompt]);
+  const setComposerCaret = (caret: number) => window.requestAnimationFrame(() => {
+    const el = textarea.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(caret, caret);
+  });
+  /** 当前要替换的区间：打 @ 时是 @查询；从按钮打开时是光标（选区）。 */
+  const currentMentionRange = () => {
+    if (mentionRange.current) return mentionRange.current;
+    const el = textarea.current;
+    const end = el ? el.selectionEnd ?? prompt.length : prompt.length;
+    return { start: el ? el.selectionStart ?? end : end, end };
+  };
+  /** 在区间处写入 insertion（同时去掉 stripLabels 的旧 token），光标放到写入内容之后。 */
+  const writeMention = (range: { start: number; end: number }, insertion: string, stripLabels: string[] = []) => {
+    const next = insertMentionText(prompt, range.start, range.end, insertion, stripLabels, knownMentionLabels());
+    setPrompt(next.text);
+    setComposerCaret(next.caret);
+  };
+  const closeMentionMenu = () => {
+    mentionRange.current = null;
+    dispatchLayer({ type: 'close', layer: 'mention' });
+    setMentionQuery('');
+  };
+
+  const updatePrompt = (value: string, caret: number = value.length) => {
     setPrompt(value);
-    const match = value.match(/@([^@\s]*)$/);
-    setMentionQuery(match?.[1] || '');
-    const slash = match ? null : value.match(/(?:^|\s)\/([^\s/]*)$/);
-    dispatchLayer({ type: 'promptChanged', mention: match ? match[1] : null, slash: slash ? slash[1] : null });
+    const mention = mentionQueryBeforeCaret(value, caret);
+    mentionRange.current = mention ? { start: mention.start, end: caret } : null;
+    setMentionQuery(mention?.query || '');
+    const slash = mention ? null : value.match(/(?:^|\s)\/([^\s/]*)$/);
+    dispatchLayer({ type: 'promptChanged', mention: mention ? mention.query : null, slash: slash ? slash[1] : null });
     setReplaceTarget(null);
+    // 行内 @ 加入的东西跟着正文走：token 被删掉（Backspace / 选中删除 / 剪切 / 改写）就不再带上（同 Prompt Bar 删 chip）。
+    const labels = knownMentionLabels();
+    setReferences(current => {
+      const kept = current.filter(item => !item.inline || hasMentionToken(value, item.label, labels));
+      return kept.length === current.length ? current : kept;
+    });
+    const keptSkills = inlineSkillsRef.current.filter(item => hasMentionToken(value, item.label, labels));
+    if (keptSkills.length !== inlineSkillsRef.current.length) {
+      inlineSkillsRef.current = keptSkills;
+      setInlineSkills(keptSkills);
+    }
+    attachmentsRef.current
+      .filter(item => item.mentionLabel && !hasMentionToken(value, item.mentionLabel, labels))
+      .forEach(item => removeAttachment(item, { keepToken: true }));
   };
 
   const addReference = (reference: AgentReference) => {
+    const range = mentionRange.current;
     if (replaceTarget) {
-      // 替换模式：用新引用顶替目标 chip（保持原位置与类型）
-      setReferences(current => current.map(item => item === replaceTarget ? { ...reference } : item));
+      // 替换模式：用新引用顶替目标 chip（保持原位置与类型）；行内引用连正文里的 @旧名 一起换掉。
+      const target = replaceTarget;
+      setReferences(current => current.map(item => item === target ? { ...reference, inline: target.inline } : item));
+      if (target.inline) setPrompt(current => renameMentionToken(current, target.label, reference.label, knownMentionLabels()));
       setReplaceTarget(null);
+      setPrompt(current => current.replace(/@([^@\s]*)$/, ''));
+      closeMentionMenu();
+      window.requestAnimationFrame(() => textarea.current?.focus());
+    } else if (range) {
+      // 输入框里打 @ 选中（同 Prompt Bar）：既加进引用上下文，也在光标处写入「@名称 」，可以接着写「@图片1 换成夜景」。
+      setReferences(current => current.some(item => item.id === reference.id && item.type === reference.type) ? current : [...current, { ...reference, inline: true }]);
+      writeMention(range, `@${reference.label}`);
+      closeMentionMenu();
     } else {
+      // 从「+ → 节点 / 素材」打开的选择器：只加引用 chip，不改正文。
       setReferences(current => current.some(item => item.id === reference.id && item.type === reference.type) ? current : [...current, reference]);
+      setPrompt(current => current.replace(/@([^@\s]*)$/, ''));
+      closeMentionMenu();
+      window.requestAnimationFrame(() => textarea.current?.focus());
     }
-    setPrompt(current => current.replace(/@([^@\s]*)$/, ''));
-    dispatchLayer({ type: 'close', layer: 'mention' });
-    setMentionQuery('');
-    window.requestAnimationFrame(() => textarea.current?.focus());
+  };
+
+  /** 技能附件：选中时已开始解析的直接复用；没有（如取回编辑的旧草稿）就按 id 在技能目录里找到再解析。 */
+  const skillAttachmentFor = (skill: DraftSkill): Promise<ProductionSkillAttachment> => {
+    const cached = turnSkillAttachments.current.get(skill.id);
+    if (cached) return cached;
+    const deck = [...skillCatalog.mine, ...skillCatalog.installed].find(item => item.id === skill.id);
+    if (!deck) return Promise.reject(new Error(skillCopy.noMatch + ': ' + skill.label));
+    const pending = resolveSkillAttachment(deck, skillCopy).then(result => result.attachment);
+    turnSkillAttachments.current.set(skill.id, pending);
+    pending.catch(() => { if (turnSkillAttachments.current.get(skill.id) === pending) turnSkillAttachments.current.delete(skill.id); });
+    return pending;
+  };
+  /** 发送时：这条消息 @ 的技能 → 附件（正文顺序）。解析失败的跳过并提示，不拦这一轮。 */
+  const resolveTurnSkills = async (skills: readonly DraftSkill[]): Promise<ProductionSkillAttachment[]> => {
+    const settled = await Promise.allSettled(skills.map(skillAttachmentFor));
+    const out: ProductionSkillAttachment[] = [];
+    settled.forEach((result, index) => {
+      if (result.status === 'fulfilled') out.push(result.value);
+      else setMessages(items => [...items, { id: crypto.randomUUID(), role: 'error', text: `${skills[index].label}：${skillRegistryErrorMessage(result.reason)}` }]);
+    });
+    return out;
+  };
+
+  /**
+   * @ → 技能：写入「使用 @技能 技能 」，这个技能只随这一条消息加载（对齐 oh-my-pi 的 /skill:<name>）。
+   * 可以 @ 多个，按正文顺序都生效；删掉 token 就不再带上。不碰 / 技能浮层的会话绑定。
+   */
+  const pickSkill = (skill: DeckSkill) => {
+    const range = currentMentionRange();
+    writeMention(range, t('agentPanel.mentionSkillPhrase', skill.name));
+    closeMentionMenu();
+    const entry: DraftSkill = { id: skill.id, label: skill.name };
+    const next = inlineSkillsRef.current.some(item => item.id === skill.id) ? inlineSkillsRef.current : [...inlineSkillsRef.current, entry];
+    inlineSkillsRef.current = next;
+    setInlineSkills(next);
+    // 先解析好（读包清单 / 校验哈希），发送时不用再等；失败就撤掉这个 token 并提示。
+    void skillAttachmentFor(entry).catch(error => {
+      const kept = inlineSkillsRef.current.filter(item => item.id !== skill.id);
+      inlineSkillsRef.current = kept;
+      setInlineSkills(kept);
+      setPrompt(current => removeMentionToken(current, skill.name, knownMentionLabels()));
+      setMessages(items => [...items, { id: crypto.randomUUID(), role: 'error', text: skillRegistryErrorMessage(error) }]);
+    });
+  };
+
+  /** @ → 上传文件 / 本地文件：作为本轮附件（画面随消息发给模型），并在正文写入「@文件名」。 */
+  const attachMentionFiles = (files: File[], range: { start: number; end: number }) => {
+    const taken = new Set(knownMentionLabels());
+    const incoming = files.map(file => {
+      const attachment = createComposerAttachment(file);
+      if (!attachment) return null;
+      const mentionLabel = uniqueMentionLabel(attachment.name, taken);
+      taken.add(mentionLabel);
+      return { ...attachment, mentionLabel };
+    }).filter((item): item is AgentComposerAttachment & { mentionLabel: string } => Boolean(item));
+    if (!incoming.length) {
+      setMessages(items => [...items, { id: crypto.randomUUID(), role: 'error', text: t('agentPanel.mentionLocalUnsupported') }]);
+      return;
+    }
+    const { kept, rejected } = mergeComposerAttachments(attachmentsRef.current, incoming, AGENT_ATTACHMENT_MAX);
+    rejected.forEach(releaseComposerAttachment);
+    attachmentsRef.current = kept;
+    setAttachments(kept);
+    const added = incoming.filter(item => kept.includes(item));
+    if (added.length) writeMention(range, added.map(item => `@${item.mentionLabel}`).join(' '));
+  };
+  const uploadRange = useRef<{ start: number; end: number } | null>(null);
+  const openMentionUpload = () => {
+    uploadRange.current = currentMentionRange();
+    closeMentionMenu();
+    mentionFileInput.current?.click();
+  };
+  const pickLocalEntry = async (entry: LocalFolderEntry) => {
+    const range = currentMentionRange();
+    closeMentionMenu();
+    try {
+      const file = await readLocalFolderFile(entry.folderId, entry.relativePath);
+      attachMentionFiles([file.type ? file : new File([file], entry.name, { type: entry.mimeType })], range);
+    } catch (error) {
+      setMessages(items => [...items, { id: crypto.randomUUID(), role: 'error', text: errorMessage(error) }]);
+    }
+  };
+
+  /** 本地文件：读已关联、已授权的文件夹里的图片 / 视频（只读目录，不复制字节）。 */
+  const loadLocalFiles = useCallback(async () => {
+    setLocalFiles(current => ({ ...current, status: 'loading' }));
+    try {
+      const folders = await listLocalFolderSources();
+      if (!folders.length) { setLocalFiles({ status: 'no-folder', entries: [], pendingFolderIds: [] }); return; }
+      const entries: LocalFolderEntry[] = [];
+      const pendingFolderIds: string[] = [];
+      for (const folder of folders) {
+        if (await getLocalFolderPermission(folder.id) !== 'granted') { pendingFolderIds.push(folder.id); continue; }
+        entries.push(...(await scanLocalFolder(folder.id)).filter(entry => entry.kind === 'image' || entry.kind === 'video'));
+      }
+      setLocalFiles({ status: entries.length || !pendingFolderIds.length ? 'ready' : 'needs-permission', entries, pendingFolderIds });
+    } catch (error) {
+      setLocalFiles({ status: 'error', entries: [], pendingFolderIds: [], error: errorMessage(error) });
+    }
+  }, []);
+  useEffect(() => {
+    if (openLayer === 'mention' && mentionCategory === 'local' && localFiles.status === 'idle') void loadLocalFiles();
+  }, [openLayer, mentionCategory, localFiles.status, loadLocalFiles]);
+  const linkLocalFolder = async () => {
+    try { await pickLocalFolder(); } catch (error) { if ((error as Error)?.name !== 'AbortError') setLocalFiles(current => ({ ...current, status: 'error', error: errorMessage(error) })); return; }
+    void loadLocalFiles();
+  };
+  const grantLocalFolders = async () => {
+    for (const id of localFiles.pendingFolderIds) await requestLocalFolderPermission(id);
+    void loadLocalFiles();
+  };
+
+  /** 统一入口：@ 菜单里选中任意一项。 */
+  const pickMention = (candidate: MentionCandidate) => {
+    if (candidate.kind === 'reference') addReference(candidate.reference);
+    else if (candidate.kind === 'skill') pickSkill(candidate.skill);
+    else void pickLocalEntry(candidate.entry);
+  };
+  const activateMentionCategory = (id: MentionCategoryId) => {
+    if (id === 'upload') { openMentionUpload(); return; }
+    setMentionCategory(id);
+    setMentionFocus('sub');
+  };
+  /** @ 菜单键盘（输入框与菜单搜索框共用）：↑↓ 移动；← 回到分类列、→ / Enter 进入分类；Enter / Tab 选中。返回 true 表示已消费。 */
+  const mentionMenuKey = (key: string): boolean => {
+    if (mentionFocus === 'root') {
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        const index = mentionCategoryIds.indexOf(mentionCategory);
+        const next = mentionCategoryIds[(index + (key === 'ArrowDown' ? 1 : -1) + mentionCategoryIds.length) % mentionCategoryIds.length];
+        setMentionCategory(next);
+        return true;
+      }
+      if (key === 'ArrowRight' || key === 'Enter' || key === 'Tab') { activateMentionCategory(mentionCategory); return true; }
+      return false;
+    }
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      setMentionHighlight(index => nextHighlight(index, activeCandidates.length, key === 'ArrowDown' ? 1 : -1));
+      return true;
+    }
+    if (key === 'ArrowLeft' && !replaceTarget) { setMentionFocus('root'); return true; }
+    if ((key === 'Enter' || key === 'Tab') && highlightedCandidate) { pickMention(highlightedCandidate); return true; }
+    return false;
+  };
+  /** 菜单里的搜索框：改的就是正文里那段 @查询（两处始终一致）。 */
+  const updateMentionSearch = (value: string) => {
+    const range = mentionRange.current;
+    const query = value.replace(/[@\s]/g, '');
+    if (!range) { setMentionQuery(query); return; }
+    const next = prompt.slice(0, range.start) + '@' + query + prompt.slice(range.end);
+    mentionRange.current = { start: range.start, end: range.start + 1 + query.length };
+    setPrompt(next);
+    setMentionQuery(query);
+  };
+
+  const removeReference = (reference: AgentReference) => {
+    setReferences(current => current.filter(item => item !== reference));
+    // 删 chip = 取消引用：正文里对应的 @名称 一起去掉，免得留下指向不明的 @。
+    if (reference.inline) setPrompt(current => removeMentionToken(current, reference.label, knownMentionLabels()));
   };
 
   const openReferencePicker = (type?: AgentReference['type']) => {
+    mentionRange.current = null;
     setMentionQuery('');
+    setMentionCategory(type === 'asset' ? 'assets' : 'canvas');
+    setMentionFocus('sub');
+    pickerOpenedFromButton.current = true;
     dispatchLayer({ type: 'open', layer: 'mention' });
     if (type === 'asset') setPrompt(current => current.replace(/@([^@\s]*)$/, ''));
     window.requestAnimationFrame(() => textarea.current?.focus());
@@ -1928,13 +2393,10 @@ const userApiKeysRef = useRef(userApiKeys);
   // （只有主面板一轮时，它的进度已经在下面的对话里，不重复）。
   const mainRun = useCanvasAgentStore(state => state.mainRun);
   const subRuns = useCanvasAgentStore(state => state.subRuns);
-  const [runStripCollapsed, setRunStripCollapsed] = useState(false);
   const agentRuns = useMemo(
     () => agentRunsFrom({ main: mainRun, live: canvasLive, subs: subRuns, projectId: project.id, cardIds: new Set(liveNodes.map(node => node.id)), language: emptyTeamLanguage }),
     [mainRun, canvasLive, subRuns, project.id, liveNodes, emptyTeamLanguage],
   );
-  // 有会话卡或子 Agent 在活动时才出现（只有主面板一轮时进度已经在对话里）。
-  const showRunStrip = agentRuns.some(run => run.kind !== 'main');
   const canvasBusyRef = useRef(false);
   // 刚由画布发起的一轮：会话 id 写进节点前（或托管 Agent 没有会话 id）也能找到对应卡片。
   const canvasTurnRef = useRef<{ cardId: string; sessionId: string } | null>(null);
@@ -2295,6 +2757,10 @@ const userApiKeysRef = useRef(userApiKeys);
     focusComposer();
   };
   const activeSessionTitle = sessionList.find(session => session.id === activeSessionId)?.title || t('agentPanel.newChat');
+  useEffect(() => { useAgentApprovalGrantsStore.getState().setSessionTitle(activeSessionTitle); }, [activeSessionTitle]);
+  useEffect(() => {
+    useAgentApprovalGrantsStore.getState().setMandate(mandate ? { projectId: project.id, sessionId: activeSessionId, maxTasks: mandate.maxTasks, usedTasks: mandate.usedTasks, grantedAt: mandate.grantedAt } : null);
+  }, [mandate, project.id, activeSessionId]);
   // 奶蛙轻提示音联动（默认静音，仅用户开启后按收到/完成/等待播放 0KB Web Audio 柔音）
   const prevSendingRef = useRef(sending);
   const prevConfirmIdRef = useRef<string | null>(null);
@@ -2309,6 +2775,7 @@ const userApiKeysRef = useRef(userApiKeys);
     prevConfirmIdRef.current = nextId;
   }, [confirmation?.id]);
   const headerLeading = useContext(AgentHeaderLeadingContext);
+  const headerBelow = useContext(AgentHeaderBelowContext);
   const conversationEmpty = !messages.some(message => message.role === 'user' || message.role === 'assistant' || message.role === 'tool');
   const setupGate = Boolean(setupBlocker);
   // 新手示例「用奶蛙做一个 LOGO」全程脚本回放、不花钱：教程还在走、你也还没发过消息时，不弹「添加 API Key」。
@@ -2328,6 +2795,35 @@ const userApiKeysRef = useRef(userApiKeys);
   const transcriptMessages = setupGate ? messages.filter(message => message.id !== 'agent-text-config') : messages;
   const uiLanguage: 'en' | 'zho' = language === 'zho' ? 'zho' : 'en';
   const conversationTurns = useMemo(() => splitConversationTurns(transcriptMessages), [transcriptMessages]);
+  // 每一轮的回执（Raycast taste P1）：这个会话（含它派出的子 Agent）写进画布的 ChangeSet → 「改动」卡；子 Agent → 一行卡。
+  const turnReceipts = useMemo(() => (sampleThread.length ? new Map<number, TurnChangeReceipt>() : turnChangeReceipts({
+    changeSets: liveChangeSets,
+    sessionId: activeSessionId,
+    messages: transcriptMessages,
+    runningStartedAt: sending ? turnStartedAt : undefined,
+    language: uiLanguage,
+  })), [sampleThread.length, liveChangeSets, activeSessionId, transcriptMessages, sending, turnStartedAt, uiLanguage]);
+  const turnSubagents = useMemo(() => (sampleThread.length ? new Map<number, SubagentCardModel[]>() : subagentCardsByTurn({
+    messages: transcriptMessages,
+    subRuns,
+    sessionId: activeSessionId,
+    projectId: project.id,
+  })), [sampleThread.length, transcriptMessages, subRuns, activeSessionId, project.id]);
+  // 抽屉「任务」标签读这一份：这个会话的子 Agent 卡（含刷新后还在的回执）+ 排队的输入；动作经面板注册（Raycast taste 余项）。
+  const threadSubagents = useMemo(() => [...turnSubagents.values()].flat(), [turnSubagents]);
+  const threadQueue = useMemo(() => trayOrder(pendingInputs).map(item => ({ id: item.id, kind: item.kind, text: draftPreview(item.draft) })), [pendingInputs]);
+  useEffect(() => {
+    useAgentThreadFeedStore.getState().publish({ projectId: project.id, sessionId: activeSessionId, subagents: threadSubagents, queue: threadQueue });
+  }, [project.id, activeSessionId, threadSubagents, threadQueue]);
+  useEffect(() => () => useAgentThreadFeedStore.getState().clear(project.id), [project.id]);
+  const feedActionsRef = useRef({ stop: () => undefined as void, remove: (_id: string) => undefined as void });
+  feedActionsRef.current = { stop: () => stop(), remove: (id: string) => deletePendingInput(id) };
+  useEffect(() => useAgentThreadFeedStore.getState().register({
+    stopMain: () => feedActionsRef.current.stop(),
+    removeQueued: id => feedActionsRef.current.remove(id),
+  }), []);
+  // 最后一轮回复下面的下一步胶囊：只看这一轮成功跑过的工具，不调模型。
+  const nextSteps = useMemo(() => (sending || sampleThread.length ? [] : nextStepChips(transcriptMessages, uiLanguage)), [sending, sampleThread.length, transcriptMessages, uiLanguage]);
   // 待选择的生成计划卡：有对应的轮次就挂在那一轮末尾；没有（例如外部 Agent 直接发起）就放回确认卡的位置，绝不让它不显示。
   const pendingPlan = confirmation && isRunPlanRequest(confirmation.request) ? confirmation : undefined;
   const pendingPlanInline = Boolean(pendingPlan && (pendingPlan.turnIndex ?? 0) < conversationTurns.length);
@@ -2387,7 +2883,11 @@ const userApiKeysRef = useRef(userApiKeys);
   const renderTurnPlans = (turnIndex: number) => {
     const done = trackedPlans.filter(plan => plan.turnIndex === turnIndex);
     const pendingHere = pendingPlanInline && (pendingPlan?.turnIndex ?? 0) === turnIndex;
-    if (!done.length && !pendingHere) return null;
+    const subagents = turnSubagents.get(turnIndex) || [];
+    const receipt = turnReceipts.get(turnIndex);
+    const lastTurn = transcriptMessages.filter(message => message.role === 'user').length - 1;
+    const steps = turnIndex === lastTurn ? nextSteps : [];
+    if (!done.length && !pendingHere && !subagents.length && !receipt && !steps.length) return null;
     return <>
       {done.map(plan => <AgentRunPlanCard
         key={plan.id}
@@ -2400,6 +2900,16 @@ const userApiKeysRef = useRef(userApiKeys);
         onAmend={sending ? undefined : () => amendTurn(turnIndex)}
       />)}
       {pendingHere && pendingPlanCard}
+      {subagents.length > 0 && <AgentSubagentCards cards={subagents} language={uiLanguage} />}
+      {receipt && <AgentChangesCard
+        receipt={receipt}
+        projectId={project.id}
+        nodes={liveNodes}
+        running={sending && turnIndex === lastTurn}
+        language={uiLanguage}
+        onFocusNode={onFocusNode}
+      />}
+      {steps.length > 0 && <AgentNextStepChips chips={steps} language={uiLanguage} onPick={chip => { setPrompt(chip.prompt); focusComposer(); }} />}
     </>;
   };
   return (
@@ -2467,6 +2977,7 @@ const userApiKeysRef = useRef(userApiKeys);
           <DrawerChromeCollapse />
         </span>
       </header>
+      {headerBelow}
       {/* 拖文件到整段对话（消息区或输入框）上：立体拖放卡；松手走现有 dropComposerFiles（图片上画布并引用，视频作附件）。 */}
       <section
         className="workflow-agent__body"
@@ -2618,14 +3129,12 @@ const userApiKeysRef = useRef(userApiKeys);
           onMandateTasksChange={setMandateTasks}
           queued={queuedConfirmations}
           onDecide={(approved, scope) => decideConfirmation(confirmation, approved, scope)}
+          onDenyAll={() => { denyAllConfirmations(); }}
+          offerProjectScope
+          steerHint
         />}
-        {showRunStrip && <AgentRunStrip
-          runs={agentRuns}
-          language={emptyTeamLanguage}
-          collapsed={runStripCollapsed}
-          onToggle={() => setRunStripCollapsed(value => !value)}
-          onOpen={run => { if (run.cardId) useCanvasAgentStore.getState().requestFocus(run.cardId); }}
-        />}
+        {/* 「谁在做什么」只在侧栏（会话状态列）和对话（子 Agent 卡）完整列出；这里只留一颗「N 运行中 · M 需要你」，点一下跳过去。 */}
+        <AgentRunChip runs={agentRuns} subagents={threadSubagents} language={emptyTeamLanguage} messagesRef={messagesRef} />
         <AgentInputQueueTray
           items={trayOrder(pendingInputs).map(item => ({ id: item.id, kind: item.kind, text: draftPreview(item.draft) }))}
           collapsed={inputQueueCollapsed}
@@ -2671,20 +3180,75 @@ const userApiKeysRef = useRef(userApiKeys);
             commands={slashCommands}
             onCommand={handleSlashCommand}
           />
-          {mentionOpen && <div className="agent-reference-picker flv-frost" id={mentionListId} role="listbox" aria-label={t('agentPanel.referencePicker')}>
-            <div className="agent-reference-picker__search"><AtSign size={14} /><span>{replaceTarget ? t('agentPanel.referenceReplace', replaceTarget.label) : mentionQuery ? t('agentPanel.referenceSearch', mentionQuery) : t('agentPanel.referencePrompt')}</span></div>
-            <div className="agent-reference-picker__list">
-              {mentionItems.length ? (
-                <>
-                  <ReferenceGroup label={t('agentPanel.referenceGroupNodes')} items={referenceGroups.nodes} onSelect={addReference} icon={referenceIcon} empty={t('agentPanel.referenceNoNodes')} highlighted={highlightedReference} optionId={mentionOptionId} onHover={reference => setMentionHighlight(mentionItems.indexOf(reference))} />
-                  <ReferenceGroup label={t('agentPanel.referenceGroupAssets')} items={referenceGroups.assets} onSelect={addReference} icon={referenceIcon} empty={assetLibrary?.items.length ? t('agentPanel.referenceNoAssets') : t('agentPanel.referenceAssetsEmpty')} highlighted={highlightedReference} optionId={mentionOptionId} onHover={reference => setMentionHighlight(mentionItems.indexOf(reference))} />
-                </>
-              ) : (
-                <p className="agent-reference-picker__empty" role="status">{mentionQuery ? t('agentPanel.referenceNoMatch', mentionQuery) : t('agentPanel.referenceNothing')}</p>
-              )}
-            </div>
-            {highlightedReference && <ReferencePreview language={language} reference={highlightedReference} nodes={project.nodes} assets={assetLibrary?.items || []} />}
-          </div>}
+          {mentionOpen && (() => {
+            const emptyText = (fallback: string) => mentionQuery ? t('agentPanel.mentionNoMatch', mentionQuery) : fallback;
+            const localEmpty = localFiles.status === 'loading' || localFiles.status === 'idle' ? t('agentPanel.mentionLocalLoading')
+              : localFiles.status === 'no-folder' ? <>{t('agentPanel.mentionLocalNoFolder')}<button type="button" className="agent-mention-menu__empty-action" onMouseDown={event => event.preventDefault()} onClick={() => void linkLocalFolder()}>{t('agentPanel.mentionLocalLink')}</button></>
+                : localFiles.status === 'needs-permission' ? <>{t('agentPanel.mentionLocalPermission')}<button type="button" className="agent-mention-menu__empty-action" onMouseDown={event => event.preventDefault()} onClick={() => void grantLocalFolders()}>{t('agentPanel.mentionLocalGrant')}</button></>
+                  : localFiles.status === 'error' ? (localFiles.error || t('agentPanel.mentionLocalEmpty'))
+                    : emptyText(t('agentPanel.mentionLocalEmpty'));
+            const toItem = (candidate: MentionCandidate): MentionMenuItem => candidate.kind === 'reference'
+              ? { key: candidateKey(candidate), label: candidate.reference.label, description: candidate.reference.type === 'node' ? candidate.reference.mediaType : candidate.reference.mediaType?.replace(/^\w+\//, ''), icon: referenceIcon(candidate.reference) }
+              : candidate.kind === 'skill'
+                ? { key: candidateKey(candidate), label: candidate.skill.name, description: candidate.skill.description, icon: <SkillMark seed={candidate.skill.seed} cover={candidate.skill.cover} /> }
+                : { key: candidateKey(candidate), label: candidate.entry.name, description: candidate.entry.relativePath, icon: candidate.entry.kind === 'video' ? <Video size={13} /> : <ImageIcon size={13} /> };
+            const meta: Record<MentionCategoryId, { label: string; icon: React.ReactNode; search?: string; empty?: React.ReactNode }> = {
+              upload: { label: t('agentPanel.mentionUpload'), icon: <Paperclip size={15} /> },
+              canvas: { label: t('agentPanel.mentionCanvas'), icon: <Box size={15} />, search: t('agentPanel.mentionSearchCanvas'), empty: emptyText(t('agentPanel.referenceNoNodes')) },
+              skill: { label: t('agentPanel.mentionSkill'), icon: <Sparkles size={15} />, search: t('agentPanel.mentionSearchSkill'), empty: emptyText(t('agentPanel.mentionNoSkills')) },
+              assets: { label: t('agentPanel.mentionAssets'), icon: <ImageIcon size={15} />, search: t('agentPanel.mentionSearchAssets'), empty: emptyText(assetLibrary?.items.length ? t('agentPanel.referenceNoAssets') : t('agentPanel.referenceAssetsEmpty')) },
+              local: { label: t('agentPanel.mentionLocal'), icon: <FolderOpen size={15} />, search: t('agentPanel.mentionSearchLocal'), empty: localEmpty },
+            };
+            // 替换引用时只给同类分类。
+            const ids = replaceTarget ? mentionCategoryIds.filter(id => id === (replaceTarget.type === 'asset' ? 'assets' : 'canvas')) : mentionCategoryIds;
+            const categories: MentionMenuCategory[] = ids.map(id => ({
+              id,
+              label: meta[id].label,
+              icon: meta[id].icon,
+              searchPlaceholder: meta[id].search,
+              empty: meta[id].empty,
+              items: mentionCandidates[id]?.map(toItem) ?? (id === 'upload' ? undefined : []),
+            }));
+            return <AgentMentionMenu
+              id={mentionListId}
+              ariaLabel={t('agentPanel.mentionMenu')}
+              categories={categories}
+              activeId={mentionCategory}
+              focus={mentionFocus}
+              highlight={mentionHighlight}
+              query={mentionQuery}
+              header={replaceTarget ? <div className="agent-mention-menu__hint"><AtSign size={12} />{t('agentPanel.referenceReplace', replaceTarget.label)}</div> : undefined}
+              preview={highlightedReference ? <ReferencePreview language={language} reference={highlightedReference} nodes={project.nodes} assets={assetLibrary?.items || []} /> : undefined}
+              optionId={mentionOptionId}
+              onQueryChange={updateMentionSearch}
+              onSearchKeyDown={event => {
+                if (isComposingEvent(event)) return;
+                if (event.key === 'Escape') { event.preventDefault(); closeMentionMenu(); setReplaceTarget(null); focusComposer(); return; }
+                // 搜索框里 ←→ 照常移动光标。
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') return;
+                if (mentionMenuKey(event.key)) event.preventDefault();
+              }}
+              onHoverCategory={id => { setMentionCategory(id as MentionCategoryId); setMentionFocus('root'); }}
+              onActivateCategory={id => activateMentionCategory(id as MentionCategoryId)}
+              onHoverItem={index => { setMentionFocus('sub'); setMentionHighlight(index); }}
+              onPickItem={(id, index) => { const candidate = mentionCandidates[id as MentionCategoryId]?.[index]; if (candidate) pickMention(candidate); }}
+            />;
+          })()}
+          <input
+            ref={mentionFileInput}
+            type="file"
+            accept="image/*,video/*"
+            multiple
+            hidden
+            data-testid="agent-mention-upload"
+            onChange={event => {
+              const files = Array.from(event.target.files || []);
+              event.target.value = '';
+              const range = uploadRange.current;
+              uploadRange.current = null;
+              if (files.length) attachMentionFiles(files, range || { start: prompt.length, end: prompt.length });
+            }}
+          />
           {preferredModel && <div className="agent-reference-chips" aria-label={language === 'zho' ? '创作设置' : 'Creation settings'}>
             {preferredModel && <span className="agent-setting-chip">{preferredModel.capability === 'video' ? <Video size={11} /> : <ImageIcon size={11} />}{preferredModel.name}<button type="button" aria-label={language === 'zho' ? `移除模型 ${preferredModel.name}` : `Remove model ${preferredModel.name}`} onClick={() => setPreferredModel(null)}><X size={11} /></button></span>}
           </div>}
@@ -2697,7 +3261,7 @@ const userApiKeysRef = useRef(userApiKeys);
             targetLabel={reference.type === 'node' ? '定位节点 ' + reference.label : '已引用资产 ' + reference.label}
             onTarget={() => { if (reference.type === 'node') onFocusNode?.(reference.id); }}
             onReplace={() => startReplace(reference)}
-            onRemove={() => setReferences(current => current.filter(item => item !== reference))}
+            onRemove={() => removeReference(reference)}
           />)}</div>}
           {(() => {
             if (!references.length) return null;
@@ -2759,31 +3323,36 @@ const userApiKeysRef = useRef(userApiKeys);
               </div>
             );
           })()}
+          {showPills && <MentionPillLayer segments={pillSegments} style={pillStyle} innerRef={pillLayer} />}
           <textarea
             ref={textarea}
+            className={showPills ? 'has-mention-pills' : undefined}
             value={prompt}
             aria-controls={mentionOpen ? mentionListId : undefined}
-            aria-activedescendant={mentionOpen && highlightedReference ? mentionOptionId(highlightedReference) : undefined}
-            onChange={event => updatePrompt(event.target.value)}
+            aria-activedescendant={mentionOpen && highlightedCandidate ? mentionOptionId(mentionCategory, candidateKey(highlightedCandidate)) : undefined}
+            onChange={event => updatePrompt(event.target.value, event.target.selectionStart ?? event.target.value.length)}
             onKeyDown={event => {
               // 输入法组字中的 Enter / 方向键 / Esc 属于输入法：不发送、不移动列表高亮。
               if (isComposingEvent(event)) return;
               if (event.key === 'Escape' && skillOpen) { event.preventDefault(); dispatchLayer({ type: 'close', layer: 'skill' }); return; }
               if (skillOpen && !event.nativeEvent.isComposing && skillNav.current?.(event.key)) { event.preventDefault(); return; }
-              if (event.key === 'Escape' && mentionOpen) { event.preventDefault(); dispatchLayer({ type: 'close', layer: 'mention' }); setReplaceTarget(null); return; }
-              if (mentionOpen && !event.nativeEvent.isComposing) {
-                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                  event.preventDefault();
-                  setMentionHighlight(index => nextHighlight(index, mentionItems.length, event.key === 'ArrowDown' ? 1 : -1));
-                  return;
-                }
-                if ((event.key === 'Enter' || event.key === 'Tab') && highlightedReference) {
-                  event.preventDefault();
-                  addReference(highlightedReference);
-                  return;
+              if (event.key === 'Escape' && mentionOpen) { event.preventDefault(); closeMentionMenu(); setReplaceTarget(null); return; }
+              if (mentionOpen && !event.nativeEvent.isComposing && mentionMenuKey(event.key)) { event.preventDefault(); return; }
+              if (event.key === 'Backspace' && !prompt && references.length) { event.preventDefault(); setReferences(current => current.slice(0, -1)); return; }
+              // 光标紧跟在行内「@名称」后：一次 Backspace 删掉整个 token 并移除这条引用（同 Prompt Bar 的 mention 原子节点）。
+              if (event.key === 'Backspace' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                const el = event.currentTarget;
+                const caret = el.selectionStart ?? 0;
+                if (caret === (el.selectionEnd ?? caret) && caret > 0) {
+                  const token = mentionTokenBeforeCaret(prompt, caret, inlineMentionLabels);
+                  if (token) {
+                    event.preventDefault();
+                    updatePrompt(prompt.slice(0, token.start) + prompt.slice(token.end), token.start);
+                    setComposerCaret(token.start);
+                    return;
+                  }
                 }
               }
-              if (event.key === 'Backspace' && !prompt && references.length) { event.preventDefault(); setReferences(current => current.slice(0, -1)); return; }
               // Alt+↑ / Shift+←（光标在开头时）：取回最后一条排队消息编辑。
               if (queuedCount(pendingInputs) > 0 && ((event.altKey && event.key === 'ArrowUp')
                 || (event.shiftKey && !event.altKey && event.key === 'ArrowLeft' && event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0))) {
@@ -2818,7 +3387,7 @@ const userApiKeysRef = useRef(userApiKeys);
             label={language === 'zho' ? '本轮附件' : 'Attachments'}
             removeLabel={language === 'zho' ? '移除附件' : 'Remove attachment'}
             kindLabel={kind => (kind === 'image' ? '图片' : '视频')}
-            onRemove={removeAttachment}
+            onRemove={item => removeAttachment(item)}
           />
           <div className="agent-composer__controls">
             <div className="agent-composer__tools">
@@ -2832,21 +3401,18 @@ const userApiKeysRef = useRef(userApiKeys);
                 </div>}
               </div>
               <AgentModelPicker userApiKeys={userApiKeys} onAddApiKey={onAddApiKey} onUpdateApiKey={onUpdateApiKey} open={modelPickerOpen} onOpenChange={open => dispatchLayer(open ? { type: 'open', layer: 'modelPicker' } : { type: 'close', layer: 'modelPicker' })} language={language} />
-              <div className="agent-mode-control agent-approval-control">
-                {/* 只留图标：当前模式与说明在 tooltip 和读屏名里。 */}
-                <button type="button" className="agent-approval-trigger" aria-label={`${t('agentPanel.approvalMode')}：${t(APPROVAL_MODE_COPY[mode].label)}`} data-tip={`${t(APPROVAL_MODE_COPY[mode].label)} · ${t(APPROVAL_MODE_COPY[mode].hint)}`} aria-expanded={modeOpen} onClick={() => dispatchLayer({ type: 'toggle', layer: 'mode' })}>{(() => { const Icon = APPROVAL_MODE_COPY[mode].icon; return <Icon size={15} aria-hidden="true" />; })()}</button>
-                {modeOpen && <div className="agent-mode-menu" role="menu" aria-label={t('agentPanel.approvalMode')}>
-                  {APPROVAL_MODE_ORDER.map(item => {
-                    const copy = APPROVAL_MODE_COPY[item];
-                    const Icon = copy.icon;
-                    return <button key={item} type="button" role="menuitem" aria-pressed={mode === item} onClick={() => {
-                      selectApprovalMode(item);
-                      dispatchLayer({ type: 'close', layer: 'mode' });
-                    }}><Icon size={17} /><span><strong>{t(copy.label)}</strong><small>{t(copy.hint)}</small></span>{mode === item && <Check size={15} />}</button>;
-                  })}
+              {/* 权限模式（按对话）：带字的小按钮，一眼看到当前是 询问 / 自动 / 完全访问；菜单底部仍是按工具策略和硬闸说明。 */}
+              <PermissionModePicker
+                mode={mode}
+                open={modeOpen}
+                onOpenChange={open => dispatchLayer(open ? { type: 'open', layer: 'mode' } : { type: 'close', layer: 'mode' })}
+                onSelect={selectApprovalMode}
+                language={language === 'zho' ? 'zho' : 'en'}
+                ariaName={t('agentPanel.approvalMode')}
+              >
                   <details className="agent-mode-menu__policies">
                     <summary style={{ padding: '6px 12px', fontSize: 11, cursor: 'pointer', color: 'var(--isl-ink-soft)' }}>{t('agentPanel.toolPolicies')}{Object.keys(userToolPolicy).length ? ` · ${Object.keys(userToolPolicy).length}` : ''}</summary>
-                    {POLICY_TOOLS.map(tool => <label key={tool.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '3px 12px', fontSize: 11 }}>
+                    {TOOL_POLICY_TOOLS.map(tool => <label key={tool.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '3px 12px', fontSize: 11 }}>
                       <span>{language === 'zho' ? tool.zho : tool.en}</span>
                       <select aria-label={language === 'zho' ? tool.zho : tool.en} value={userToolPolicy[tool.key] || ''} onChange={event => {
                         const value = event.target.value as ToolPolicy | '';
@@ -2855,6 +3421,7 @@ const userApiKeysRef = useRef(userApiKeys);
                         userToolPolicyRef.current = next;
                         writeUserToolPolicy(next);
                         setUserToolPolicy(next);
+                        notifyToolPolicyChanged();
                       }}>
                         <option value="">{t('agentPanel.toolPolicyDefault')}</option>
                         <option value="allow">{t('agentPanel.toolPolicyAllow')}</option>
@@ -2862,11 +3429,10 @@ const userApiKeysRef = useRef(userApiKeys);
                         <option value="deny">{t('agentPanel.toolPolicyDeny')}</option>
                       </select>
                     </label>)}
-                    {Object.keys(userToolPolicy).length > 0 && <button type="button" role="menuitem" onClick={() => { userToolPolicyRef.current = {}; writeUserToolPolicy({}); setUserToolPolicy({}); }}><X size={17} /><span><strong>{t('agentPanel.resetToolPolicies')}</strong></span></button>}
+                    {Object.keys(userToolPolicy).length > 0 && <button type="button" role="menuitem" onClick={() => { userToolPolicyRef.current = {}; writeUserToolPolicy({}); setUserToolPolicy({}); notifyToolPolicyChanged(); }}><X size={17} /><span><strong>{t('agentPanel.resetToolPolicies')}</strong></span></button>}
                   </details>
                   <p style={{ margin: 0, padding: '6px 12px 8px', fontSize: 10, lineHeight: 1.6, color: 'var(--isl-ink-ghost)' }}>{t('agentPanel.approvalHardGates')}</p>
-                </div>}
-              </div>
+              </PermissionModePicker>
               <CreationModeTag value={creationMode} onReset={() => setCreationMode('all')} language={language} />
               {contextUsage && contextUsage.usedTokens > 0 && kernelRef.current && (
                 <AgentContextMeter
@@ -2918,22 +3484,19 @@ const userApiKeysRef = useRef(userApiKeys);
   );
 }
 
-const APPROVAL_MODE_ORDER: readonly ApprovalMode[] = ['always-ask', 'write', 'yolo'];
+/** 打字改方向时回给 Agent 的拒绝说明（写给模型，不是界面文案）：用户的新说法就是紧跟着的那条插话。 */
+export function steerDenialNote(language: 'en' | 'zho'): string {
+  return language === 'en'
+    ? 'The user did not approve this step. Their next message says what to do instead — follow it.'
+    : '用户没有批准这一步，并在接下来的消息里说了要怎么改——照那条消息做。';
+}
+
 const APPROVAL_MODE_COPY: Record<ApprovalMode, { label: string; hint: string; icon: typeof Hand }> = {
   'always-ask': { label: 'agentPanel.approvalAlwaysAsk', hint: 'agentPanel.approvalAlwaysAskHint', icon: Hand },
   write: { label: 'agentPanel.approvalWrite', hint: 'agentPanel.approvalWriteHint', icon: RotateCw },
   yolo: { label: 'agentPanel.approvalYolo', hint: 'agentPanel.approvalYoloHint', icon: Zap },
 };
 /** 可设置按工具策略的工具：键与审批层的工具名一致（命令名或内置工具名）。 */
-const POLICY_TOOLS: ReadonlyArray<{ key: string; zho: string; en: string }> = [
-  { key: 'workflow.apply', zho: '修改画布', en: 'Edit canvas' },
-  { key: 'workflow.node.run', zho: '运行生成', en: 'Run generation' },
-  { key: 'workflow.image.tool', zho: '图片工具', en: 'Image tools' },
-  { key: 'workflow.video.tool', zho: '视频工具', en: 'Video tools' },
-  { key: 'workflow.audio.tool', zho: '音频工具', en: 'Audio tools' },
-  { key: 'iris_web_search', zho: '联网搜索', en: 'Web search' },
-  { key: 'iris_grep', zho: '本地文件搜索', en: 'Local file search' },
-];
 
 /** 输入框附件托盘：大圆角方块，1-2 张两列、3 张起三列；进出带错落缩放，托盘高度随内容平滑伸缩。纯展示，不改附件逻辑。 */
 function ComposerAttachmentTray({ attachments, label, removeLabel, kindLabel, onRemove }: {
@@ -2991,37 +3554,5 @@ function ComposerAttachmentTray({ attachments, label, removeLabel, kindLabel, on
       </motion.div>}
     </AnimatePresence>
   );
-}
-
-function ReferenceGroup({ label, items, onSelect, icon, empty, highlighted, optionId, onHover }: {
-  label: string;
-  items: AgentReference[];
-  onSelect: (reference: AgentReference) => void;
-  icon: (reference: AgentReference) => React.ReactNode;
-  empty: string;
-  highlighted?: AgentReference;
-  optionId: (reference: AgentReference) => string;
-  onHover: (reference: AgentReference) => void;
-}) {
-  return <section className="agent-reference-group"><strong>{label}</strong>{items.length
-    ? items.map(item => {
-      const active = item === highlighted;
-      return (
-        <button
-          type="button"
-          role="option"
-          id={optionId(item)}
-          aria-selected={active}
-          className={active ? 'is-highlighted' : undefined}
-          key={item.type + ':' + item.id}
-          // 不抢输入框焦点：鼠标按下时阻止默认聚焦，点击照常选中。
-          onMouseDown={event => event.preventDefault()}
-          onMouseEnter={() => onHover(item)}
-          onClick={() => onSelect(item)}
-          ref={active ? element => element?.scrollIntoView?.({ block: 'nearest' }) : undefined}
-        >{icon(item)}<span>{item.label}</span><small>{item.type === 'node' ? item.mediaType : item.mediaType?.replace(/^\w+\//, '')}</small></button>
-      );
-    })
-    : <p>{empty}</p>}</section>;
 }
 

@@ -364,6 +364,24 @@ pub struct ManagedAgentHost {
     /// Earliest time a respawn is allowed after an unexpected exit. Bounded
     /// crash recovery: a dead child is restarted, but not faster than this.
     next_respawn_at: Mutex<Option<Instant>>,
+    /// Per-process launcher secret (local-access hardening). Handed to the agent we
+    /// spawn on its stdin — never via env, argv or a file — so only this Rust process
+    /// and that agent know it. The agent issues write/exec approvals only to requests
+    /// carrying it, which this process sends only after a native confirmation dialog.
+    launcher_secret: String,
+}
+
+/// 32 random bytes from the OS RNG, hex-encoded. If the RNG fails the secret stays
+/// empty: fail closed — no write/exec approvals can be issued through this host.
+fn generate_launcher_secret() -> String {
+    let mut bytes = [0u8; 32];
+    match getrandom::fill(&mut bytes) {
+        Ok(()) => hex::encode(bytes),
+        Err(error) => {
+            log::warn!("launcher secret: OS RNG unavailable ({error}); native approvals disabled");
+            String::new()
+        }
+    }
 }
 
 const RESPAWN_BACKOFF: Duration = Duration::from_secs(2);
@@ -410,7 +428,15 @@ impl ManagedAgentHost {
             child: Mutex::new(None),
             shutting_down: AtomicBool::new(false),
             next_respawn_at: Mutex::new(None),
+            launcher_secret: generate_launcher_secret(),
         }
+    }
+
+    /// The launcher secret, but only for an agent this host spawned itself. A foreign
+    /// agent answering the same config never received it, so we do not send it there.
+    pub fn launcher_secret_for(&self, connection: &ManagedAgentConnection) -> Option<String> {
+        (connection.managed && !self.launcher_secret.is_empty())
+            .then(|| self.launcher_secret.clone())
     }
 
     pub fn ensure_connection(&self) -> Result<ManagedAgentConnection, String> {
@@ -492,7 +518,8 @@ impl ManagedAgentHost {
             .args(&launch.args)
             .current_dir(&launch.cwd)
             .env("IRIS_AGENT_CONFIG", &self.config_path)
-            .stdin(Stdio::null());
+            .env("IRIS_LAUNCHER_SECRET_STDIN", "1")
+            .stdin(Stdio::piped());
         // Route the child's output to a per-profile log instead of the void so
         // a failing agent leaves evidence; append so restarts keep history.
         match self.open_log() {
@@ -515,9 +542,16 @@ impl ManagedAgentHost {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000);
         }
-        let child = command
+        let mut child = command
             .spawn()
             .map_err(|error| format!("start Managed Agent: {error}"))?;
+        // Hand over the launcher secret on stdin (first line), then close stdin.
+        if let Some(mut stdin) = child.stdin.take() {
+            use std::io::Write;
+            if let Err(error) = writeln!(stdin, "{}", self.launcher_secret) {
+                log::warn!("Managed Agent launcher secret handoff failed: {error}");
+            }
+        }
         log::info!(
             "Managed Agent spawned via {:?} (pid {}).",
             launch.source,
@@ -568,6 +602,17 @@ impl ManagedAgentHost {
                 let _ = fs::remove_file(&self.lock_path);
             }
         }
+    }
+
+    /// Connection to an already running, healthy agent — never spawns one.
+    /// The local-access kill switch uses this so "stop everything" cannot start the agent.
+    pub fn running_connection(&self) -> Result<ManagedAgentConnection, String> {
+        let managed = self
+            .child
+            .lock()
+            .as_mut()
+            .is_some_and(|process| process.try_wait().ok().flatten().is_none());
+        self.read_ready_connection(managed)
     }
 
     pub fn shutdown(&self) -> bool {
@@ -743,8 +788,10 @@ mod tests {
             child: Mutex::new(Some(child)),
             shutting_down: AtomicBool::new(false),
             next_respawn_at: Mutex::new(None),
+            launcher_secret: generate_launcher_secret(),
         };
 
+        assert_eq!(host.launcher_secret.len(), 64);
         assert!(host.shutdown());
         assert!(!host.shutdown());
         assert_eq!(

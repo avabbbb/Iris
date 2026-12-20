@@ -35,12 +35,18 @@ const timeoutResult = {
   error: { code: 'EXTERNAL_AGENT_TIMEOUT', message: '外部 Agent 超时。外部 Agent 可能已消耗额度，Iris 不会自动重试。' },
 };
 
+// 本地访问 P0：会话目录已授权（写入 + 执行），批准凭证直接签好（不发任何请求）。
+const GRANTED_DEPS = {
+  fetchStatus: async () => ({ ok: true as const, enabled: true, grants: [{ id: 'g-film', path: '/work/film', name: 'film', modes: ['read', 'write', 'exec'], createdAt: '', expiresAt: '' }] }),
+  issueApproval: async () => ({ ok: true as const, token: 'tok', tokenId: 't', expiresAt: '' }),
+} as never;
+
 afterEach(() => { byoaExternalRunsStore.reset(); vi.restoreAllMocks(); setTokenUsageStorage(undefined); });
 
 describe('store: mayHaveSpent on the run record', () => {
   it('a timed-out delegation is recorded as error + mayHaveSpent, and is delegated exactly once', async () => {
     const delegate = vi.fn(async () => timeoutResult);
-    const res = await resumeCodexThreadFromIris({ threadId: THREAD.id, cwd: '/work/film', prompt: '再来', projectId: 'p1' }, delegate as never);
+    const res = await resumeCodexThreadFromIris({ threadId: THREAD.id, cwd: '/work/film', prompt: '再来', projectId: 'p1' }, delegate as never, GRANTED_DEPS);
     expect(res.mayHaveSpent).toBe(true);
     expect(delegate).toHaveBeenCalledTimes(1);
     const [run] = byoaExternalRunsStore.getSnapshot();
@@ -96,7 +102,7 @@ describe('sidebar: Codex session shows how much the run actually used', () => {
   it('after a timeout with known usage: shows real numbers (not "maybe"), does not rerun, and a manual re-run confirms with the last usage', async () => {
     // 用真实 store 逻辑：resume 走 resumeCodexThreadFromIris，委派是假的（不发任何请求）。
     const delegate = vi.fn(async () => timeoutResult);
-    const resume = vi.fn((input: Parameters<typeof resumeCodexThreadFromIris>[0]) => resumeCodexThreadFromIris(input, delegate as never));
+    const resume = vi.fn((input: Parameters<typeof resumeCodexThreadFromIris>[0]) => resumeCodexThreadFromIris(input, delegate as never, GRANTED_DEPS));
     renderSidebar(resume);
     await screen.findByTestId(`chat-codex-thread-${THREAD.id}`);
     expect(screen.queryByTestId(`chat-codex-usage-${THREAD.id}`)).toBeNull();
@@ -174,23 +180,21 @@ describe('sidebar: Codex session shows how much the run actually used', () => {
   });
 });
 
-describe('LOGO menu + member page', () => {
-  it('external member that may have spent shows its real usage in the menu and on its page', async () => {
+// 合并 origin/main：LOGO 菜单换成抽屉标签后，外部运行与用量在「任务」标签的「外部 Agent」组里。
+describe('Drawer 任务 tab: external run usage', () => {
+  it('external member that may have spent shows its real usage and the no-retry note, with no retry button', async () => {
     vi.doMock('../components/agent/AgentActivityPanel', () => ({ AgentActivityPanel: () => <div /> }));
     const { AgentDrawerSections } = await import('../components/agent/AgentDrawerSections');
     byoaExternalRunsStore.start({ id: 'byoa-run-x', agent: 'codex', prompt: '再加一镜雨天', projectId: 'p1' });
     byoaExternalRunsStore.finish('byoa-run-x', { ok: false, summary: '外部 Agent 超时', mayHaveSpent: true, usage: SPENT_USAGE });
     render(<AgentDrawerSections projectId="p1"><div>chat body</div></AgentDrawerSections>);
-    fireEvent.click(screen.getByRole('button', { name: '切换奶家人' }));
-    const chip = screen.getByTestId('agent-team-spent-byoa-run-x');
-    expect(chip).toHaveTextContent('gpt-5.5 · 3.2 万 token');
-    fireEvent.click(chip.closest('button')!);
-    const page = screen.getByTestId('agent-member-page');
-    expect(page).toHaveTextContent('出错了');
-    expect(screen.getByTestId('agent-member-usage')).toHaveTextContent('Codex · gpt-5.5 · 3.2 万 token');
+    fireEvent.click(screen.getByRole('tab', { name: /^任务/ }));
+    const row = screen.getByText('Codex（外部）').closest('[data-member-kind]') as HTMLElement;
+    expect(row).toHaveTextContent('出错了');
+    expect(screen.getByTestId('agent-team-spent-byoa-run-x')).toHaveTextContent('Codex · gpt-5.5 · 3.2 万 token');
     expect(screen.getByTestId('byoa-spent-note')).toHaveTextContent(BYOA_SPENT_COPY.zho.noRetry);
-    // 成员页没有任何重试按钮
-    expect(page.querySelectorAll('button')).toHaveLength(1);
+    // 外部运行这一行没有任何重试按钮
+    expect(row.querySelectorAll('button')).toHaveLength(0);
   });
 });
 
@@ -226,10 +230,10 @@ describe('ledger: every external run lands in the existing Token 用量 ledger',
     const conn = { url: 'http://127.0.0.1:1', token: 't' } as never;
     const timeoutBody = { ok: false, error: { code: 'EXTERNAL_AGENT_TIMEOUT', message: 'x', details: { runId: 'run-t', mayHaveSpent: true, threadId: THREAD.id, usage: SPENT_USAGE, rateLimits: RATE } } };
     const fetchTimeout = vi.fn(async () => new Response(JSON.stringify(timeoutBody), { status: 504 }));
-    const r1 = await delegateExternalAgentViaBridge({ agent: 'codex', prompt: 'x', authorizedDir: '/w', approved: true }, conn, fetchTimeout as never);
+    const r1 = await delegateExternalAgentViaBridge({ agent: 'codex', prompt: 'x', grantId: 'g1', approvalToken: 'tok' }, conn, fetchTimeout as never);
     expect(r1).toMatchObject({ ok: false, mayHaveSpent: true, threadId: THREAD.id, usage: { totalTokens: 32000, source: 'rollout', model: 'gpt-5.5' }, rateLimits: { after: { primary: { usedPercent: 45 } } } });
     const okBody = { ok: true, runId: 'run-s', summary: 'done', artifacts: [], usage: { ...SPENT_USAGE, source: 'jsonl', totalTokens: 1000 } };
-    const r2 = await delegateExternalAgentViaBridge({ agent: 'codex', prompt: 'x', authorizedDir: '/w', approved: true }, conn, (async () => new Response(JSON.stringify(okBody), { status: 200 })) as never);
+    const r2 = await delegateExternalAgentViaBridge({ agent: 'codex', prompt: 'x', grantId: 'g1', approvalToken: 'tok' }, conn, (async () => new Response(JSON.stringify(okBody), { status: 200 })) as never);
     expect(r2.usage?.source).toBe('jsonl');
     const recs = listTokenUsage().filter(r => r.source === 'byoa-codex');
     expect(recs.map(r => r.runId)).toEqual(expect.arrayContaining(['run-t', 'run-s']));

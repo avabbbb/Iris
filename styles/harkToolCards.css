@@ -73,55 +73,102 @@
 .workflow-agent__typing > i:nth-child(3) { animation-delay: 320ms; }
 @keyframes hark-typing { 0%, 70%, 100% { opacity: 0.35; transform: none; } 35% { opacity: 1; transform: translateY(-2px); } }
 
-/* ── 审批卡（订单 / 审批式）：中性描边、薄荷只给主按钮；次要动作是左侧的文字按钮；一个主按钮原地变标签 ── */
+/* ── 审批卡（2026-12-13，参照 taste/claude-code · taste/codex）──────────────
+   头「需要你确认 · 工具」→ 标题（做什么）→ 灰字（为什么）→ 内嵌框（具体改动 / 参数，深一级的底）→ 编号选项行 → 键盘提示。
+   高亮行 = 主动作：浅底 + 薄荷编号 + 薄荷 ⏎ 键帽；没有第二个主按钮。圆角：外框 10，行与内框 6（同心：10 − 4）。 */
 .flv-card.agent-confirm {
   --card-accent: var(--isl-mint);
   border-color: var(--craft-float-stroke);
-  border-radius: var(--craft-r-lg);
+  border-radius: var(--card-r);
   background: var(--craft-content-raised);
   box-shadow: var(--craft-float-shadow);
 }
 .flv-card.agent-confirm:focus-visible { box-shadow: var(--craft-float-shadow), 0 0 0 1px color-mix(in srgb, var(--isl-mint) 45%, transparent); }
-.flv-card.agent-confirm .flv-card__icon { border-radius: var(--craft-r-sm); color: var(--isl-mint); background: color-mix(in srgb, var(--isl-mint) 12%, transparent); box-shadow: none; }
+.flv-card.agent-confirm .flv-card__icon { border-radius: var(--card-r-inner); color: var(--isl-mint); background: color-mix(in srgb, var(--isl-mint) 12%, transparent); box-shadow: none; }
 .flv-card.agent-confirm .flv-card__label { color: var(--isl-ink-soft); font-weight: 500; }
-.flv-card.agent-confirm .agent-confirm__title { font-size: var(--craft-t-title); font-weight: 600; }
-.flv-card.agent-confirm .agent-confirm__comment { margin: var(--craft-s-2) 12px 0; color: var(--isl-ink-ghost); font-size: var(--craft-t-small); }
-.flv-card.agent-confirm .flv-card__foot { border-top: 0; padding: var(--craft-s-2); }
-.flv-card.agent-confirm .flv-card__foot-actions { width: 100%; }
-.flv-card.agent-confirm .agent-confirm__deny,
-.flv-card.agent-confirm .agent-confirm__allow--session {
-  background: transparent;
+.flv-card.agent-confirm .agent-confirm__title { font-size: var(--craft-t-read); font-weight: 600; line-height: 1.4; }
+.flv-card.agent-confirm .agent-confirm__reason { margin-top: 2px; }
+.flv-card.agent-confirm .agent-confirm__target {
+  /* 内嵌面板与选项行统一外扩到距卡边 4px、内缩 8px：所有文字都落在 12px 这条线上，与标题、页脚对齐。 */
+  margin: var(--craft-s-2) var(--craft-s-1) 0;
+  border-radius: var(--card-r-inner);
+  padding: var(--craft-s-2);
   color: var(--isl-ink-soft);
-  font-weight: 500;
+  background: color-mix(in srgb, black 24%, transparent);
+  font-size: var(--craft-t-small);
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
-.flv-card.agent-confirm .agent-confirm__deny { margin-right: auto; }
-.flv-card.agent-confirm .agent-confirm__deny:hover:not(:disabled),
-.flv-card.agent-confirm .agent-confirm__allow--session:hover:not(:disabled) { background: var(--craft-hover); color: var(--isl-ink); }
-.flv-card.agent-confirm .flv-card__btn { height: 36px; border-radius: calc(var(--craft-r-lg) - var(--craft-s-2)); }
-.flv-card.agent-confirm .agent-confirm__allow { min-width: 112px; background: var(--isl-mint); color: var(--isl-on-accent); }
-.flv-card.agent-confirm .agent-confirm__allow:hover:not(:disabled) { background: color-mix(in srgb, var(--isl-mint) 88%, white); }
+.flv-card.agent-confirm .agent-confirm__options { display: grid; gap: 2px; margin: var(--craft-s-2) var(--craft-s-1) 0; padding: 0; list-style: none; }
+.flv-card.agent-confirm .agent-confirm__option-item { min-width: 0; }
+.flv-card.agent-confirm .agent-confirm__option {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  align-items: center;
+  gap: var(--craft-s-2);
+  border: 0;
+  border-radius: calc(var(--card-r) - var(--craft-s-1));
+  padding: 6px var(--craft-s-2);
+  color: var(--isl-ink);
+  background: transparent;
+  font: inherit;
+  font-size: var(--craft-t-body);
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--craft-d-1) var(--craft-ease-out), color var(--craft-d-1) var(--craft-ease-out);
+}
+.flv-card.agent-confirm .agent-confirm__option[data-active] { background: var(--craft-selected); }
+.flv-card.agent-confirm .agent-confirm__option:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.flv-card.agent-confirm .agent-confirm__option:disabled { opacity: 0.4; cursor: not-allowed; }
 .flv-card.agent-confirm .agent-confirm__allow[data-phase='working'] { opacity: 0.85; cursor: progress; }
-.flv-card.agent-confirm .agent-confirm__allow .flv-card__enter { border-color: color-mix(in srgb, var(--isl-on-accent) 25%, transparent); color: var(--isl-on-accent); background: transparent; }
+.flv-card.agent-confirm .agent-confirm__num { flex: none; width: 16px; color: var(--isl-ink-ghost); font: 500 var(--craft-t-small) / 18px var(--font-machine, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+.flv-card.agent-confirm .agent-confirm__option[data-active] .agent-confirm__num { color: var(--isl-mint); }
+.flv-card.agent-confirm .agent-confirm__label { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.flv-card.agent-confirm .agent-confirm__deny .agent-confirm__label { color: var(--isl-ink-soft); }
+.flv-card.agent-confirm .agent-confirm__deny[data-active] .agent-confirm__label { color: var(--isl-ink); }
+.flv-card.agent-confirm .agent-confirm__key,
+.flv-card.agent-confirm .agent-confirm__option .flv-card__enter {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--card-r-key);
+  padding: 0 4px;
+  color: var(--isl-ink-ghost);
+  background: var(--craft-hover);
+  font: 500 10px / 1 var(--font-machine, ui-monospace, monospace);
+  opacity: 1;
+}
+.flv-card.agent-confirm .agent-confirm__option[data-active] .flv-card__enter { color: var(--isl-on-accent); background: var(--isl-mint); }
+.flv-card.agent-confirm .flv-card__foot { margin-top: var(--craft-s-1); border-top: 0; padding: var(--craft-s-1) var(--craft-s-3) 10px; }
+.flv-card.agent-confirm .agent-confirm__keys { color: var(--isl-ink-ghost); font-size: var(--craft-t-meta); letter-spacing: 0.01em; }
 
 /* ── 提问卡：最后一个元素，短；选项是安静的行，表单是挂在问题上的小卡 ── */
 .flv-card.agent-ask {
   --card-accent: var(--isl-mint);
   border-color: var(--craft-float-stroke);
-  border-radius: var(--craft-r-lg);
+  border-radius: var(--card-r);
   background: var(--craft-content-raised);
   box-shadow: var(--craft-float-shadow);
 }
 .flv-card.agent-ask:focus-visible { box-shadow: var(--craft-float-shadow), 0 0 0 1px color-mix(in srgb, var(--isl-mint) 45%, transparent); }
-.flv-card.agent-ask .flv-card__icon { border-radius: var(--craft-r-sm); color: var(--isl-mint); background: color-mix(in srgb, var(--isl-mint) 12%, transparent); box-shadow: none; }
+.flv-card.agent-ask .flv-card__icon { border-radius: var(--card-r-inner); color: var(--isl-mint); background: color-mix(in srgb, var(--isl-mint) 12%, transparent); box-shadow: none; }
 .flv-card.agent-ask .agent-ask__question { font-size: var(--craft-t-read); font-weight: 600; }
 .flv-card.agent-ask .agent-ask__options { gap: 2px; }
-.flv-card.agent-ask .agent-ask__option { border-color: transparent; border-radius: calc(var(--craft-r-lg) - var(--craft-s-2)); background: transparent; }
+.flv-card.agent-ask .agent-ask__option { border-color: transparent; border-radius: var(--card-r-control); background: transparent; }
 .flv-card.agent-ask .agent-ask__option::before { display: none; }
 .flv-card.agent-ask .agent-ask__option:hover,
 .flv-card.agent-ask .agent-ask__option[data-active] { border-color: transparent; background: var(--craft-hover); }
 .flv-card.agent-ask .agent-ask__option[data-checked] { border-color: transparent; background: var(--craft-selected); }
 .flv-card.agent-ask .agent-ask__option[data-checked] .agent-ask__key { color: var(--isl-on-accent); background: var(--isl-mint); }
-.flv-card.agent-ask .flv-card__btn { height: 36px; border-radius: calc(var(--craft-r-lg) - var(--craft-s-2)); }
+.flv-card.agent-ask .flv-card__btn { height: 36px; border-radius: var(--card-r-control); }
 .flv-card.agent-ask .flv-card__btn--primary { background: var(--isl-mint); color: var(--isl-on-accent); }
 .flv-card.agent-ask .flv-card__foot { border-top: 0; }
 
@@ -169,6 +216,7 @@
   .agent-steps[data-tone][data-live-card] { animation: none; }
   .workflow-agent__typing > i { animation: none; opacity: 0.7; }
   .agent-steps__toggle { transition: none; }
+  .flv-card.agent-confirm .agent-confirm__option { transition: none; }
 }
 
 /* ── 2026-12-04 Hark 对比 T2 / T6 / T7 / T8 ─────────────────────────────── */

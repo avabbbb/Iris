@@ -3,7 +3,7 @@
 // 面板仍是生命周期所有者：卸载时 close，行为与抽取前一致。
 import type { TurnContextDraft } from './turnContext';
 import type { ImageContent } from '@earendil-works/pi-ai';
-import type { WorkflowNode } from '../components/workflow/types';
+import type { WorkflowDraftAgentAttribution, WorkflowNode } from '../components/workflow/types';
 import type { AgentConfirmRequest } from './agentSpendMandate';
 import type { AgentConfirmVerdict } from './runApproval';
 import type { AgentSearchCredential } from './agentWebSearch';
@@ -45,7 +45,8 @@ export interface RuntimeKernel {
   close(): Promise<void>;
   subscribe(listener: RuntimeListener): () => void;
   snapshot(): Promise<unknown>;
-  send(text: string, images?: ImageContent[], skillAttachment?: ProductionSkillAttachment | null, turnContext?: TurnContextDraft | null): Promise<unknown>;
+  /** turnSkills：这条消息 @ 的技能，只作用于这一轮（不绑定会话）。 */
+  send(text: string, images?: ImageContent[], skillAttachment?: ProductionSkillAttachment | null, turnContext?: TurnContextDraft | null, turnSkills?: readonly ProductionSkillAttachment[]): Promise<unknown>;
   cancel(): void;
   /** 运行中插话；没在跑时返回 false。旧替身可不实现。 */
   steer?(text: string, images?: ImageContent[], id?: string, turnContext?: TurnContextDraft | null): boolean;
@@ -188,6 +189,8 @@ export class BrowserAgentRuntime {
         }) : undefined))
         .catch(() => undefined);
     }
+    // 工具先于内核创建：署名经这个引用在调用时读内核当前回合的会话。
+    const kernelRef: { current?: { agentAttribution?: () => WorkflowDraftAgentAttribution | undefined } } = {};
     const kernel = options.kernel ?? new BrowserAgentKernel({
       projectId: deps.projectId,
       route: deps.route,
@@ -196,6 +199,7 @@ export class BrowserAgentRuntime {
         confirm: deps.confirm,
         ask: deps.ask,
         activeChangeSetId: '',
+        getAgentAttribution: () => kernelRef.current?.agentAttribution?.(),
         getNodes: deps.getNodes,
         // 委派回合进行时强制套用无人值守的受限上下文，不跟随面板模式（只沿用用户的按工具策略）。
         getApproval: () => (policyState.override
@@ -211,6 +215,7 @@ export class BrowserAgentRuntime {
       ...(deps.contextWindow ? { contextWindow: deps.contextWindow } : {}),
       toolLoading: deps.toolLoading ?? 'lazy',
     });
+    kernelRef.current = kernel as { agentAttribution?: () => WorkflowDraftAgentAttribution | undefined };
     await kernel.openSession();
     const runtime = new BrowserAgentRuntime(deps.projectId, kernel, policyState, deps.getDraftVersion);
     runtime.detach = kernel.subscribe(event => {
@@ -247,7 +252,8 @@ export class BrowserAgentRuntime {
     return this.kernel.snapshot();
   }
 
-  send(text: string, images?: ImageContent[], skillAttachment?: ProductionSkillAttachment | null, turnContext?: TurnContextDraft | null): Promise<unknown> {
+  send(text: string, images?: ImageContent[], skillAttachment?: ProductionSkillAttachment | null, turnContext?: TurnContextDraft | null, turnSkills?: readonly ProductionSkillAttachment[]): Promise<unknown> {
+    if (turnSkills?.length) return this.kernel.send(text, images, skillAttachment, turnContext ?? null, turnSkills);
     return turnContext ? this.kernel.send(text, images, skillAttachment, turnContext) : this.kernel.send(text, images, skillAttachment);
   }
 

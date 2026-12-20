@@ -1,0 +1,125 @@
+/* Codex 式工具活动行（2026-12-14，用户「你看看 codex 是咋样的」；components/agent/AgentToolSteps.tsx ActivityRow / ThoughtStep）。
+   参照 openai/codex：TUI codex-rs/tui/src/exec_cell/render.rs「• Explored / └ Read SKILL.md」「• Ran cmd / └ 输出 ≤5 行 … +N lines」，
+   桌面版：一轮的工具折成一行灰色汇总「Explored 2 files, 2 searches ›」，点开一行一个调用，再点一行才看输出。
+   Iris：收据 = 一行灰字（单步「使用技能 vox-director」）；展开 = 左侧一条发丝竖线（TUI 的 └ 缩进）+ 一行一个「动词 对象」，
+   无卡底、无图标圆盘；输出默认收起，点开是一块等宽小预览（内嵌面板圆角 6，同 --card-r-inner）。颜色只用 --isl-ink / -soft / -ghost 与 --craft-*。 */
+
+/* 展开后的列表：不再是一张玻璃卡，而是贴在收据下面、左边一条竖线的缩进清单。 */
+:root:root:root .agent-steps[data-tone]:not([data-live-card]):not([data-folded]) .agent-steps__list[data-activity],
+:root:root:root .agent-steps .agent-steps__list[data-activity] {
+  display: grid;
+  gap: 0;
+  margin: 2px 0 2px 7px;
+  border-left: 1px solid color-mix(in srgb, var(--isl-ink) 12%, transparent);
+  border-radius: 0;
+  padding: 0 0 0 10px;
+  background: transparent;
+  box-shadow: none;
+}
+.agent-steps__list[data-activity] > .agent-act::before { content: none; }
+
+.agent-act { position: relative; display: grid; min-width: 0; gap: 2px; padding: 0; }
+.agent-act__row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  justify-self: start;
+  min-width: 0;
+  max-width: calc(100% + 6px);
+  min-height: 24px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 6px; /* = --card-r-inner */
+  padding: 3px 6px;
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--craft-d-1, 120ms) var(--craft-ease-out, ease), color var(--craft-d-1, 120ms) var(--craft-ease-out, ease);
+}
+.agent-act__row:not(:disabled):hover { background: var(--craft-hover, rgba(255, 255, 255, 0.05)); color: var(--isl-ink); }
+.agent-act__row:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.agent-act__row:disabled { cursor: default; opacity: 1; }
+/* 动词：次级墨色、中等字重（Codex 的「Read / Ran」）；对象：更淡一级，一行省略。 */
+.agent-act__verb { flex: none; color: inherit; font-weight: 500; white-space: nowrap; }
+.agent-act__target { min-width: 0; overflow: hidden; color: var(--isl-ink-ghost); text-overflow: ellipsis; white-space: nowrap; }
+.agent-act__row:not(:disabled):hover .agent-act__target { color: var(--isl-ink-soft); }
+.agent-act__failed { flex: none; color: var(--isl-ink-ghost); font-size: 11px; }
+.agent-act__time { flex: none; color: var(--isl-ink-ghost); font-size: 11px; font-variant-numeric: tabular-nums; }
+.agent-act__chev { flex: none; align-self: center; color: var(--isl-ink-ghost); transition: transform var(--craft-d-2, 200ms) var(--craft-ease-out, ease); }
+.agent-act[data-open] > .agent-act__row .agent-act__chev { transform: rotate(90deg); }
+.agent-act[data-open] > .agent-act__row { color: var(--isl-ink); }
+.agent-act:is([data-status='error'], [data-status='denied']) .agent-act__verb { color: var(--isl-ink-ghost); }
+
+/* 输出预览：等宽、最多 5 行（AgentToolSteps 截断），一块很淡的内嵌底，不描边。 */
+.agent-act__out {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 0 6px;
+  border-radius: 6px; /* = --card-r-inner */
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--isl-ink) 4%, transparent);
+}
+.agent-act__out pre {
+  max-height: 260px;
+  margin: 0;
+  overflow: auto;
+  color: var(--isl-ink-soft);
+  font: 400 11px / 1.6 var(--font-machine, ui-monospace, 'SF Mono', Menlo, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent-act__out--prose p { margin: 0; color: var(--isl-ink-soft); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-act__empty { margin: 0; color: var(--isl-ink-ghost); font-size: 11px; }
+.agent-act__more {
+  justify-self: start;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: -4px;
+  background: transparent;
+  color: var(--isl-ink-ghost);
+  font: 400 11px / 18px var(--font-machine, ui-monospace, monospace);
+  cursor: pointer;
+}
+.agent-act__more:hover { background: var(--craft-hover, rgba(255, 255, 255, 0.05)); color: var(--isl-ink-soft); }
+.agent-act__raw > summary { width: max-content; color: var(--isl-ink-ghost); font-size: 11px; line-height: 18px; cursor: pointer; list-style: none; }
+.agent-act__raw > summary::-webkit-details-marker { display: none; }
+.agent-act__raw > summary:hover { color: var(--isl-ink-soft); }
+.agent-act__raw[open] > summary { margin-bottom: 4px; }
+.agent-act__thumbs { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+.agent-act__thumbs img { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; box-shadow: inset 0 0 0 1px var(--craft-tools-stroke, rgba(255, 255, 255, 0.08)); }
+
+/* 画布面板（右侧抽屉）沿用 TapNow 那一档灰：收据与行同一种 55% 白。 */
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-act__row { color: rgba(242, 243, 245, 0.62); }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-act__target,
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-act__time,
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-act__failed { color: rgba(242, 243, 245, 0.42); }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-act__row:not(:disabled):hover,
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-act[data-open] > .agent-act__row { color: rgba(242, 243, 245, 0.88); }
+.workflow-agent.agent-conversation:not(.agent-conversation--page) .agent-act__out pre { color: rgba(242, 243, 245, 0.6); }
+/* 收据汇总一行写完，太长省略（完整句子在 title 里）。 */
+.agent-steps__receipt .agent-steps__count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 单调用组 = 一层（2026-12-14，用户批准）：收据就是那一行「动词 对象 ›」，点开直接是输出预览——没有中间一行、没有左侧竖线。
+   并进来的「已思考」是收据上方独立的一行（data-flat），同样不画竖线。 */
+:root:root:root .agent-steps[data-tone]:not([data-live-card]) .agent-steps__list[data-activity][data-flat],
+:root:root:root .agent-steps .agent-steps__list[data-activity][data-flat] {
+  margin: 0;
+  border-left: 0;
+  padding: 0;
+}
+.agent-steps[data-single] > .agent-act__thumbs { margin: 2px 0 4px; }
+.agent-steps[data-single] > .agent-act__out { margin: 2px 0 6px; }
+.agent-steps[data-single] > .agent-steps__receipt:disabled { cursor: default; }
+.agent-steps[data-single] > .agent-steps__receipt:disabled:hover { background: transparent; color: inherit; }
+/* 画布会话卡轨迹行跳过来时的高亮：单调用组落在整组上，多调用组落在那一行上（旧的 .agent-step 写法在 workflow.css）。 */
+:is(.agent-steps[data-single], .agent-act)[data-jump-target] { outline: 2px solid color-mix(in srgb, var(--isl-mint) 60%, transparent); outline-offset: 1px; border-radius: var(--isl-r-sm); }
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-act__row, .agent-act__chev { transition: none; }
+}

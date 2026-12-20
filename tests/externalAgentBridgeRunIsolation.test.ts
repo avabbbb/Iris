@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDelegationRunId, delegateToExternalAgent, prepareDelegationRunDir } from '../agent/external-agent-bridge.js';
+import { createDelegationRunId, prepareDelegationRunDir } from '../agent/external-agent-bridge.js';
+import { grantedDelegate } from './helpers/grantedDelegate';
 
 // 假 Agent：先读自己的任务文件，等一会儿（让两次运行重叠），再把读到的目标写进自己的产物目录。
 function slowEchoSpawn(delayMs: number) {
@@ -26,8 +27,8 @@ describe('external agent delegation run isolation', () => {
 
   it('two concurrent runs in one directory each see their own context and harvest only their own outputs', async () => {
     const [a, b] = await Promise.all([
-      delegateToExternalAgent({ approved: true, agent: 'codex', prompt: '任务甲', authorizedDir: dir, projectId: 'p1' }, { probedAgents: probed, spawnImpl: slowEchoSpawn(300) }),
-      delegateToExternalAgent({ approved: true, agent: 'claude', prompt: '任务乙', authorizedDir: dir, projectId: 'p1' }, { probedAgents: probed, spawnImpl: slowEchoSpawn(50) }),
+      grantedDelegate({ approved: true, agent: 'codex', prompt: '任务甲', authorizedDir: dir, projectId: 'p1' }, { probedAgents: probed, spawnImpl: slowEchoSpawn(300) }),
+      grantedDelegate({ approved: true, agent: 'claude', prompt: '任务乙', authorizedDir: dir, projectId: 'p1' }, { probedAgents: probed, spawnImpl: slowEchoSpawn(50) }),
     ]);
     expect(a.runId).not.toBe(b.runId);
     expect(a.summary).toBe(a.runId);
@@ -44,7 +45,7 @@ describe('external agent delegation run isolation', () => {
   });
 
   it('context.json names its own run and the relative output directory', async () => {
-    const res = await delegateToExternalAgent(
+    const res = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: '写说明', authorizedDir: dir, projectId: 'p2' },
       { probedAgents: probed, spawnImpl: slowEchoSpawn(0), runIdImpl: () => 'run-fixed' },
     );

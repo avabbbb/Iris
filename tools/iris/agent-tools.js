@@ -507,3 +507,139 @@ export function agentToolInputSchema(spec, { omit = [], extra = {}, requiredExtr
   const required = [...spec.inputSchema.required.filter(name => !omit.includes(name)), ...requiredExtra];
   return { type: 'object', additionalProperties: false, properties, required };
 }
+
+// ---------------------------------------------------------------------------
+// 本地访问工具（本地访问 P0，2026-12-20）
+// ---------------------------------------------------------------------------
+// 这些工具不属于 canonical command registry（不进 AGENT_TOOL_SPECS，也不会出现在 MCP / DSH / 本机 Agent 宿主）：
+// 只在浏览器内置 Agent 里、且本机 Runtime 已连接并支持本地访问、且页面在桌面版或本机开发页时出现。
+// 所有路径都相对某个文件夹授权（grantId），由 Runtime 在服务端解析；写 / 执行 / 委派每次都要用户在确认卡上点「允许」，
+// Runtime 当场签发一次性批准凭证（绑定 工具 + 参数 + grantId，60 秒），模型无法自填批准。
+
+const GRANT_ID_FIELD = Object.freeze({ type: 'string', minLength: 1, description: '文件夹授权 id（先用 iris_local_folders 查看或请求授权）' });
+const RELATIVE_PATH_FIELD = Object.freeze({ type: 'string', description: '相对授权文件夹根目录的路径；不能用 .. 或绝对路径越界' });
+
+const LOCAL_ACCESS_DEFINITIONS = [
+  {
+    name: 'iris_local_folders',
+    command: 'local.fs.grants',
+    tier: 'read',
+    description: '查看用户授权给 Iris 的本地文件夹（grantId、路径、权限 read/write/exec、过期时间）；action=request 会在桌面版弹出系统对话框，让用户自己选一个文件夹并授权（modes 默认 read）。本地读写 / 执行都必须先有授权。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['list', 'request'], description: '默认 list' },
+        modes: { type: 'array', items: { type: 'string', enum: ['read', 'write', 'exec'] }, description: 'request 时申请的权限；exec 隐含 write' },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'iris_local_list',
+    command: 'local.fs.list',
+    tier: 'read',
+    description: '列出授权文件夹里某个子目录的条目（名字、类型 file/dir/symlink、大小），最多 500 条，不跟随符号链接。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { grantId: GRANT_ID_FIELD, path: { ...RELATIVE_PATH_FIELD, description: '子目录，省略为根目录' } },
+      required: ['grantId'],
+    },
+  },
+  {
+    name: 'iris_local_read',
+    command: 'local.fs.read',
+    tier: 'read',
+    description: '读取授权文件夹里的一个文件：文本按 utf8 返回，二进制按 base64；默认最多 256KB（maxBytes 最大 2MB），超出时 truncated=true。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        grantId: GRANT_ID_FIELD,
+        path: RELATIVE_PATH_FIELD,
+        maxBytes: { type: 'number', minimum: 1, maximum: 2097152 },
+      },
+      required: ['grantId', 'path'],
+    },
+  },
+  {
+    name: 'iris_local_write',
+    command: 'local.fs.write',
+    tier: 'write',
+    approvalTool: 'local.fs.write',
+    description: '在授权文件夹（需要 write 权限）里写一个文件；每次都会请用户确认。已存在的文件默认不覆盖，覆盖需 overwrite=true。单次上限 8MB；encoding=base64 写二进制。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        grantId: GRANT_ID_FIELD,
+        path: RELATIVE_PATH_FIELD,
+        content: { type: 'string', description: '文件内容（utf8 文本或 base64）' },
+        encoding: { type: 'string', enum: ['utf8', 'base64'] },
+        overwrite: { type: 'boolean' },
+      },
+      required: ['grantId', 'path', 'content'],
+    },
+  },
+  {
+    name: 'iris_local_exec',
+    command: 'local.exec',
+    tier: 'exec',
+    approvalTool: 'local.exec',
+    description: '在授权文件夹（需要 exec 权限）里运行 ffmpeg / ffprobe / node / python（不经 shell，argv 数组），每次都会请用户确认并展示完整命令。30–120 秒时限，输出 256KB 上限，子进程环境去掉密钥；新产物自动进 Agent 素材。注意 node / python 能执行任意代码，只在用户明确要求时使用。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        grantId: GRANT_ID_FIELD,
+        runtime: { type: 'string', enum: ['ffmpeg', 'ffprobe', 'node', 'python'] },
+        args: { type: 'array', items: { type: 'string' }, description: '参数数组，路径相对授权文件夹' },
+        outputSubdir: { ...RELATIVE_PATH_FIELD, description: '产物子目录（相对授权文件夹）' },
+        timeoutMs: { type: 'number', minimum: 1000, maximum: 120000 },
+        label: { type: 'string' },
+        allowNetwork: { type: 'boolean', description: '默认 false（沙箱里断网）。只有命令确实要联网（下载、调远程接口）时设 true；用户会在确认时看到「需要联网」并单独确认。' },
+      },
+      required: ['grantId', 'runtime', 'args'],
+    },
+  },
+  {
+    name: 'iris_local_delegate',
+    command: 'local.delegate',
+    tier: 'exec',
+    approvalTool: 'local.delegate',
+    description: '把任务交给用户本机已安装的 Codex 或 Claude Code，在授权文件夹（需要 write + exec 权限）里完成，产物写进 iris-outputs/ 后自动收回；每次都会请用户确认。Codex 用 workspace-write 沙箱，Claude 只能改授权文件夹、不能用 Bash / 联网工具。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        grantId: GRANT_ID_FIELD,
+        agent: { type: 'string', enum: ['codex', 'claude'] },
+        prompt: { type: 'string', minLength: 1 },
+        timeoutMs: { type: 'number', minimum: 5000, maximum: 300000 },
+      },
+      required: ['grantId', 'agent', 'prompt'],
+    },
+  },
+];
+
+export const LOCAL_ACCESS_TOOL_SPECS = Object.freeze(LOCAL_ACCESS_DEFINITIONS.map(definition => Object.freeze({
+  name: definition.name,
+  command: definition.command,
+  tier: definition.tier,
+  approvalTool: definition.approvalTool || null,
+  description: definition.description,
+  surfaces: Object.freeze(['builtin']),
+  write: definition.tier !== 'read',
+  inputSchema: Object.freeze(definition.inputSchema),
+})));
+
+export const LOCAL_ACCESS_TOOL_NAMES = Object.freeze(LOCAL_ACCESS_TOOL_SPECS.map(spec => spec.name));
+
+/**
+ * 本地访问工具只在三个条件同时满足时可见：本机 Runtime 已连接、Runtime 声明支持本地访问、
+ * 页面宿主允许（桌面版或本机开发页）。任何一个不满足都返回空列表（纯网页版永远看不到）。
+ */
+export function getLocalAccessToolSpecs({ runtimeConnected = false, localAccessSupported = false, hostAllowed = false } = {}) {
+  return runtimeConnected === true && localAccessSupported === true && hostAllowed === true ? [...LOCAL_ACCESS_TOOL_SPECS] : [];
+}

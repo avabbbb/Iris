@@ -2,7 +2,10 @@
 // 只在内存里：给 LOGO 菜单「奶家人」名单显示「外部」成员用，不落盘、不是第二套会话库（AGENTS.md §1.2）。
 import {
   delegateExternalAgentViaBridge,
+  fetchLocalAccessStatus,
+  issueLocalApprovalToken,
   type ByoaSharedTurn,
+  type LocalFolderGrant,
 } from './localExecBridgeClient';
 import type { PartitionedAssetRecord } from './agentAssetLineage';
 import type { ByoaRateLimits, ByoaRunUsage } from './byoaUsage';
@@ -92,23 +95,58 @@ export function byoaLatestRateLimitRun(list: readonly ByoaExternalRun[]): ByoaEx
 
 let seq = 0;
 
+/** 规范化目录路径用于比较（统一分隔符、去尾斜杠；Windows 盘符不分大小写）。 */
+function normDir(dir: string): string {
+  const unified = dir.replace(/\\/g, '/').replace(/\/+$/, '');
+  return /^[A-Za-z]:\//.test(unified) ? unified.toLowerCase() : unified;
+}
+
+/** 会话目录对应的有效文件夹授权：路径完全一致，且含写入 + 执行（本地访问 P0：Runtime 只认 grantId，不认网页给的路径）。 */
+export function findGrantForDir(grants: readonly LocalFolderGrant[], cwd: string): LocalFolderGrant | undefined {
+  const want = normDir(cwd);
+  return grants.find(grant => normDir(grant.path) === want && grant.modes.includes('write') && grant.modes.includes('exec'));
+}
+
+export interface ResumeCodexDeps {
+  fetchStatus: typeof fetchLocalAccessStatus;
+  issueApproval: typeof issueLocalApprovalToken;
+}
+
+const defaultResumeDeps: ResumeCodexDeps = { fetchStatus: fetchLocalAccessStatus, issueApproval: issueLocalApprovalToken };
+
 /**
- * 让 Codex 接着做本机一条已有会话（用户在侧栏点了「确认派给 Codex」= 显式批准）。
- * 在会话自己的工作目录里跑（Bridge 端校验目录存在），产物照常进 Agent 资产。
+ * 让 Codex 接着做本机一条已有会话（用户在侧栏点了「确认派给 Codex」）。
+ * 本地访问 P0：会话目录必须已有文件夹授权（写入 + 执行），再由 Runtime 签一次性批准凭证
+ * （桌面版先弹系统原生确认框；批准绑定 agent + 任务 + 会话 id + grantId），Bridge 只认 grantId + 凭证。
+ * 产物照常进 Agent 资产。
  */
 export async function resumeCodexThreadFromIris(
   input: { threadId: string; cwd: string; prompt: string; projectId?: string },
   delegate: typeof delegateExternalAgentViaBridge = delegateExternalAgentViaBridge,
+  deps: ResumeCodexDeps = defaultResumeDeps,
 ): Promise<{ ok: boolean; summary?: string; artifacts: PartitionedAssetRecord[]; sharedTurn?: ByoaSharedTurn; mayHaveSpent?: boolean; usage?: ByoaRunUsage; rateLimits?: ByoaRateLimits; error?: { code?: string; message?: string } }> {
   seq += 1;
   const id = `byoa-run-${Date.now().toString(36)}-${seq}`;
   byoaExternalRunsStore.start({ id, agent: 'codex', prompt: input.prompt, projectId: input.projectId, threadId: input.threadId });
+  const stop = (error: { code?: string; message?: string }) => {
+    byoaExternalRunsStore.finish(id, { ok: false, summary: error.message, threadId: input.threadId });
+    return { ok: false, artifacts: [] as PartitionedAssetRecord[], error };
+  };
+  const status = await deps.fetchStatus();
+  if (status.ok === false) return stop({ code: status.error.code || 'LOCAL_ACCESS_UNAVAILABLE', message: status.error.message || '本机 Runtime 不支持本地访问。' });
+  const grant = findGrantForDir(status.grants || [], input.cwd);
+  if (!grant) {
+    return stop({ code: 'LOCAL_GRANT_REQUIRED', message: `接着做这条会话前，请先在桌面版授权文件夹「${input.cwd}」（写入 + 执行）。没有调用模型。` });
+  }
+  const args = { agent: 'codex', prompt: input.prompt, resumeThreadId: input.threadId };
+  const issued = await deps.issueApproval({ tool: 'local.delegate', args, grantId: grant.id });
+  if (issued.ok === false) return stop({ code: issued.error.code || 'APPROVAL_ISSUE_FAILED', message: issued.error.message || '没有拿到批准，没有调用模型。' });
   const res = await delegate({
     agent: 'codex',
     prompt: input.prompt,
-    authorizedDir: input.cwd,
+    grantId: grant.id,
+    approvalToken: issued.token,
     projectId: input.projectId,
-    approved: true,
     resumeThreadId: input.threadId,
   });
   byoaExternalRunsStore.finish(id, {

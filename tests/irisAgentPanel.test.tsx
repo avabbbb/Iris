@@ -122,17 +122,19 @@ describe('Iris Agent panel', () => {
     expect(screen.getByRole('combobox', { name: '搜索技能' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '关闭 Skill' }));
 
-    // 审批模式只剩图标按钮：当前模式在读屏名与 tooltip 里。
+    // 权限模式（2026-12-20 起按对话，带字的按钮）：询问 / 自动 / 完全访问；说明在菜单与 tooltip 里。
     fireEvent.click(screen.getByRole('button', { name: /^审批模式：/ }));
-    expect(screen.getByText('读取直接执行；每次修改或执行前询问')).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: /^自动/ })).toBeInTheDocument();
+    expect(screen.getByText('读取直接做；每次改画布或执行前都先问你')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /^完全访问/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: /^完全访问/ }));
+    expect(screen.getByRole('button', { name: '审批模式：完全访问' })).toHaveAttribute('data-tip', expect.stringContaining('完全访问'));
+    // 完全访问只管这段对话，不会变成新对话的默认值。
+    expect(localStorage.getItem('iris.agent.approvalMode')).not.toBe('yolo');
+    fireEvent.click(screen.getByRole('button', { name: /^审批模式：/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: /^自动/ }));
     expect(screen.getByRole('button', { name: '审批模式：自动' })).toHaveAttribute('data-tip', expect.stringContaining('自动'));
-    expect(localStorage.getItem('iris.agent.approvalMode')).toBe('yolo');
-    // 审批模式只剩图标按钮：当前模式在读屏名与 tooltip 里。
-    fireEvent.click(screen.getByRole('button', { name: /^审批模式：/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /^智能/ }));
-    expect(screen.getByRole('button', { name: '审批模式：智能' })).toBeInTheDocument();
+    // 「自动」现在是 write（改画布不问、执行仍问）；完全访问才是 yolo。
+    expect(localStorage.getItem('iris.agent.approvalMode')).toBe('write');
 
     fireEvent.click(screen.getByRole('button', { name: '选择制作 Skill' }));
     fireEvent.click(screen.getByRole('button', { name: '添加 VOX Skill' }));
@@ -140,7 +142,7 @@ describe('Iris Agent panel', () => {
   });
 
   it('applies reversible Agent edits directly and confirms only irreversible deletes', async () => {
-    // 默认是「手动」（2026-12-01）；本用例测的是「智能」(write) 模式下可逆修改直接执行。
+    // 默认是「询问」（2026-12-01，原名「手动」）；本用例测的是「自动」(write，原名「智能」) 模式下可逆修改直接执行。
     localStorage.setItem('iris.agent.approvalMode', 'write');
     const project = { ...createWorkflowProject('Agent 项目'), id: 'project-1' };
     const onActivityChange = vi.fn();
@@ -190,7 +192,7 @@ describe('Iris Agent panel', () => {
     expect(card).not.toHaveTextContent('workflow.node.delete');
     expect(card).not.toHaveTextContent(createdId);
     // 删除是安全覆盖：只能逐次确认，不提供会话授权。
-    expect(screen.queryByRole('button', { name: '本会话总是允许此工具' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^本会话/ })).not.toBeInTheDocument();
     expect(onActivityChange).toHaveBeenCalledWith('waiting');
     fireEvent.click(screen.getByRole('button', { name: '拒绝' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Agent 请求确认' })).not.toBeInTheDocument());
@@ -221,9 +223,9 @@ describe('Iris Agent panel', () => {
 
     render(<IrisAgentPanel project={project} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} />);
     await waitFor(() => expect(StubEventSource.current).toBeDefined());
-    // 审批模式只剩图标按钮：当前模式在读屏名与 tooltip 里。
+    // 权限模式按钮：选「询问」。
     fireEvent.click(screen.getByRole('button', { name: /^审批模式：/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /^手动/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /^询问/ }));
     StubEventSource.current!.emit('tool_call', {
       requestId: 'request-manual-create',
       envelope: {
@@ -234,8 +236,8 @@ describe('Iris Agent panel', () => {
 
     expect(await screen.findByRole('alertdialog', { name: 'Agent 请求确认' })).toBeInTheDocument();
     expect(useWorkflowStore.getState().projects[0].nodes).toHaveLength(0);
-    // 由模式发起的询问可以「本会话总是允许此工具」：同一工具、同一 tier 在本会话里不再询问。
-    fireEvent.click(screen.getByRole('button', { name: '本会话总是允许此工具' }));
+    // 由模式发起的询问可以「本会话不再询问「<范围>」」：同一工具、同一 tier 在本会话里不再询问（选项写明范围）。
+    fireEvent.click(screen.getByRole('button', { name: /^本会话(不再询问「.+」|总是允许此工具)$/ }));
     await waitFor(() => expect(useWorkflowStore.getState().projects[0].nodes).toHaveLength(1));
     StubEventSource.current!.emit('tool_call', {
       requestId: 'request-manual-create-2',
@@ -281,7 +283,7 @@ describe('Iris Agent panel', () => {
       prompt: '制作一个 30 秒中文剪纸解释视频',
       skillAttachment: expect.objectContaining({
         id: 'community.vox-director',
-        version: '1.0.0',
+        version: '1.1.0',
         contentHash: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
       }),
     })]));
@@ -306,11 +308,209 @@ describe('Iris Agent panel', () => {
     fireEvent.click(screen.getByRole('option', { name: /主视频/ }));
     fireEvent.click(screen.getByRole('button', { name: '定位节点 主视频' }));
     expect(onFocusNode).toHaveBeenCalledWith('video-node');
-    fireEvent.change(input, { target: { value: '和 @角色' } });
+    // @ 选中后正文里留下行内 token（同 Prompt Bar），接着写下一个 @。
+    expect((input as HTMLTextAreaElement).value).toBe('参考 @主视频 ');
+    fireEvent.change(input, { target: { value: '参考 @主视频 和 @角色' } });
     fireEvent.click(screen.getByRole('option', { name: /角色定帧/ }));
+    expect((input as HTMLTextAreaElement).value).toBe('参考 @主视频 和 @角色定帧 ');
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => expect(turnBodies[0]?.prompt).toContain('@主视频（工作流节点 nodeId=video-node）'));
     expect(turnBodies[0]?.prompt).toContain('@角色定帧（我的素材 assetId=asset-1）');
+    expect(turnBodies[0]?.prompt).toContain('参考 @主视频 和 @角色定帧');
+  });
+
+  it('@ inserts an inline mention at the caret, numbers same-titled nodes, and keeps context in sync with the token', async () => {
+    const base = createWorkflowProject('临时').nodes[0];
+    const project = { ...createWorkflowProject('行内引用'), id: 'project-inline-mention', nodes: [
+      { ...base, id: 'img-a', type: 'image' as const, title: '图片' },
+      { ...base, id: 'img-b', type: 'image' as const, title: '图片' },
+    ] };
+    const turnBodies: Array<{ prompt?: string }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+      if (String(input).includes('/agent/flovart/turn')) {
+        turnBodies.push(JSON.parse(String(init?.body)));
+        return new Response('', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      }
+      return new Response(JSON.stringify({ sessionId: 'session-inline', projectId: project.id, running: false, messages: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    render(<IrisAgentPanel project={project} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} />);
+    const input = await screen.findByPlaceholderText('说你想做什么，/ 用技能，@ 引用画布') as HTMLTextAreaElement;
+    const chips = () => within(screen.queryByLabelText('已引用内容') || document.createElement('div')).queryAllByRole('button', { name: /^定位节点 / }).map(button => button.getAttribute('aria-label'));
+
+    // 句中光标处输入 @：键盘 ↓ + Enter 选第二张，token 写在光标处而不是末尾。
+    fireEvent.change(input, { target: { value: '把@ 换成夜景', selectionStart: 2, selectionEnd: 2 } });
+    expect(screen.getByRole('option', { name: /图片1/ })).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input.value).toBe('把@图片2 换成夜景');
+    expect(chips()).toEqual(['定位节点 图片2']);
+
+    // Backspace 紧跟 token：整个 @图片2 一次删掉，引用 chip 一并移除。
+    input.setSelectionRange(5, 5);
+    fireEvent.keyDown(input, { key: 'Backspace' });
+    expect(input.value).toBe('把 换成夜景');
+    expect(chips()).toEqual([]);
+
+    // 再次 @ 两张；删掉 chip 时正文里的 token 也去掉；改写正文删 token 时引用也去掉。
+    fireEvent.change(input, { target: { value: '@' } });
+    fireEvent.click(screen.getByRole('option', { name: /图片1/ }));
+    fireEvent.change(input, { target: { value: '@图片1 和 @' } });
+    fireEvent.click(screen.getByRole('option', { name: /图片2/ }));
+    expect(input.value).toBe('@图片1 和 @图片2 ');
+    expect(chips()).toEqual(['定位节点 图片1', '定位节点 图片2']);
+    fireEvent.click(within(screen.getByLabelText('已引用内容')).getAllByRole('button', { name: /移除/ })[1]);
+    expect(input.value).toBe('@图片1 和 ');
+    expect(chips()).toEqual(['定位节点 图片1']);
+
+    fireEvent.change(input, { target: { value: '@图片1 干了什么？' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    await waitFor(() => expect(turnBodies[0]?.prompt).toContain('@图片1 干了什么？'));
+    expect(turnBodies[0]?.prompt).toContain('- @图片1（工作流节点 nodeId=img-a）');
+    expect(turnBodies[0]?.prompt).not.toContain('img-b');
+  });
+
+  it('@ menu lists Iris categories in order; 技能 inserts "使用 @技能 技能 " for this message only; Backspace over the pill drops it', async () => {
+    const project = { ...createWorkflowProject('技能引用'), id: 'project-mention-skill', nodes: [
+      { ...createWorkflowProject('临时').nodes[0], id: 'img-1', type: 'image' as const, title: '海报' },
+    ] };
+    const turnBodies: Array<{ prompt?: string; skillAttachment?: { id?: string } | null }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+      if (String(input).includes('/agent/flovart/turn')) {
+        turnBodies.push(JSON.parse(String(init?.body)));
+        return new Response('', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      }
+      return new Response(JSON.stringify({ sessionId: 'session-skill', projectId: project.id, running: false, messages: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    render(<IrisAgentPanel project={project} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} />);
+    const input = await screen.findByPlaceholderText('说你想做什么，/ 用技能，@ 引用画布') as HTMLTextAreaElement;
+
+    fireEvent.change(input, { target: { value: '先看看 @' } });
+    const menu = screen.getByTestId('agent-mention-menu');
+    // 一级分类按用户给的顺序；jsdom 没有本地文件夹直读能力，「本地文件」不出现（不造假入口）。
+    expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(['上传文件', '画布素材', '技能', '保存资产']);
+
+    // 键盘：← 回到分类列，↓ 到 技能，→ 进入二级列表，Enter 选第一个技能。
+    fireEvent.keyDown(input, { key: 'ArrowLeft' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(within(menu).getByRole('menuitem', { name: '技能' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getByRole('listbox', { name: '技能' })).toBeInTheDocument();
+    expect(within(menu).getByRole('textbox', { name: '搜索技能' })).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    expect(within(menu).getByRole('option', { name: /VOX Skill/ })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(input.value).toBe('先看看 使用 @VOX Skill 技能 ');
+    expect(within(screen.getByTestId('agent-composer-pills')).getByText('@VOX Skill').tagName).toBe('MARK');
+    // @ 的技能只跟着这条消息，不是 / 那样的会话绑定：不出现「移除 VOX Skill」绑定标签。
+    expect(screen.queryByRole('button', { name: '移除 VOX Skill' })).not.toBeInTheDocument();
+
+    // Backspace 紧跟技能 token：整颗胶囊一次删掉，这个技能也不再带上。
+    const end = '先看看 使用 @VOX Skill'.length;
+    input.setSelectionRange(end, end);
+    fireEvent.keyDown(input, { key: 'Backspace' });
+    expect(input.value).toBe('先看看 使用  技能 ');
+    expect(screen.queryByTestId('agent-composer-pills')).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '先看看' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    await waitFor(() => expect(turnBodies).toHaveLength(1));
+    expect(turnBodies[0].prompt).not.toContain('iris_turn_skills');
+    expect(turnBodies[0].prompt).not.toContain('本轮技能');
+  });
+
+  it('@ 多个技能都在这一条消息里生效（正文顺序、去重），发出后清空，下一条不再带；气泡里技能显示成胶囊', async () => {
+    const { useUserSkillsStore } = await import('../stores/useUserSkillsStore');
+    const previous = useUserSkillsStore.getState().skills;
+    useUserSkillsStore.setState({ skills: [{ id: 'user-storyboard', name: '分镜助手', slug: 'storyboard', description: '拆分镜', prompt: '每个镜头写景别和时长。', createdAt: '2026-12-01T00:00:00.000Z', enabled: true }] });
+    try {
+      const project = { ...createWorkflowProject('多技能'), id: 'project-multi-skill' };
+      const turnBodies: Array<{ prompt?: string; skillAttachment?: { id?: string } | null }> = [];
+      vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+        if (String(input).includes('/agent/flovart/turn')) {
+          turnBodies.push(JSON.parse(String(init?.body)));
+          return new Response('', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        }
+        return new Response(JSON.stringify({ sessionId: 'session-multi', projectId: project.id, running: false, messages: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }));
+      render(<IrisAgentPanel project={project} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} />);
+      const input = await screen.findByPlaceholderText('说你想做什么，/ 用技能，@ 引用画布') as HTMLTextAreaElement;
+
+      // 先 @ 分镜助手，再 @ VOX：第二个是追加，不是替换。
+      fireEvent.change(input, { target: { value: '@分镜' } });
+      fireEvent.click(within(screen.getByTestId('agent-mention-menu')).getByRole('option', { name: /分镜助手/ }));
+      expect(input.value).toBe('使用 @分镜助手 技能 ');
+      fireEvent.change(input, { target: { value: '使用 @分镜助手 技能 再 @vox' } });
+      fireEvent.click(within(screen.getByTestId('agent-mention-menu')).getByRole('option', { name: /VOX Skill/ }));
+      expect(input.value).toBe('使用 @分镜助手 技能 再 使用 @VOX Skill 技能 ');
+      const pills = within(screen.getByTestId('agent-composer-pills')).getAllByText(/^@/).map(item => item.textContent);
+      expect(pills).toEqual(['@分镜助手', '@VOX Skill']);
+
+      fireEvent.change(input, { target: { value: '使用 @分镜助手 技能 再 使用 @VOX Skill 技能 做 30 秒短片' } });
+      fireEvent.click(screen.getByRole('button', { name: '发送' }));
+      await waitFor(() => expect(turnBodies).toHaveLength(1));
+      const first = turnBodies[0];
+      // 两个技能都随这一轮带上，按正文顺序；不走会话绑定（skillAttachment 为空）。
+      expect(first.skillAttachment).toBeNull();
+      expect(first.prompt).toContain('本轮技能：\n- @分镜助手（skillId=user-storyboard）\n- @VOX Skill（skillId=community.vox-director）');
+      expect(first.prompt).toContain('<iris_turn_skills>');
+      expect(first.prompt).toContain('每个镜头写景别和时长。');
+      expect(first.prompt!.indexOf('技能「分镜助手」')).toBeLessThan(first.prompt!.indexOf('技能「VOX Skill」'));
+      expect(first.prompt).toContain('使用 @分镜助手 技能 再 使用 @VOX Skill 技能 做 30 秒短片');
+
+      // 发出后输入框清空，不残留技能。
+      expect(input.value).toBe('');
+      expect(screen.queryByTestId('agent-composer-pills')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '移除 VOX Skill' })).not.toBeInTheDocument();
+
+      // 气泡：正文里的 @技能 是行内胶囊。
+      const bubbleSkills = await waitFor(() => {
+        const found = Array.from(document.querySelectorAll('.agent-mention-pill--skill')).map(item => item.textContent);
+        expect(found).toEqual(['分镜助手', 'VOX Skill']);
+        return found;
+      });
+      expect(bubbleSkills).toHaveLength(2);
+
+      // 下一条不 @：不再带任何技能。
+      await waitFor(() => expect(screen.getByRole('button', { name: '发送' })).toBeInTheDocument());
+      fireEvent.change(input, { target: { value: '再来一版' } });
+      fireEvent.click(screen.getByRole('button', { name: '发送' }));
+      await waitFor(() => expect(turnBodies).toHaveLength(2));
+      expect(turnBodies[1].skillAttachment).toBeNull();
+      expect(turnBodies[1].prompt).not.toContain('iris_turn_skills');
+      expect(turnBodies[1].prompt).not.toContain('本轮技能');
+    } finally {
+      useUserSkillsStore.setState({ skills: previous });
+    }
+  });
+
+  it('@ → 上传文件 attaches the file for this turn with an inline pill; removing either side removes the other', async () => {
+    const project = { ...createWorkflowProject('上传引用'), id: 'project-mention-upload' };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ sessionId: 'session-upload', projectId: project.id, running: false, messages: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+    const createObjectURL = vi.fn(() => 'blob:mention');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    render(<IrisAgentPanel project={project} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} />);
+    const input = await screen.findByPlaceholderText('说你想做什么，/ 用技能，@ 引用画布') as HTMLTextAreaElement;
+    const fileInput = screen.getByTestId('agent-mention-upload') as HTMLInputElement;
+    const click = vi.spyOn(fileInput, 'click').mockImplementation(() => undefined);
+
+    fireEvent.change(input, { target: { value: '参考 @' } });
+    fireEvent.click(within(screen.getByTestId('agent-mention-menu')).getByRole('menuitem', { name: '上传文件' }));
+    expect(click).toHaveBeenCalled();
+    fireEvent.change(fileInput, { target: { files: [new File(['x'], 'cat.png', { type: 'image/png' })] } });
+    expect(input.value).toBe('参考 @cat.png ');
+    expect(screen.getByRole('button', { name: '移除附件 cat.png' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('agent-composer-pills')).getByText('@cat.png').tagName).toBe('MARK');
+
+    // 删正文里的 token → 附件移除。
+    fireEvent.change(input, { target: { value: '参考 ' } });
+    await waitFor(() => expect(screen.queryByRole('button', { name: '移除附件 cat.png' })).not.toBeInTheDocument());
+
+    // 再加一次，从附件托盘删 → 正文 token 一并去掉。
+    fireEvent.change(input, { target: { value: '参考 @' } });
+    fireEvent.click(within(screen.getByTestId('agent-mention-menu')).getByRole('menuitem', { name: '上传文件' }));
+    fireEvent.change(fileInput, { target: { files: [new File(['x'], 'cat.png', { type: 'image/png' })] } });
+    expect(input.value).toBe('参考 @cat.png ');
+    fireEvent.click(screen.getByRole('button', { name: '移除附件 cat.png' }));
+    expect(input.value).toBe('参考 ');
   });
 
   it('keeps a queued Production Skill when the restored session snapshot arrives later', async () => {
@@ -332,7 +532,7 @@ describe('Iris Agent panel', () => {
     queuePendingProductionSkill({
       projectId: project.id,
       skillId: 'community.vox-director',
-      skillVersion: '1.0.0',
+      skillVersion: '1.1.0',
       skillName: 'VOX Skill',
       prompt: '从当前画布制作 VOX 短片',
     });

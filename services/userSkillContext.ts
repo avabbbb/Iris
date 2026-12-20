@@ -44,3 +44,22 @@ export function skillSystemContext(attachment: ProductionSkillAttachment, skills
   }
   return attachment.displayName;
 }
+
+/** 本轮技能块的标签：只写给模型，气泡里由 displayUserTurnText 去掉。 */
+export const TURN_SKILLS_OPEN = '<iris_turn_skills>';
+export const TURN_SKILLS_CLOSE = '</iris_turn_skills>';
+
+/**
+ * 输入框里 @ 选中的技能（对齐 oh-my-pi 的 /skill:<name>）：只作用于这一条消息，随本轮用户消息注入技能原文，
+ * 不绑定会话、不带到下一条。内核能在技能目录里找到的走一次完整的 iris_skill_read，这里只处理其余的
+ * （我的 Skill、托管通道）：内置取 SKILL.md、我的 Skill 取指令，其余只给名称和 id，由能解析技能包的一方去读。
+ */
+export function turnSkillsBlock(attachments: readonly ProductionSkillAttachment[], skills: readonly UserSkillRecord[] = useUserSkillsStore.getState().skills): string {
+  if (!attachments.length) return '';
+  const parts = attachments.map(attachment => {
+    const head = '## 技能「' + attachment.displayName + '」（id=' + attachment.id + '）';
+    const body = skillSystemContext(attachment, skills);
+    return body && body !== attachment.displayName ? head + '\n' + body : head + '\n（技能原文不在这里：按 id 读取该技能后照做。）';
+  });
+  return TURN_SKILLS_OPEN + '\n用户在这条消息里用 @ 指定了以下技能，只作用于这一轮：\n\n' + parts.join('\n\n') + '\n' + TURN_SKILLS_CLOSE;
+}

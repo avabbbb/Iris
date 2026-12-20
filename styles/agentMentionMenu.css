@@ -1,0 +1,158 @@
+/* Agent 输入框的统一 @ 菜单（components/agent/AgentMentionMenu.tsx）+ 输入框里的 @token 胶囊。
+   版式参照 TeleAgent @ 菜单：左列一级分类（带 >），右侧二级面板 = 搜索框 + 列表（图标 · 名称 · 一行说明 · 当前行 ↵）。
+   外壳沿用 .agent-reference-picker 的磨砂浮层（skillHub.css）；圆角用 Agent 卡片的 --card-r 系列（agentCardShell.css 同值）。
+   颜色只用 --isl-* / --state-* token，明暗两套自动跟随。 */
+
+.agent-reference-picker.agent-mention-menu {
+  --card-r: 10px;
+  --card-r-inner: 6px;
+  --card-r-control: 6px;
+  --card-r-key: 4px;
+  --mention-row-hover: color-mix(in srgb, var(--isl-ink) 6%, transparent);
+  display: flex;
+  max-height: 320px;
+  border-radius: var(--card-r);
+  overflow: visible;
+}
+
+.agent-mention-menu__cats {
+  display: flex;
+  flex: 0 0 132px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  overflow: auto;
+}
+.agent-mention-menu__cats > button {
+  display: flex;
+  height: 34px;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--card-r-control);
+  padding: 0 8px;
+  color: var(--isl-ink-soft, var(--isl-ink));
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.agent-mention-menu__cats > button > span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-mention-menu__cats > button > svg { flex: none; }
+.agent-mention-menu__cats > button > svg:last-child { color: var(--isl-ink-ghost); }
+.agent-mention-menu__cats > button:hover { background: var(--mention-row-hover); }
+.agent-mention-menu__cats > button.is-active { color: var(--isl-ink); background: color-mix(in srgb, var(--isl-card) 62%, transparent); }
+.agent-mention-menu__cats > button.is-focused { box-shadow: var(--isl-shadow-sm), inset 0 0 0 1px var(--flv-frost-edge); }
+
+.agent-mention-menu__flyout {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  border-left: 1px solid var(--flv-frost-edge, var(--agent-line));
+}
+.agent-mention-menu__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 11px 0;
+  color: var(--isl-ink-ghost);
+  font-size: 11px;
+}
+.agent-mention-menu__search {
+  display: flex;
+  height: 38px;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  border-bottom: 1px solid var(--flv-frost-edge, var(--agent-line));
+  padding: 0 11px;
+  color: var(--isl-ink-ghost);
+}
+.agent-mention-menu__search > input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  color: var(--isl-ink);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+.agent-mention-menu__search > input::placeholder { color: var(--isl-ink-ghost); }
+
+.agent-mention-menu__list {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 5px;
+}
+.agent-mention-menu__list > button {
+  display: flex;
+  width: 100%;
+  height: 34px;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--card-r-control);
+  padding: 0 8px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agent-mention-menu__list > button:hover { background: var(--mention-row-hover); }
+.agent-mention-menu__list > button.is-highlighted {
+  background: color-mix(in srgb, var(--isl-card) 62%, transparent);
+  box-shadow: var(--isl-shadow-sm), inset 0 0 0 1px var(--flv-frost-edge);
+}
+.agent-mention-menu__icon { display: inline-flex; flex: none; align-items: center; justify-content: center; color: var(--isl-ink-soft, var(--isl-ink)); }
+.agent-mention-menu__icon .agent-skill-mark { width: 20px; height: 20px; border-radius: var(--card-r-key); }
+.agent-mention-menu__name { flex: 0 1 auto; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.agent-mention-menu__list > button > small { min-width: 0; flex: 1; overflow: hidden; color: var(--isl-ink-ghost); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+.agent-mention-menu__enter { flex: none; color: var(--isl-ink-ghost); }
+.agent-mention-menu__empty-action {
+  display: block;
+  margin: 8px auto 0;
+  border: 1px solid var(--flv-frost-edge, var(--agent-line));
+  border-radius: var(--card-r-control);
+  padding: 4px 10px;
+  color: var(--isl-ink);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.agent-mention-menu__empty-action:hover { background: var(--mention-row-hover); }
+
+/* ── 输入框里的 @token 胶囊：textarea 下垫一层同排版镜像，只给 token 画底色（文字仍由 textarea 绘制） ── */
+.agent-composer__pills {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  margin: 0;
+  overflow: hidden;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  pointer-events: none;
+}
+.agent-composer__pill {
+  border-radius: 4px;
+  color: transparent;
+  background: color-mix(in srgb, var(--state-tool, #60a5fa) 24%, transparent);
+  /* 用描边外扩出左右留白，不占排版宽度，镜像与 textarea 的换行保持一致。 */
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--state-tool, #60a5fa) 24%, transparent);
+}
+:root .workflow-agent__composer.agent-composer > textarea.has-mention-pills {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+}

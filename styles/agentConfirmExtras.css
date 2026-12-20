@@ -1,0 +1,42 @@
+/*
+ * 确认卡的两处小补充（2026-12-20，Raycast taste 审批余项）：「全部拒绝（N）」与卡片下面的「直接打字 = 拒绝并告诉它怎么改」。
+ * 只用 Iris token；按钮是安静的次要样式，不和「允许」抢主次。
+ */
+.flv-card.agent-confirm .agent-confirm__deny-all {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  border: 1px solid color-mix(in srgb, var(--isl-coral) 40%, transparent);
+  border-radius: var(--isl-r-control, 8px);
+  padding: 0 9px;
+  color: color-mix(in srgb, var(--isl-coral) 72%, var(--isl-ink));
+  background: transparent;
+  font: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:root[data-theme='dark'] .flv-card.agent-confirm .agent-confirm__deny-all { color: var(--isl-coral); }
+.flv-card.agent-confirm .agent-confirm__deny-all:hover:not(:disabled) { background: color-mix(in srgb, var(--isl-coral) 10%, transparent); }
+.flv-card.agent-confirm .agent-confirm__deny-all:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 1px; }
+.flv-card.agent-confirm .agent-confirm__deny-all:disabled { opacity: .45; cursor: default; }
+.agent-confirm-steer-hint {
+  margin: -2px 4px 8px;
+  padding: 0 10px;
+  color: var(--isl-ink-ghost, var(--isl-ink-soft));
+  font-size: 11px;
+  line-height: 1.5;
+}
+/*
+ * 卡片高度（2026-12-20）：外壳是 flex 列，子元素默认会被压扁，选项 3 和尾部（「全部拒绝」）就被裁掉了。
+ * 子元素不压缩，卡片按内容长高（最多到对话区 80%）；再高就卡内滚动，尾部贴底常显。
+ */
+.flv-card.agent-confirm > * { flex-shrink: 0; }
+.flv-card.agent-confirm.agent-card-on-shell { max-height: 80%; }
+.flv-card.agent-confirm > .flv-card__foot {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  border-radius: 0 0 var(--card-r) var(--card-r);
+  background: var(--craft-content-raised, var(--isl-card));
+}

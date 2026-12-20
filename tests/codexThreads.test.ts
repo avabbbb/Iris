@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { listCodexThreads, readCodexThread } from '../agent/codex-threads.js';
-import { delegateToExternalAgent } from '../agent/external-agent-bridge.js';
+import { grantedDelegate } from './helpers/grantedDelegate';
 
 const FAKE = path.resolve(__dirname, 'fixtures/fakeCodexAppServer.cjs');
 type Captured = { bin: string; argv: string[]; opts: SpawnOptions };
@@ -90,7 +90,7 @@ describe('codex exec resume (continue an existing thread)', () => {
   it('resumeThreadId → exec <parent flags> resume <id> <prompt>; returns threadId and the last agent_message as summary', async () => {
     const captured: Captured[] = [];
     const id = '019b0000-aaaa-7000-8000-000000000001';
-    const result = await delegateToExternalAgent(
+    const result = await grantedDelegate(
       { agent: 'codex', prompt: '再加一镜雨天', authorizedDir: dir, approved: true, resumeThreadId: id, timeoutMs: 8000 },
       { spawnImpl: emitter(captured, [{ type: 'thread.started', thread_id: id }, { type: 'item.completed', item: { type: 'agent_message', text: '加好了第 4 镜' } }, { type: 'turn.completed' }]) },
     );
@@ -102,7 +102,7 @@ describe('codex exec resume (continue an existing thread)', () => {
   });
 
   it('a fresh codex run reports the new threadId so Iris can resume it later', async () => {
-    const result = await delegateToExternalAgent(
+    const result = await grantedDelegate(
       { agent: 'codex', prompt: '写分镜', authorizedDir: dir, approved: true, timeoutMs: 8000 },
       { spawnImpl: emitter([], [{ type: 'thread.started', thread_id: '019b0000-dddd-7000-8000-000000000004' }]) },
     );
@@ -112,9 +112,9 @@ describe('codex exec resume (continue an existing thread)', () => {
 
   it('resume still requires approval, codex only, and a sane id', async () => {
     const base = { prompt: 'x', authorizedDir: dir, resumeThreadId: '019b0000-aaaa-7000-8000-000000000001' };
-    await expect(delegateToExternalAgent({ ...base, agent: 'codex' })).rejects.toMatchObject({ code: 'DELEGATION_APPROVAL_REQUIRED' });
-    await expect(delegateToExternalAgent({ ...base, agent: 'claude', approved: true })).rejects.toMatchObject({ code: 'RESUME_UNSUPPORTED' });
-    await expect(delegateToExternalAgent({ ...base, agent: 'codex', approved: true, resumeThreadId: '--last' })).rejects.toMatchObject({ code: 'CODEX_THREAD_ID_INVALID' });
+    await expect(grantedDelegate({ ...base, agent: 'codex' })).rejects.toMatchObject({ code: 'APPROVAL_TOKEN_REQUIRED' }); // 本地访问 P0：没有一次性批准凭证就拒绝
+    await expect(grantedDelegate({ ...base, agent: 'claude', approved: true })).rejects.toMatchObject({ code: 'RESUME_UNSUPPORTED' });
+    await expect(grantedDelegate({ ...base, agent: 'codex', approved: true, resumeThreadId: '--last' })).rejects.toMatchObject({ code: 'CODEX_THREAD_ID_INVALID' });
   });
 });
 

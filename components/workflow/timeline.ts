@@ -2,6 +2,7 @@ import { undoWorkflowDraftChangeSet } from './draftAuthority';
 import type {
   WorkflowConnection,
   WorkflowDraftActor,
+  WorkflowDraftAgentAttribution,
   WorkflowDraftChangeSet,
   WorkflowNode,
   WorkflowProject,
@@ -27,6 +28,8 @@ export interface WorkflowTimelineEntry {
   undone: boolean;
   /** 只有仍在 ChangeSet 窗口内、未撤销的修改可以「恢复到此版本」。 */
   changeSetId?: string;
+  /** 写入这次修改的 Agent 会话（ChangeSet.agent；旧 rev 没有）。 */
+  agent?: WorkflowDraftAgentAttribution;
 }
 
 /** 生成结果事件：生成走 store.updateProject，不产生 ChangeSet，单独记录。 */
@@ -269,6 +272,82 @@ export function describeChangeSet(changeSet: Pick<WorkflowDraftChangeSet, 'nodeC
   return { text, nodeIds: [...new Set(clauses.flatMap(clause => clause.nodeIds))] };
 }
 
+/* ── rev 详情：逐节点的变更列表（Raycast taste P0-3）── */
+
+export type TimelineNodeChangeMarker = '+' | '-' | '~';
+
+export interface TimelineNodeChangeRow {
+  id: string;
+  marker: TimelineNodeChangeMarker;
+  /** 节点标题（删除的节点用删除前的标题）。 */
+  name: string;
+  /** 节点类型的人话（图片 / 视频 / 分组…）。 */
+  typeLabel: string;
+  /** 改了哪几种（只对 ~ 行；+ / − 行为空）：提示词、图片、位置…，顺序固定。 */
+  kinds: string[];
+}
+
+export interface TimelineChangeCounts { added: number; removed: number; updated: number; links: number }
+
+const KIND_ORDER = ['generated', 'media', 'prompt', 'failed', 'run', 'rename', 'edit', 'into-group', 'out-of-group', 'batch', 'unbatch', 'lock', 'unlock', 'hide', 'show', 'resize', 'move'];
+const KIND_LABEL: Record<TimelineLanguage, Record<string, string>> = {
+  zho: { generated: '生成', media: '媒体', prompt: '提示词', failed: '生成失败', run: '运行', rename: '名称', edit: '参数', 'into-group': '移入分组', 'out-of-group': '移出分组', batch: '叠放', unbatch: '拆出叠放', lock: '锁定', unlock: '解锁', hide: '隐藏', show: '显示', resize: '尺寸', move: '位置' },
+  en: { generated: 'generated', media: 'media', prompt: 'prompt', failed: 'failed', run: 'run', rename: 'name', edit: 'settings', 'into-group': 'into group', 'out-of-group': 'out of group', batch: 'stacked', unbatch: 'unstacked', lock: 'locked', unlock: 'unlocked', hide: 'hidden', show: 'shown', resize: 'size', move: 'position' },
+};
+
+/** 媒体类改动按节点类型说具体：图片节点写「图片」、视频写「视频」。 */
+function kindLabel(kind: string, node: WorkflowNode, language: TimelineLanguage) {
+  if (kind === 'media' && (node.type === 'image' || node.type === 'video' || node.type === 'audio')) return TYPE_LABEL[language][node.type];
+  if (kind === 'generated' && (node.type === 'image' || node.type === 'video' || node.type === 'audio')) {
+    return language === 'zho' ? `生成${TYPE_LABEL.zho[node.type]}` : `generated ${node.type}`;
+  }
+  return KIND_LABEL[language][kind] || kind;
+}
+
+/** 新增 / 删除 / 修改的节点数与改动的连线数（rev 头部的 +N −N ~N）。 */
+export function changeSetCounts(changeSet: Pick<WorkflowDraftChangeSet, 'nodeChanges' | 'connectionChanges'>): TimelineChangeCounts {
+  return {
+    added: changeSet.nodeChanges.filter(change => !change.before && change.after).length,
+    removed: changeSet.nodeChanges.filter(change => change.before && !change.after).length,
+    updated: changeSet.nodeChanges.filter(change => change.before && change.after).length,
+    links: changeSet.connectionChanges.length,
+  };
+}
+
+/**
+ * 一个 ChangeSet 的逐节点列表：先新增、再删除、再修改（各自保持写入顺序）。
+ * 修改行写出 updateKinds() 认出的种类；分组框只因成员伸缩而变的那一行不单独列（与 describeChangeSet 一致）。
+ */
+export function buildChangeSetNodeRows(changeSet: Pick<WorkflowDraftChangeSet, 'nodeChanges'>, language: TimelineLanguage): TimelineNodeChangeRow[] {
+  const zh = language === 'zho';
+  const untitled = zh ? '未命名节点' : 'untitled node';
+  const rows: TimelineNodeChangeRow[] = [];
+  const typeLabel = (node: WorkflowNode) => TYPE_LABEL[language][typeOf(node)] || node.type;
+  changeSet.nodeChanges.forEach(change => {
+    if (!change.before && change.after) rows.push({ id: change.id, marker: '+', name: nodeTitle(change.after, untitled), typeLabel: typeLabel(change.after), kinds: [] });
+  });
+  changeSet.nodeChanges.forEach(change => {
+    if (change.before && !change.after) rows.push({ id: change.id, marker: '-', name: nodeTitle(change.before, untitled), typeLabel: typeLabel(change.before), kinds: [] });
+  });
+  const multi = changeSet.nodeChanges.length > 1;
+  changeSet.nodeChanges.forEach(change => {
+    if (!change.before || !change.after) return;
+    const kinds = updateKinds(change.before, change.after);
+    if (multi && isGroupFrame(change.after) && [...kinds].every(kind => kind === 'move' || kind === 'resize' || kind === 'edit')) return;
+    const ordered = KIND_ORDER.filter(kind => kinds.has(kind));
+    const labels = [...new Set(ordered.map(kind => kindLabel(kind, change.after!, language)))];
+    rows.push({ id: change.id, marker: '~', name: nodeTitle(change.after, untitled), typeLabel: typeLabel(change.after), kinds: labels.length ? labels : [zh ? '属性' : 'properties'] });
+  });
+  return rows;
+}
+
+/** rev 行上的署名：子 Agent 写「分镜 Agent」，主会话写会话名（目录里的最新标题优先），都没有时写「Agent」。 */
+export function timelineAgentLabel(agent: WorkflowDraftAgentAttribution | undefined, language: TimelineLanguage, liveTitle?: string) {
+  if (!agent) return '';
+  if (agent.role) return language === 'zho' ? `${agent.role} Agent` : `${agent.role} agent`;
+  return (liveTitle || '').trim() || agent.name?.trim() || (language === 'zho' ? 'Agent 会话' : 'Agent session');
+}
+
 /** 「你」+ 句子；英文句首大写，中文主语是拉丁字母时加空格。 */
 export function timelineSentence(actor: TimelineActor, clause: string, language: TimelineLanguage) {
   const label = timelineActorLabel(actor, language);
@@ -305,6 +384,7 @@ export function buildWorkflowTimeline(project: Pick<WorkflowProject, 'nodes' | '
         nodeIds: described.nodeIds,
         undone: changeSet.status === 'undone',
         changeSetId: changeSet.id,
+        ...(actor === 'agent' && changeSet.agent?.sessionId ? { agent: changeSet.agent } : {}),
       };
     });
   const generated: WorkflowTimelineEntry[] = events.map(event => ({

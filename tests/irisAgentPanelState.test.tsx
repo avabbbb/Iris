@@ -78,10 +78,10 @@ describe('Iris Agent panel explicit state', () => {
     expect(screen.getByRole('menu', { name: '审批模式' })).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: '参考 @' } });
-    expect(screen.getByRole('listbox', { name: '@ 引用节点和资产' })).toBeInTheDocument();
+    expect(screen.getByRole('menu', { name: '@ 添加到消息' })).toBeInTheDocument();
     expect(screen.queryByRole('menu', { name: '审批模式' })).not.toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('listbox', { name: '@ 引用节点和资产' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('menu', { name: '@ 添加到消息' })).not.toBeInTheDocument());
   });
 });

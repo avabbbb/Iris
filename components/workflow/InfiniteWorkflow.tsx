@@ -490,6 +490,7 @@ export function InfiniteWorkflow({
   onReversePrompt,
   imageTools,
   onOpenAgent,
+  onShowAgent,
   t = key => key,
   theme = 'light',
   language = 'zho',
@@ -513,6 +514,8 @@ export function InfiniteWorkflow({
   onReversePrompt?: (imageHref: string, mimeType: string, width?: number, height?: number) => Promise<string>;
   imageTools?: WorkflowImageToolHandlers;
   onOpenAgent?: () => void;
+  /** 只打开 Agent 抽屉（不切换）；往 Agent 推上下文的动作用它。 */
+  onShowAgent?: () => void;
   agentOpen?: boolean;
   t?: (key: string, ...args: any[]) => string;
   theme?: 'light' | 'dark';
@@ -2945,8 +2948,8 @@ export function InfiniteWorkflow({
         prompt: trimmed,
       });
     }
-    onOpenAgent?.();
-  }, [closeCreateMenu, language, onOpenAgent]);
+    (onShowAgent ?? onOpenAgent)?.();
+  }, [closeCreateMenu, language, onOpenAgent, onShowAgent]);
 
   /** 空画布输入框：这句话交给共享 Agent 面板并按面板自己的发送路径发出（同一套审批 / 预算闸门，不另起 Agent）。 */
   const askAgentFromEmptyCanvas = useCallback((text: string) => {
@@ -2967,8 +2970,8 @@ export function InfiniteWorkflow({
       label: ordered.length === 1 ? (ordered[0].title || '未命名节点') : `${ordered.length} 个画布素材`,
       ...(trimmed ? { prompt: trimmed } : {}),
     });
-    onOpenAgent?.();
-  }, [onOpenAgent]);
+    (onShowAgent ?? onOpenAgent)?.();
+  }, [onOpenAgent, onShowAgent]);
 
   /** TapNow 圈画提交（C3）：全部编号标注 ①②… 一次交给 Agent——命中的节点按编号顺序作为参考，第一处图片区域带局部框选上下文，空白处带画布坐标。 */
   const handleCanvasAnnotationSubmit = useCallback((payload: CanvasAnnotationSubmitPayload) => {
@@ -2984,9 +2987,9 @@ export function InfiniteWorkflow({
       ...(imageMark?.hitNode && imageMark.region ? { visualRegion: { nodeId: imageMark.hitNode.id, nodeTitle: imageMark.hitNode.title || '图片', region: imageMark.region, featherPx: 4 } } : {}),
       prompt: canvasAnnotationPrompt(marks, payload.note, language),
     });
-    onOpenAgent?.();
+    (onShowAgent ?? onOpenAgent)?.();
     setNotice(language === 'en' ? `Marks ${numbers} sent to the Agent` : `已把圈画标注 ${numbers} 发给 Agent`);
-  }, [closeCreateMenu, language, onOpenAgent]);
+  }, [closeCreateMenu, language, onOpenAgent, onShowAgent]);
 
   const naiFamilyOwnImageRef = useRef<HTMLInputElement>(null);
   const naiFamilyHostRef = useRef<ChoreographyHostCallbacks | null>(null);
@@ -4281,7 +4284,7 @@ export function InfiniteWorkflow({
               const members = projectRef.current.nodes.filter(item => ids.includes(item.id));
               const batchId = members.find(item => item.batchId)?.batchId;
               pushAgentGroup({ nodeIds: arrangementOrder(members, ids).map(item => item.id), label: members.length === 1 ? members[0].title : `分组 · ${members.length} 个节点`, batchId });
-              onOpenAgent?.();
+              (onShowAgent ?? onOpenAgent)?.();
               setNotice('已添加到 Agent 对话上下文');
             }}
             onFocusRegionForAgent={id => {
@@ -4620,7 +4623,7 @@ export function InfiniteWorkflow({
                   featherPx: 4,
                 },
               });
-              onOpenAgent?.();
+              (onShowAgent ?? onOpenAgent)?.();
               setNotice('已将框选区域坐标与节点上下文注入 Agent（可做零漂移局部修改）');
             }}
           />

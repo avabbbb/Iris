@@ -94,6 +94,15 @@ export function rejectAllConfirmations<T extends Resolvable>(queue: Confirmation
   all.forEach(item => item?.resolve(false));
 }
 
+/** 「全部拒绝」/ 打字改方向：当前与排队中的确认都以同一个拒绝结果结束（可带说明），返回一共几项。 */
+export function denyAllPendingConfirmations<T extends Resolvable>(queue: ConfirmationQueue<T>, verdict: Parameters<T['resolve']>[0]): number {
+  const all = [queue.current, ...queue.waiting].filter((item): item is T => Boolean(item));
+  queue.current = undefined;
+  queue.waiting = [];
+  all.forEach(item => item.resolve(verdict));
+  return all.length;
+}
+
 // 新确认顶替旧确认时，旧的必须以 false 结束，不能让 Agent 一直等。
 export function replacePendingConfirmation<T extends Resolvable>(slot: { current: T | undefined }, next: T | undefined): void {
   const previous = slot.current;

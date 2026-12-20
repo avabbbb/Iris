@@ -227,7 +227,13 @@ export function ProductionSkillDeck({
     try {
       const { attachment: next, inputs } = await resolveSkillAttachment(skill, copy);
       onChange(next);
-      if (seedPrompt) onPromptChange?.(buildProductionSkillStarterPrompt({ id: skill.id, version: skill.version || '', displayName: skill.name, inputs }));
+      if (seedPrompt) onPromptChange?.(buildProductionSkillStarterPrompt({
+        id: skill.id,
+        version: skill.version || '',
+        displayName: skill.name,
+        inputs,
+        confirmPrompt: skill.source === 'bundled' ? getBundledProductionSkill(skill.id)?.confirmPrompt : undefined,
+      }));
       setOpen(false);
       setQuery('');
     } catch (error) {
@@ -678,6 +684,7 @@ export function ProductionSkillDeck({
                       <strong>{previewSkill.name}</strong>
                       <em>{previewSkill.handle}</em>
                       <p>{previewBody}</p>
+                      {previewSkill.credit?.author && <small className="skill-hub__preview-credit">{copy.byAuthor(previewSkill.credit.author)} · {previewSkill.credit.license}</small>}
                     </div>
                     {previewSkill.source === 'hub' && hubUrl && <span className="skill-hub__preview-link"><ExternalLink size={11} aria-hidden="true" />{copy.viewInHub}</span>}
                   </motion.aside>

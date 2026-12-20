@@ -33,7 +33,7 @@ import {
   type LiveCreativeHostId,
 } from './studio/liveHostBridgeClient';
 import { useWorkflowStore } from '../components/workflow/store';
-import type { WorkflowNode, WorkflowProject } from '../components/workflow/types';
+import type { WorkflowDraftAgentAttribution, WorkflowNode, WorkflowProject } from '../components/workflow/types';
 import { cutStore } from './cut/cutStore';
 import { projectDuration } from './cut/timeline';
 import { triageAssetBatch, type TriageInputFile } from './assetTriage';
@@ -99,6 +99,7 @@ import { MergedSkillCatalog } from './agentSkillCatalog';
 import type { AgentSkillCatalog } from './agentSkills';
 import { createModelSubagentWorker, type SubagentModelClient } from './subagentWorker';
 import { runPlannedDelegation, subRunProgressReporter } from './subagentPlanner';
+import { registerSubRunStop } from '../stores/useCanvasAgentStore';
 import type { ApprovalContext } from './agentToolPolicy';
 import type { AgentConfirmRequest } from './agentSpendMandate';
 import { readConfirmVerdict, type AgentConfirmVerdict } from './runApproval';
@@ -148,6 +149,8 @@ export interface CreativeAgentToolDependencies {
   getApproval?: () => ApprovalContext;
   /** 子 Agent 的模型客户端（主面板当前线路）；没有 = 没配模型，子 Agent 不运行并说明原因。 */
   subagentModel?: () => SubagentModelClient | null;
+  /** 当前回合的会话署名（主面板会话）：子 Agent 的写入以它为父会话署名，任务卡记下 parentSessionId。 */
+  getAgentAttribution?: () => WorkflowDraftAgentAttribution | undefined;
 }
 
 function requireProject(projectId: string): WorkflowProject {
@@ -1371,11 +1374,15 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
           model: dependencies.subagentModel?.() ?? null,
           budgetCapUsd: params.budgetCapUsd,
           quotaCap: params.maxConcurrent,
+          ...(dependencies.getAgentAttribution ? { getParentAttribution: dependencies.getAgentAttribution } : {}),
         }));
       }
+      // 父会话（派发这批子 Agent 的主面板会话）：每个子 Agent 的写入各自成一条带署名的 ChangeSet（Raycast taste P1-3）。
+      const parentSessionId = dependencies.getAgentAttribution?.()?.sessionId;
       const projectCoordinator = new CoalescedCanvasProjectCoordinator({
         getProject: () => requireProject(projectId),
         commitProject: next => useWorkflowStore.getState().updateProject(projectId, next),
+        ...(dependencies.getAgentAttribution ? { parentAttribution: dependencies.getAgentAttribution } : {}),
       });
       const dispatcher = new CoordinatorSubagentDispatcher({
         maxConcurrent: params.maxConcurrent ?? Math.min(100, Math.max(4, tasks.length)),
@@ -1399,7 +1406,8 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
             reason: `子 Agent「${input.role}」想${input.summary.split('：').slice(1).join('：') || input.tool}`,
           }),
         } : {}),
-        onProgress: subRunProgressReporter(projectId),
+        onProgress: subRunProgressReporter(projectId, undefined, parentSessionId),
+        registerStop: registerSubRunStop,
       });
       const report = await dispatcher.dispatchBatch({
         tasks,

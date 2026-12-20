@@ -1,6 +1,6 @@
 // 消息与输入区里的画布素材卡：图片 = 缩略图，视频 = 封面 + 播放角标 + 时长，下方节点名 + 类型图标；
 // 节点已删除时显示占位。点卡片在画布上定位节点。多张换行排列，超出收成「+N」。
-import { Film, ImageIcon, ImageOff, Play, RefreshCw, Type, X } from 'lucide-react';
+import { Film, ImageIcon, ImageOff, Play, RefreshCw, Sparkles, Type, X } from 'lucide-react';
 import { useWorkflowMediaUrl } from '../workflow/media';
 import type { WorkflowNode } from '../workflow/types';
 import { formatMediaDuration, visibleTiles, type AgentMessageReference } from './agentMessageRefs';
@@ -90,6 +90,16 @@ export function AgentMentionPill({ label, node, onOpen }: { label: string; node?
       {thumb ? <img src={thumb} alt="" draggable={false} /> : <TypeIcon node={node} size={11} />}
       <span>{label}</span>
     </button>
+  );
+}
+
+/** 用户气泡里 @ 的技能：与画布 @ 胶囊同一套行内样式，图标换成技能标记（对齐 oh-my-pi 气泡里的技能 chip）。 */
+export function AgentSkillPill({ label, title }: { label: string; title?: string }) {
+  return (
+    <span className="agent-mention-pill agent-mention-pill--skill" data-kind="skill" data-tip={title || label}>
+      <Sparkles size={11} aria-hidden="true" />
+      <span>{label}</span>
+    </span>
   );
 }
 

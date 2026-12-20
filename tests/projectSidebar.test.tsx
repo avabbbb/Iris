@@ -59,8 +59,8 @@ describe('project sidebar', () => {
     expect(rows[0].textContent).toContain('再给三个结尾');
     expect(rows[1].getAttribute('title')).toBe(LONG);
     expect(rows[1].className).toContain('is-active');
-    expect(screen.getAllByRole('status', { name: '有新回复' })).toHaveLength(1);
-    expect(rows[0].querySelector('.project-sidebar__unread')).not.toBeNull();
+    expect(screen.getAllByRole('img', { name: '有新结果' })).toHaveLength(1);
+    expect(rows[0].querySelector('[data-status="unread"]')).not.toBeNull();
   });
 
   it('guards the session-row overflow fix: grid column can shrink and the title ellipsizes', () => {

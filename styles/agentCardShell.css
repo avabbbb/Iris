@@ -1,13 +1,19 @@
 /* Agent 卡片外壳（components/agent/AgentCardShell.tsx）：计划 / 提问 / 审批共用。
    版式：Inspora 1-37「AI Agent Approval Cards」@Kevin（kvnkld）——强调色图标方块 + 标签 + 幽灵按钮的头；
    灰色次药丸 + 反色主药丸（带 ⏎）的尾。颜色只用 --isl-* 与 DESIGN §11 --state-*；不写 hex。
-   弹性布局（DESIGN §15）：整条链 min-width:0；标签截断；尾部按钮整组可换行到下一行，绝不裁切。 */
+   弹性布局（DESIGN §15）：整条链 min-width:0；标签截断；尾部按钮整组可换行到下一行，绝不裁切。
+   2026-12-13 圆角收紧（参照 taste/claude-code 与 taste/codex：终端框 ≈6、Codex 内框 ≈9 / 行 ≈12 但外框 ≈18 太圆）：
+   外框 10 · 内嵌面板 / 图标块 6 · 按钮与控件 6 · 键帽与小 chip 4。四个值只在这里定义，计划 / 提问 / 审批卡共用。 */
 
 .flv-card {
   --card-accent: var(--state-write);
   --card-line: color-mix(in srgb, var(--isl-ink) 8%, transparent);
   --card-inset: color-mix(in srgb, var(--isl-ink) 4%, var(--isl-card));
   --card-row-hover: color-mix(in srgb, var(--isl-ink) 6%, transparent);
+  --card-r: 10px;
+  --card-r-inner: 6px;
+  --card-r-control: 6px;
+  --card-r-key: 4px;
   position: relative;
   display: flex;
   box-sizing: border-box;
@@ -17,7 +23,7 @@
   flex-direction: column;
   margin: 6px 0;
   border: 1px solid var(--card-line);
-  border-radius: 16px;
+  border-radius: var(--card-r);
   padding: 0;
   overflow: hidden;
   color: var(--isl-ink);
@@ -39,7 +45,7 @@
   height: 24px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 7px;
+  border-radius: var(--card-r-inner);
   color: var(--card-accent);
   background: color-mix(in srgb, var(--card-accent) 16%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-accent) 22%, transparent);
@@ -58,7 +64,7 @@
   flex: 0 0 auto;
   place-items: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--card-r-control);
   padding: 0;
   color: var(--isl-ink-ghost);
   background: transparent;
@@ -90,7 +96,7 @@
   justify-content: center;
   gap: 6px;
   border: 0;
-  border-radius: var(--isl-r-control);
+  border-radius: var(--card-r-control);
   padding: 0 12px;
   color: var(--isl-ink);
   background: color-mix(in srgb, var(--isl-ink) 9%, transparent);
@@ -111,7 +117,7 @@
 .flv-card__btn--primary { color: var(--isl-card); background: var(--isl-ink); box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--isl-ink) 60%, transparent); }
 .flv-card__btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--isl-ink) 86%, var(--isl-card)); }
 .flv-card__btn--primary:disabled { opacity: .32; box-shadow: none; }
-.flv-card__enter { display: inline-grid; min-width: 16px; height: 16px; flex: 0 0 auto; place-items: center; border-radius: 4px; padding: 0 2px; color: inherit; background: color-mix(in srgb, currentColor 14%, transparent); font: inherit; font-size: 10px; line-height: 1; opacity: .8; }
+.flv-card__enter { display: inline-grid; min-width: 16px; height: 16px; flex: 0 0 auto; place-items: center; border-radius: var(--card-r-key); padding: 0 2px; color: inherit; background: color-mix(in srgb, currentColor 14%, transparent); font: inherit; font-size: 10px; line-height: 1; opacity: .8; }
 
 /* 窄卡：尾部按钮各占一半，⏎ 提示去掉，保证 280px 起不裁切。 */
 @container agent-card (max-width: 300px) {

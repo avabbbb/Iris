@@ -58,6 +58,8 @@ export interface WorkflowWorkspaceProps {
   onEnhancePrompt?: (payload: { prompt: string; mode: PromptEnhanceMode; stylePreset?: string }) => Promise<PromptEnhanceResult>;
   isEnhancingPrompt?: boolean;
   onOpenAgent?: () => void;
+  /** 只打开 Agent 抽屉（不切换）。 */
+  onShowAgent?: () => void;
   /** Reflects the global Agent drawer (mounted by the App shell, not here). */
   agentOpen?: boolean;
   focusNodeRequest?: { nodeId: string; nonce: number };
@@ -317,6 +319,7 @@ export function WorkflowWorkspace({
   onEnhancePrompt,
   isEnhancingPrompt,
   onOpenAgent,
+  onShowAgent,
   agentOpen = false,
   focusNodeRequest,
   assetLibrary,
@@ -584,6 +587,7 @@ assetLibrary={assetLibrary}
               imageTools={imageTools}
               onReversePrompt={onReversePrompt}
               onOpenAgent={onOpenAgent}
+              onShowAgent={onShowAgent}
               agentOpen={agentOpen}
               focusNodeRequest={localFocusRequest && localFocusRequest.nonce > (focusNodeRequest?.nonce ?? 0) ? localFocusRequest : focusNodeRequest}
               t={t}

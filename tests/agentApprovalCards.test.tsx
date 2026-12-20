@@ -118,6 +118,18 @@ describe('Approval card (AgentConfirmCard)', () => {
   });
 
   // 2026-12-08（差距报告 A4 · P1）：要花钱的生成，主按钮上直接写费用合计；估不出写「费用未知」；不是生成的仍是「本次允许」。
+  it('header names the scope, but not again when the title already is that scope (write-tier fallback)', () => {
+    const { unmount } = render(<AgentConfirmCard summary="iris_generate" request={{ kind: 'other', command: 'workflow.generate', tool: 'iris_generate', tier: 'write', grantable: true }} nodes={[]} language="zho" mandateTasks={3} onMandateTasksChange={vi.fn()} onDecide={vi.fn()} />);
+    const card = screen.getByTestId('agent-confirm');
+    expect(card.querySelector('.agent-confirm__title')?.textContent).toBe('修改画布');
+    expect(card).not.toHaveTextContent('需要你确认 · 修改画布');
+    expect(card).toHaveTextContent('本会话不再询问「修改画布」');
+    unmount();
+    // 标题写的是具体动作时，头部照常带范围。
+    render(<AgentConfirmCard summary="删除" request={{ kind: 'destructive', command: 'workflow.node.delete', tier: 'exec', args: { nodeIds: ['n1'] } }} nodes={[]} language="zho" mandateTasks={3} onMandateTasksChange={vi.fn()} onDecide={vi.fn()} />);
+    expect(screen.getByTestId('agent-confirm').querySelector('.flv-card__label')?.textContent).toBe('需要你确认 · 执行高风险操作');
+  });
+
   it('generation: the primary button carries the estimated cost, or says the cost is unknown', () => {
     const gate = (amount: number | null) => ({ serviceLabel: '示例', modelLabel: '示例模型', mediaType: 'image' as const, taskCount: 1, estimatedCost: amount === null ? null : { amount, currency: 'CNY' as const } });
     const onDecide = vi.fn();

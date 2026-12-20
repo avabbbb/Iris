@@ -5,6 +5,7 @@ export const PRODUCTION_SKILL_SNAPSHOT_PATHS = Object.freeze([
   'examples/production-spec.json',
   'flovart.skill.yaml',
   'references/creative-direction.md',
+  'references/input-modes.md',
   'schemas/extension.schema.json',
 ]);
 

@@ -16,9 +16,9 @@ import { AgentLoopGuard } from './agentHarnessEngine';
 import type { ApprovalContext } from './agentToolPolicy';
 import type { AgentConfirmRequest } from './agentSpendMandate';
 import { readConfirmVerdict, type AgentConfirmVerdict } from './runApproval';
-import { CoalescedCanvasProjectCoordinator, type SubagentTaskSpec } from './subagentDelegation';
+import { CoalescedCanvasProjectCoordinator, type SubagentParentAttribution, type SubagentTaskSpec } from './subagentDelegation';
 import { createModelSubagentWorker, type SubagentModelClient, type SubagentProgress } from './subagentWorker';
-import { useCanvasAgentStore } from '../stores/useCanvasAgentStore';
+import { registerSubRunStop, useCanvasAgentStore } from '../stores/useCanvasAgentStore';
 import type { SubagentPlanArgs, SubagentPlanStep } from './subagentPlanSteps';
 
 export { describePlanStep, type SubagentPlanArgs, type SubagentPlanStep } from './subagentPlanSteps';
@@ -26,22 +26,24 @@ export { describePlanStep, type SubagentPlanArgs, type SubagentPlanStep } from '
 type WorkflowProject = ReturnType<CoalescedCanvasProjectCoordinator['getLatestProject']>;
 
 /** 子 Agent 的进度写进共享的 AgentRun 状态（任务条 / 节点标记读同一份）；结束后留一会儿再清掉。 */
-export function subRunProgressReporter(projectId: string, linger = 8000) {
+export function subRunProgressReporter(projectId: string, linger = 8000, parentSessionId?: string) {
   return (update: SubagentProgress) => {
     const store = useCanvasAgentStore.getState();
     store.setSubRun(update.subagentId, {
       projectId,
+      ...(parentSessionId ? { parentSessionId } : {}),
       role: update.role,
       intent: update.intent,
       phase: update.phase,
       ...(update.tool ? { tool: update.tool } : {}),
       ...(update.targetNodeIds?.length ? { targetNodeIds: update.targetNodeIds } : {}),
+      ...(update.say ? { say: update.say } : {}),
       ...(update.summary ? { summary: update.summary } : {}),
     });
-    if (update.phase === 'done' || update.phase === 'error') {
+    if (update.phase === 'done' || update.phase === 'error' || update.phase === 'stopped') {
       setTimeout(() => {
         const current = useCanvasAgentStore.getState().subRuns[update.subagentId];
-        if (current && (current.phase === 'done' || current.phase === 'error')) useCanvasAgentStore.getState().setSubRun(update.subagentId, null);
+        if (current && (current.phase === 'done' || current.phase === 'error' || current.phase === 'stopped')) useCanvasAgentStore.getState().setSubRun(update.subagentId, null);
       }, linger);
     }
   };
@@ -61,6 +63,8 @@ export async function runPlannedDelegation(input: {
   commitProject: (next: WorkflowProject) => void;
   budgetCapUsd?: number;
   quotaCap?: number;
+  /** 派发这批子 Agent 的父会话：子 Agent 的写入各自署名（ChangeSet.agent），任务卡记下 parentSessionId。 */
+  getParentAttribution?: () => SubagentParentAttribution | undefined;
 }) {
   const batch = nanoid(6);
   const steps: SubagentPlanStep[] = input.tasks.map((task, index) => ({
@@ -91,7 +95,12 @@ export async function runPlannedDelegation(input: {
     return { ok: false, cancelled: true, message: verdict.message || '用户没有开始这个计划，没有派发任何子 Agent。', plan: planArgs };
   }
 
-  const projectCoordinator = new CoalescedCanvasProjectCoordinator({ getProject: input.getProject, commitProject: input.commitProject });
+  const parent = input.getParentAttribution?.();
+  const projectCoordinator = new CoalescedCanvasProjectCoordinator({
+    getProject: input.getProject,
+    commitProject: input.commitProject,
+    ...(input.getParentAttribution ? { parentAttribution: input.getParentAttribution } : {}),
+  });
   const subagentIds = new Map(steps.map(step => [step.id, input.tasks.find(task => task.id === step.id) ? step.id : `${step.id}-${batch}`]));
   const worker = createModelSubagentWorker({
     model: input.model,
@@ -104,9 +113,12 @@ export async function runPlannedDelegation(input: {
       tier: request.tier,
       reason: `子 Agent「${request.role}」想${request.summary.split('：').slice(1).join('：') || request.tool}`,
     })).approved,
-    onProgress: subRunProgressReporter(input.projectId),
+    onProgress: subRunProgressReporter(input.projectId, undefined, parent?.sessionId),
+    registerStop: registerSubRunStop,
   });
   const summaries = new Map<string, string>();
+  /** 被卡片上的「停止」单独停掉的子任务（结果写 cancelled，不算出错）。 */
+  const stopped = new Set<string>();
   const partial = new Set<string>();
   const coordinatorTasks: CoordinatorSubTaskSpec[] = steps.map(step => {
     const source = input.tasks.find(task => (task.id || '') === step.id) || input.tasks[steps.indexOf(step)];
@@ -138,14 +150,16 @@ export async function runPlannedDelegation(input: {
               commitOps: (ops, expectedRevision) => projectCoordinator.submitOperations({
                 agentId: task.id!,
                 mutationId: `${task.id}_${nanoid(6)}`,
-                expectedRevision: expectedRevision ?? (projectCoordinator.getLatestProject().draftVersion || 1),
+                expectedRevision: expectedRevision ?? projectCoordinator.currentRevision(),
                 ops,
+                role: step.role,
               }),
             });
             if (outcome.incomplete) partial.add(step.id);
             summaries.set(step.id, `${step.role}：${outcome.incomplete ? '（未完成）' : ''}${outcome.summary}`);
             return { ok: true, output: outcome.summary, producedAssetIds: [...(outcome.affectedNodeIds || [])] };
           } catch (error) {
+            if (error instanceof Error && error.name === 'AbortError') stopped.add(step.id);
             return { ok: false, recoverable: false, error: error instanceof Error ? error.message : String(error) };
           }
         },
@@ -155,9 +169,9 @@ export async function runPlannedDelegation(input: {
   const run = await defaultAgentCoordinator.runGoal({ projectId: input.projectId, title: goal, tasks: coordinatorTasks, budgetCapUsd: input.budgetCapUsd, quotaCap: plan.recommendedConcurrency });
   const results = steps.map(step => {
     const record = run.tasks.find(item => item.taskId === step.id);
-    const status = record?.status === 'completed' ? (partial.has(step.id) ? 'partial' : 'done') : record?.status === 'cancelled' ? 'cancelled' : 'error';
+    const status = record?.status === 'completed' ? (partial.has(step.id) ? 'partial' : 'done') : record?.status === 'cancelled' || stopped.has(step.id) ? 'cancelled' : 'error';
     const summary = status === 'done' || status === 'partial' ? String(run.outputs[step.id] ?? '已完成') : record?.error || '没有完成';
-    return { id: step.id, role: step.role, status, summary, affectedNodeIds: record?.producedAssetIds || [] };
+    return { id: step.id, subagentId: subagentIds.get(step.id)!, role: step.role, intent: step.intent, status, summary, affectedNodeIds: record?.producedAssetIds || [] };
   });
   return {
     ok: run.ok && results.every(item => item.status === 'done' || item.status === 'partial'),

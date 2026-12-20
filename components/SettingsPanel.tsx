@@ -1,4 +1,5 @@
 import { getRouteCatalog } from '../services/runningHubRouteCatalog';
+import { AgentApprovalGrantsSection } from './settings/AgentApprovalGrantsSection';
 import { BUILTIN_RUNNINGHUB_MODELS, stripRunningHubVersionName } from '../services/runningHubService';
 import { ProtocolSelect } from './settings/ProtocolSelect';
 import { TokenUsageSection, usageTabLabel } from './TokenUsageSection';
@@ -1011,6 +1012,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     const [isBatchTesting, setIsBatchTesting] = React.useState(false);
     // 联网拉取模型
     const [fetchedModels, setFetchedModels] = React.useState<FetchedModel[]>([]);
+    // 用户亲手定过模型列表（在弹窗里确定、手动增删，或编辑已保存的服务）后，拉取 /models 与「验证并更新」不再把全部模型并进来。
+    const modelListCuratedRef = React.useRef(false);
+    // 「验证并保存」时还没挑过模型：先弹出选择器，用户确定后再自动保存一次。
+    const [saveAfterPick, setSaveAfterPick] = React.useState(false);
+    const [pendingSave, setPendingSave] = React.useState(false);
     const [isFetchingModels, setIsFetchingModels] = React.useState(false);
     const [fetchError, setFetchError] = React.useState<string | null>(null);
     const [modelDiscoveryUnavailable, setModelDiscoveryUnavailable] = React.useState(false);
@@ -1106,6 +1112,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         );
         setDetectedCapabilities([...preset.capabilities]);
         setFetchedModels([]);
+        modelListCuratedRef.current = false;
         setFetchError(null);
         setModelDiscoveryUnavailable(false);
         setValidationResult(null);
@@ -1202,11 +1209,20 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         const detectedModelItems: ModelItem[] = result.models?.length
             ? result.models.map(fetchedModelToItem)
             : [];
+        // 还没亲手挑过模型：不把探测到的全部模型直接存进去，先打开选择器让用户勾选，确定后再保存。
+        if (detectedModelItems.length > 0 && !modelListCuratedRef.current) {
+            setFetchedModels(result.models || []);
+            setSaveAfterPick(true);
+            setShowModelPicker(true);
+            return;
+        }
         // 「验证并更新」与自动拉取的列表合并，不覆盖手填模型和内置预设。
-        const finalModels = mergeModelItems(editModels, detectedModelItems);
+        const finalModels = modelListCuratedRef.current && editModels.length > 0
+            ? editModels
+            : mergeModelItems(editModels, detectedModelItems);
         if (detectedModelItems.length > 0) {
             setFetchedModels(result.models || []);
-            setEditModels(finalModels);
+            if (finalModels !== editModels) setEditModels(finalModels);
             if (!editDefaultModel || !finalModels.some(model => model.id === editDefaultModel)) {
                 setEditDefaultModel(finalModels[0].id);
             }
@@ -1263,6 +1279,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         handleCancelEdit();
     };
 
+    // 选择器（由「验证并保存」打开）确定后，等新的模型列表生效再保存。
+    React.useEffect(() => {
+        if (!pendingSave) return;
+        setPendingSave(false);
+        void handleSaveKey();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pendingSave]);
+
     /** 点击已有 Key 的"编辑"按钮 — 将其字段填入表单并打开弹窗 */
     const handleStartEdit = (item: UserApiKey) => {
         setEditingKeyId(item.id);
@@ -1272,6 +1296,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         setDisplayName(item.name || '');
         setCapabilities(item.capabilities?.length ? [...item.capabilities] : inferCapabilitiesByProvider(item.provider));
         setEditModels(item.models || (item.customModels || []).map(id => ({ id, name: id })));
+        modelListCuratedRef.current = Boolean(item.models?.length || item.customModels?.length);
         setEditDefaultModel(item.defaultModel || '');
         setExtraConfig(item.extraConfig || {});
         setEditPricingRules(item.pricingRules || []);
@@ -1289,6 +1314,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         setApiKey('');
         setDisplayName('');
         setEditModels([]);
+        modelListCuratedRef.current = false;
+        setSaveAfterPick(false);
         setEditDefaultModel('');
         setNewModelId('');
         setExtraConfig({});
@@ -1344,7 +1371,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }, [isOpen, onClose, showKeyModal]);
 
     /** 联网拉取当前 Provider 可用的模型列表 */
-    const handleFetchModels = async (targetProvider: AIProvider, targetKey: string, targetBaseUrl?: string) => {
+    /** autofill=false：只把结果交给「选择渠道模型」弹窗的「新获取」栏，由用户勾选，不自动并进模型列表。 */
+    const handleFetchModels = async (targetProvider: AIProvider, targetKey: string, targetBaseUrl?: string, options: { autofill?: boolean } = {}) => {
+        const autofill = options.autofill !== false && !modelListCuratedRef.current;
         if (!targetKey.trim()) return;
         setIsFetchingModels(true);
         setFetchError(null);
@@ -1373,8 +1402,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 // 自动填充到编辑模型列表
                 const fetchedItems: ModelItem[] = result.models.map(fetchedModelToItem);
                 // 合并而不是覆盖：保留手填模型和内置预设，拉取结果只追加新 id。
-                setEditModels(prev => mergeModelItems(prev, fetchedItems));
-                setEditDefaultModel(prev => prev || fetchedItems[0]?.id || '');
+                if (autofill) {
+                    setEditModels(prev => mergeModelItems(prev, fetchedItems));
+                    setEditDefaultModel(prev => prev || fetchedItems[0]?.id || '');
+                }
                 // 自动推断 capabilities
                 const caps = new Set<AICapability>();
                 for (const m of result.models) caps.add(m.capability);
@@ -1409,9 +1440,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 if (detected !== provider) {
                     handleProviderChange(detected);
                 }
-                // 自动拉取模型
+                // 自动拉取模型做校验，结果只进「选择渠道模型」弹窗的「新获取」栏，由用户勾选，不并进模型列表。
                 const targetBaseUrl = detected !== provider ? providerBaseUrl[detected] : baseUrl;
-                handleFetchModels(detected, pasted, targetBaseUrl);
+                void handleFetchModels(detected, pasted, targetBaseUrl, { autofill: false });
             } else if (/^sk-/i.test(pasted.trim())) {
                 setAutoDetectedProvider(null);
                 setFetchError(null);
@@ -1425,6 +1456,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         const id = newModelId.trim();
         if (!id || editModels.some(m => m.id === id)) return;
         const next = [...editModels, { id, name: id }];
+        modelListCuratedRef.current = true;
         setEditModels(next);
         if (!editDefaultModel) setEditDefaultModel(id);
         setNewModelId('');
@@ -1433,6 +1465,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     /** 删除模型 */
     const handleRemoveModel = (id: string) => {
         const next = editModels.filter(m => m.id !== id);
+        modelListCuratedRef.current = true;
         setEditModels(next);
         if (editDefaultModel === id) setEditDefaultModel(next[0]?.id || '');
     };
@@ -1861,6 +1894,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             </div>
                         </div>
                         </div>
+                        <AgentApprovalGrantsSection language={thinkingBadgeLanguage} />
                         <ExtensionPairingSection isDark={isDark} t={t} />
                     </section>
                 )}
@@ -2053,7 +2087,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         type="button"
                                         onClick={() => {
                                             setShowModelPicker(true);
-                                            void handleFetchModels(provider, apiKey, baseUrl);
+                                            void handleFetchModels(provider, apiKey, baseUrl, { autofill: false });
                                         }}
                                         disabled={!apiKey.trim() || isFetchingModels}
                                         className={'rounded-full border px-2.5 py-1 text-[11px] font-medium transition disabled:opacity-40 ' + (
@@ -2262,7 +2296,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         : 'bg-[color-mix(in_srgb,var(--isl-coral)_14%,transparent)] text-[var(--isl-coral)]'
                                 }`}>
                                     {validationResult.ok
-                                        ? t('settingsExtra.keyDialog.validationSuccess')
+                                        // 选择器还开着、尚未真正保存时，不提示「已保存」。
+                                        ? t(saveAfterPick ? 'settingsExtra.keyDialog.validationPickToSave' : 'settingsExtra.keyDialog.validationSuccess')
                                         : validationResult.reason === 'network'
                                             // 连不上服务时不能说「Key 无效」：明确 Key 未被判定无效。
                                             ? t('settingsExtra.keyDialog.cannotConnect')
@@ -2283,16 +2318,25 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     fetching={isFetchingModels}
                     fetchError={fetchError}
                     canFetch={!!apiKey.trim()}
-                    onFetch={() => handleFetchModels(provider, apiKey, baseUrl)}
+                    onFetch={() => handleFetchModels(provider, apiKey, baseUrl, { autofill: false })}
                     onConfirm={next => {
+                        modelListCuratedRef.current = true;
                         setEditModels(next);
                         if (!next.some(model => model.id === editDefaultModel)) setEditDefaultModel(next[0]?.id || '');
                         setShowModelPicker(false);
+                        // 由「验证并保存」触发的选择：确定后接着保存（交给下方 effect，确保读到新的模型列表）。
+                        if (saveAfterPick) {
+                            setSaveAfterPick(false);
+                            setPendingSave(true);
+                        }
                     }}
                     onClose={baseline => {
                         setEditModels(baseline);
                         if (!baseline.some(model => model.id === editDefaultModel)) setEditDefaultModel(baseline[0]?.id || '');
                         setShowModelPicker(false);
+                        // 从「验证并保存」打开后取消：什么都没存，收起成功提示。
+                        if (saveAfterPick) setValidationResult(null);
+                        setSaveAfterPick(false);
                     }}
                 />
             )}

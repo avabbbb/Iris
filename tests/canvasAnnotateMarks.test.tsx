@@ -82,7 +82,7 @@ describe('C3 · 圈画 numbered marks', () => {
   it('the canvas hands all marks to the Agent in one group (InfiniteWorkflow handler)', () => {
     const source = readFileSync('components/workflow/InfiniteWorkflow.tsx', 'utf8');
     const start = source.indexOf('const handleCanvasAnnotationSubmit');
-    const handler = source.slice(start, source.indexOf('}, [closeCreateMenu, language, onOpenAgent]);', start));
+    const handler = source.slice(start, source.indexOf('}, [closeCreateMenu, language, onOpenAgent, onShowAgent]);', start));
     expect(handler).toMatch(/canvasAnnotationPrompt\(marks, payload\.note, language\)/);
     expect(handler.match(/pushAgentGroup\(/g)).toHaveLength(1);
   });

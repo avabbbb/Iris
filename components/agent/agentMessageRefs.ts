@@ -1,5 +1,5 @@
-import type { AgentMessageReference } from '../../services/agentDisplayTypes';
-export type { AgentMessageReference };
+import type { AgentMessageReference, AgentMessageSkill } from '../../services/agentDisplayTypes';
+export type { AgentMessageReference, AgentMessageSkill };
 
 const CONTEXT_LINE = /^- @(.+?)（(?:工作流节点 nodeId=([^）\s]+)|我的素材 assetId=([^）\s]+))）\s*$/;
 
@@ -17,6 +17,27 @@ export function userTurnReferences(storedText: string): AgentMessageReference[] 
     }
   }
   return out;
+}
+
+const SKILL_LINE = /^- @(.+?)（skillId=([^）\s]+)）\s*$/;
+
+/** 本轮 @ 的技能（发送时写进「本轮技能：」段）→ 气泡里的技能胶囊（按出现顺序去重）。 */
+export function userTurnSkills(storedText: string): AgentMessageSkill[] {
+  const out: AgentMessageSkill[] = [];
+  for (const block of String(storedText || '').split(/\n{2,}/)) {
+    const trimmed = block.trim();
+    if (!trimmed.startsWith('本轮技能：')) continue;
+    for (const line of trimmed.split('\n').slice(1)) {
+      const match = SKILL_LINE.exec(line.trim());
+      if (match && !out.some(item => item.id === match[2])) out.push({ id: match[2], label: match[1] });
+    }
+  }
+  return out;
+}
+
+/** 写进请求文本的「本轮技能：」段（userTurnSkills 的反向）。 */
+export function turnSkillsContextBlock(skills: readonly AgentMessageSkill[]): string {
+  return skills.length ? `本轮技能：\n${skills.map(skill => `- @${skill.label}（skillId=${skill.id}）`).join('\n')}` : '';
 }
 
 /** 显示文本里去掉「引用：@A、@B」那一段（改由素材卡展示）；没有就原样返回。 */

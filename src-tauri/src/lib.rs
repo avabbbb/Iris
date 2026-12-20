@@ -14,6 +14,7 @@ pub mod deeplink;
 pub mod desktop_files;
 pub mod errors;
 pub mod keyring;
+pub mod local_access;
 pub mod managed_agent;
 pub mod remote_media;
 pub mod runtime;
@@ -129,6 +130,12 @@ pub fn run() {
                 }
             });
 
+            // ── 7. 系统托盘：「停止所有本地操作」（本地访问 P0 急停）──
+            #[cfg(desktop)]
+            if let Err(error) = local_access::install_tray(app) {
+                log::warn!("install tray: {error}");
+            }
+
             app.manage(ctx_arc);
             app.manage(production_runtime);
             app.manage(control_server);
@@ -158,6 +165,10 @@ pub fn run() {
             remote_media::desktop_fetch_remote_media,
             remote_media::desktop_open_remote_url,
             desktop_files::desktop_save_file,
+            // local access P0
+            local_access::local_access_pick_folder,
+            local_access::local_access_issue_approval,
+            local_access::local_access_stop_all,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Iris");

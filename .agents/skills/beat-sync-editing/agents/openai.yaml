@@ -1,0 +1,4 @@
+interface:
+  display_name: "节拍剪辑"
+  short_description: "按 BPM 算出逐帧剪点、转场与变速，输出剪辑时序计划"
+  default_prompt: "Use $beat-sync-editing to plan frame-accurate cuts for my clips and music."

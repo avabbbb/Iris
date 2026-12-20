@@ -194,10 +194,10 @@ describe('iris_skill_read', () => {
 });
 
 describe('skill read card', () => {
-  it('summarises as 已读取 xxx 技能 and exposes the content for the expandable view', () => {
+  it('summarises as 使用技能 xxx (no （强制使用） for @ / bound skills) and exposes the content for the expandable view', () => {
     const result = { content: [{ type: 'text', text: '【技能 vox-director · SKILL.md】\n# VOX' }], details: { forced: true } };
-    expect(summarizeToolCall({ toolName: 'iris_skill_read', args: { id: 'vox-director', forced: true }, result, status: 'success' }).text).toBe('已读取 vox-director 技能（强制使用）');
-    expect(summarizeToolCall({ toolName: 'iris_skill_read', result: '【技能 still-mad · references/direction.md】\n…', status: 'success' }).text).toBe('已读取 still-mad 技能 · references/direction.md');
+    expect(summarizeToolCall({ toolName: 'iris_skill_read', args: { id: 'vox-director', forced: true }, result, status: 'success' }).text).toBe('使用技能 vox-director');
+    expect(summarizeToolCall({ toolName: 'iris_skill_read', result: '【技能 still-mad · references/direction.md】\n…', status: 'success' }).text).toBe('使用技能 still-mad · references/direction.md');
     expect(summarizeToolCall({ toolName: 'iris_skill_read', args: { id: 'x' }, status: 'pending' }).text).toBe('正在读取 x 技能');
     expect(skillReadContent('iris_skill_read', result)).toBe('# VOX');
     expect(skillReadContent('iris_skill_read', '【技能 x · SKILL.md】\n已读过（…）')).toBe('');

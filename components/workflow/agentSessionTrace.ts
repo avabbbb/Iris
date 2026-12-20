@@ -472,3 +472,80 @@ export function resolveCardApprovalDecision(input: { pendingId?: string; approva
   if (input.approved && input.plan) return { kind: 'plan', decision: 'auto' };
   return { kind: 'confirm', approved: input.approved, scope: 'once' };
 }
+
+/* ── 项目侧栏：每个会话行尾的状态列（Raycast taste P0-1） ── */
+
+/**
+ * 侧栏只给四种标记 + 出错：需要你（等批准 / 等回答 / 写入冲突）> 出错 > 运行中 > 有新结果 > 空闲（不画）。
+ * 优先级沿用 deriveAgentSessionStatus；「已查看」在侧栏里等于空闲。
+ */
+export type SidebarSessionStatus = 'approval' | 'error' | 'running' | 'unread' | 'idle';
+
+/** 绑定这个会话的一张画布会话卡此刻的实时状态（useCanvasAgentStore.live[卡片 id] + seen[卡片 id]）。 */
+export interface SidebarSessionCardState {
+  phase?: 'queued' | 'running' | 'done' | 'error';
+  approvalPending?: boolean;
+  conflicts?: number;
+  completedKey?: string;
+  seenKey?: string;
+}
+
+export function deriveSidebarSessionStatus(input: {
+  /** 这个会话是面板当前打开的会话（同一张画布）。 */
+  panelActive?: boolean;
+  /** 面板正在跑这一轮（directory.busy）。 */
+  panelBusy?: boolean;
+  /** 面板主运行这一轮的阶段（useCanvasAgentStore.mainRun.phase，只在 mainRun 属于这张画布时传）。 */
+  panelPhase?: 'running' | 'approval' | 'asking';
+  /** 绑定这个会话的会话卡（前台或画布后台运行时）。 */
+  cards?: readonly SidebarSessionCardState[];
+  /** 会话目录的未读（updatedAt 晚于最后一次看到）。 */
+  directoryUnread?: boolean;
+}): SidebarSessionStatus {
+  const candidates: AgentSessionCardStatus[] = [];
+  if (input.panelActive) {
+    if (input.panelPhase === 'approval' || input.panelPhase === 'asking') candidates.push('approval');
+    else if (input.panelBusy || input.panelPhase === 'running') candidates.push('running');
+  }
+  for (const card of input.cards || []) {
+    candidates.push(deriveAgentSessionStatus({
+      ...(card.phase ? { phase: card.phase } : {}),
+      approvalPending: Boolean(card.approvalPending),
+      conflicts: card.conflicts || 0,
+      ...(card.completedKey ? { completedKey: card.completedKey } : {}),
+      ...(card.seenKey ? { seenKey: card.seenKey } : {}),
+    }));
+  }
+  if (input.directoryUnread) candidates.push('unread');
+  let best: AgentSessionCardStatus = 'idle';
+  for (const status of candidates) if (AGENT_SESSION_STATUS_RANK.indexOf(status) < AGENT_SESSION_STATUS_RANK.indexOf(best)) best = status;
+  // 冲突 = 有写入被拒、要用户看一眼：在侧栏里归到「需要你」。
+  if (best === 'conflict') return 'approval';
+  if (best === 'seen') return 'idle';
+  return best;
+}
+
+export function sidebarSessionStatusLabel(status: SidebarSessionStatus, language: Lang = 'zho'): string {
+  const en = language === 'en';
+  switch (status) {
+    case 'approval': return en ? 'Needs you' : '等你处理';
+    case 'error': return en ? 'Failed' : '出错';
+    case 'running': return en ? 'Running' : '运行中';
+    case 'unread': return en ? 'New result' : '有新结果';
+    default: return '';
+  }
+}
+
+/**
+ * 画布节点 → 「会话 id → 绑定它的会话卡 id」。侧栏的会话来自会话目录（内核 listSessions），
+ * 卡片的实时状态按卡片 id 存在 useCanvasAgentStore.live：两边靠卡片 metadata.agentSession.sessionId 对上。
+ */
+export function agentSessionCardIndex(nodes: readonly Pick<WorkflowNode, 'id' | 'metadata'>[]): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  for (const node of nodes) {
+    const sessionId = node.metadata?.agentSession?.sessionId;
+    if (!sessionId) continue;
+    index.set(sessionId, [...(index.get(sessionId) || []), node.id]);
+  }
+  return index;
+}

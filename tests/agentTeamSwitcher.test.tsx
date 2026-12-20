@@ -37,56 +37,39 @@ describe('naiwaTeamRoster', () => {
   });
 });
 
-describe('AgentDrawerSections team switcher', () => {
-  it('no longer carries 连接指引 / 连接状态 in the LOGO menu', () => {
+// 2026-12-20（Raycast taste 余项）：LOGO 菜单拆掉，抽屉改成 对话 / 改动 / 产出 / 任务 / 会话 标签；原菜单的三样东西各回各处。
+describe('AgentDrawerSections tabs (replaces the LOGO team menu)', () => {
+  it('has no team menu any more; the LOGO is a plain brand mark; 连接指引 / 连接状态 stay out of the drawer', () => {
     render(<AgentDrawerSections projectId="p1"><div>chat body</div></AgentDrawerSections>);
-    openMenu();
-    const menu = screen.getByTestId('agent-team-menu');
-    expect(within(menu).queryByText('连接指引')).toBeNull();
-    expect(within(menu).queryByText('连接状态')).toBeNull();
-    expect(within(menu).getByText('奶家人')).toBeInTheDocument();
-    expect(within(menu).queryByText('奶蛙团队')).toBeNull();
-    expect(within(menu).getByText('奶蛙')).toBeInTheDocument();
-    expect(within(menu).getByText('运行日志')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '切换奶家人' })).toBeNull();
+    expect(screen.queryByTestId('agent-team-menu')).toBeNull();
+    expect(screen.getByTestId('agent-logo-mark')).toBeInTheDocument();
+    const tabs = within(screen.getByTestId('agent-drawer-tabs')).getAllByRole('tab').map(tab => tab.textContent);
+    expect(tabs).toEqual(['对话', '改动', '产出', '任务', '会话']);
+    expect(screen.queryByText('连接指引')).toBeNull();
+    expect(screen.queryByText('连接状态')).toBeNull();
   });
 
-  it('opens a canvas card member in the chat once, and blocks it while the leader is replying', () => {
-    act(() => { useCanvasAgentStore.getState().setLive('card-a', { projectId: 'p1', phase: 'done', preview: '' }); });
-    render(<AgentDrawerSections projectId="p1"><div>chat body</div></AgentDrawerSections>);
-    openMenu();
-    const card = screen.getAllByRole('menuitemradio').find(item => item.getAttribute('data-member-kind') === 'card')!;
-    fireEvent.click(card);
-    expect(useCanvasAgentStore.getState().requests).toEqual([expect.objectContaining({ kind: 'open', projectId: 'p1', cardNodeId: 'card-a' })]);
-    openMenu();
-    fireEvent.click(screen.getAllByRole('menuitemradio').find(item => item.getAttribute('data-member-kind') === 'card')!);
-    expect(useCanvasAgentStore.getState().requests).toHaveLength(1);
-
-    act(() => { useCanvasAgentStore.setState({ requests: [], mainRun: { projectId: 'p1', phase: 'running' } }); });
-    openMenu();
-    const blocked = screen.getAllByRole('menuitemradio').find(item => item.getAttribute('data-member-kind') === 'card')!;
-    expect(blocked).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(blocked);
-    expect(useCanvasAgentStore.getState().requests).toHaveLength(0);
-  });
-
-  it('shows a sub-agent receipt page, survives the sub-agent being cleared, and goes back to chat', () => {
+  it('a running sub-agent (old receipt page) now lives in 任务, with the run log folded at the bottom; chat stays mounted', () => {
     act(() => { useCanvasAgentStore.getState().setSubRun('sub-1', { projectId: 'p1', role: '分镜', intent: '拆三个镜头', phase: 'running', tool: '读画布' }); });
     render(<AgentDrawerSections projectId="p1"><div>chat body</div></AgentDrawerSections>);
-    openMenu();
-    fireEvent.click(screen.getAllByRole('menuitemradio').find(item => item.getAttribute('data-member-kind') === 'sub')!);
-    const page = screen.getByTestId('agent-member-page');
-    expect(page).toHaveTextContent('分镜 · 拆三个镜头');
-    expect(page).toHaveTextContent('读画布');
-    act(() => { useCanvasAgentStore.getState().setSubRun('sub-1', null); });
-    expect(screen.getByTestId('agent-member-page')).toHaveAttribute('data-empty', 'true');
-    fireEvent.click(screen.getByRole('button', { name: /回到对话/ }));
+    expect(within(screen.getByRole('tab', { name: /任务/ })).getByText('1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /任务/ }));
+    const panel = screen.getByTestId('agent-drawer-panel-tasks');
+    expect(panel).toHaveTextContent('分镜 · 拆三个镜头');
+    expect(within(panel).getByTestId('agent-drawer-log')).toBeInTheDocument();
+    expect(screen.getByText('chat body')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: '对话' }));
     expect(screen.getByText('chat body')).toBeVisible();
   });
 
-  it('opens the team run log from the menu', () => {
+  it('a canvas card that needs you shows in 任务 with a warm badge, and clicking it locates the card', () => {
+    act(() => { useCanvasAgentStore.getState().setLive('card-a', { projectId: 'p1', phase: 'running', preview: '', approval: { id: 'x', title: '确认' } }); });
     render(<AgentDrawerSections projectId="p1"><div>chat body</div></AgentDrawerSections>);
-    openMenu();
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /运行日志/ }));
-    expect(screen.getByTestId('activity-log')).toBeInTheDocument();
+    const badge = within(screen.getByRole('tab', { name: /任务/ })).getByText('1');
+    expect(badge).toHaveAttribute('data-tone', 'needs');
+    fireEvent.click(screen.getByRole('tab', { name: /任务/ }));
+    fireEvent.click(within(screen.getByTestId('agent-drawer-panel-tasks')).getByRole('button', { name: /需要你|等你/ }));
+    expect(useCanvasAgentStore.getState().focusCardId).toBe('card-a');
   });
 });

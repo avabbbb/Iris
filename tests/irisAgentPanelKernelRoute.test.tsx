@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { IrisAgentPanel } from '../components/agent/IrisAgentPanel';
@@ -10,7 +10,7 @@ const spies = vi.hoisted(() => ({
   construct: vi.fn(),
   close: vi.fn(async () => undefined),
   // 默认立即结束；单个用例可换成挂起的 promise 模拟「正在运行」。
-  send: vi.fn(async (_text: string) => undefined as unknown),
+  send: vi.fn(async (_text: string, ..._rest: unknown[]) => undefined as unknown),
   steer: vi.fn((_text: string) => true),
   cancel: vi.fn(),
 }));
@@ -28,7 +28,7 @@ vi.mock('../services/browserAgentKernel', async importOriginal => {
         snapshot: async () => ({ sessionId: 'session-stub', projectId: options.projectId, running: false, messages: [] }),
         subscribe: () => () => undefined,
         close: spies.close,
-        send: (text: string) => spies.send(text),
+        send: (text: string, ...rest: unknown[]) => spies.send(text, ...rest),
         steer: (text: string) => spies.steer(text),
         cancel: () => spies.cancel(),
       };
@@ -158,6 +158,33 @@ describe('Iris Agent panel browser kernel route', () => {
     expect(spies.send.mock.calls[1][0]).toContain('顺便做 B');
     await waitFor(() => expect(spies.construct).toHaveBeenCalledTimes(2));
     expect(spies.construct.mock.calls[1][0].route).toMatchObject({ model: 'hark-2' });
+  });
+
+  it('passes @ skills to the kernel for that turn only (5th arg), never as the session binding', async () => {
+    const project = { ...createWorkflowProject('Agent 技能'), id: 'project-kernel-skill' };
+    render(<IrisAgentPanel project={project} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} userApiKeys={[keyFor('hark')]} />);
+    await waitFor(() => expect(spies.construct).toHaveBeenCalledTimes(1));
+    const composer = await screen.findByLabelText('开始你的创作，或者 @ 引用工作流/节点/资源') as HTMLTextAreaElement;
+    await waitFor(() => expect(composer).toBeEnabled());
+
+    fireEvent.change(composer, { target: { value: '@vox' } });
+    fireEvent.click(within(screen.getByTestId('agent-mention-menu')).getByRole('option', { name: /VOX Skill/ }));
+    fireEvent.change(composer, { target: { value: '使用 @VOX Skill 技能 做短片' } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+    await waitFor(() => expect(spies.send).toHaveBeenCalledTimes(1));
+    const [text, , binding, , turnSkills] = spies.send.mock.calls[0];
+    expect(text).toContain('本轮技能：\n- @VOX Skill（skillId=community.vox-director）');
+    expect(binding).toBeUndefined();
+    expect(turnSkills).toEqual([expect.objectContaining({ id: 'community.vox-director', contentHash: expect.stringMatching(/^sha256:/) })]);
+    expect(composer.value).toBe('');
+
+    await waitFor(() => expect(composer).toBeEnabled());
+    fireEvent.change(composer, { target: { value: '再来一版' } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+    await waitFor(() => expect(spies.send).toHaveBeenCalledTimes(2));
+    expect(spies.send.mock.calls[1][2]).toBeUndefined();
+    expect(spies.send.mock.calls[1][4]).toBeUndefined();
+    expect(spies.send.mock.calls[1][0]).not.toContain('本轮技能');
   });
 
   it('shows a stopped turn as 已中止 instead of the raw abort error', async () => {

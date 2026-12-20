@@ -15,7 +15,7 @@
  */
 
 import { applyWorkflowMutation } from '../components/workflow/draftAuthority';
-import type { WorkflowDocumentOperation, WorkflowProject } from '../components/workflow/types';
+import type { WorkflowDocumentOperation, WorkflowDraftAgentAttribution, WorkflowProject } from '../components/workflow/types';
 import { AgentLoopGuard } from './agentHarnessEngine';
 import { resolveToolApproval, toolApprovalFor, type ApprovalMode, type ToolTier } from './agentToolPolicy';
 import {
@@ -24,6 +24,9 @@ import {
   type AgentPriorityLane,
   type ConcurrentCommitResult,
 } from './canvasConcurrencyEngine';
+
+/** 派发子 Agent 的父会话署名（ChangeSet.agent 的形状）；给 services 里的调用方用，免得各自再 import 组件层的类型。 */
+export type SubagentParentAttribution = WorkflowDraftAgentAttribution;
 
 export interface SubagentTaskSpec {
   readonly id?: string;
@@ -42,6 +45,8 @@ export interface SubagentTaskSpec {
 export interface SubagentCollapsedReceipt {
   readonly subagentId: string;
   readonly role: string;
+  /** 这件事（总管给的意图）：父对话里的子 Agent 卡片写一行。旧回执没有。 */
+  readonly intent?: string;
   /** partial = 步数用完还没做完，交了一句收尾结论（2026-12-14，不再冒充 done）。 */
   readonly status: 'done' | 'partial' | 'blocked' | 'error' | 'aborted';
   readonly oneLineReceipt: string;
@@ -137,21 +142,71 @@ export function extractOperationWriteSets(ops: readonly WorkflowDocumentOperatio
 export class CoalescedCanvasProjectCoordinator {
   private project: WorkflowProject;
   private readonly onProjectCommitted?: (next: WorkflowProject) => void;
+  private readonly parentAttribution?: () => WorkflowDraftAgentAttribution | undefined;
+  /** 子 Agent 的角色（submitOperations 时记下）：落盘时给它自己的 ChangeSet 署名。 */
+  private readonly roles = new Map<string, string>();
   readonly coordinator: CanvasMutationCoordinator<WorkflowDocumentOperation>;
 
   constructor(options: {
     getProject: () => WorkflowProject;
     commitProject?: (next: WorkflowProject) => void;
     coalesceWindowMs?: number;
+    /**
+     * 派发这批子 Agent 的父会话（2026-12-20，Raycast taste P1-3）。给了它，一次合并落盘里每个子 Agent 的操作
+     * 各写一条 ChangeSet（agent = { sessionId: 父会话, parentSessionId, role, subagentId }），Timeline 每行能写「· 分镜 Agent」；
+     * 仍是一次提交（全部在副本上应用成功才 commit，任何一组失败整批不落盘，与原来合并成一次写入的原子性一致）。
+     * 不给（旧调用方 / 没有会话）时保持原来的单次合并写入。
+     */
+    parentAttribution?: () => WorkflowDraftAgentAttribution | undefined;
   }) {
     this.project = options.getProject();
     this.onProjectCommitted = options.commitProject;
+    this.parentAttribution = options.parentAttribution;
     this.coordinator = new CanvasMutationCoordinator<WorkflowDocumentOperation>({
       initialRevision: this.project.draftVersion || 1,
       coalesceWindowMs: options.coalesceWindowMs ?? 0,
       onCommitBatch: ({ nextRevision, accepted }) => {
         // Refresh from authority in case an external UI write happened
         let current = options.getProject();
+        const parent = this.parentAttribution?.();
+        if (parent?.sessionId) {
+          // 按子 Agent 分组（保持提交顺序）：写集已由协调器判过不相交，逐组应用与合并应用结果相同。
+          const groups = new Map<string, WorkflowDocumentOperation[]>();
+          for (let i = 0; i < accepted.length; i++) {
+            const ops = groups.get(accepted[i].agentId) || [];
+            ops.push(...accepted[i].ops);
+            groups.set(accepted[i].agentId, ops);
+          }
+          let index = 0;
+          for (const [agentId, ops] of groups) {
+            if (ops.length === 0) continue;
+            const role = this.roles.get(agentId);
+            const applied = applyWorkflowMutation(current, {
+              projectId: current.id,
+              expectedRevision: current.draftVersion || 1,
+              mutationId: `coalesced_${nextRevision}_${accepted.length}_${index}_${agentId}`,
+              source: 'agent',
+              intent: role ? `子 Agent「${role}」` : '子 Agent',
+              ops,
+              agent: {
+                sessionId: parent.sessionId,
+                parentSessionId: parent.sessionId,
+                subagentId: agentId,
+                ...(role ? { role } : {}),
+                ...(parent.name ? { name: parent.name } : {}),
+              },
+            });
+            if (applied.ok === false) {
+              throw new Error(`${applied.error.code}: ${applied.error.message}`);
+            }
+            current = applied.project;
+            index += 1;
+          }
+          if (index === 0) return;
+          this.project = current;
+          this.onProjectCommitted?.(current);
+          return;
+        }
         const combinedOps: WorkflowDocumentOperation[] = [];
         for (let i = 0; i < accepted.length; i++) {
           combinedOps.push(...accepted[i].ops);
@@ -181,7 +236,10 @@ export class CoalescedCanvasProjectCoordinator {
     expectedRevision: number;
     ops: readonly WorkflowDocumentOperation[];
     priority?: AgentPriorityLane;
+    /** 子 Agent 的角色（如「分镜」）：有父会话时写进它自己的 ChangeSet 署名。 */
+    role?: string;
   }): Promise<ConcurrentCommitResult> {
+    if (input.role?.trim()) this.roles.set(input.agentId, input.role.trim());
     const { touchNodeIds, createNodeIds } = extractOperationWriteSets(input.ops);
     return this.coordinator.submit({
       agentId: input.agentId,
@@ -196,6 +254,14 @@ export class CoalescedCanvasProjectCoordinator {
 
   getLatestProject(): WorkflowProject {
     return this.project;
+  }
+
+  /**
+   * 协调器自己的版本号（每次合并落盘 +1）。按子 Agent 分组落盘后，画布的 draftVersion 一次会涨好几个，
+   * 和这个号不再一一对应；提交时的 expectedRevision 要用这个号，同节点冲突检测才不漏。
+   */
+  currentRevision(): number {
+    return this.coordinator.currentRevision;
   }
 
   getStats() {
@@ -273,7 +339,7 @@ export class CoordinatorSubagentDispatcher {
   }): Promise<SubagentDelegationBatchReport> {
     const t0 = performance.now();
     const batchId = options.batchId || `subbatch_${Date.now().toString(36)}`;
-    const baseRevision = options.projectCoordinator?.getLatestProject().draftVersion || 1;
+    const baseRevision = options.projectCoordinator?.currentRevision() ?? 1;
 
     const shared = String(options.context ?? '').trim();
     const tasks = shared ? options.tasks.map(task => (task.context ? task : { ...task, context: shared })) : options.tasks;
@@ -351,6 +417,7 @@ export class CoordinatorSubagentDispatcher {
         return {
           subagentId,
           role: task.role,
+          intent: task.intent,
           status: 'blocked',
           oneLineReceipt: `[BLOCKED] ${task.role} (${elapsedMs}ms) · ${denial}`,
           affectedNodeIds: [],
@@ -378,6 +445,7 @@ export class CoordinatorSubagentDispatcher {
                   expectedRevision: expectedRev,
                   ops,
                   priority: task.priority ?? 'canvas_agent',
+                  role: task.role,
                 })
             : undefined;
 
@@ -416,6 +484,7 @@ export class CoordinatorSubagentDispatcher {
       return {
         subagentId,
         role: task.role,
+        intent: task.intent,
         status,
         oneLineReceipt: `[${status.toUpperCase()}] ${task.role} (${elapsedMs}ms) · ${cleanSummary}`,
         affectedNodeIds: outcome.affectedNodeIds ?? [],
@@ -432,6 +501,7 @@ export class CoordinatorSubagentDispatcher {
       return {
         subagentId,
         role: task.role,
+        intent: task.intent,
         status,
         oneLineReceipt: `[${status.toUpperCase()}] ${task.role} (${elapsedMs}ms) · ${message.slice(0, 140)}`,
         affectedNodeIds: [],

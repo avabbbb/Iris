@@ -13,6 +13,14 @@ export interface ComposerDraft<R, A> {
   quote: string | null;
   references: R[];
   attachments: A[];
+  /** 正文里 @ 的技能（按正文顺序、去重）：只作用于这一条消息。 */
+  skills?: DraftSkill[];
+}
+
+/** 草稿里 @ 的技能：id 用来解析技能，label 是正文里的 @名称。 */
+export interface DraftSkill {
+  id: string;
+  label: string;
 }
 
 /** 托盘里的一条：只要求 id 与类型，面板可以挂上自己的字段（原始草稿、已解析的请求文本等）。 */
@@ -114,11 +122,16 @@ export function mergeDrafts<R extends { id: string; type: string }, A>(drafts: R
       if (!references.some(item => item.id === reference.id && item.type === reference.type)) references.push(reference);
     }
   }
+  const skills: DraftSkill[] = [];
+  for (const draft of all) {
+    for (const skill of draft.skills || []) if (!skills.some(item => item.id === skill.id)) skills.push(skill);
+  }
   return {
     text: all.map(draft => draft.text.trim()).filter(Boolean).join('\n\n'),
     quote: all.find(draft => draft.quote)?.quote ?? null,
     references,
     attachments: all.flatMap(draft => draft.attachments),
+    ...(skills.length ? { skills } : {}),
   };
 }
 

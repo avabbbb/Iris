@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { delegateToExternalAgent, materializeMultimodalEventArtifacts } from '../agent/external-agent-bridge.js';
+import { materializeMultimodalEventArtifacts } from '../agent/external-agent-bridge.js';
+import { grantedDelegate } from './helpers/grantedDelegate';
 
 const probed = { codex: { installed: true, binary: 'codex' }, claude: { installed: true, binary: 'claude' } };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
@@ -36,7 +37,7 @@ describe('external agent delegation: no cross-harvest', () => {
     const calls: string[] = [];
     const script = 'const fs=require("fs");fs.writeFileSync("fresh.png",Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,7,7,7,2]));'
       + 'console.log(JSON.stringify({type:"tool_result",files:[".iris/runs/run-other/outputs/theirs.png","stale.png","fresh.png"]}));';
-    const res = await delegateToExternalAgent(
+    const res = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: '画图', authorizedDir: dir },
       { probedAgents: probed, spawnImpl: agentSpawn(calls, script), runIdImpl: () => 'run-own' },
     );
@@ -95,7 +96,7 @@ describe('external agent delegation: possible spend, never auto-retried', () => 
     const calls: string[] = [];
     let error: unknown;
     try {
-      await delegateToExternalAgent(
+      await grantedDelegate(
         { approved: true, agent: 'codex', prompt: '一直不结束', authorizedDir: dir, timeoutMs: 5000 },
         { probedAgents: probed, spawnImpl: agentSpawn(calls, 'setTimeout(() => {}, 60000);'), runIdImpl: () => 'run-timeout' },
       );
@@ -114,7 +115,7 @@ describe('external agent delegation: possible spend, never auto-retried', () => 
 
   it('resume of a thread codex cannot find: CODEX_THREAD_NOT_FOUND, nothing spent (codex 0.177.4 e2e)', async () => {
     const calls: string[] = [];
-    await expect(delegateToExternalAgent(
+    await expect(grantedDelegate(
       { approved: true, agent: 'codex', prompt: 'x', authorizedDir: dir, resumeThreadId: '01a2ffff-0000-7000-8000-000000000000' },
       { probedAgents: probed, spawnImpl: agentSpawn(calls, "process.stderr.write('Error: thread/resume: thread/resume failed: no rollout found for thread id 01a2ffff-0000-7000-8000-000000000000\\n'); process.exit(1);"), runIdImpl: () => 'run-gone' },
     )).rejects.toMatchObject({ code: 'CODEX_THREAD_NOT_FOUND', status: 404, details: { mayHaveSpent: false, retryable: false } });
@@ -123,7 +124,7 @@ describe('external agent delegation: possible spend, never auto-retried', () => 
 
   it('non-zero exit after the agent started: mayHaveSpent / retryable:false', async () => {
     const calls: string[] = [];
-    const res = await delegateToExternalAgent(
+    const res = await grantedDelegate(
       { approved: true, agent: 'claude', prompt: '会失败', authorizedDir: dir },
       { probedAgents: probed, spawnImpl: agentSpawn(calls, 'console.error("boom");process.exit(3);') },
     );
@@ -134,7 +135,7 @@ describe('external agent delegation: possible spend, never auto-retried', () => 
   });
 
   it('a successful run carries no spend flag', async () => {
-    const res = await delegateToExternalAgent(
+    const res = await grantedDelegate(
       { approved: true, agent: 'codex', prompt: '好的', authorizedDir: dir },
       { probedAgents: probed, spawnImpl: agentSpawn([], 'console.log(JSON.stringify({type:"agent_message",message:"ok"}));') },
     );

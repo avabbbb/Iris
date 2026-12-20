@@ -127,17 +127,34 @@ describe('sidebar: local Codex sessions', () => {
 });
 
 describe('external runs → roster', () => {
-  it('resumeCodexThreadFromIris marks the run working, then done with summary; delegate gets approved + resumeThreadId + cwd', async () => {
+  it('resumeCodexThreadFromIris marks the run working, then done with summary; delegate gets grantId + approval token + resumeThreadId', async () => {
     let seenWorking = false;
     const delegate = vi.fn(async (req: Record<string, unknown>) => {
       seenWorking = byoaExternalRunsStore.getSnapshot()[0]?.state === 'working';
-      expect(req).toMatchObject({ agent: 'codex', approved: true, resumeThreadId: THREAD.id, authorizedDir: '/work/film', prompt: '再加一镜' });
+      // 本地访问 P0：不再传 authorizedDir / approved，改为会话目录的 grantId + 一次性批准凭证。
+      expect(req).toMatchObject({ agent: 'codex', grantId: 'g-film', approvalToken: 'tok-1', resumeThreadId: THREAD.id, prompt: '再加一镜' });
+      expect(req).not.toHaveProperty('authorizedDir');
+      expect(req).not.toHaveProperty('approved');
       return { ok: true, summary: '加好了第 4 镜', threadId: THREAD.id, artifacts: [] };
     });
-    await resumeCodexThreadFromIris({ threadId: THREAD.id, cwd: '/work/film', prompt: '再加一镜', projectId: 'p1' }, delegate as never);
+    const issueApproval = vi.fn(async () => ({ ok: true as const, token: 'tok-1', tokenId: 't1', expiresAt: '' }));
+    const fetchStatus = vi.fn(async () => ({ ok: true as const, enabled: true, grants: [{ id: 'g-film', path: '/work/film/', name: 'film', modes: ['read', 'write', 'exec'], createdAt: '', expiresAt: '' }] }));
+    await resumeCodexThreadFromIris({ threadId: THREAD.id, cwd: '/work/film', prompt: '再加一镜', projectId: 'p1' }, delegate as never, { fetchStatus, issueApproval } as never);
+    expect(issueApproval).toHaveBeenCalledWith({ tool: 'local.delegate', args: { agent: 'codex', prompt: '再加一镜', resumeThreadId: THREAD.id }, grantId: 'g-film' });
     expect(seenWorking).toBe(true);
     const [run] = byoaExternalRunsStore.getSnapshot();
     expect(run).toMatchObject({ agent: 'codex', state: 'done', summary: '加好了第 4 镜', projectId: 'p1' });
+  });
+
+  it('resumeCodexThreadFromIris refuses without a write+exec grant for the session folder and never delegates', async () => {
+    const delegate = vi.fn();
+    const issueApproval = vi.fn();
+    const fetchStatus = vi.fn(async () => ({ ok: true as const, enabled: true, grants: [{ id: 'g-ro', path: '/work/film', name: 'film', modes: ['read'], createdAt: '', expiresAt: '' }] }));
+    const res = await resumeCodexThreadFromIris({ threadId: THREAD.id, cwd: '/work/film', prompt: '再加一镜' }, delegate as never, { fetchStatus, issueApproval } as never);
+    expect(res).toMatchObject({ ok: false, error: { code: 'LOCAL_GRANT_REQUIRED' } });
+    expect(issueApproval).not.toHaveBeenCalled();
+    expect(delegate).not.toHaveBeenCalled();
+    expect(byoaExternalRunsStore.getSnapshot()[0]).toMatchObject({ state: 'error' });
   });
 
   it('roster lists external members after the family, labelled 外部, filtered by canvas', () => {
@@ -164,21 +181,20 @@ describe('external runs → roster', () => {
   });
 });
 
-describe('LOGO menu: 外部 group', () => {
-  it('shows an 外部 group for external runs and opens their page with the external note', async () => {
+// 合并 origin/main：LOGO 菜单换成抽屉标签后，外部运行在「任务」标签的「外部 Agent」组里。
+describe('Drawer 任务 tab: 外部 Agent group', () => {
+  it('shows external runs with their summary in the 任务 tab', async () => {
     vi.doMock('../components/agent/AgentActivityPanel', () => ({ AgentActivityPanel: () => <div /> }));
     const { AgentDrawerSections } = await import('../components/agent/AgentDrawerSections');
     byoaExternalRunsStore.start({ id: 'byoa-run-9', agent: 'codex', prompt: '再加一镜雨天', projectId: 'p1' });
     byoaExternalRunsStore.finish('byoa-run-9', { ok: true, summary: '加好了第 4 镜' });
     render(<AgentDrawerSections projectId="p1"><div>chat body</div></AgentDrawerSections>);
-    fireEvent.click(screen.getByRole('button', { name: '切换奶家人' }));
-    expect(screen.getByTestId('agent-team-external-group')).toHaveTextContent('外部');
-    const item = screen.getByText('Codex（外部）').closest('button')!;
-    expect(item).toHaveAttribute('data-member-kind', 'external');
-    fireEvent.click(item);
-    const page = screen.getByTestId('agent-member-page');
-    expect(page).toHaveTextContent('加好了第 4 镜');
-    expect(page).toHaveTextContent('外部 Agent');
+    fireEvent.click(screen.getByRole('tab', { name: /^任务/ }));
+    const group = screen.getByTestId('agent-team-external-group');
+    expect(group).toHaveTextContent('外部 Agent');
+    const row = screen.getByText('Codex（外部）').closest('[data-member-kind]')!;
+    expect(row).toHaveAttribute('data-member-kind', 'external');
+    expect(row).toHaveTextContent('加好了第 4 镜');
   });
 });
 

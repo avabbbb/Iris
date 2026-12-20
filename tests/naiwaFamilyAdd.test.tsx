@@ -23,7 +23,8 @@ const fixture = (): WorkflowProject => ({
   createdAt: 'Tue 2026-12-15 8:00 AM HKT (UTC+08:00)', updatedAt: 'Tue 2026-12-15 8:00 AM HKT (UTC+08:00)',
 } as WorkflowProject);
 const cards = () => useWorkflowStore.getState().projects.find(item => item.id === PROJECT)!.nodes.filter(node => node.type === AGENT_SESSION_TYPE);
-const openMenu = () => fireEvent.click(screen.getByRole('button', { name: '切换奶家人' }));
+// 合并 origin/main：LOGO 菜单换成抽屉标签后，「新增奶家人」在「任务」标签的「奶家人」组里。
+const openMenu = () => fireEvent.click(screen.getByRole('tab', { name: /^任务/ }));
 
 beforeEach(async () => {
   await flushWorkflowPersistence();
@@ -68,14 +69,14 @@ describe('naiwaTeamRoster with canvas cards', () => {
   });
 });
 
-describe('「+ 新增奶家人」 in the LOGO menu', () => {
+describe('「+ 新增奶家人」 in the drawer 任务 tab', () => {
   it('creates the next 奶蛙 N 号 as a session card, switches the chat to it, lists it idle, and can remove it', async () => {
     render(<AgentDrawerSections projectId={PROJECT}><div>chat body</div></AgentDrawerSections>);
     openMenu();
-    const menu = screen.getByTestId('agent-team-menu');
-    expect(within(menu).getByText('奶家人')).toBeInTheDocument();
-    expect(within(menu).getByText('新增奶家人')).toBeInTheDocument();
-    expect(within(menu).queryByText(/agent-session|sub-agent|iris_/i)).toBeNull();
+    const group = screen.getByTestId('agent-drawer-family');
+    expect(within(group).getByText('奶家人')).toBeInTheDocument();
+    expect(within(group).getByText('新增奶家人')).toBeInTheDocument();
+    expect(within(group).queryByText(/agent-session|sub-agent|iris_/i)).toBeNull();
     fireEvent.click(screen.getByTestId('agent-team-add'));
     await waitFor(() => expect(screen.queryByTestId('agent-team-notice')?.textContent || cards().length).toBe(1), { timeout: 8000 });
     const first = cards()[0];
@@ -87,9 +88,8 @@ describe('「+ 新增奶家人」 in the LOGO menu', () => {
 
     act(() => { useCanvasAgentStore.setState({ requests: [] }); });
     openMenu();
-    const row = screen.getAllByRole('menuitemradio').find(item => item.getAttribute('data-member-kind') === 'card')!;
+    const row = screen.getByTestId('agent-drawer-family').querySelector('[data-member-kind="card"]')!;
     expect(row).toHaveAttribute('data-member-state', 'idle');
-    expect(row).toHaveAttribute('aria-checked', 'true');
     expect(row.textContent).toContain(first.title);
 
     // 第二只：号码不重复
@@ -112,7 +112,7 @@ describe('「+ 新增奶家人」 in the LOGO menu', () => {
     expect(cards()).toHaveLength(0);
     view.unmount();
     render(<AgentDrawerSections><div>chat body</div></AgentDrawerSections>);
-    openMenu();
+    expect(screen.queryByRole('tab', { name: /^任务/ })).toBeNull();
     expect(screen.queryByTestId('agent-team-add')).toBeNull();
   });
 });

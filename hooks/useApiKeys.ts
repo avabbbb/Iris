@@ -58,8 +58,20 @@ const sanitizeRunningHubModelItems = (models?: ModelItem[]) => (models || [])
     })
     .filter((model): model is ModelItem => Boolean(model));
 
-const mergeFetchedModelsIntoKey = (key: UserApiKey, fetchedItems: ModelItem[]) => {
+const mergeFetchedModelsIntoKey = (key: UserApiKey, fetchedItems: ModelItem[], options: { keepModelList?: boolean } = {}) => {
     if (fetchedItems.length === 0) return key;
+    // 后台刷新（启动 / 新增后）：已有模型列表是用户在「选择渠道模型」里定的，不增不删，只刷新同 id 的思考档位 / 上下文窗口。
+    if (options.keepModelList && key.provider !== 'runningHub' && key.models?.length) {
+        const fetchedById = new Map(fetchedItems.map(item => [item.id, item]));
+        let changed = false;
+        const models = key.models.map(model => {
+            const fetched = fetchedById.get(model.id);
+            if (!fetched) return model;
+            changed = true;
+            return refreshModelCapabilityFields(model, fetched);
+        });
+        return changed ? { ...key, models, updatedAt: Date.now() } : key;
+    }
     // 同 id 的已有条目：名字 / 能力以本次拉取为准，思考档位 / 上下文窗口整体刷新（拉取里没有的旧值清掉）。
     const previousById = new Map((key.models || []).map(model => [model.id, model]));
     const modelItems = fetchedItems.map(item => {
@@ -327,7 +339,7 @@ export function useApiKeys(isSettingsPanelOpen: boolean) {
                 const fetched = results.get(k.id);
                 if (!fetched || fetched.length === 0) return k;
                 const modelItems = fetched.map(fetchedModelToItem);
-                return mergeSuggestedProductRouteMappings(mergeFetchedModelsIntoKey(k, modelItems));
+                return mergeSuggestedProductRouteMappings(mergeFetchedModelsIntoKey(k, modelItems, { keepModelList: true }));
             }));
         }).catch(() => { /* silent background refresh failure */ });
     }, [apiKeysLoaded, userApiKeys.length]);
@@ -368,7 +380,7 @@ export function useApiKeys(isSettingsPanelOpen: boolean) {
                 if (fetched && fetched.length > 0) {
                     const modelItems = fetched.map(fetchedModelToItem);
                     setUserApiKeys(prev => prev.map(k =>
-                        k.id === nextKey.id ? mergeSuggestedProductRouteMappings(mergeFetchedModelsIntoKey(k, modelItems)) : k
+                        k.id === nextKey.id ? mergeSuggestedProductRouteMappings(mergeFetchedModelsIntoKey(k, modelItems, { keepModelList: true })) : k
                     ));
                 }
             })

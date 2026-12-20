@@ -1,0 +1,4 @@
+interface:
+  display_name: "短视频脚本与口播"
+  short_description: "3 个开头钩子、口播稿、分镜和能独立成立的字幕稿"
+  default_prompt: "Use $short-video-script to turn my core point into a short-video script."

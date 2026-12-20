@@ -16,6 +16,8 @@ export interface AgentComposerAttachment {
   /** 本地预览用 object URL，移除时必须 revoke。 */
   previewUrl: string;
   file: File;
+  /** 经由输入框 @（上传文件 / 本地文件）加入时，正文里对应的「@名称」token；删掉 token 时附件一并移除。 */
+  mentionLabel?: string;
 }
 
 export function attachmentKind(mimeType: string): AgentComposerAttachment['kind'] | null {

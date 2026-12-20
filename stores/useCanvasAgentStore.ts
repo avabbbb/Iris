@@ -65,19 +65,59 @@ export interface CanvasAgentMainRun {
 /**
  * 主面板派出去的子 Agent（iris_delegate_subagent 的真 worker，2026-12-08，差距报告 A2 · P2）：
  * 和会话卡、主面板同一个仓库，agentRunsFrom 合成任务条的一行。只在内存里，做完 / 出错一段时间后由派发方清掉。
+ * 2026-12-20（Raycast taste P1-2）：父对话里每个子 Agent 一张一行卡片（AgentSubagentCard）——记下父会话、起止时间与走过的步骤，
+ * 可以单独停止（registerSubRunStop / stopSubRun，只停这一个子 Agent）。
  */
 export interface CanvasAgentSubRun {
   projectId?: string;
+  /** 派出它的主面板会话（父对话只显示自己派出的子 Agent）。旧写入没有。 */
+  parentSessionId?: string;
   /** 角色（总管给的名字，如「分镜」）。 */
   role: string;
   /** 这件事（总管给的意图）。 */
   intent: string;
-  phase: 'running' | 'waiting' | 'done' | 'error';
+  phase: 'running' | 'waiting' | 'done' | 'error' | 'stopped';
   tool?: string;
   targetNodeIds?: string[];
   /** 结束时的一句结论 / 出错原因。 */
   summary?: string;
+  /** 第一次报进度的时间（毫秒）：卡片上的用时。 */
+  startedAt?: number;
+  /** 做完 / 出错 / 停止的时间（毫秒）。 */
+  endedAt?: number;
+  /** 走过的步骤（工具换了 / 说了新的一句就记一行，最多留最近 12 步）：卡片展开时列出来。 */
+  steps?: CanvasAgentSubRunStep[];
   updatedAt: number;
+}
+
+export interface CanvasAgentSubRunStep {
+  /** 工具的人话名（「写备注」「思考」）。 */
+  label: string;
+  /** 子 Agent 这一步说的一句话（模型原话，截断）。 */
+  say?: string;
+  at: number;
+}
+
+/** setSubRun 的输入：起止时间与步骤由仓库自己记，say 只进步骤。 */
+export type CanvasAgentSubRunUpdate = Omit<CanvasAgentSubRun, 'updatedAt' | 'startedAt' | 'endedAt' | 'steps'> & { say?: string; startedAt?: number };
+
+const SUB_RUN_STEP_LIMIT = 12;
+const isTerminalSubPhase = (phase: CanvasAgentSubRun['phase']) => phase === 'done' || phase === 'error' || phase === 'stopped';
+
+function mergeSubRun(prev: CanvasAgentSubRun | undefined, run: CanvasAgentSubRunUpdate, now: number): CanvasAgentSubRun {
+  const { say, startedAt, ...rest } = run;
+  const steps = [...(prev?.steps || [])];
+  const last = steps[steps.length - 1];
+  if (!isTerminalSubPhase(run.phase) && run.tool && (!last || last.label !== run.tool || (say && say !== last.say))) {
+    steps.push({ label: run.tool, ...(say ? { say } : {}), at: now });
+  }
+  return {
+    ...rest,
+    startedAt: startedAt ?? prev?.startedAt ?? now,
+    ...(isTerminalSubPhase(run.phase) ? { endedAt: prev?.endedAt && isTerminalSubPhase(prev.phase) ? prev.endedAt : now } : {}),
+    ...(steps.length ? { steps: steps.slice(-SUB_RUN_STEP_LIMIT) } : {}),
+    updatedAt: now,
+  };
 }
 
 /** 卡片「批准 / 拒绝」交给面板：面板注册处理函数，按确认 id 对上当前确认后走 Drawer 同一入口。 */
@@ -93,7 +133,7 @@ interface CanvasAgentState {
   setMainRun: (run: CanvasAgentMainRun | null) => void;
   /** 子 Agent（按 subagentId）。 */
   subRuns: Record<string, CanvasAgentSubRun>;
-  setSubRun: (subagentId: string, run: Omit<CanvasAgentSubRun, 'updatedAt'> | null) => void;
+  setSubRun: (subagentId: string, run: CanvasAgentSubRunUpdate | null) => void;
   push: (request: CanvasAgentRequest) => void;
   take: (id: string) => CanvasAgentRequest | null;
   setLive: (cardNodeId: string, live: Omit<CanvasAgentLive, 'updatedAt'> | null) => void;
@@ -127,7 +167,7 @@ export const useCanvasAgentStore = create<CanvasAgentState>((set, get) => ({
       const { [subagentId]: _removed, ...rest } = state.subRuns;
       return { subRuns: rest };
     }
-    return { subRuns: { ...state.subRuns, [subagentId]: { ...run, updatedAt: Date.now() } } };
+    return { subRuns: { ...state.subRuns, [subagentId]: mergeSubRun(state.subRuns[subagentId], run, Date.now()) } };
   }),
   focusCardId: null,
   harness: null,
@@ -197,6 +237,31 @@ export function decideCanvasAgentApproval(input: { cardNodeId: string; approvalI
 export function stopCanvasAgentRun(cardNodeId: string): boolean {
   const handler = useCanvasAgentStore.getState().stopHandler;
   return handler ? handler(cardNodeId) : false;
+}
+
+/**
+ * 子 Agent 的停止入口（只在内存里，按 subagentId）：worker 开跑时登记自己的 abort，结束时撤掉。
+ * 停止只 abort 这一个子 Agent 的信号，不碰同批的其它子 Agent，也不停主面板这一轮。
+ */
+const subRunStops = new Map<string, () => void>();
+
+export function registerSubRunStop(subagentId: string, stop: () => void): () => void {
+  subRunStops.set(subagentId, stop);
+  return () => { if (subRunStops.get(subagentId) === stop) subRunStops.delete(subagentId); };
+}
+
+/** 这个子 Agent 现在能停吗（正在跑、且登记了停止入口）。 */
+export function subRunStoppable(subagentId: string): boolean {
+  const run = useCanvasAgentStore.getState().subRuns[subagentId];
+  return Boolean(subRunStops.has(subagentId) && run && (run.phase === 'running' || run.phase === 'waiting'));
+}
+
+/** 卡片上的「停止」：只停这一个子 Agent。没有登记停止入口（已经结束 / 派发方不支持）时返回 false。 */
+export function stopSubRun(subagentId: string): boolean {
+  const stop = subRunStops.get(subagentId);
+  if (!stop) return false;
+  stop();
+  return true;
 }
 
 /** 这一条实时投影属于这张画布吗：写了 projectId 就按它比；没写（旧写入）时退回「卡片节点在这张画布上」。 */

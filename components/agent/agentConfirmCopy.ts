@@ -8,7 +8,8 @@ import { describeRunApproval } from '../../services/runApproval';
 import { describePlanStep, type SubagentPlanArgs } from '../../services/subagentPlanSteps';
 
 type Language = 'en' | 'zho';
-export type AgentConfirmScope = 'once' | 'session';
+/** project = 「只在这个项目」的始终允许（2026-12-20），只给可授予会话授权的同一类询问，由确认卡按需显示。 */
+export type AgentConfirmScope = 'once' | 'session' | 'project';
 
 export interface AgentConfirmCopy {
   /** 一句人话：动作 + 对象，例如「删除「海报 1」」。 */
@@ -168,6 +169,16 @@ export function describeAgentConfirmation(
   if (known) return { title: known[language], ...(request?.reason && !en ? { detail: request.reason } : {}) };
   if (fallback && !looksLikeMachineText(fallback)) return { title: fallback };
   return { title: en ? 'Run a canvas action' : '执行一个画布操作' };
+}
+
+/**
+ * 会话授权的范围写成人话（「修改画布」「联网搜索」）：头部「需要你确认 · 修改画布」与选项「本会话不再询问「修改画布」」共用。
+ * 与 confirmGrantKey 同一粒度（工具 → tier）；说不出范围时返回 null，调用方退回通用文案。
+ */
+export function confirmScopeLabel(request: AgentConfirmRequest | undefined, language: Language): string | null {
+  if (!request) return null;
+  const known = TOOL_COPY[request.tool || request.command] || (request.tier ? TIER_COPY[request.tier] : undefined);
+  return known ? known[language] : null;
 }
 
 /**

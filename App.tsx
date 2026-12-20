@@ -223,6 +223,12 @@ const App: React.FC = () => {
         else { setRightTab('agent'); setRightOpen(true); }
     }, [rightOpen, rightTab, setRightOpen]);
 
+    // 「添加到 Agent」/圈画/框选等：只打开，不切换——抽屉已开着时保持开着。
+    const showAgentDrawerTab = useCallback(() => {
+        setRightTab('agent');
+        setRightOpen(true);
+    }, [setRightOpen]);
+
     const handleFocusNodeFromDrawer = useCallback((nodeId: string) => {
         setCanvasView('spatial');
         setFocusNodeRequest({ nodeId, nonce: Date.now() });
@@ -790,6 +796,7 @@ const App: React.FC = () => {
                             onEnhancePrompt={handleEnhancePrompt}
                             isEnhancingPrompt={isEnhancingPrompt}
                             onOpenAgent={openAgentDrawerTab}
+                            onShowAgent={showAgentDrawerTab}
                             agentOpen={rightOpen && rightTab === 'agent'}
                             focusNodeRequest={focusNodeRequest}
                             onNotify={(message, level) => toast.show(message, level)}

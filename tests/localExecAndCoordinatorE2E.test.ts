@@ -11,6 +11,8 @@ import {
   resolveWindowsCmdShim,
 } from '../agent/external-agent-bridge.js';
 import { probeLocalExecRuntimes } from '../agent/local-exec-runner.js';
+import { FolderGrantStore } from '../agent/folder-grants.js';
+import { ApprovalTokenStore } from '../agent/approval-tokens.js';
 import { createStudioBridgeConnector } from '../integrations/studio/shared/bridge-heartbeat.js';
 import { sharedAssetPartitionStore } from '../services/agentAssetLineage';
 import { IrisAgentCoordinator, planDynamicConcurrency } from '../services/agentCoordinator';
@@ -54,6 +56,8 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
   let tmpDir: string;
   let agentProc: ChildProcess | null = null;
   let connection: ManagedAgentConnection;
+  // 模拟 Tauri Rust：拉起 Agent 时经 stdin 交给它启动器密钥（加固，2026-12-20）。
+  const LAUNCHER_SECRET = 'e2e'.repeat(16);
 
   beforeAll(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'iris-tier23-e2e-'));
@@ -71,9 +75,12 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
         IRIS_WORKSPACE_ONLY: '1',
         IRIS_WEB_DISCOVERY: path.join(tmpDir, 'web.json'),
         IRIS_BROWSER_LAUNCH_STATE: path.join(tmpDir, 'browser-launch.json'),
+        IRIS_LAUNCHER_SECRET_STDIN: '1',
+        IRIS_LOCAL_ACCESS_DEV: '',
       },
-      stdio: 'ignore',
+      stdio: ['pipe', 'ignore', 'ignore'],
     });
+    agentProc.stdin?.end(`${LAUNCHER_SECRET}\n`);
 
     const cfg = await waitFor<{ url: string; token: string }>(() => {
       if (!fs.existsSync(configPath)) return null;
@@ -111,39 +118,91 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
     const execDir = path.join(tmpDir, 'exec-sandbox');
     fs.mkdirSync(execDir, { recursive: true });
 
-    // Unapproved exec MUST fail closed (403 EXEC_APPROVAL_REQUIRED)
+    // 本地访问 P0：文件夹授权只能由本机启动器通道签发（持久 token + 无 Origin；Node fetch 不带 Origin）。
+    // 加固：write/exec 授权与批准还要求启动器密钥（只有拉起 Agent 的 Rust 进程知道）+ nativeConfirmed。
+    const launcher = async (route: string, body: unknown, withSecret = true) => {
+      const res = await fetch(`${connection.url}${route}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-iris-agent-token': connection.token, ...(withSecret ? { 'x-iris-launcher-secret': LAUNCHER_SECRET } : {}) },
+        body: JSON.stringify(body),
+      });
+      return { status: res.status, body: await res.json() as Record<string, any> };
+    };
+    const grantFor = async (dir: string) => {
+      const issued = await launcher('/local-access/grants/issue', { path: dir, modes: ['read', 'write', 'exec'] });
+      expect(issued.status).toBe(200);
+      return issued.body.grant.id as string;
+    };
+    const approve = async (args: Record<string, unknown>, grantId: string) => {
+      const issued = await launcher('/local-access/approvals/issue', { tool: 'local.exec', args, grantId, nativeConfirmed: true });
+      expect(issued.status).toBe(200);
+      return issued.body.token as string;
+    };
+    const execGrant = await grantFor(execDir);
+    // 只有持久 token、没有启动器密钥的本机进程：不能签 exec 授权，也不能签批准。
+    const noSecretGrant = await launcher('/local-access/grants/issue', { path: execDir, modes: ['exec'] }, false);
+    expect(noSecretGrant.status).toBe(403);
+    expect(noSecretGrant.body.error.code).toBe('GRANT_ELEVATED_FORBIDDEN');
+    const noSecretApproval = await launcher('/local-access/approvals/issue', { tool: 'local.exec', args: { runtime: 'node', args: [] }, grantId: execGrant, nativeConfirmed: true }, false);
+    expect(noSecretApproval.body.error.code).toBe('APPROVAL_ISSUE_FORBIDDEN');
+    const noNative = await launcher('/local-access/approvals/issue', { tool: 'local.exec', args: { runtime: 'node', args: [] }, grantId: execGrant });
+    expect(noNative.body.error.code).toBe('APPROVAL_NATIVE_CONFIRM_REQUIRED');
+    const netNoConfirm = await launcher('/local-access/approvals/issue', { tool: 'local.exec', args: { runtime: 'node', args: [], allowNetwork: true }, grantId: execGrant, nativeConfirmed: true });
+    expect(netNoConfirm.body.error.code).toBe('APPROVAL_NETWORK_CONFIRM_REQUIRED');
+
+    // 浏览器通道（带 Origin）不能签发文件夹授权
+    const browserGrant = await fetch(`${connection.url}/local-access/grants/issue`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-iris-agent-token': connection.token, origin: 'https://iris.avabbbb.com' },
+      body: JSON.stringify({ path: execDir, modes: ['exec'] }),
+    });
+    expect(browserGrant.status).toBe(403);
+
+    // 自填 approved:true / 裸 authorizedDir 不再有效
+    const rawDir = await fetch(`${connection.url}/exec/run`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-iris-agent-token': connection.token },
+      body: JSON.stringify({ runtime: 'node', args: ['-e', '1'], authorizedDir: execDir, approved: true }),
+    });
+    expect(rawDir.status).toBe(400);
+    expect((await rawDir.json()).error.code).toBe('RAW_PATH_NOT_ALLOWED');
+
     const denied = await runControlledLocalExecViaBridge({
       runtime: 'node',
       args: ['-e', 'console.log("blocked")'],
-      authorizedDir: execDir,
+      grantId: execGrant,
+      approvalToken: '',
       projectId: project.id,
-      approved: false,
     }, connection, fetch);
     expect(denied.ok).toBe(false);
-    expect(denied.error?.code).toBe('EXEC_APPROVAL_REQUIRED');
+    expect(denied.error?.code).toBe('APPROVAL_TOKEN_REQUIRED');
 
     // Path traversal MUST fail closed (403 PATH_OUTSIDE_AUTHORIZED_DIR)
+    const escapeArgs = { runtime: 'node' as const, args: ['../escape.js'] };
     const escape = await runControlledLocalExecViaBridge({
-      runtime: 'node',
-      args: ['../escape.js'],
-      authorizedDir: execDir,
+      ...escapeArgs,
+      grantId: execGrant,
+      approvalToken: await approve(escapeArgs, execGrant),
       projectId: project.id,
-      approved: true,
     }, connection, fetch);
     expect(escape.ok).toBe(false);
     expect(escape.error?.code).toBe('PATH_OUTSIDE_AUTHORIZED_DIR');
 
     // Secret env vars MUST be scrubbed from child process AND artifact auto-ingested into live sharedAssetPartitionStore!
-    const envAudit = await runControlledLocalExecViaBridge({
-      runtime: 'node',
+    const envArgs = {
+      runtime: 'node' as const,
       args: [
         '-e',
         'const fs=require("fs"); const leaked=Object.keys(process.env).filter(k=>/TOKEN|SECRET|API_KEY/i.test(k)); fs.writeFileSync("out/env_audit.json", JSON.stringify({ leakedCount: leaked.length }));',
       ],
-      authorizedDir: execDir,
       outputSubdir: 'out',
+    };
+    const envToken = await approve(envArgs, execGrant);
+    const envAudit = await runControlledLocalExecViaBridge({
+      ...envArgs,
+      grantId: execGrant,
+      approvalToken: envToken,
       projectId: project.id,
-      approved: true,
       label: 'env isolation check',
     }, connection, fetch);
     expect(envAudit.ok).toBe(true);
@@ -151,18 +210,27 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
     const auditJson = JSON.parse(fs.readFileSync(path.join(execDir, 'out', 'env_audit.json'), 'utf8'));
     expect(auditJson.leakedCount).toBe(0);
 
+    // 一次性凭证：重放同一个 token 被拒绝
+    const replay = await runControlledLocalExecViaBridge({ ...envArgs, grantId: execGrant, approvalToken: envToken, projectId: project.id }, connection, fetch);
+    expect(replay.ok).toBe(false);
+    expect(replay.error?.code).toBe('APPROVAL_TOKEN_USED');
+
     // Real FFmpeg keyframe generation when installed on this workstation
     let promotedAssetId = envAudit.artifacts[0].assetId;
     if (localRuntimes.ffmpeg.installed) {
       const ffDir = path.join(tmpDir, 'ffmpeg-real');
       fs.mkdirSync(ffDir, { recursive: true });
-      const ffRun = await runControlledLocalExecViaBridge({
-        runtime: 'ffmpeg',
+      const ffGrant = await grantFor(ffDir);
+      const ffArgs = {
+        runtime: 'ffmpeg' as const,
         args: ['-y', '-f', 'lavfi', '-i', 'color=c=navy:s=320x180:d=1', '-frames:v', '1', 'frames/shot_001.png'],
-        authorizedDir: ffDir,
         outputSubdir: 'frames',
+      };
+      const ffRun = await runControlledLocalExecViaBridge({
+        ...ffArgs,
+        grantId: ffGrant,
+        approvalToken: await approve(ffArgs, ffGrant),
         projectId: project.id,
-        approved: true,
         label: 'ffmpeg real keyframe extract',
       }, connection, fetch);
       expect(ffRun.ok).toBe(true);
@@ -170,6 +238,28 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
       expect(pngAsset).toBeDefined();
       promotedAssetId = pngAsset!.assetId;
     }
+
+    // 审计日志记录了每个本地动作
+    const auditRes = await fetch(`${connection.url}/local-access/audit?limit=50`, { headers: { 'x-iris-agent-token': connection.token } });
+    const auditEntries = (await auditRes.json()).entries as Array<{ action: string; result: { ok: boolean } }>;
+    expect(auditEntries.some(e => e.action === 'exec.run' && e.result.ok)).toBe(true);
+    expect(auditEntries.some(e => e.action === 'grant.issue' && e.result.ok === false)).toBe(true);
+
+    // 运行时状态端点（给将来的面板）：授权、运行中进程、最近审计、沙箱 / 原生确认状态。
+    const runtimeRes = await fetch(`${connection.url}/local-access/runtime?audit=5`, { headers: { 'x-iris-agent-token': connection.token } });
+    const runtime = await runtimeRes.json();
+    expect(runtimeRes.status).toBe(200);
+    expect(runtime.schemaVersion).toBe('iris.local-access.runtime/1');
+    expect(runtime.nativeConfirm).toEqual({ launcherSecretConfigured: true, devMode: false });
+    expect(runtime.grants.some((g: { id: string }) => g.id === execGrant)).toBe(true);
+    expect(Array.isArray(runtime.processes)).toBe(true);
+    expect(runtime.audit.length).toBeLessThanOrEqual(5);
+    expect(runtime.auditChain?.ok).toBe(true);
+    const webRuntime = await fetch(`${connection.url}/local-access/runtime`, { headers: { 'x-iris-agent-token': connection.token, origin: 'https://iris.avabbbb.com' } });
+    expect(webRuntime.status).toBe(403);
+    const execAudit = auditEntries.find(e => e.action === 'exec.run' && e.result.ok) as unknown as { result: { sandbox?: { kind: string }; network?: boolean } };
+    expect(execAudit.result.network).toBe(false);
+    expect(['linux-bwrap', 'macos-sandbox-exec', 'windows-job', 'none']).toContain(execAudit.result.sandbox?.kind);
 
     // Verify artifact is live inside sharedAssetPartitionStore (same source read by AgentChatPageSidebar)
     const liveAssets = sharedAssetPartitionStore.list({ projectId: project.id, partition: 'agent' });
@@ -199,23 +289,29 @@ describe('Tier 2/3 Controlled Local Exec, External Agent Bridge, DAG Coordinator
     const delegateDir = path.join(tmpDir, 'codex-task');
     fs.mkdirSync(delegateDir, { recursive: true });
 
+    const grants = new FolderGrantStore();
+    const approvals = new ApprovalTokenStore();
+    const grant = grants.issue({ path: delegateDir, modes: ['write', 'exec'] });
+
     await expect(delegateToExternalAgent({
       agent: 'codex',
       prompt: 'test',
-      authorizedDir: delegateDir,
-      approved: false,
-    })).rejects.toMatchObject({ code: 'DELEGATION_APPROVAL_REQUIRED' });
+      grantId: grant.id,
+      approved: true,
+    }, { grants, approvals })).rejects.toMatchObject({ code: 'APPROVAL_TOKEN_REQUIRED' });
 
+    const delegateInput = {
+      agent: 'codex',
+      prompt: '生成镜头拆解 JSON 清单',
+      grantId: grant.id,
+      projectId: 'proj_codex',
+      lineageSnapshot: { nodeCount: 2 },
+    };
     const result = await delegateToExternalAgent(
+      { ...delegateInput, approvalToken: approvals.issue({ tool: 'local.delegate', args: delegateInput, grantId: grant.id }).token },
       {
-        agent: 'codex',
-        prompt: '生成镜头拆解 JSON 清单',
-        authorizedDir: delegateDir,
-        projectId: 'proj_codex',
-        lineageSnapshot: { nodeCount: 2 },
-        approved: true,
-      },
-      {
+        grants,
+        approvals,
         spawnImpl: (_bin: string, argv: string[], opts: SpawnOptions) => {
           expect(opts.stdio).toEqual(['ignore', 'pipe', 'pipe']);
           expect(argv.slice(0, 7)).toEqual(['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-C', opts.cwd]);

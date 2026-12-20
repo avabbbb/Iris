@@ -4,7 +4,8 @@ import { delegateExternalAgentViaBridge } from '../services/localExecBridgeClien
 import type { ManagedAgentConnection } from '../services/managedAgentConnection';
 
 const connection = { url: 'http://127.0.0.1:1', token: 't' } as unknown as ManagedAgentConnection;
-const request = { agent: 'codex' as const, prompt: 'x', authorizedDir: '/tmp/x', approved: true };
+// 本地访问 P0：委派只认 grantId + 一次性批准凭证。
+const request = { agent: 'codex' as const, prompt: 'x', grantId: 'g1', approvalToken: 'tok' };
 
 function jsonResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
