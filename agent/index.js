@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { BootstrapCredentialError, BootstrapCredentialStore } from './bootstrap-credentials.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_AGENT_PORT, loadAgentConfig } from './config.js';
+import { AGENT_DIR, DEFAULT_AGENT_PORT, loadAgentConfig } from './config.js';
 import { persistAgentConfig } from './persist-config.js';
 import { IrisAgentService } from './iris.js';
 import { createIrisAgentTools, createIrisPipelineTools } from './tools.js';
@@ -19,8 +19,10 @@ import { CreativeHostBridge, CreativeHostBridgeError } from './creative-host-bri
 import { OneWorkspaceDiskStore, WorkspaceStoreError } from './workspace-store.js';
 import { AgentAssetInboxStore } from './agent-inbox-watcher.js';
 import { listJianyingDrafts, readJianyingDraftById } from './jianying-draft-reader.js';
-import { LocalExecError, probeLocalExecRuntimes, runControlledLocalExec } from './local-exec-runner.js';
-import { delegateToExternalAgent, probeExternalAgents } from './external-agent-bridge.js';
+import { LocalExecError, probeLocalExecRuntimes } from './local-exec-runner.js';
+import { probeExternalAgents } from './external-agent-bridge.js';
+import { LocalAccessController } from './local-access.js';
+import { createLauncherSecretSource } from './launcher-secret.js';
 
 const { discoverAgentHosts } = await importIrisModule('host-discovery');
 const { getAgentIdentity } = await importIrisModule('host-registry');
@@ -120,6 +122,17 @@ function isDshDesktopOrigin(origin) {
   }
 }
 
+// Iris 桌面版 WebView 的来源（macOS/Linux：tauri://localhost；Windows：http(s)://tauri.localhost）。
+function isTauriAppOrigin(origin) {
+  try {
+    const url = new URL(origin);
+    if (url.protocol === 'tauri:') return url.hostname === 'localhost';
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname === 'tauri.localhost' && !url.port;
+  } catch {
+    return false;
+  }
+}
+
 function isBootstrapOrigin(origin) {
   return isLoopbackOrigin(origin) || isTrustedWebOrigin(origin) || isDshDesktopOrigin(origin);
 }
@@ -209,6 +222,36 @@ export function startHttpServer() {
     },
   });
   const workspaceStore = new OneWorkspaceDiskStore();
+  // 本地访问 P0：文件夹授权 + 一次性批准凭证 + 审计 + 急停（agent/local-access.js）。
+  // 加固：写入 / 执行批准只给持有启动器密钥（Tauri Rust 经 stdin 交来）且弹过原生确认框的一方；
+  // IRIS_LOCAL_ACCESS_DEV=1 时本机 CLI / loopback 开发页也能签（仅开发）。
+  const launcherSecretSource = createLauncherSecretSource();
+  const localAccessDevMode = process.env.IRIS_LOCAL_ACCESS_DEV === '1';
+  if (localAccessDevMode) console.warn('[iris-agent] IRIS_LOCAL_ACCESS_DEV=1: local write/exec approvals can be issued without the native desktop confirmation (development only).');
+  const localAccess = new LocalAccessController({
+    launcherSecret: launcherSecretSource.get,
+    devMode: localAccessDevMode,
+    agentDir: process.env.IRIS_LOCAL_ACCESS_DIR ? path.resolve(process.env.IRIS_LOCAL_ACCESS_DIR) : AGENT_DIR,
+    onStopAll: () => {
+      const leases = session.workspaceLeaseState();
+      for (const lease of leases) session.releaseWorkspaceLease(lease.leaseId);
+      return leases.length;
+    },
+  });
+  // 调用通道：无 Origin + 持久 token = 本机启动器（Tauri Rust / CLI），网页无法伪造；其余为浏览器。
+  const localAccessActor = (request, url) => {
+    const origin = request.headers.origin;
+    const launcher = !origin && validPersistentToken(request, config.token);
+    return {
+      channel: launcher ? 'launcher' : 'browser',
+      origin: origin || null,
+      loopbackOrigin: Boolean(origin) && isLoopbackOrigin(origin),
+      appOrigin: Boolean(origin) && isTauriAppOrigin(origin),
+      clientId: url.searchParams.get('clientId') || null,
+      // 只在启动器通道上读取；浏览器带来的同名头没有意义（channel 不是 launcher 时不会被采信）。
+      launcherSecret: launcher ? String(request.headers['x-iris-launcher-secret'] || '') : '',
+    };
+  };
   // 外部 Personal Agent（Codex / Muse / Antigravity）与本地 Drop-Folder（.iris/agent-inbox）的持久化 Agent 资产收件箱。
   const agentAssetInbox = new Map();
   // Server-private map: assetId -> { absPath, mimeType, filename } for authenticated binary media download;
@@ -733,15 +776,21 @@ export function startHttpServer() {
         }
         return json(response, 405, { ok: false, error: 'method not allowed' });
       }
-      // ── Tier 2: Controlled Local Execution (Approval-Gated, Directory-Scoped FFmpeg / Node / Python) ──
+      // ── 本地访问 P0：文件夹授权 / 批准凭证 / 授权文件夹读写 / 审计 / 急停 ──
+      if (url.pathname.startsWith('/local-access/')) {
+        await launcherSecretSource.ready;
+        await localAccess.handleHttp(request, response, url, { readBody, json, ...localAccessActor(request, url) });
+        return;
+      }
+      // ── Tier 2: Controlled Local Execution (Grant-Scoped, Server-Signed One-Time Approval; FFmpeg / Node / Python) ──
       if (url.pathname === '/exec/capabilities' || url.pathname === '/exec/run') {
         try {
           if (request.method === 'GET' && url.pathname === '/exec/capabilities') {
-            return json(response, 200, { ok: true, runtimes: probeLocalExecRuntimes(), serverTime: new Date().toISOString() });
+            return json(response, 200, { ok: true, runtimes: probeLocalExecRuntimes(), localAccess: { enabled: true, schemaVersion: 'iris.local-access/1' }, serverTime: new Date().toISOString() });
           }
           if (request.method === 'POST' && url.pathname === '/exec/run') {
             const body = await readBody(request);
-            const result = await runControlledLocalExec(body);
+            const result = await localAccess.runExec(body, localAccessActor(request, url));
             const registered = [];
             for (const artifact of result.artifacts || []) {
               const saved = ingestIntoAgentInbox(artifact);
@@ -783,7 +832,7 @@ export function startHttpServer() {
           }
           if (request.method === 'POST' && url.pathname === '/external-agents/delegate') {
             const body = await readBody(request);
-            const result = await delegateToExternalAgent(body);
+            const result = await localAccess.delegate(body, localAccessActor(request, url));
             const registered = [];
             for (const artifact of result.artifacts || []) {
               const saved = ingestIntoAgentInbox(artifact);

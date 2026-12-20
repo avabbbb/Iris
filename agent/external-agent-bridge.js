@@ -10,7 +10,12 @@
  *     back into Iris `Agent Assets` (`/agent-inbox`).
  *
  * Security Invariants:
- *   - Requires `approved === true` (`DELEGATION_APPROVAL_REQUIRED`, HTTP 403).
+ *   - Local-access P0 (2026-12-20): requires a `grantId` (folder picked by the user in the system dialog,
+ *     modes write+exec) and a one-time approval token signed by this Runtime when the user clicked "allow",
+ *     bound to tool `local.delegate` + args hash + grantId. `approved: true` / raw `authorizedDir` are rejected.
+ *   - Both CLIs are scoped to the granted folder: codex `--sandbox workspace-write -C <grant>`; claude runs
+ *     with cwd = grant, `--permission-mode acceptEdits` (auto-accepts edits only inside its working dir) and
+ *     `--disallowedTools Bash WebFetch WebSearch` (no shell / network escape hatch in unattended print mode).
  *   - Strips Iris Bridge auth tokens (`IRIS_AGENT_TOKEN`, `FLOVART_AGENT_TOKEN`) from child env so
  *     external agents cannot escalate beyond authorized workspace paths, while preserving user's own
  *     legitimate Codex/Claude CLI login config (`HOME` / `USERPROFILE`).
@@ -20,9 +25,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LocalExecError, harvestArtifactsFromDir } from './local-exec-runner.js';
+import { LocalExecError, asLocalExecError, harvestArtifactsFromDir, rejectRawAuthorizedDir } from './local-exec-runner.js';
 
 const DEFAULT_DELEGATION_TIMEOUT_MS = 120_000;
+export const CLAUDE_DISALLOWED_TOOLS = Object.freeze(['Bash', 'WebFetch', 'WebSearch']);
 const MAX_DELEGATION_TIMEOUT_MS = 300_000;
 const MAX_EVENTS = 200;
 const MAX_MULTIMODAL_EVENT_ARTIFACTS = 12;
@@ -303,17 +309,18 @@ function parseJsonlEvents(rawText) {
 
 /**
  * Delegate a scoped task to an installed External Personal Agent (`codex` | `claude`)
- * inside `authorizedDir` and automatically collect produced artifacts for `Agent Assets`.
+ * inside a server-side folder grant (`grantId`) and automatically collect produced artifacts for `Agent Assets`.
  */
 export async function delegateToExternalAgent(input, options = {}) {
-  if (input?.approved !== true) {
-    throw new LocalExecError(
-      'DELEGATION_APPROVAL_REQUIRED',
-      '委派外部 Personal Agent 执行必须经过显式用户批准（approved: true）。',
-      403,
-    );
+  const { grants, approvals } = options;
+  if (!grants || !approvals) {
+    throw new LocalExecError('LOCAL_ACCESS_NOT_CONFIGURED', '外部 Agent 委派未接入文件夹授权与批准凭证，拒绝执行。', 503);
   }
-  const agent = String(input.agent || '').trim().toLowerCase();
+  const guarded = fn => {
+    try { return fn(); } catch (error) { throw asLocalExecError(error); }
+  };
+  rejectRawAuthorizedDir(input);
+  const agent = String(input?.agent || '').trim().toLowerCase();
   if (agent !== 'codex' && agent !== 'claude') {
     throw new LocalExecError('EXTERNAL_AGENT_UNSUPPORTED', `不支持的外部 Agent：${agent}（仅支持 codex / claude）。`, 400);
   }
@@ -321,11 +328,14 @@ export async function delegateToExternalAgent(input, options = {}) {
   if (!prompt) {
     throw new LocalExecError('EMPTY_DELEGATION_PROMPT', '委派给外部 Agent 的任务说明不能为空。', 400);
   }
-  const authorizedDir = String(input.authorizedDir || '').trim();
-  if (!authorizedDir || !fs.existsSync(authorizedDir) || !fs.statSync(authorizedDir).isDirectory()) {
-    throw new LocalExecError('AUTHORIZED_DIR_INVALID', '必须提供存在且已授权的项目目录（authorizedDir）。', 400);
-  }
-  const resolvedRoot = path.resolve(authorizedDir);
+  const grant = guarded(() => grants.require(input.grantId, 'write', 'exec'));
+  const resolvedRoot = grant.path;
+  const approval = guarded(() => approvals.consume({
+    token: input.approvalToken,
+    tool: 'local.delegate',
+    args: input,
+    grantId: grant.id,
+  }));
   const probed = options.probedAgents || probeExternalAgents();
   const agentInfo = probed[agent];
   if (!agentInfo?.installed && !options.spawnImpl) {
@@ -336,11 +346,16 @@ export async function delegateToExternalAgent(input, options = {}) {
     );
   }
 
-  const outputDir = path.join(resolvedRoot, 'iris-outputs');
+  const outputDir = guarded(() => grants.resolveInside(grant, 'iris-outputs', 'iris-outputs'));
   fs.mkdirSync(outputDir, { recursive: true });
 
   // Write Canvas Lineage & Shared Iris Chat Context sidecar so the External Agent shares exact workspace + dialogue context
-  const contextPath = path.join(resolvedRoot, '.iris-task-context.json');
+  const contextPath = guarded(() => grants.resolveInside(grant, '.iris-task-context.json', '.iris-task-context.json'));
+  try {
+    if (fs.lstatSync(contextPath).isSymbolicLink()) throw new LocalExecError('PATH_OUTSIDE_AUTHORIZED_DIR', '.iris-task-context.json 是符号链接，拒绝写入。', 403);
+  } catch (error) {
+    if (error instanceof LocalExecError) throw error;
+  }
   const sharedConversation = Array.isArray(input.conversationContext)
     ? input.conversationContext
         .filter(item => item && typeof item === 'object' && typeof item.text === 'string')
@@ -378,6 +393,7 @@ export async function delegateToExternalAgent(input, options = {}) {
     prompt,
     '',
     '[Iris Workspace Context] Read `.iris-task-context.json` for project lineage. Write all deliverable images/videos/JSON/Markdown (.md)/CSV outputs into `./iris-outputs/` so Iris automatically ingests them into Agent Assets.',
+    '[Iris Scope] Work only inside the current working directory (the folder the user granted). Do not read or write files outside it.',
   ].join('\n');
 
   const binary = agentInfo?.binary || agent;
@@ -386,10 +402,12 @@ export async function delegateToExternalAgent(input, options = {}) {
     : resolveExternalCliCommand(binary);
   const protocol = agent === 'codex' ? 'codex-exec-jsonl' : 'claude-print-stream-json';
   // codex: workspace-write lets it write inside the authorized dir (-C) and nowhere else (codex-cli 0.175 `exec --sandbox`).
-  // claude: --print + stream-json is rejected without --verbose (2.1.337); acceptEdits lets it write files unattended.
+  // claude: --print + stream-json is rejected without --verbose (2.1.337); acceptEdits auto-accepts edits only inside
+  // its working directory (cwd = grant); anything else needs a permission prompt, which print mode denies.
+  // Bash / WebFetch / WebSearch are disallowed so it cannot shell or fetch its way out of the grant (local-access P0).
   const argv = agent === 'codex'
     ? ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-C', resolvedRoot, augmentedPrompt]
-    : ['-p', augmentedPrompt, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits'];
+    : ['-p', augmentedPrompt, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--disallowedTools', ...CLAUDE_DISALLOWED_TOOLS];
 
   const timeoutMs = Math.max(5000, Math.min(MAX_DELEGATION_TIMEOUT_MS, Number(input.timeoutMs) || DEFAULT_DELEGATION_TIMEOUT_MS));
   const t0 = performance.now();
@@ -403,6 +421,7 @@ export async function delegateToExternalAgent(input, options = {}) {
       shell: false,
       windowsHide: true,
     });
+    options.processTracker?.add(child, { kind: 'local.delegate', agent, grantId: grant.id });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
@@ -458,6 +477,8 @@ export async function delegateToExternalAgent(input, options = {}) {
     summary,
     events,
     artifacts,
+    grantId: grant.id,
+    approval,
     ...(runResult.exitCode !== 0 && runResult.stderr ? { stderr: runResult.stderr.slice(-800) } : {}),
   };
 }

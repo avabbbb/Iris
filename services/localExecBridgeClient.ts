@@ -8,6 +8,10 @@
  * `AgentChatPageSidebar` & Canvas with zero manual upload.
  *
  * Strictly degrades to `BRIDGE_OFFLINE` in pure-web mode — NEVER fabricates local capabilities.
+ *
+ * Local-access P0 (2026-12-20): exec / delegate / folder writes carry only a `grantId` (folder picked by the
+ * user in the system dialog, issued server-side) and a one-time `approvalToken` that the Runtime signs when the
+ * user clicks "allow" on AgentConfirmCard. Raw `authorizedDir` and self-reported `approved: true` are gone.
  */
 
 import {
@@ -17,6 +21,7 @@ import {
 } from './agentAssetLineage';
 import { getManagedAgentConnection, type ManagedAgentConnection } from './managedAgentConnection';
 import { useAgentConnectionStore } from '../stores/useAgentConnectionStore';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 
 export interface LocalRuntimeProbeInfo {
   installed: boolean;
@@ -102,7 +107,8 @@ export async function probeLocalExecutionCapabilities(
         reason: `Iris Bridge 返回 HTTP ${execRes.status}/${extRes.status}`,
       };
     }
-    const execBody = execRes.ok ? ((await execRes.json().catch(() => ({}))) as { runtimes?: Record<string, LocalRuntimeProbeInfo> }) : {};
+    const execBody = execRes.ok ? ((await execRes.json().catch(() => ({}))) as { runtimes?: Record<string, LocalRuntimeProbeInfo>; localAccess?: { enabled?: boolean } }) : {};
+    if (execRes.ok) setLocalAccessSupport(execBody.localAccess?.enabled === true);
     const extBody = extRes.ok ? ((await extRes.json().catch(() => ({}))) as { agents?: Record<string, ExternalAgentProbeInfo> }) : {};
     const hasBridgePayload = Boolean(
       (execBody && typeof execBody === 'object' && execBody.runtimes)
@@ -132,17 +138,25 @@ export async function runControlledLocalExecViaBridge(
   request: {
     runtime: 'ffmpeg' | 'ffprobe' | 'node' | 'python';
     args: string[];
-    authorizedDir: string;
+    /** Server-side folder grant (modes must include exec). */
+    grantId: string;
+    /** One-time token the Runtime signed when the user clicked "allow" (bound to tool + args + grant, 60s). */
+    approvalToken: string;
     outputSubdir?: string;
     projectId?: string;
     timeoutMs?: number;
-    approved: boolean;
     label?: string;
+    /**
+     * 默认 false：子进程在 OS 沙箱里断网运行。true 时参与批准哈希，且桌面版会在原生确认框里单独确认联网。
+     */
+    allowNetwork?: boolean;
   },
   explicitConnection?: ManagedAgentConnection | null,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{
   ok: boolean;
+  /** Runtime 回报的沙箱摘要（kind: macos-sandbox-exec | linux-bwrap | windows-job | none）。 */
+  sandbox?: LocalExecSandboxSummary;
   exitCode?: number;
   elapsedMs?: number;
   stdout?: string;
@@ -173,11 +187,13 @@ export async function runControlledLocalExecViaBridge(
       stdout?: string;
       stderr?: string;
       artifacts?: Partial<PartitionedAssetRecord>[];
+      sandbox?: LocalExecSandboxSummary;
       error?: { code?: string; message?: string };
     };
     if (!res.ok || body.ok !== true) {
       return {
         ok: false,
+        sandbox: body.sandbox,
         exitCode: body.exitCode,
         stdout: body.stdout,
         stderr: body.stderr,
@@ -193,6 +209,7 @@ export async function runControlledLocalExecViaBridge(
       stdout: body.stdout,
       stderr: body.stderr,
       artifacts: ingested,
+      sandbox: body.sandbox,
     };
   } catch (error) {
     return {
@@ -208,12 +225,14 @@ export async function delegateExternalAgentViaBridge(
   request: {
     agent: 'codex' | 'claude';
     prompt: string;
-    authorizedDir: string;
+    /** Server-side folder grant (modes must include write + exec). */
+    grantId: string;
+    /** One-time token the Runtime signed when the user clicked "allow". */
+    approvalToken: string;
     projectId?: string;
     lineageSnapshot?: Record<string, unknown>;
     conversationContext?: Array<{ role: 'user' | 'assistant'; text: string }>;
     timeoutMs?: number;
-    approved: boolean;
   },
   explicitConnection?: ManagedAgentConnection | null,
   fetchImpl: typeof fetch = fetch,
@@ -528,4 +547,232 @@ export function subscribeByoaLiveEvents(
     try { activeController?.abort(); } catch { /* ignore */ }
     activeController = null;
   };
+}
+
+// ---------------------------------------------------------------------------
+// Local access P0: folder grants, one-time approvals, granted-folder fs, kill switch
+// ---------------------------------------------------------------------------
+
+export type LocalGrantMode = 'read' | 'write' | 'exec';
+export type LocalApprovalTool = 'local.exec' | 'local.delegate' | 'local.fs.write';
+
+export interface LocalFolderGrant {
+  id: string;
+  path: string;
+  name: string;
+  modes: LocalGrantMode[];
+  createdAt: string;
+  expiresAt: string;
+  issuedBy?: string;
+}
+
+export interface LocalAccessStatus {
+  enabled: boolean;
+  grants: LocalFolderGrant[];
+  activeProcesses?: number;
+  stoppedAt?: string | null;
+  /** 写入 / 执行批准是否走原生确认：launcherSecretConfigured=桌面版拉起的 Agent；devMode=开发模式。 */
+  nativeConfirm?: { launcherSecretConfigured: boolean; devMode: boolean };
+}
+
+export interface LocalExecSandboxSummary {
+  kind: 'macos-sandbox-exec' | 'linux-bwrap' | 'windows-job' | 'none';
+  mode: 'auto' | 'required' | 'off';
+  networkIsolated: boolean;
+  filesystemIsolated: boolean;
+  degraded: boolean;
+  notes: string[];
+}
+
+/** GET /local-access/runtime：给将来的「本地访问」面板用（有效授权、运行中进程、最近审计）。 */
+export interface LocalAccessRuntimeStatus {
+  schemaVersion: 'iris.local-access.runtime/1';
+  serverTime: string;
+  nativeConfirm: { launcherSecretConfigured: boolean; devMode: boolean };
+  sandbox: { mode: string; platform: string; macosSandboxExec?: boolean; linuxBwrap?: boolean; windowsJobObject?: boolean };
+  grants: LocalFolderGrant[];
+  processes: Array<{ pid: number | null; kind: string | null; runtime: string | null; agent: string | null; grantId: string | null; sandbox: string | null; network: boolean; startedAt: string; runningMs: number }>;
+  outstandingApprovals: number;
+  stoppedAt: string | null;
+  audit: Array<Record<string, unknown> & { ts: string; seq: number; actor: string; action: string }>;
+  auditChain: { ok: boolean; lines?: number; brokenAt?: number; file: string } | null;
+}
+
+export interface LocalAccessError { code?: string; message?: string }
+
+type LocalResult<T> = ({ ok: true } & T) | { ok: false; error: LocalAccessError };
+
+let localAccessSupportCache: boolean | null = null;
+
+/** Runtime 是否支持本地访问：null = 还没探测（工具层按不支持处理）。 */
+export function localAccessSupportState(): boolean | null {
+  return localAccessSupportCache;
+}
+
+export function setLocalAccessSupport(supported: boolean | null): void {
+  localAccessSupportCache = supported;
+}
+
+async function resolveConnection(explicitConnection?: ManagedAgentConnection | null) {
+  return explicitConnection !== undefined ? explicitConnection : await getManagedAgentConnection().catch(() => null);
+}
+
+async function localAccessCall<T>(
+  method: 'GET' | 'POST',
+  route: string,
+  body: unknown,
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LocalResult<T>> {
+  const connection = await resolveConnection(explicitConnection);
+  if (!connection) return { ok: false, error: { code: 'BRIDGE_OFFLINE', message: '本机 Iris Runtime 未连接。' } };
+  try {
+    const res = await fetchImpl(`${connection.url}${route}`, {
+      method,
+      headers: authHeaders(connection, method === 'POST'),
+      ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
+    });
+    const payload = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: LocalAccessError } & T;
+    if (!res.ok || payload.ok === false) {
+      return { ok: false, error: payload.error || { code: 'LOCAL_ACCESS_FAILED', message: `本地操作失败（HTTP ${res.status}）` } };
+    }
+    return { ...(payload as T), ok: true };
+  } catch (error) {
+    return { ok: false, error: { code: 'BRIDGE_UNREACHABLE', message: error instanceof Error ? error.message : '连接本机 Runtime 失败。' } };
+  }
+}
+
+function inDesktopShell(): boolean {
+  try {
+    return typeof window !== 'undefined' && isTauri();
+  } catch {
+    return false;
+  }
+}
+
+function onLoopbackPage(): boolean {
+  try {
+    const { protocol, hostname } = globalThis.location;
+    return protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 页面所在宿主是否允许本地访问：桌面版（Tauri）或本机开发页（loopback http）。
+ * 纯网页版（https 线上站）永远 false，即使本机 Runtime 已连接。
+ */
+export function hostAllowsLocalAccess(): boolean {
+  return inDesktopShell() || onLoopbackPage();
+}
+
+/** Runtime 已连接且支持本地访问（/local-access/status 可用）。 */
+export async function fetchLocalAccessStatus(
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LocalResult<LocalAccessStatus>> {
+  return localAccessCall<LocalAccessStatus>('GET', '/local-access/status', undefined, explicitConnection, fetchImpl);
+}
+
+export async function fetchLocalAccessRuntime(
+  options: { auditLimit?: number } = {},
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LocalResult<LocalAccessRuntimeStatus>> {
+  const query = options.auditLimit ? `?audit=${encodeURIComponent(String(options.auditLimit))}` : '';
+  return localAccessCall<LocalAccessRuntimeStatus>('GET', `/local-access/runtime${query}`, undefined, explicitConnection, fetchImpl);
+}
+
+/**
+ * 让用户在系统对话框里选文件夹，由本机启动器向 Runtime 签发授权。只在桌面版可用：
+ * 网页里给的路径 Runtime 一律不认。
+ */
+export async function pickLocalFolderGrant(
+  modes: LocalGrantMode[] = ['read'],
+  ttlMinutes?: number,
+): Promise<LocalResult<{ grant: LocalFolderGrant | null }>> {
+  if (!inDesktopShell()) {
+    return { ok: false, error: { code: 'DESKTOP_REQUIRED', message: '授权本地文件夹需要 Iris 桌面版（系统对话框）。开发时可用 node agent/folder-grant-cli.js <文件夹>。' } };
+  }
+  try {
+    const grant = await invoke<LocalFolderGrant | null>('local_access_pick_folder', { modes, ttlMinutes: ttlMinutes ?? null });
+    return { ok: true, grant: grant ?? null };
+  } catch (error) {
+    return { ok: false, error: { code: 'GRANT_PICK_FAILED', message: error instanceof Error ? error.message : String(error) } };
+  }
+}
+
+/**
+ * 用户在确认卡上点「允许」时调用：由 Runtime 签发一次性批准凭证（60 秒、单次、绑定 工具 + 参数 + grantId）。
+ * 桌面版经 Tauri 命令：Rust 先弹系统原生确认框（命令 / 参数 / 文件夹；联网另确认），再带启动器密钥申请。
+ * 本机开发页（loopback）只在 Agent 以 IRIS_LOCAL_ACCESS_DEV=1 启动时能签（仅开发）；线上网页一律被拒。
+ */
+export async function issueLocalApprovalToken(
+  request: { tool: LocalApprovalTool; args: Record<string, unknown>; grantId: string },
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LocalResult<{ token: string; tokenId: string; expiresAt: string }>> {
+  if (inDesktopShell()) {
+    try {
+      const issued = await invoke<{ token: string; tokenId: string; expiresAt: string }>('local_access_issue_approval', {
+        tool: request.tool,
+        args: request.args,
+        grantId: request.grantId,
+      });
+      return { ok: true, ...issued };
+    } catch (error) {
+      return { ok: false, error: { code: 'APPROVAL_ISSUE_FAILED', message: error instanceof Error ? error.message : String(error) } };
+    }
+  }
+  return localAccessCall('POST', '/local-access/approvals/issue', request, explicitConnection, fetchImpl);
+}
+
+export async function listLocalFolder(
+  request: { grantId: string; path?: string },
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+) {
+  return localAccessCall<{ path: string; entries: Array<{ name: string; type: string; size?: number }>; truncated: boolean }>('POST', '/local-access/fs/list', request, explicitConnection, fetchImpl);
+}
+
+export async function readLocalFile(
+  request: { grantId: string; path: string; maxBytes?: number; encoding?: 'utf8' | 'base64' },
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+) {
+  return localAccessCall<{ path: string; encoding: 'utf8' | 'base64'; content: string; bytes: number; truncated: boolean; sha256: string }>('POST', '/local-access/fs/read', request, explicitConnection, fetchImpl);
+}
+
+export async function writeLocalFile(
+  request: { grantId: string; path: string; content: string; encoding?: 'utf8' | 'base64'; overwrite?: boolean; approvalToken: string },
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+) {
+  return localAccessCall<{ path: string; bytes: number; sha256: string; overwritten: boolean }>('POST', '/local-access/fs/write', request, explicitConnection, fetchImpl);
+}
+
+export async function revokeLocalFolderGrant(
+  grantId: string,
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+) {
+  return localAccessCall<{ revoked: boolean }>('POST', '/local-access/grants/revoke', { grantId }, explicitConnection, fetchImpl);
+}
+
+/** 「停止所有本地操作」：杀掉本地子进程，撤销全部文件夹授权、批准凭证与工作区租约。 */
+export async function stopAllLocalOperations(
+  reason = 'user',
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+) {
+  if (inDesktopShell()) {
+    try {
+      const summary = await invoke<Record<string, unknown>>('local_access_stop_all');
+      return { ok: true as const, ...summary };
+    } catch {
+      // 落到 HTTP 通道
+    }
+  }
+  return localAccessCall<{ killedProcesses: number; grantsRevoked: number; approvalsRevoked: number; leasesRevoked: number }>('POST', '/local-access/stop-all', { reason }, explicitConnection, fetchImpl);
 }

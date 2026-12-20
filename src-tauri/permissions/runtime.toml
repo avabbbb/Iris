@@ -26,3 +26,8 @@ commands.allow = [
   "browser_import_mark_consumed",
   "browser_import_artifact_read",
 ]
+
+[[permission]]
+identifier = "desktop-network"
+description = "Allows the main Iris WebUI to fetch https media through the native proxy (private networks rejected) and open https URLs in the system browser."
+commands.allow = ["desktop_fetch_remote_media", "desktop_open_remote_url"]
