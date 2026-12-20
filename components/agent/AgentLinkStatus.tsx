@@ -86,7 +86,7 @@ export function AgentLinkStatus({ language = 'zho' }: { language?: Lang }) {
             className={`agent-linkstatus__reconnect${status === 'ready' ? ' is-quiet' : ''}`}
             onClick={requestReconnect}
             disabled={status === 'connecting' && !issue}
-            title={t.reconnect}
+            data-tip={t.reconnect}
             aria-label={t.reconnect}
           >
             <RefreshCw size={13} aria-hidden="true" className={status === 'connecting' ? 'animate-spin' : undefined} />
@@ -103,7 +103,7 @@ export function AgentLinkStatus({ language = 'zho' }: { language?: Lang }) {
           <p className="agent-linkstatus__next"><span>{t.next}</span>{copy.next}</p>
           {copy.command && (
             <div className="agent-steps__command">
-              <code title={copy.command}>{copy.command}</code>
+              <code data-tip={copy.command}>{copy.command}</code>
               <AgentCopyButton text={copy.command} label={t.copyCommand} copiedLabel={t.copied} />
             </div>
           )}
@@ -118,7 +118,7 @@ export function AgentLinkStatus({ language = 'zho' }: { language?: Lang }) {
           <dd>
             {url || issue?.url ? (
               <span className="agent-linkstatus__url">
-                <code title={url || issue?.url || ''}>{url || issue?.url}</code>
+                <code data-tip={url || issue?.url || ''}>{url || issue?.url}</code>
                 <AgentCopyButton text={url || issue?.url || ''} label={t.copyUrl} copiedLabel={t.copied} />
               </span>
             ) : <span className="agent-linkstatus__muted">{t.none}</span>}
@@ -126,7 +126,7 @@ export function AgentLinkStatus({ language = 'zho' }: { language?: Lang }) {
         </div>
         <div className="agent-linkstatus__fact">
           <dt>{t.controller}</dt>
-          <dd><span className="agent-linkstatus__ellipsis" title={activeHost || undefined}>{activeHost || <span className="agent-linkstatus__muted">{t.nobody}</span>}</span></dd>
+          <dd><span className="agent-linkstatus__ellipsis" data-tip={activeHost || undefined}>{activeHost || <span className="agent-linkstatus__muted">{t.nobody}</span>}</span></dd>
         </div>
       </dl>
 
@@ -141,7 +141,7 @@ export function AgentLinkStatus({ language = 'zho' }: { language?: Lang }) {
               return (
                 <li key={item.clientId}>
                   <MonitorSmartphone size={13} aria-hidden="true" />
-                  <span className="agent-linkstatus__ellipsis" title={name}>{name}</span>
+                  <span className="agent-linkstatus__ellipsis" data-tip={name}>{name}</span>
                   {item.active && <span className="agent-linkstatus__chip">{t.receiving}</span>}
                 </li>
               );

@@ -19,6 +19,8 @@ export interface TokenUsageRecord extends TokenUsage {
   source: string;
   /** 仅流式调用填写：完成 / 取消 / 出错（取消与出错仍可能已计费）。 */
   outcome?: UsageOutcome;
+  /** 外部 Agent（BYOA）运行 id（Bridge `.iris/runs/<runId>/`），便于对上是哪一次运行。 */
+  runId?: string;
 }
 
 /** 流式调用结束但供应商没下发 usage：只计次数，不估算 Token。 */
@@ -28,6 +30,7 @@ export interface UsageMissingRecord {
   model: string;
   source: string;
   outcome?: UsageOutcome;
+  runId?: string;
 }
 
 export interface TokenUsageSummaryRow {
@@ -117,7 +120,7 @@ function persist(next: TokenUsageRecord[]): void {
   listeners.forEach(listener => listener(next));
 }
 
-export function recordTokenUsage(input: { provider: string; model: string; source: string; raw?: unknown; usage?: TokenUsage | null; at?: Date; outcome?: UsageOutcome }): TokenUsageRecord | null {
+export function recordTokenUsage(input: { provider: string; model: string; source: string; raw?: unknown; usage?: TokenUsage | null; at?: Date; outcome?: UsageOutcome; runId?: string }): TokenUsageRecord | null {
   try {
     const usage = input.usage ?? extractTokenUsage(input.raw);
     if (!usage) return null;
@@ -130,6 +133,7 @@ export function recordTokenUsage(input: { provider: string; model: string; sourc
       model: input.model || 'unknown',
       source: input.source,
       ...(input.outcome ? { outcome: input.outcome } : {}),
+      ...(input.runId ? { runId: input.runId } : {}),
     };
     persist([...load(), record].slice(-TOKEN_USAGE_MAX_RECORDS));
     return record;
@@ -150,7 +154,7 @@ function loadMissing(): UsageMissingRecord[] {
   return missing;
 }
 
-export function recordUsageMissing(input: { provider: string; model: string; source: string; outcome?: UsageOutcome; at?: Date }): void {
+export function recordUsageMissing(input: { provider: string; model: string; source: string; outcome?: UsageOutcome; at?: Date; runId?: string }): void {
   try {
     const item: UsageMissingRecord = {
       at: (input.at ?? new Date()).toISOString(),
@@ -158,6 +162,7 @@ export function recordUsageMissing(input: { provider: string; model: string; sou
       model: input.model || 'unknown',
       source: input.source,
       ...(input.outcome ? { outcome: input.outcome } : {}),
+      ...(input.runId ? { runId: input.runId } : {}),
     };
     missing = [...loadMissing(), item].slice(-TOKEN_USAGE_MAX_RECORDS);
     try { storage?.setItem(MISSING_STORAGE_KEY, JSON.stringify(missing)); } catch { /* 配额不足时保留内存 */ }

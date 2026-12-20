@@ -31,6 +31,8 @@ const SOURCE_FALLBACK_LABELS: Record<string, string> = {
     'reverse-prompt': '图片反推',
     'reverse-prompt-stream': '图片反推（流式）',
     'browser-agent': '内置 Assistant',
+    'byoa-codex': '外部 Agent · Codex',
+    'byoa-claude': '外部 Agent · Claude Code',
 };
 
 export function usageSourceLabel(source: string, t?: Translate): string {
@@ -116,7 +118,7 @@ export const TokenUsageSection: React.FC<{ t?: Translate }> = ({ t }) => {
             </div>
             {missingCount > 0 && (
                 <div className="rounded-md border border-[var(--isl-border)] px-2 py-1.5 text-xs text-[var(--isl-ink-soft)]" data-testid="token-usage-missing">
-                    {`${formatCount(missingCount)} ${tr(t, 'settingsExtra.usage.missing', '次流式调用未返回 usage，未计入上方统计')}`}
+                    {`${formatCount(missingCount)} ${tr(t, 'settingsExtra.usage.missing', '次调用未返回 usage（流式调用或外部 Agent），未计入上方统计')}`}
                 </div>
             )}
             {rows.length === 0 ? (

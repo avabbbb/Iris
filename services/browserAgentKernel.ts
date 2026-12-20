@@ -725,7 +725,7 @@ export const BROWSER_AGENT_STREAM_DEFAULTS = {
 /** 用户主动停止时写进助手消息的文案；面板据此显示「已中止」而不是红色错误卡。 */
 export const AGENT_ABORTED_MESSAGE = '已中止';
 /** 服务商报上下文超限时写进助手消息的文案（classifyAgentRequestFailure 认得它，内核据此压缩后重试一次）。 */
-export const AGENT_CONTEXT_OVERFLOW_MESSAGE = '对话上下文超出模型上限（context length exceeded）：可输入 /compact 或在会话菜单里「压缩上下文」后重试。';
+export const AGENT_CONTEXT_OVERFLOW_MESSAGE = '对话上下文超出模型上限（context length exceeded）：可输入 /compact，或点输入框旁的用量「压缩」后重试。';
 
 class StreamStallError extends Error {
   constructor(readonly phase: 'first' | 'idle', readonly ms: number) {
@@ -2368,6 +2368,30 @@ export class BrowserAgentKernel {
   }
 
   /**
+   * 评测专用（scripts/bench/chat-eval-entry.ts）：把之前几轮对话写进当前会话，作为真实的 user / assistant 消息，
+   * 下一次 send() 的请求里它们是独立的多轮消息，而不是拼进第一条用户消息。只接受纯文本；
+   * 会话里已有消息或正在运行时拒绝（不覆盖用户的真实对话）。App 不调用它。
+   */
+  async seedTranscript(turns: ReadonlyArray<{ role: 'user' | 'assistant'; text: string }>): Promise<number> {
+    if (!this.agent || !this.session) throw new Error('Iris Agent session is not open');
+    if (this.turnActive) throw new Error('Iris Agent is busy');
+    if (!turns.length) return 0;
+    if ((await this.session.buildContext()).messages.length > 0) throw new Error('seedTranscript needs an empty session');
+    let timestamp = Date.now() - turns.length * 1000;
+    for (const turn of turns) {
+      const text = String(turn.text ?? '');
+      const message = (turn.role === 'assistant'
+        ? { role: 'assistant', content: [{ type: 'text', text }], api: 'openai-compatible', provider: this.route.provider, model: this.route.model, usage: EMPTY_USAGE, stopReason: 'stop', timestamp }
+        : { role: 'user', content: [{ type: 'text', text }], timestamp }) as unknown as AgentMessage;
+      await this.session.appendMessage(message);
+      timestamp += 1000;
+    }
+    await this.repo?.persist(this.session);
+    this.agent.state.messages = (await this.session.buildContext()).messages;
+    return turns.length;
+  }
+
+  /**
    * 严格前缀稳定系统提示词（L0 全局不可变 + L1 绑定的用户技能，经 globalPromptCache O(1) 缓存）。
    * 刻意不把 currentTask / hostContext / readSkillIds / memoryNudge 塞进系统提示词前缀。
    * 2026-12-10：项目 / 个人记忆也不再放进系统提示词（每个项目、每次写入记忆都会让前缀不同，冷启动整段未命中），
@@ -2805,7 +2829,7 @@ export class BrowserAgentKernel {
     return estimateRequestTokens({
       messages: this.agent.state.messages,
       systemPrompt: this.agent.state.systemPrompt,
-      toolsJson: JSON.stringify(this.requestTools().map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters }))),
+      toolsJson: () => JSON.stringify(this.requestTools().map(tool => ({ name: tool.name, description: tool.description, parameters: tool.parameters }))),
       pendingText: pending.text,
       pendingImages: pending.images,
     });
@@ -2896,7 +2920,7 @@ export class BrowserAgentKernel {
   }
 
   /**
-   * 手动压缩（/compact [聚焦说明] 或会话菜单「压缩上下文」）：运行中不压缩；
+   * 手动压缩（/compact [聚焦说明]，或点输入框旁的用量确认「压缩」）：运行中不压缩；
    * 聚焦说明拼进摘要要求；保留最近几轮原文；历史太短时返回 compacted=false。
    */
   async compactContext(focus?: string): Promise<{ compacted: boolean; tokensBefore?: number; tokensAfter?: number }> {

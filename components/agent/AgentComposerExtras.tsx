@@ -126,7 +126,7 @@ export function CreationModeTag({ value, onReset, language }: { value: AgentCrea
   const Icon = MODE_ICON[value];
   const label = creationModeLabel(value, language);
   return (
-    <span className="agent-mode-tag" data-testid="agent-creation-mode-tag" title={`${ui(language, '创作模式', 'Creation mode')}：${label}`}>
+    <span className="agent-mode-tag" data-testid="agent-creation-mode-tag" data-tip={`${ui(language, '创作模式', 'Creation mode')}：${label}`}>
       <Icon size={12} aria-hidden="true" /><span>{label}</span>
       <button type="button" aria-label={ui(language, '恢复全能创作', 'Reset mode')} onClick={onReset}><X size={11} aria-hidden="true" /></button>
     </span>
@@ -150,7 +150,7 @@ export function ModelPickerControl({ value, onChange, open, onOpenChange, langua
   const label = ui(language, '选择模型', 'Choose model');
   return (
     <div className="agent-mode-control">
-      <button type="button" className={`agent-icon-btn${value ? ' is-active' : ''}`} aria-label={label} title={value ? value.name : label} aria-expanded={open} onClick={() => onOpenChange(!open)}>
+      <button type="button" className={`agent-icon-btn${value ? ' is-active' : ''}`} aria-label={label} data-tip={value ? value.name : label} aria-expanded={open} onClick={() => onOpenChange(!open)}>
         <Box size={15} />
       </button>
       {open && (
@@ -224,7 +224,7 @@ export function PermissionModePicker({ mode, open, onOpenChange, onSelect, langu
   return (
     <div className="agent-mode-control agent-approval-control agent-permission" data-testid="agent-permission-mode" data-tone={permissionModeTone(mode)}>
       <button type="button" className="agent-permission__trigger" aria-label={`${name}：${label}`}
-        title={`${label} · ${ui(language, current.hintZho, current.hintEn)} · ${ui(language, '只管这段对话', 'This conversation only')}`}
+        data-tip={`${label} · ${ui(language, current.hintZho, current.hintEn)} · ${ui(language, '只管这段对话', 'This conversation only')}`}
         aria-expanded={open} aria-haspopup="menu" onClick={() => onOpenChange(!open)}>
         <Icon size={13} aria-hidden="true" />
         <span className="agent-permission__label">{label}</span>

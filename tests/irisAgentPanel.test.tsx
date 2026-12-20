@@ -127,12 +127,13 @@ describe('Iris Agent panel', () => {
     expect(screen.getByText('读取直接做；每次改画布或执行前都先问你')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /^完全访问/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitem', { name: /^完全访问/ }));
-    expect(screen.getByRole('button', { name: '审批模式：完全访问' })).toHaveAttribute('title', expect.stringContaining('完全访问'));
+    expect(screen.getByRole('button', { name: '审批模式：完全访问' })).toHaveAttribute('data-tip', expect.stringContaining('完全访问'));
     // 完全访问只管这段对话，不会变成新对话的默认值。
     expect(localStorage.getItem('iris.agent.approvalMode')).not.toBe('yolo');
     fireEvent.click(screen.getByRole('button', { name: /^审批模式：/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: /^自动/ }));
-    expect(screen.getByRole('button', { name: '审批模式：自动' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '审批模式：自动' })).toHaveAttribute('data-tip', expect.stringContaining('自动'));
+    // 「自动」现在是 write（改画布不问、执行仍问）；完全访问才是 yolo。
     expect(localStorage.getItem('iris.agent.approvalMode')).toBe('write');
 
     fireEvent.click(screen.getByRole('button', { name: '选择制作 Skill' }));

@@ -6,6 +6,7 @@
 
 | 事情 | 谁提的 | 状态 | 链接 |
 | --- | --- | --- | --- |
+| 2026-12-18 | 评测工作台进「连接 → 评测」（人工二元复核 + Langfuse 可选）；连接页渐进披露重做；协作 Agent 改为一段接入提示词；创作软件一软件一行 | 分支 `feat/eval-review`，未合并 main，等用户合并 | [eval-review.md](dev/eval-review.md) |
 | 2026-12-08 | 撤回 LibTV 画布外框（左竖条、缩放胶囊），恢复底部浮动工具条与原缩放 / 小地图 | 本提交 | [CHANGELOG](../CHANGELOG.md) |
 | 2026-12-08 | LibTV 节点第 3 步：选中节点连线薄荷发光（C12）、去交接虚线、奶蛙移到卡片右上外侧（S3） | 本提交 | [CHANGELOG](../CHANGELOG.md)、`tests/libtvNodeWires.test.ts` |
 | 2026-12-08 | 悬停反馈照 TapNow：Agent 面板头按钮可见悬停底 + 焦点环，画布奶蛙悬停上浮 + 名牌 | 本 commit（`feat(hover): TapNow-style hover…`） | notes libtv-p1/03-hover（私有） |
@@ -31,6 +32,7 @@
 
 | 日期 | 事情 | commit | 报告 / 文档 |
 | --- | --- | --- | --- |
+| 2026-12-18 | 三处 UI：上下文用量先弹确认卡（含「不再提醒」，会话菜单去掉「压缩上下文」）；Agent 区原生 title 换成贴着控件的共享提示（macOS 式延迟 / 热切换）；空画布照 LibTV 结构（玻璃卡 + 一句话交给 Agent） | 本提交 | [CHANGELOG](../CHANGELOG.md)、[DESIGN Tooltip](design/DESIGN.md)、[01-interaction 空画布](design/01-interaction.md) |
 | 2026-12-10 | 外部 Agent 委派修到 main：关标准输入（移植 release 6c79faae）、codex `--sandbox workspace-write`、claude `--verbose --permission-mode acceptEdits`；子 Agent 便签正文（移植 ccd83198）；F4 打字后立刻刷新不丢字（移植 fix/sv-f3-f4）。真实 CLI 写文件未真机验证 | 本提交 | [报告](reports/2026-12-10-byoa-bridge-f4/README.md) |
 | 2026-12-09 | 修复外部 Codex 委派因标准输入未关闭而超时（release 分支 6c79faae；2026-12-10 移植到 main）。 | 6c79faae | `tests/localExecAndCoordinatorE2E.test.ts` |
 | 2026-12-09 | 报告模板区标题横幅动效：侧条口号无缝滚动 + 进入视口一次性展开，减弱动效时不动 | 本 commit（`docs: 报告模板横幅动效…`） | [REPORT_STYLE.md](reports/REPORT_STYLE.md) |

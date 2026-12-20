@@ -29,7 +29,7 @@ function fakeSpawn(captured: Captured[]) {
     // 子进程如果去读标准输入：stdin 被关掉时立刻读到结束；没关就会一直挂着（由用例的时限兜住）。
     return spawn(process.execPath, [
       '-e',
-      'process.stdin.resume(); process.stdin.on("end", () => { require("fs").writeFileSync("iris-outputs/notes.md", "# ok\\n"); console.log(JSON.stringify({ type: "agent_message", message: "done" })); });',
+      'process.stdin.resume(); process.stdin.on("end", () => { require("fs").writeFileSync(process.env.IRIS_OUTPUT_DIR + "/notes.md", "# ok\\n"); console.log(JSON.stringify({ type: "agent_message", message: "done" })); });',
     ], opts);
   };
 }

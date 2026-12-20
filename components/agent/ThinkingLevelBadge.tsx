@@ -64,7 +64,7 @@ export function ThinkingLevelBadge({ model, language = 'zho' }: { model: string 
     <span
       className={`thinking-level-badge shrink-0 whitespace-nowrap rounded-full border border-[var(--isl-border)] px-1.5 py-px text-[9px] leading-[14px] ${on.length ? 'text-[var(--isl-ink-soft)]' : 'text-[var(--isl-ink-ghost)] opacity-70'}`}
       style={{ flex: 'none' }}
-      title={title}
+      data-tip={title}
       data-thinking-levels={thinking.levels.join(',')}
       data-thinking-source={thinking.source}
     >

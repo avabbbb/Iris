@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/avabbbb/Iris/eval/schema/gen-item.schema.json",
+  "title": "Iris frozen generation library item (iris.gen-item/1)",
+  "description": "One line of a generation library's manifest.jsonl: an EXISTING generated image or video, what was asked for it, and a group key shared by variants of the same brief (pairwise, best-of-N, repair attempts). Labels are iris.gen-annotation/1 rows (itemId, group, verdict pass | fail | unknown, critique, reviewer, timestamp); no scores. Libraries live on the reviewer's machine, never in the repository. Helpers: eval/review/gen-shape.mjs; types: types/evalGen.ts.",
+  "type": "object",
+  "required": ["schema", "id", "group", "kind", "media", "brief", "source"],
+  "properties": {
+    "schema": { "const": "iris.gen-item/1" },
+    "id": { "type": "string", "minLength": 1 },
+    "group": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["image", "video"] },
+    "media": { "type": "string", "description": "Path relative to the library directory (no '..', no absolute path, no URL)" },
+    "brief": { "type": ["string", "null"], "description": "The task as asked; null when never recorded" },
+    "prompt": { "type": ["string", "null"] },
+    "promptNote": { "type": ["string", "null"] },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": ["string", "null"] },
+          "role": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "model": { "type": ["string", "null"] },
+    "provider": { "type": ["string", "null"] },
+    "params": { "type": ["object", "null"] },
+    "source": { "type": "string", "minLength": 1 },
+    "family": { "type": ["string", "null"] },
+    "sequence": {
+      "type": ["object", "null"],
+      "properties": { "project": { "type": "string" }, "shot": { "type": ["string", "null"] } }
+    },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "parentId": { "type": ["string", "null"] },
+    "width": { "type": ["integer", "null"] },
+    "height": { "type": ["integer", "null"] },
+    "durationSec": { "type": ["number", "null"] },
+    "costYuan": { "type": ["number", "null"] },
+    "createdAt": { "type": ["string", "null"] },
+    "sha256": { "type": ["string", "null"] },
+    "history": { "type": ["string", "null"], "description": "What happened to the output in its original project; kept for analysis, never shown while labeling" },
+    "placeholder": { "type": "boolean" }
+  }
+}

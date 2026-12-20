@@ -20,6 +20,7 @@ import {
   type PartitionedAssetRecord,
 } from './agentAssetLineage';
 import { getManagedAgentConnection, type ManagedAgentConnection } from './managedAgentConnection';
+import { parseByoaRateLimits, parseByoaUsage, recordByoaUsageToLedger, type ByoaRateLimits, type ByoaRunUsage } from './byoaUsage';
 import { useAgentConnectionStore } from '../stores/useAgentConnectionStore';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
@@ -220,7 +221,11 @@ export async function runControlledLocalExecViaBridge(
   }
 }
 
-/** Delegate a scoped creative/engineering task to Codex or Claude Code via Local Bridge & auto-ingest outputs. */
+/**
+ * Delegate a scoped creative/engineering task to Codex or Claude Code via Local Bridge & auto-ingest outputs.
+ * `mayHaveSpent: true`（超时被杀 / Agent 启动后非零退出）：外部 Agent 可能已消耗用户额度，
+ * 调用方不得自动重试（同 services/providerTaskErrors.ts 的规则），要重来须用户再确认。
+ */
 export async function delegateExternalAgentViaBridge(
   request: {
     agent: 'codex' | 'claude';
@@ -233,17 +238,29 @@ export async function delegateExternalAgentViaBridge(
     lineageSnapshot?: Record<string, unknown>;
     conversationContext?: Array<{ role: 'user' | 'assistant'; text: string }>;
     timeoutMs?: number;
+    /** 接着做本机已有的 Codex 会话（codex exec resume）；只对 codex 有效，批准绑定到这条会话。 */
+    resumeThreadId?: string;
   },
   explicitConnection?: ManagedAgentConnection | null,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{
   ok: boolean;
+  /** Bridge 上本次运行的 id（`.iris/runs/<runId>/`）。 */
+  runId?: string;
   protocol?: string;
   summary?: string;
+  /** Codex 会话 id（新开的或接着做的），下次可传 resumeThreadId。 */
+  threadId?: string;
   events?: Array<Record<string, unknown>>;
   artifacts: PartitionedAssetRecord[];
   sharedTurn?: ByoaSharedTurn;
-  error?: { code?: string; message?: string };
+  /** 外部 Agent 已经跑过（超时 / 非零退出），可能已消耗额度；不要自动重试。 */
+  mayHaveSpent?: boolean;
+  /** 本次实际用量（成功、失败、超时都尽量给；source 'unknown' = 读不到，不估算）。Bridge 没跑起来时没有。 */
+  usage?: ByoaRunUsage;
+  /** Codex 额度百分比（运行前后），本机 app-server 读得到时才有。 */
+  rateLimits?: ByoaRateLimits;
+  error?: { code?: string; message?: string; details?: Record<string, unknown> };
 }> {
   const connection = explicitConnection !== undefined
     ? explicitConnection
@@ -263,28 +280,57 @@ export async function delegateExternalAgentViaBridge(
     });
     const body = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
+      runId?: string;
       protocol?: string;
       summary?: string;
+      threadId?: string;
       events?: Array<Record<string, unknown>>;
       artifacts?: Partial<PartitionedAssetRecord>[];
       sharedTurn?: ByoaSharedTurn;
-      error?: { code?: string; message?: string };
+      mayHaveSpent?: boolean;
+      usage?: unknown;
+      rateLimits?: unknown;
+      error?: { code?: string; message?: string; details?: Record<string, unknown> };
     };
     if (!res.ok || body.ok !== true) {
+      const mayHaveSpent = body.mayHaveSpent === true || body.error?.details?.mayHaveSpent === true;
+      const runId = body.runId || (typeof body.error?.details?.runId === 'string' ? body.error.details.runId : undefined);
+      const threadId = body.threadId || (typeof body.error?.details?.threadId === 'string' ? body.error.details.threadId : undefined);
+      // 外部 Agent 跑过（可能已花费）：用量一定记一笔（读不到也记一次「未返回 usage」）；没跑起来的失败不记。
+      const usage = parseByoaUsage(body.usage ?? body.error?.details?.usage) ?? (mayHaveSpent ? parseByoaUsage({ source: 'unknown' }) : undefined);
+      const rateLimits = parseByoaRateLimits(body.rateLimits ?? body.error?.details?.rateLimits);
+      if (usage) recordByoaUsageToLedger({ agent: request.agent, runId, usage, outcome: body.error?.code === 'EXTERNAL_AGENT_TIMEOUT' ? 'aborted' : 'error' });
       return {
         ok: false,
+        ...(runId ? { runId } : {}),
+        ...(threadId ? { threadId } : {}),
         artifacts: [],
-        error: body.error || { code: 'EXTERNAL_AGENT_FAILED', message: `外部 Agent 委派失败（HTTP ${res.status}）` },
+        ...(mayHaveSpent ? { mayHaveSpent: true } : {}),
+        ...(usage ? { usage } : {}),
+        ...(rateLimits ? { rateLimits } : {}),
+        error: body.error || {
+          code: 'EXTERNAL_AGENT_FAILED',
+          message: mayHaveSpent
+            ? `外部 Agent 运行失败（HTTP ${res.status}）。外部 Agent 可能已消耗额度，不会自动重试。`
+            : `外部 Agent 委派失败（HTTP ${res.status}）`,
+        },
       };
     }
     const ingested = ingestHarvestedArtifacts(body.artifacts, request.projectId || 'default');
+    const usage = parseByoaUsage(body.usage);
+    const rateLimits = parseByoaRateLimits(body.rateLimits);
+    recordByoaUsageToLedger({ agent: request.agent, runId: body.runId, usage: usage ?? parseByoaUsage({ source: 'unknown' }), outcome: 'ok' });
     return {
       ok: true,
+      ...(body.runId ? { runId: body.runId } : {}),
       protocol: body.protocol,
       summary: body.summary,
+      ...(body.threadId ? { threadId: body.threadId } : {}),
       events: body.events,
       artifacts: ingested,
       sharedTurn: body.sharedTurn,
+      ...(usage ? { usage } : {}),
+      ...(rateLimits ? { rateLimits } : {}),
     };
   } catch (error) {
     return {
@@ -335,6 +381,57 @@ export async function fetchByoaConversations(
     return { bridgeOnline: true, turns: Array.isArray(body.turns) ? body.turns : [] };
   } catch {
     return { bridgeOnline: false, turns: [] };
+  }
+}
+
+export interface CodexThreadSummary {
+  id: string;
+  preview: string;
+  cwd: string | null;
+  model: string | null;
+  createdAt: number | null;
+  updatedAt: number | null;
+  status: string | null;
+  parentThreadId: string | null;
+}
+
+/** 本机 Codex 会话列表（只读，Bridge 经 codex app-server thread/list 现读，不复制进 Iris）。 */
+export async function fetchCodexThreads(
+  query: { limit?: number; cursor?: string; cwd?: string } = {},
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; threads: CodexThreadSummary[]; nextCursor?: string | null; error?: { code?: string; message?: string } }> {
+  const connection = explicitConnection !== undefined ? explicitConnection : await getManagedAgentConnection().catch(() => null);
+  if (!connection) return { ok: false, threads: [], error: { code: 'BRIDGE_OFFLINE', message: '本机 Iris Bridge 未连接。' } };
+  const params = new URLSearchParams();
+  if (query.limit) params.set('limit', String(query.limit));
+  if (query.cursor) params.set('cursor', query.cursor);
+  if (query.cwd) params.set('cwd', query.cwd);
+  try {
+    const res = await fetchImpl(`${connection.url}/external-agents/codex/threads${params.size ? `?${params}` : ''}`, { method: 'GET', headers: authHeaders(connection, false) });
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; threads?: CodexThreadSummary[]; nextCursor?: string | null; error?: { code?: string; message?: string } };
+    if (!res.ok || body.ok !== true) return { ok: false, threads: [], error: body.error || { code: 'CODEX_THREADS_FAILED', message: `读取 Codex 会话失败（HTTP ${res.status}）` } };
+    return { ok: true, threads: Array.isArray(body.threads) ? body.threads : [], nextCursor: body.nextCursor ?? null };
+  } catch (error) {
+    return { ok: false, threads: [], error: { code: 'BRIDGE_UNREACHABLE', message: error instanceof Error ? error.message : '连接本机 Bridge 失败。' } };
+  }
+}
+
+/** 读一条本机 Codex 会话：元信息 + 最近 40 条用户 / 助手文字（只读）。 */
+export async function fetchCodexThread(
+  threadId: string,
+  explicitConnection?: ManagedAgentConnection | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; thread?: CodexThreadSummary; messages: Array<{ role: 'user' | 'assistant'; text: string }>; truncated?: boolean; error?: { code?: string; message?: string } }> {
+  const connection = explicitConnection !== undefined ? explicitConnection : await getManagedAgentConnection().catch(() => null);
+  if (!connection) return { ok: false, messages: [], error: { code: 'BRIDGE_OFFLINE', message: '本机 Iris Bridge 未连接。' } };
+  try {
+    const res = await fetchImpl(`${connection.url}/external-agents/codex/threads/${encodeURIComponent(threadId)}`, { method: 'GET', headers: authHeaders(connection, false) });
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; thread?: CodexThreadSummary; messages?: Array<{ role: 'user' | 'assistant'; text: string }>; truncated?: boolean; error?: { code?: string; message?: string } };
+    if (!res.ok || body.ok !== true) return { ok: false, messages: [], error: body.error || { code: 'CODEX_THREAD_FAILED', message: `读取 Codex 会话失败（HTTP ${res.status}）` } };
+    return { ok: true, ...(body.thread ? { thread: body.thread } : {}), messages: Array.isArray(body.messages) ? body.messages : [], truncated: Boolean(body.truncated) };
+  } catch (error) {
+    return { ok: false, messages: [], error: { code: 'BRIDGE_UNREACHABLE', message: error instanceof Error ? error.message : '连接本机 Bridge 失败。' } };
   }
 }
 

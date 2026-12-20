@@ -157,7 +157,8 @@ function subRunStatus(phase: CanvasAgentSubRun['phase']): SubagentCardStatus {
 }
 
 function receiptStatus(status: unknown): SubagentCardStatus {
-  if (status === 'done') return 'done';
+  // partial（步数用完、交了收尾结论）算结束了，卡片摘要前标「未完成」，不当出错。
+  if (status === 'done' || status === 'partial') return 'done';
   if (status === 'aborted' || status === 'cancelled') return 'stopped';
   return 'error';
 }
@@ -211,7 +212,10 @@ export function subagentCardsByTurn(input: {
         role: text(result.role) || run?.role || '子 Agent',
         ...(text(result.intent) || run?.intent ? { intent: text(result.intent) || run?.intent } : {}),
         status,
-        summary: text(result.summary) || receiptSummary(text(result.oneLineReceipt)) || text(result.errorMessage) || run?.summary,
+        summary: (() => {
+          const line = text(result.summary) || receiptSummary(text(result.oneLineReceipt)) || text(result.errorMessage) || run?.summary;
+          return result.status === 'partial' && line && !line.startsWith('未完成') ? `未完成：${line}` : line;
+        })(),
         ...(run?.startedAt ? { startedAt: run.startedAt } : {}),
         ...(run?.endedAt ? { endedAt: run.endedAt } : {}),
         ...(typeof result.elapsedMs === 'number' ? { elapsedMs: result.elapsedMs } : {}),

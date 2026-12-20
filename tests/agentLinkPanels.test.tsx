@@ -26,7 +26,7 @@ describe('连接状态 panel', () => {
     expect(issue).toHaveTextContent('本机 Agent 没有运行');
     expect(issue).toHaveTextContent('下一步');
     expect(within(issue).getByText('npm run dsh:start')).toBeInTheDocument();
-    expect(screen.getByTitle(URL_)).toBeInTheDocument();
+    expect(document.querySelector(`[data-tip="${URL_}"]`)).toBeInTheDocument();
   });
 
   it('Reconnect requests a restart and English copy carries no Chinese', () => {

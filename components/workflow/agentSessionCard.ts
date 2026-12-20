@@ -321,3 +321,42 @@ export function agentSessionTurnReferences(meta: Pick<WorkflowAgentSessionMeta, 
   }
   return out;
 }
+
+/* ── 奶家人：从 LOGO 菜单新增一只可以直接对话的奶蛙（2026-12-15） ── */
+
+/** LOGO 菜单「+ 新增奶家人」建的卡，节点 id 带这个前缀（只有它们可以从菜单里移除）。 */
+export const NAIWA_FAMILY_CARD_PREFIX = 'ags-family';
+
+export function isNaiwaFamilyCardId(nodeId: string): boolean {
+  return nodeId.startsWith(NAIWA_FAMILY_CARD_PREFIX);
+}
+
+let familySeq = 0;
+/** 新成员的请求 id（也决定节点 id：ags-family…）。 */
+export function naiwaFamilyRequestId(now: number = Date.now()): string {
+  familySeq += 1;
+  return 'family' + now.toString(36) + familySeq.toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+/**
+ * 新增一个奶家人成员：就是一张画布会话卡（与「问 Agent」、iris agent run --canvas 同一套），
+ * 会话仍是面板内核里的那一份（AGENTS.md §1.2：不建第二个聊天库）。卡放在现有内容右侧的空位，不挪任何节点。
+ * title 由调用方给（「奶蛙 N 号」，与名单同一份编号）。
+ */
+export async function createNaiwaFamilyCard(input: { projectId: string; title: string; requestId?: string; dispatch?: WorkflowApplyDispatch }): Promise<AgentSessionCardResult> {
+  const project = await getProject(input.projectId);
+  if (!project) return { ok: false, error: '项目不存在或已删除。' };
+  const bounds = selectionBounds(project.nodes);
+  const anchor = bounds ? { x: bounds.x + bounds.width + 48, y: bounds.y, width: 1, height: 1 } : { x: 120, y: 120, width: 1, height: 1 };
+  return createAgentSessionCard({ projectId: input.projectId, requestId: input.requestId || naiwaFamilyRequestId(), origin: 'ask', anchor, prompt: input.title, dispatch: input.dispatch });
+}
+
+/** 移除一张从菜单新增、还没聊过的成员卡（只删画布上的卡；不碰任何会话记录）。 */
+export async function removeNaiwaFamilyCard(input: { projectId: string; nodeId: string; dispatch?: WorkflowApplyDispatch }) {
+  if (!isNaiwaFamilyCardId(input.nodeId)) return { ok: false as const, error: '只能移除从菜单新增的成员。' };
+  const project = await getProject(input.projectId);
+  const node = project?.nodes.find(item => item.id === input.nodeId);
+  if (!project || !node || !isAgentSessionNode(node)) return { ok: false as const, error: '会话卡不存在。' };
+  if (node.metadata.agentSession?.lastTurn) return { ok: false as const, error: '这只奶蛙已经聊过了，在画布上删除它的卡片。' };
+  return apply({ projectId: project.id, mutationId: 'agent-session-remove:' + node.id, operations: [{ type: 'delete_nodes', ids: [node.id] }], intent: '移除奶家人', dispatch: input.dispatch });
+}

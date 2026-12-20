@@ -1329,7 +1329,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
   const delegateSubagentTool: AgentTool = {
     name: 'iris_delegate_subagent',
     label: '总台多子 Agent 并发派发',
-    description: '将多镜头/多模块子任务并发派发给 2–N 个子 Agent 并行执行（复用 MultiAgentScheduler + 不相交自动 Rebase 微批落盘 + 共享预算闸门），返回每条 1 行的折叠回执。只给 role + intent（可加 dependsOn 与 goal）的子任务：先弹计划卡给用户点「开始」，再按依赖分层派发，上游结论交给下游，由子 Agent 自己思考执行（受限工具：read_canvas / read_node / write_note / update_prompt / move_nodes / create_html_node；写画布经协调器，同节点并发写被拒；给了 targetNodeIds 时只能移动这些节点；maxTier=read 只读），写画布按用户审批模式先问；给了 operations 的直接提交。子 Agent 不能生成、不能删除；严禁绕过付费生成或删除硬闸。',
+    description: '将多镜头/多模块子任务并发派发给 2–N 个子 Agent 并行执行（复用 MultiAgentScheduler + 不相交自动 Rebase 微批落盘 + 共享预算闸门），返回每条 1 行的折叠回执。只给 role + intent（可加 dependsOn 与 goal）的子任务：先弹计划卡给用户点「开始」，再按依赖分层派发，上游结论交给下游，由子 Agent 自己思考执行（受限工具：read_canvas / read_node / write_note / update_prompt / move_nodes / create_html_node；写画布经协调器，同节点并发写被拒；给了 targetNodeIds 时只能移动这些节点；maxTier=read 只读），写画布按用户审批模式先问；给了 operations 的直接提交。子 Agent 不能生成、不能删除；严禁绕过付费生成或删除硬闸。可给 context 作为这批子任务共享的背景。步数用完没做完的回执是 [PARTIAL]（附收尾结论，别当成已完成）；单个子 Agent 运行超过 120 秒记为 [ERROR] 超时。',
     parameters: Type.Object({
       tasks: Type.Array(Type.Object({
         id: Type.Optional(Type.String()),
@@ -1342,6 +1342,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
         dependsOn: Type.Optional(Type.Array(Type.String({ description: '要等哪些子任务（id）先做完；它们的结论会交给这个子任务' }))),
       })),
       goal: Type.Optional(Type.String({ description: '这次计划要达成的目标（一句话，显示在计划卡标题）' })),
+      context: Type.Optional(Type.String({ description: '这批子任务共享的背景：整体目标、风格、约束、不要做的事（≤1500 字，每个子 Agent 都会看到；不用在每条 intent 里重复）' })),
       maxConcurrent: Type.Optional(Type.Number()),
       budgetCapUsd: Type.Optional(Type.Number()),
     }),
@@ -1349,6 +1350,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
       const params = (raw || {}) as {
         tasks?: Array<SubagentTaskSpec & { dependsOn?: string[] }>;
         goal?: string;
+        context?: string;
         maxConcurrent?: number;
         budgetCapUsd?: number;
       };
@@ -1364,6 +1366,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
           getProject: () => requireProject(projectId),
           commitProject: next => useWorkflowStore.getState().updateProject(projectId, next),
           goal: params.goal,
+          ...(params.context ? { context: params.context } : {}),
           tasks,
           signal,
           confirm: dependencies.confirm,
@@ -1408,6 +1411,7 @@ export function createCreativeWorkbenchTools(dependencies: CreativeAgentToolDepe
       });
       const report = await dispatcher.dispatchBatch({
         tasks,
+        ...(params.context ? { context: params.context } : {}),
         signal,
         projectCoordinator,
         worker,

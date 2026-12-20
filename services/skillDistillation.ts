@@ -183,3 +183,48 @@ export async function distillSkillAndMemoriesFromProject(input: {
     llmError: llm.ok ? undefined : llm.error,
   };
 }
+
+/**
+ * 外部 Agent（Codex / Claude Code）一次做成的任务 → 可复用 Skill 草稿（2026-12-14，学 ChatCut「成功流程存成 Skill」）。
+ * 只提炼做法：用户那句要求、Agent 走过的步骤、产出了哪类东西。不带原始素材、绝对路径、凭证；
+ * 不调模型（零花费），用户点「存成 Skill」才写进我的技能库，可撤销。
+ */
+export function skillDraftFromExternalRun(input: {
+  agent: string;
+  prompt: string;
+  summary?: string;
+  steps?: readonly string[];
+  artifacts?: ReadonlyArray<{ kind?: string; filename?: string }>;
+  language?: 'en' | 'zho';
+}): UserSkillDraft {
+  const zh = input.language !== 'en';
+  const L = (zho: string, en: string) => (zh ? zho : en);
+  const scrub = (text: string) => text
+    .replace(/(?:[A-Za-z]:\\|\/)(?:[^\s/\\'"`]+[/\\])+([^\s/\\'"`]+)/g, '$1')
+    .replace(/\b(?:sk|ghp|github_pat|xox[bap])[-_][A-Za-z0-9_-]{8,}\b/g, '<secret>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const agentName = input.agent === 'claude' ? 'Claude Code' : input.agent === 'codex' ? 'Codex' : input.agent;
+  const ask = scrub(input.prompt).slice(0, 200);
+  const steps = (input.steps || []).map(scrub).filter(Boolean).slice(0, 12);
+  const kinds = [...new Set((input.artifacts || []).map(a => a.kind || 'file'))];
+  const kindLabel: Record<string, [string, string]> = { image: ['图片', 'image'], video: ['视频', 'video'], audio: ['音频', 'audio'], document: ['文档', 'document'], file: ['文件', 'file'] };
+  const outputs = kinds.map(k => (kindLabel[k] ? L(kindLabel[k][0], kindLabel[k][1]) : k)).join(L('、', ', '));
+  const title = ask.replace(/(?:[。！？!?]|\.(?=\s|$)).*$/, '').slice(0, 24) || L('外部 Agent 做法', 'External agent recipe');
+  return {
+    name: L(`${title}（${agentName} 做法）`, `${title} (${agentName} recipe)`),
+    description: L(
+      `从一次做成的 ${agentName} 任务存下来的做法${outputs ? `，产出${outputs}` : ''}。`,
+      `Recipe saved from a successful ${agentName} run${outputs ? `, produced ${outputs}` : ''}.`,
+    ),
+    prompt: [
+      L(`这是一次已经做成的任务的做法。遇到同类要求时照这个思路做，把输入换成这次的新内容。`, 'This is the recipe of a task that already worked. For a similar request, follow it with the new inputs.'),
+      `${L('当时的要求', 'Original ask')}: ${ask}`,
+      steps.length ? `${L('做过的步骤', 'Steps taken')}:\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '',
+      outputs ? `${L('产出', 'Outputs')}: ${outputs}${L('（产物写在授权目录，交回 Iris 资产）', ' (write into the authorized dir so Iris collects them)')}` : '',
+      input.summary ? `${L('结果', 'Result')}: ${scrub(input.summary).slice(0, 300)}` : '',
+      L('付费生成前先等用户批准；能用已有素材就别重新生成。', 'Ask approval before any paid generation; reuse existing assets before generating new ones.'),
+    ].filter(Boolean).join('\n\n'),
+    enabled: true,
+  };
+}

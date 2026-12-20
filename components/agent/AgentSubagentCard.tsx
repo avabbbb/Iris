@@ -62,12 +62,12 @@ export function AgentSubagentCard({ card, language = 'zho', onOpenThread, now: f
           className="agent-subagent__hit"
           aria-expanded={onOpenThread ? undefined : expanded}
           aria-controls={onOpenThread ? undefined : stepsId}
-          title={onOpenThread ? name : copy.expand(name)}
+          data-tip={onOpenThread ? name : copy.expand(name)}
           onClick={open}
         >
           <span className="agent-subagent__status" data-status={card.status} role="img" aria-label={copy.status[card.status]}>{card.status === 'needs' && <><i /><i /><i /></>}</span>
           <span className="agent-subagent__role">{name}</span>
-          {line && <span className="agent-subagent__task" title={line}>{line}</span>}
+          {line && <span className="agent-subagent__task" data-tip={line}>{line}</span>}
           <span className="agent-subagent__meta">
             {card.status === 'needs' ? <span className="agent-subagent__needs">{copy.status.needs}</span>
               : card.status === 'stopped' ? <span>{copy.status.stopped}</span>
@@ -77,7 +77,7 @@ export function AgentSubagentCard({ card, language = 'zho', onOpenThread, now: f
           {!onOpenThread && <ChevronRight className="agent-subagent__chevron" size={13} aria-hidden="true" data-open={expanded ? 'true' : 'false'} />}
         </button>
         {stoppable && (
-          <button type="button" className="agent-subagent__stop" data-testid="agent-subagent-stop" title={copy.stopTitle(name)} aria-label={copy.stopTitle(name)} onClick={() => { stopSubRun(card.id); }}>
+          <button type="button" className="agent-subagent__stop" data-testid="agent-subagent-stop" data-tip={copy.stopTitle(name)} aria-label={copy.stopTitle(name)} onClick={() => { stopSubRun(card.id); }}>
             <Square size={9} fill="currentColor" aria-hidden="true" />
           </button>
         )}

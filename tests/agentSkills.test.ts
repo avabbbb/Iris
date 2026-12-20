@@ -65,6 +65,10 @@ describe('skill index', () => {
     expect(index).toEqual(expect.arrayContaining(['still-mad', 'vox-director']));
     expect(index).not.toContain('iris');
     expect(index).not.toContain('open-iris');
+    // iris-eval is a dev skill for coding agents (bundled because it lives in .agents/skills), not for Iris Chat.
+    expect(catalog.list().map(item => item.id)).toContain('iris-eval');
+    expect(index).not.toContain('iris-eval');
+    expect(formatSkillIndexPrompt(buildSkillIndex(catalog.list()))).not.toContain('iris-eval');
     const ledger = new SkillReadLedger();
     const iris = await readSkillForAgent({ catalog, ledger, epoch: 0, id: 'iris' });
     expect(iris.details.isError).toBeFalsy();

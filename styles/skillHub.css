@@ -1044,7 +1044,7 @@
   display: inline-grid;
   flex: none;
   place-items: center;
-  border-radius: 999px;
+  border-radius: var(--isl-r-round);
   color: var(--isl-card);
   background: var(--avatar-bg);
   font-weight: 700;

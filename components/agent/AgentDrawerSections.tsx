@@ -23,7 +23,7 @@ export function requestAgentDrawerTab(tab: AgentDrawerTab) {
 }
 
 function AgentLogoMark({ zh }: { zh: boolean }) {
-  return <span className="agent-logo-mark" title={zh ? '奶蛙' : 'Naiwa'} data-testid="agent-logo-mark"><img {...brandLogoImg(20)} /></span>;
+  return <span className="agent-logo-mark" data-tip={zh ? '奶蛙' : 'Naiwa'} data-testid="agent-logo-mark"><img {...brandLogoImg(20)} /></span>;
 }
 
 interface AgentDrawerSectionsProps {

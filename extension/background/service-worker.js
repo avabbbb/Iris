@@ -7,6 +7,7 @@ import { createWebKeyStore, registerWebKeyHandlers } from './web-keys.js';
 import { registerCompanionBridgeHandlers } from './companion-bridge.js';
 import { ExtensionBridgeSyncHub, registerBridgeHeartbeatHandlers } from './bridge-heartbeat.js';
 import { reversePromptFromMedia } from './reverse-prompt.js';
+import { setBridgeBadgeState } from './action-badge.js';
 
 const MENU_ROOT = 'iris-root';
 const MENU_IMPORT = 'iris-import-image';
@@ -382,12 +383,8 @@ function mediaName(sourceUrl, mimeType, kind) {
 async function setBridgeStatus(state, message, receipt = null) {
   const status = { state, message, receipt, updatedAt: Date.now() };
   await chrome.storage.local.set({ irisBridgeStatus: status });
-  const badge = state === 'importing' || state === 'connecting' ? '…' : state === 'error' ? '!' : state === 'imported' ? '✓' : '';
-  await chrome.action.setBadgeText({ text: badge });
-  if (badge) {
-    await chrome.action.setBadgeBackgroundColor({ color: state === 'error' ? '#e8615a' : '#3ad9c9' });
-    await chrome.action.setBadgeTextColor?.({ color: state === 'error' ? '#ffffff' : '#0a0a0b' }).catch(() => {});
-  }
+  // 角标与「画布请求连接」的待批准数共用一处（action-badge.js）：进度优先，没有进度时显示待批准数。
+  await setBridgeBadgeState(state);
   return status;
 }
 

@@ -8,7 +8,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { listPredicates } from '../graders/predicates.mjs';
+import { listPredicates, predicateBaseName } from '../graders/predicates.mjs';
 
 const TASK_DIRS = {
   workflow: 'workflow',
@@ -20,6 +20,8 @@ const TASK_DIRS = {
   'local-assets': 'local-assets',
   environment: 'environment',
   naiwa: 'naiwa',
+  // Iris Chat replies (synthetic, regression split only; holdout is mounted by path).
+  chat: 'chat',
 };
 
 export const SPLITS = ['dev', 'regression', 'holdout'];
@@ -134,7 +136,7 @@ export function validateTask(task, { index, allIds }) {
 
   const known = new Set(listPredicates());
   for (const name of Object.keys(task.expected?.predicates ?? {})) {
-    if (!known.has(name)) errors.push(`${where}: unknown predicate "${name}"`);
+    if (!known.has(predicateBaseName(name))) errors.push(`${where}: unknown predicate "${name}"`);
   }
 
   // Exact grading is an addition to predicate grading, not a replacement, so a

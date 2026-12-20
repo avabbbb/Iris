@@ -226,7 +226,7 @@ describe('AgentChangesCard (component)', () => {
     render(<><AgentChangesCard receipt={turn0} projectId={project.id} nodes={project.nodes} language="zho" /><AgentChangesCard receipt={turn1} projectId={project.id} nodes={project.nodes} language="zho" /></>);
     const [restore0, restore1] = screen.getAllByTestId('agent-changes-restore') as HTMLButtonElement[];
     expect(restore1.disabled).toBe(true);
-    expect(restore1.title).toBe('这就是当前版本');
+    expect(restore1.getAttribute('data-tip')).toBe('这就是当前版本'); // 共享提示层（上游 2026-12-18）替代原生 title
     fireEvent.click(screen.getAllByTestId('agent-changes-diff')[0]);
     expect(useStudioHubStore.getState()).toMatchObject({ open: true, hub: 'timeline', section: project.id, timelineFocus: { projectId: project.id, changeSetId: 'r2' } });
     expect(useStudioHubStore.getState().timelineFocus!.restore).toBeUndefined();

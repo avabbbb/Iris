@@ -190,3 +190,121 @@ describe('textNodeContent（文字节点正文）', () => {
     expect(textNodeContent({} as never)).toBe('');
   });
 });
+
+// 2026-12-14：学 oh-my-pi / Codex —— 诚实收尾（partial）、单个子 Agent 超时、批级共享背景。
+describe('sub-agent worker · honest finish, timeout, shared context', () => {
+  beforeEach(() => { useCanvasAgentStore.setState({ subRuns: {} }); });
+  const readCanvas = '{"say": "看画布", "tool": "read_canvas", "args": {}}';
+
+  it('when steps run out it asks once for a tool-free summary and reports [PARTIAL], not [DONE]', async () => {
+    const id = seed();
+    const model = scripted([readCanvas, readCanvas, readCanvas, '{"done": true, "summary": "只看完了画布，还没写备注"}']);
+    const progress: SubagentProgress[] = [];
+    const coordinator = coordinatorFor(id);
+    const worker = createModelSubagentWorker({ model, getProject: () => coordinator.getLatestProject(), maxSteps: 3, onProgress: update => progress.push(update) });
+    // loop guard 不该拦住三次只读（不同步数）；即便拦住也应是 error，下面断言会暴露
+    const report = await new CoordinatorSubagentDispatcher().dispatchBatch({ tasks: [{ id: 'p1', role: '分镜', intent: '给第 1 镜补备注', maxTier: 'write' }], projectCoordinator: coordinator, worker });
+
+    expect(model.prompts).toHaveLength(4);
+    expect(model.prompts[3]).toContain('不许再调工具');
+    expect(report.results[0].status).toBe('partial');
+    expect(report.collapsedReceipts[0]).toMatch(/^\[PARTIAL\] 分镜 .* · 只看完了画布，还没写备注$/);
+    expect(report.partialCount).toBe(1);
+    expect(report.succeededCount).toBe(0);
+    expect(report.failedCount).toBe(0);
+    expect(progress.at(-1)).toMatchObject({ phase: 'done', summary: '未完成：只看完了画布，还没写备注' });
+  });
+
+  it('falls back to the step-count line when the finishing reply is not JSON, still partial', async () => {
+    const id = seed();
+    const coordinator = coordinatorFor(id);
+    const model = scripted([readCanvas, readCanvas, '我做不完了']);
+    const worker = createModelSubagentWorker({ model, getProject: () => coordinator.getLatestProject(), maxSteps: 2 });
+    const report = await new CoordinatorSubagentDispatcher().dispatchBatch({ tasks: [{ id: 'p2', role: '检查', intent: '看看', maxTier: 'read' }], projectCoordinator: coordinator, worker });
+    expect(report.results[0].status).toBe('partial');
+    expect(report.collapsedReceipts[0]).toContain('步数用完（2 步）');
+  });
+
+  it('three non-JSON replies in a row jump straight to the finishing call', async () => {
+    const id = seed();
+    const coordinator = coordinatorFor(id);
+    const model = scripted(['嗯', '好的', '我想想', '{"done": true, "summary": "没按格式回，什么也没做"}']);
+    const worker = createModelSubagentWorker({ model, getProject: () => coordinator.getLatestProject() });
+    const report = await new CoordinatorSubagentDispatcher().dispatchBatch({ tasks: [{ id: 'p3', role: '检查', intent: '看看', maxTier: 'read' }], projectCoordinator: coordinator, worker });
+    expect(model.prompts).toHaveLength(4);
+    expect(model.prompts[3]).toContain('不许再调工具');
+    expect(report.results[0].status).toBe('partial');
+  });
+
+  it('a hung model call (ignores its signal) times out as error SUBAGENT_TIMEOUT instead of stalling the batch', async () => {
+    const id = seed();
+    const coordinator = coordinatorFor(id);
+    const hung: SubagentModelClient = () => new Promise(() => {});
+    const progress: SubagentProgress[] = [];
+    const worker = createModelSubagentWorker({ model: hung, getProject: () => coordinator.getLatestProject(), timeoutMs: 30, onProgress: update => progress.push(update) });
+    const t0 = Date.now();
+    const report = await new CoordinatorSubagentDispatcher().dispatchBatch({
+      tasks: [{ id: 't1', role: '慢', intent: '卡住', maxTier: 'read' }, { id: 't2', role: '快', intent: '正常' }],
+      projectCoordinator: coordinator,
+      worker: async ctx => (ctx.task.id === 't1' ? worker(ctx) : { summary: '好了' }),
+    });
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(report.results[0]).toMatchObject({ status: 'error', errorCode: 'SUBAGENT_TIMEOUT' });
+    expect(report.collapsedReceipts[0]).toMatch(/^\[ERROR\] 慢 .*超时/);
+    expect(report.results[1].status).toBe('done');
+    expect(progress.at(-1)?.phase).toBe('error');
+  });
+
+  it('a user stop is still aborted, not a timeout', async () => {
+    const id = seed();
+    const coordinator = coordinatorFor(id);
+    const hung: SubagentModelClient = () => new Promise(() => {});
+    const worker = createModelSubagentWorker({ model: hung, getProject: () => coordinator.getLatestProject(), timeoutMs: 60_000 });
+    const controller = new AbortController();
+    const pending = new CoordinatorSubagentDispatcher().dispatchBatch({ tasks: [{ id: 'a1', role: '慢', intent: '卡住', maxTier: 'read' }], projectCoordinator: coordinator, worker, signal: controller.signal });
+    setTimeout(() => controller.abort(), 20);
+    const report = await pending;
+    expect(report.results[0].status).toBe('aborted');
+    expect(report.results[0].errorCode).not.toBe('SUBAGENT_TIMEOUT');
+  });
+
+  it('time spent waiting on the user confirm card does not count toward the timeout', async () => {
+    const id = seed();
+    const coordinator = coordinatorFor(id);
+    const model = scripted(['{"tool": "update_prompt", "args": {"nodeId": "shot-1", "prompt": "雨天"}}', '{"done": true, "summary": "改好了"}']);
+    const approve = vi.fn(() => new Promise<boolean>(resolve => setTimeout(() => resolve(true), 120)));
+    const worker = createModelSubagentWorker({ model, getProject: () => coordinator.getLatestProject(), getApproval: () => ({ mode: 'always-ask' }), approve, timeoutMs: 80 });
+    const report = await new CoordinatorSubagentDispatcher().dispatchBatch({ tasks: [{ id: 'c1', role: '改写', intent: '改成雨天', maxTier: 'write' }], projectCoordinator: coordinator, worker });
+    expect(report.results[0].status).toBe('done');
+    expect(latest(id).nodes[0].metadata.prompt).toBe('雨天');
+  });
+
+  it('a batch-level context reaches every sub-agent prompt before the task, clipped; absent context changes nothing', async () => {
+    const id = seed();
+    const coordinator = coordinatorFor(id);
+    const model = scripted(['{"done": true, "summary": "a"}', '{"done": true, "summary": "b"}', '{"done": true, "summary": "c"}']);
+    const worker = createModelSubagentWorker({ model, getProject: () => coordinator.getLatestProject() });
+    await new CoordinatorSubagentDispatcher({ maxConcurrent: 1 }).dispatchBatch({
+      context: '整体风格：暖色、胶片颗粒',
+      tasks: [{ id: 'x1', role: 'A', intent: '任务一' }, { id: 'x2', role: 'B', intent: '任务二', context: '只给这一条：冷色' }],
+      projectCoordinator: coordinator,
+      worker,
+    });
+    const first = model.prompts.find(p => p.includes('任务一'))!;
+    expect(first).toContain('背景（这批子任务共享）：整体风格：暖色、胶片颗粒');
+    expect(first.indexOf('背景')).toBeLessThan(first.indexOf('任务：任务一'));
+    expect(model.prompts.find(p => p.includes('任务二'))).toContain('只给这一条：冷色');
+
+    const long = scripted([]);
+    const w2 = createModelSubagentWorker({ model: long, getProject: () => coordinator.getLatestProject() });
+    await new CoordinatorSubagentDispatcher().dispatchBatch({ context: '长'.repeat(3000), tasks: [{ id: 'x3', role: 'C', intent: '任务三' }], projectCoordinator: coordinator, worker: w2 });
+    const line = long.prompts[0].split('\n\n')[0];
+    expect(line.length).toBeLessThanOrEqual('背景（这批子任务共享）：'.length + 1500);
+
+    const none = scripted([]);
+    const w3 = createModelSubagentWorker({ model: none, getProject: () => coordinator.getLatestProject() });
+    await new CoordinatorSubagentDispatcher().dispatchBatch({ tasks: [{ id: 'x4', role: 'D', intent: '任务四' }], projectCoordinator: coordinator, worker: w3 });
+    expect(none.prompts[0]).not.toContain('背景');
+    expect(none.prompts[0].startsWith('任务：任务四')).toBe(true);
+  });
+});

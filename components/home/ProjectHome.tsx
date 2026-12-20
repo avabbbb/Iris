@@ -38,7 +38,7 @@ import {
 } from './homeModel';
 import { PixelScatter, useFlyingMenu } from './FlyingMenu';
 import { HomePixelHorizon } from './HomePixelHorizon';
-import { HomeDotGround } from './HomeDotGround';
+import { HomeAsciiSea } from './HomeAsciiSea';
 import { BrailleLoader } from '../ui/BrailleLoader';
 import { createProjectFromMediaFiles, pickHomeMediaFiles } from './homeUpload';
 import { brandLogoImg } from '../../utils/brandLogo';
@@ -786,7 +786,7 @@ export function ProjectHome({ language, onOpenSettings, onOpenProject }: Project
             </svg>
           )}
           <div className={'iris-home__shelf'} ref={shelfRef}>
-            <HomeDotGround />
+            <HomeAsciiSea />
             <span className={'iris-home__zone is-left'} aria-hidden={'true'}>{hasProjects ? (zh ? '最近项目' : 'Recent') : (zh ? '开始' : 'Start')}</span>
             <div className={'iris-home__shelf-clip'}>
             <div

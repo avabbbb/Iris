@@ -81,12 +81,12 @@ export function AgentChangesCard({ receipt, projectId, nodes, running = false, l
     <section className="agent-changes" data-testid="agent-changes-card" data-running={running ? 'true' : 'false'} aria-label={label}>
       <header className="agent-changes__head">
         <span className="agent-changes__title">{copy.title}</span>
-        <span className="agent-changes__counts" data-testid="agent-changes-counts" title={label}>
+        <span className="agent-changes__counts" data-testid="agent-changes-counts" data-tip={label}>
           {counts.added > 0 && <span data-kind="add">+{counts.added}</span>}
           {counts.removed > 0 && <span data-kind="remove">−{counts.removed}</span>}
           {counts.updated > 0 && <span data-kind="change">~{counts.updated}</span>}
         </span>
-        {receipt.agents.length > 0 && <span className="agent-changes__agents" title={receipt.agents.join('、')}>· {copy.by} {receipt.agents.join('、')}</span>}
+        {receipt.agents.length > 0 && <span className="agent-changes__agents" data-tip={receipt.agents.join('、')}>· {copy.by} {receipt.agents.join('、')}</span>}
         {running
           ? <span className="agent-changes__progress" role="progressbar" aria-label={copy.running} data-testid="agent-changes-progress"><i /></span>
           : <span className="agent-changes__rev">rev {receipt.revision}</span>}
@@ -95,7 +95,7 @@ export function AgentChangesCard({ receipt, projectId, nodes, running = false, l
         {shown.map(row => (
           <li key={row.marker + row.id} className="agent-changes__row" data-marker={row.marker === '-' ? 'remove' : row.marker === '+' ? 'add' : 'change'}>
             <span className="agent-changes__mark" aria-hidden="true">{MARKER[row.marker]}</span>
-            <span className="agent-changes__name" title={row.name}>{row.name}</span>
+            <span className="agent-changes__name" data-tip={row.name}>{row.name}</span>
             <span className="agent-changes__what">{row.marker === '~' ? row.kinds.join(' · ') : row.typeLabel}</span>
           </li>
         ))}
@@ -109,9 +109,9 @@ export function AgentChangesCard({ receipt, projectId, nodes, running = false, l
         )}
       </ul>
       <footer className="agent-changes__actions">
-        <button type="button" className="agent-changes__btn" disabled={!focusIds.length} title={focusIds.length ? copy.focus : copy.focusGone} onClick={focus}><Crosshair size={12} aria-hidden="true" />{copy.focus}</button>
-        <button type="button" className="agent-changes__btn" title={copy.diffTitle} data-testid="agent-changes-diff" onClick={() => useStudioHubStore.getState().openTimelineAt(projectId, receipt.lastChangeSetId)}><GitCompare size={12} aria-hidden="true" />{copy.diff}</button>
-        <button type="button" className="agent-changes__btn" disabled={!restoreInfo?.ok} title={restoreTitle} data-testid="agent-changes-restore" onClick={() => useStudioHubStore.getState().openTimelineAt(projectId, receipt.lastChangeSetId, { restore: true })}><History size={12} aria-hidden="true" />{copy.restore}</button>
+        <button type="button" className="agent-changes__btn" disabled={!focusIds.length} data-tip={focusIds.length ? copy.focus : copy.focusGone} onClick={focus}><Crosshair size={12} aria-hidden="true" />{copy.focus}</button>
+        <button type="button" className="agent-changes__btn" data-tip={copy.diffTitle} data-testid="agent-changes-diff" onClick={() => useStudioHubStore.getState().openTimelineAt(projectId, receipt.lastChangeSetId)}><GitCompare size={12} aria-hidden="true" />{copy.diff}</button>
+        <button type="button" className="agent-changes__btn" disabled={!restoreInfo?.ok} data-tip={restoreTitle} data-testid="agent-changes-restore" onClick={() => useStudioHubStore.getState().openTimelineAt(projectId, receipt.lastChangeSetId, { restore: true })}><History size={12} aria-hidden="true" />{copy.restore}</button>
       </footer>
     </section>
   );

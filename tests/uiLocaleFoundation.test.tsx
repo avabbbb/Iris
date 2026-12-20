@@ -12,10 +12,12 @@ describe('foundation surfaces use the active locale', () => {
   it('renders the Agent connection surface in English', async () => {
     render(<AgentConnectionsPage project={null} language="en" />);
     expect(screen.getByRole('heading', { level: 1, name: 'Connections' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'DeepSeek Harness (DSH)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Setup/ })).toBeInTheDocument();
-    expect(screen.getByText(/Install the DSH profile/)).toBeInTheDocument();
-    expect(screen.getByTestId('agent-dsh-status')).toHaveTextContent('npm publish and marketplace listing not done yet');
+    // 2026-12-18: the per-agent DSH row became one copyable prompt; DSH steps are a note inside it
+    expect(screen.getByRole('heading', { name: 'Connect your agent to Iris' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy prompt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Advanced diagnostics' })).toBeInTheDocument();
+    expect(screen.getByTestId('agent-handoff-prompt')).toHaveTextContent('npm run dsh:profile:install');
+    expect(screen.getByTestId('agent-handoff-prompt')).toHaveTextContent('Paid generation and deletion always need the user’s confirmation');
     expect(screen.queryByText('DeepSeek Harness（DSH）')).not.toBeInTheDocument();
     expect(screen.queryByText('连接')).not.toBeInTheDocument();
   });

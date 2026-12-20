@@ -246,6 +246,6 @@ describe('Iris Agent panel pending input tray', () => {
     expect(rows()).toHaveLength(0);
     fireEvent.click(toggle);
     expect(rows()).toHaveLength(1);
-    expect(rows()[0].querySelector('.agent-input-queue__text')).toHaveAttribute('title', '留着');
+    expect(rows()[0].querySelector('.agent-input-queue__text')).toHaveAttribute('data-tip', '留着');
   });
 });

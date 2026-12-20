@@ -16,12 +16,13 @@ import {
   agentSessionTurnReferences,
   bindAgentSessionCard,
   createAgentSessionCard,
+  createNaiwaFamilyCard,
   findFreeSpot,
   rectsOverlap,
   selectionBounds,
 } from '../components/workflow/agentSessionCard';
 import { consumeWorkflowAgentDrawerRequest } from '../components/workflow/agentDrawerRequest';
-import { pushCanvasAgentSend, useCanvasAgentStore } from '../stores/useCanvasAgentStore';
+import { pushCanvasAgentOpen, pushCanvasAgentSend, useCanvasAgentStore } from '../stores/useCanvasAgentStore';
 import { buildTurnContextDraft } from '../services/turnContext';
 import { dispatchWorkflowCommand } from '../services/workflowDispatcher';
 import { getManagedAgentConnection } from '../services/managedAgentConnection';
@@ -279,6 +280,20 @@ describe('Agent embedded in the canvas: plugin:agent-session', () => {
     expect(meta.lastTurn?.excerpt.startsWith('方向\n主角保留红色外套')).toBe(true);
     expect(useCanvasAgentStore.getState().live[created.nodeId]?.phase).toBe('done');
     expect(project().nodes.find(node => node.id === created.nodeId)!.title).toBe('比较这两张，给开场定方向');
+  });
+
+  // 2026-12-15：LOGO 菜单「+ 新增奶家人」建的卡还没有会话；打开它时面板给它开一个独占的新会话并切过去，之后输入框直接对它说话。
+  it('opening a fresh family card gives it its own new session (fresh) and binds it, keeping its name', async () => {
+    vi.mocked(getManagedAgentConnection).mockResolvedValue(null as never);
+    const created = await createNaiwaFamilyCard({ projectId: PROJECT, title: '奶蛙 2 号' });
+    if (created.ok === false) throw new Error(created.error);
+    expect(created.nodeId.startsWith('ags-family')).toBe(true);
+    render(<IrisAgentPanel project={project()} onActivityChange={vi.fn()} onOpenSettings={vi.fn()} userApiKeys={[key]} onFocusNode={vi.fn()} />);
+    act(() => { pushCanvasAgentOpen({ projectId: PROJECT, cardNodeId: created.nodeId }); });
+    await waitFor(() => expect(project().nodes.find(node => node.id === created.nodeId)!.metadata.agentSession?.sessionId).toBe(SESSION));
+    expect(kernel.newSession).toHaveBeenCalledWith({ fresh: true });
+    expect(project().nodes.find(node => node.id === created.nodeId)!.title).toBe('奶蛙 2 号');
+    expect(useCanvasAgentStore.getState().requests).toHaveLength(0);
   });
 
   it('without a text model the card says so instead of spinning', async () => {

@@ -1,13 +1,18 @@
-import { Check, Copy, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ClipboardCheck, Copy, RefreshCw, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useAgentConnectionStore } from '../../stores/useAgentConnectionStore';
+import { useWorkflowStore } from '../workflow/store';
 import { copyToClipboard } from './agentTranscript';
 import { AgentActivityPanel } from './AgentActivityPanel';
-import { AgentHostPicker } from './AgentHostPicker';
-import { AgentSetupGuide } from './AgentSetupGuide';
+import { buildAgentHandoffPrompt } from './agentHandoffPrompt';
+import { displayStoreLocation } from '../../eval/review/shape.mjs';
 import { ConnectionRow } from './ConnectionRow';
-import { LiveCreativeHostsPanel } from './LiveCreativeHostsPanel';
+import { CreativeAppRows, IrisBridgeRow, LiveHostsStatusLine, OneWorkspaceRow, useLiveCreativeHosts } from './LiveCreativeHostsPanel';
 import '../../styles/agent.css';
 import type { WorkflowProject } from '../workflow/types';
+
+// 评测工作台只在用户点开时加载，不进连接页首屏。
+const EvalReviewWorkbench = lazy(() => import('../evalReview/EvalReviewWorkbench'));
 
 /**
  * Dedicated top-level Agent surface.
@@ -23,217 +28,217 @@ function isHostedDemo(): boolean {
   return protocol === 'https:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname);
 }
 
+type ConnectionsView = 'home' | 'eval';
+
+interface EvalStoreStatus { reachable: boolean; kind: 'local' | 'langfuse' | null; configured: boolean; host: string | null; location: string | null }
+
+/** Whether the dev-server eval API answers, and what it says about Langfuse (never any secret). */
+function useEvalStoreStatus(): EvalStoreStatus {
+  const [status, setStatus] = useState<EvalStoreStatus>({ reachable: false, kind: null, configured: false, host: null, location: null });
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        if (typeof fetch !== 'function') return;
+        const response = await fetch('/__iris_eval/info', { headers: { accept: 'application/json' } });
+        if (!response.ok || !(response.headers.get('content-type') || '').includes('json')) return;
+        const body = await response.json() as { store?: { kind: 'local' | 'langfuse'; location: string; langfuse?: { configured: boolean; host: string | null } } };
+        if (alive && body.store) setStatus({ reachable: true, kind: body.store.kind, configured: Boolean(body.store.langfuse?.configured), host: body.store.langfuse?.host ?? null, location: body.store.location });
+      } catch { /* hosted page or no dev server: the row says so */ }
+    })();
+    return () => { alive = false; };
+  }, []);
+  return status;
+}
+
+function CopyPromptButton({ text, zh }: { text: string; zh: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="conn-row__action"
+      data-tone="primary"
+      aria-live="polite"
+      data-testid="agent-handoff-copy"
+      onClick={async () => {
+        if (!await copyToClipboard(text)) return;
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1600);
+      }}
+    >
+      {copied ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+      {copied ? (zh ? '已复制' : 'Copied') : (zh ? '复制提示词' : 'Copy prompt')}
+    </button>
+  );
+}
+
+/**
+ * 「连接」页（2026-12-18 重做，渐进披露）：顶层是四类连接，每类一组安静行（状态点 · 名字 · 一行状态 · 一个动作），
+ * 命令、地址、诊断和步骤都收在展开里。
+ *   本机 Agent  本机 Iris 服务（真实的本机连接，状态来自 useAgentConnectionStore）、Iris Bridge、One Workspace
+ *   协作 Agent  一段可复制的提示词（外部 Agent 通过 Skill + CLI 接入，不是常驻连接，所以没有在线 / 离线）
+ *   创作软件    一软件一行（tools/iris/contracts/creative-apps.v1.json），Bridge 心跳在线时才亮
+ *   评测        评测工作台入口 + Langfuse（可选）
+ */
 export function AgentConnectionsPage({ project, language = 'zho' }: { project: WorkflowProject | null; language?: 'en' | 'zho' }) {
   const hosted = isHostedDemo();
   const zh = language === 'zho';
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const copy = zh
-    ? {
-        title: 'DeepSeek Harness（DSH）',
-        body: 'DSH 主会话是指挥入口，Iris 插件在 Iris 页签中读取并修改你当前可见的 Workflow。生成仍走同一条确认与提交链路。',
-        envHosted: '你正在使用线上页面（HTTPS）。浏览器会阻止 HTTPS 页面直接访问本机 http 服务（DSH 需在本地工作区运行）；外部 CLI / 编码 Agent 可通过 Iris Link（iris login web）经同源中继安全连接当前线上画布，模型 Key 始终留在浏览器内。',
-        envLocal: '当前为本地工作区，可按以下步骤连接 DSH。',
-        stepsTitle: '本地连接步骤',
-        steps: [
-          { text: '克隆 Iris 仓库并安装依赖（Node 22.19+ 或 24+）', command: 'npm install' },
-          { text: '安装 DSH Profile（兼容 DeepSeek Harness 0.2.2-rc.1 起的 0.2.x）', command: 'npm run dsh:profile:install' },
-          { text: '启动 DSH；启动器会准备本地工作区并打开可见 Workflow', command: 'npm run dsh:start' },
-          { text: '在 DeepSeek 主会话切换到 Iris 页签，用自然语言指挥，例如“创建三个镜头的工作流”，再“只修改第二个镜头”' },
-          { text: '回到本地画布查看变更；没有可见 Workflow 时 DSH 会明确提示，不会创建隐藏副本' },
-          { text: '连不上时运行诊断，并在本页「连接状态」查看原因与下一步', command: 'npm --prefix dsh-plugin run profile:doctor' },
-        ],
-        status: '状态：插件已在本地完成打包与干净 Profile 安装验证；npm 发布与插件市场尚未完成；真实 DeepSeek 登录态下的对话验收待验证。',
-        drawer: '不连接 DSH 也可以在画布右侧的助手面板继续工作。',
-      }
-    : {
-        title: 'DeepSeek Harness (DSH)',
-        body: 'The DSH main conversation is the command entry; the Iris plugin reads and edits your currently visible Workflow from the Iris tab. Generation still goes through the same confirm-and-submit path.',
-        envHosted: 'You are on the hosted HTTPS page. Browsers block HTTPS pages from calling a local http agent directly (DSH runs in a local workspace); external CLI or coding agents can connect to this tab through Iris Link (iris login web) over the same-origin relay while keeping model keys in your browser.',
-        envLocal: 'This is a local workspace; follow the steps below to connect DSH.',
-        stepsTitle: 'Local setup',
-        steps: [
-          { text: 'Clone the Iris repo and install dependencies (Node 22.19+ or 24+)', command: 'npm install' },
-          { text: 'Install the DSH profile (DeepSeek Harness 0.2.x, from 0.2.2-rc.1)', command: 'npm run dsh:profile:install' },
-          { text: 'Start DSH; the launcher prepares the local workspace and opens a visible Workflow', command: 'npm run dsh:start' },
-          { text: 'In the DeepSeek main conversation open the Iris tab and give instructions, e.g. "create a three-shot workflow", then "only change the second shot"' },
-          { text: 'Check the change on the local canvas; with no visible Workflow DSH says so and never creates a hidden copy' },
-          { text: 'If it cannot connect, run the doctor and check the reason under Connection status on this page', command: 'npm --prefix dsh-plugin run profile:doctor' },
-        ],
-        status: 'Status: packaged and installed into a clean profile locally; npm publish and marketplace listing not done yet; conversation acceptance under a real DeepSeek login still unverified.',
-        drawer: 'Without DSH you can keep working in the assistant panel beside the canvas.',
-      };
+  const [view, setView] = useState<ConnectionsView>('home');
+  const live = useLiveCreativeHosts(language);
+  const evalStore = useEvalStoreStatus();
+  // Never an absolute local path on the page (older dev servers sent one): eval/review-data or a host origin.
+  const storeLocation = displayStoreLocation(evalStore.location);
+  const linkStatus = useAgentConnectionStore(state => state.status);
+  const requestReconnect = useAgentConnectionStore(state => state.requestReconnect);
+  const projects = useWorkflowStore(state => state.projects);
   const hostedOrigin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://iris.avabbbb.com';
-  const handoffPrompt = hosted
-    ? (zh
-        ? `你是 Iris 的编码 Agent。请通过可见的线上 Iris Workflow（${hostedOrigin}/#/app）操作画布，不要直接改前端状态。
+  const groupId = project ? (project.groupId || project.id) : null;
+  const groupHead = project ? projects.find(entry => (entry.groupId || entry.id) === groupId && !(entry.canvasOrder ?? 0)) : null;
+  const handoffPrompt = buildAgentHandoffPrompt({
+    language,
+    hosted,
+    origin: hostedOrigin,
+    projectId: groupId,
+    projectTitle: groupHead?.title ?? project?.title ?? null,
+    canvasId: project?.id ?? null,
+    canvasTitle: project ? (project.canvasOrder ? project.title : (project.canvasTitle || project.title)) : null,
+  });
 
-仓库：https://github.com/avabbbb/Iris
+  if (view === 'eval') {
+    return (
+      <div className="agent-connections-page conn-page h-full min-h-0 overflow-y-auto" data-testid="agent-connections-page" data-view="eval">
+        <div className="conn-page__col conn-page__col--wide">
+          <Suspense fallback={<p className="conn-page__foot">{zh ? '正在打开评测工作台…' : 'Opening…'}</p>}>
+            <EvalReviewWorkbench onClose={() => setView('home')} />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
 
-准备（通过 Iris Link 连接当前线上标签页，不经本机 http）：
-git clone https://github.com/avabbbb/Iris.git
-cd Iris
-npm install
-npm run iris:cli -- login web --open --url ${hostedOrigin} --scopes agent.read,agent.run,tools.invoke
-npm run iris:cli -- link status --json
+  const localState = linkStatus === 'ready'
+    ? (zh ? '在线 · 本机 Agent 可以操作当前画布' : 'Online · the local agent can work on this canvas')
+    : linkStatus === 'connecting'
+      ? (zh ? '正在连接…' : 'Connecting…')
+      : (zh ? '未连接 · 网页版照常可用' : 'Not connected · the web app works on its own');
+  const langfuseState = !evalStore.reachable
+    ? (zh ? '只能在本地开发服务（npm run dev）里接入' : 'Only available on the local dev server (npm run dev)')
+    : evalStore.kind === 'langfuse'
+      ? (zh ? `已接入 · ${displayStoreLocation(evalStore.host)}` : `Connected · ${displayStoreLocation(evalStore.host)}`)
+      : evalStore.configured
+        ? (zh ? '已填密钥，未启用（设 IRIS_EVAL_STORE=langfuse）' : 'Keys set, not enabled (set IRIS_EVAL_STORE=langfuse)')
+        : (zh ? '未配置 · 批注存在本地文件' : 'Not configured · labels stay in local files');
 
-连接后先读：
-npm run iris:cli -- workflow.inspect --summary --json
-
-本地素材无需 S3/R2，可直接分片直传：
-- 导入本地文件到画布：npm run iris:cli -- workflow.media.import --file <本地路径> --idempotency-key <key> --json
-- 导出画布产物到本地：npm run iris:cli -- workflow.export --node-ids <nodeId> --output <本地路径> --json
-
-约束：
-- 只通过 iris CLI / Iris Skill 的 Workflow 契约读写；参考 .claude/skills/iris/SKILL.md。
-- 写入只用 workflow.apply，带 projectId、expectedRevision、mutationId 和 --idempotency-key；多个修改合并为一次 apply。
-- 不直接写 React/Zustand、浏览器存储、Runtime 数据库或 Provider 私有 API。
-- 修改前后都要 inspect；付费生成或删除前先让用户在页面上确认。
-
-如果你在本地工作区（http://127.0.0.1:37522）或 DSH 中运行，改用 npm run iris:cli -- ensure --json 或 npm run dsh:profile:install。`
-        : `You are a coding agent working on Iris. Operate only through the visible hosted Iris Workflow (${hostedOrigin}/#/app); never write frontend state directly.
-
-Repository: https://github.com/avabbbb/Iris
-
-Prepare (connect to this hosted tab through Iris Link, without local http loopback):
-git clone https://github.com/avabbbb/Iris.git
-cd Iris
-npm install
-npm run iris:cli -- login web --open --url ${hostedOrigin} --scopes agent.read,agent.run,tools.invoke
-npm run iris:cli -- link status --json
-
-Read the graph first:
-npm run iris:cli -- workflow.inspect --summary --json
-
-Direct local media transfer (no S3/R2 needed):
-- Import local file to canvas: npm run iris:cli -- workflow.media.import --file <local-path> --idempotency-key <key> --json
-- Export canvas media to disk: npm run iris:cli -- workflow.export --node-ids <nodeId> --output <local-path> --json
-
-Constraints:
-- Read/write only through the iris CLI / Iris Skill Workflow contract; see .claude/skills/iris/SKILL.md.
-- Writes go through workflow.apply with projectId, expectedRevision, mutationId and --idempotency-key; batch related edits into one apply.
-- Never write React/Zustand, browser storage, Runtime databases or Provider private APIs directly.
-- Inspect before and after changes; paid generation or deletion always requires confirmation on the page.
-
-For a local workspace (http://127.0.0.1:37522) or DSH, use npm run iris:cli -- ensure --json or npm run dsh:profile:install instead.`)
-    : (zh
-        ? `你是 Iris 的本地编码 Agent。请通过可见的 Iris Workflow 操作画布，不要直接改前端状态。
-
-仓库：https://github.com/avabbbb/Iris
-
-准备：
-git clone https://github.com/avabbbb/Iris.git
-cd Iris
-npm install
-npm run iris:cli -- ensure --json
-npm run iris:cli -- status --json
-
-连接后先读：
-npm run iris:cli -- workflow.inspect --summary --json
-
-本地素材无需 S3/R2，可直接分片直传：
-- 导入本地文件到画布：npm run iris:cli -- workflow.media.import --file <本地路径> --idempotency-key <key> --json
-- 导出画布产物到本地：npm run iris:cli -- workflow.export --node-ids <nodeId> --output <本地路径> --json
-
-约束：
-- 只通过 iris CLI / Iris Skill 的 Workflow 契约读写；参考 .claude/skills/iris/SKILL.md。
-- 写入只用 workflow.apply，带 projectId、expectedRevision、mutationId；多个修改合并为一次 apply。
-- 不直接写 React/Zustand、浏览器存储、Runtime 数据库或 Provider 私有 API。
-- 修改前后都要 inspect；付费生成前先让用户确认。
-
-如果在 DSH 中运行：先执行 npm run dsh:profile:install，然后在 DSH 主会话切到 Iris 页签，用同一套自然语言指令操作画布；其他 Agent 使用上面的 CLI 方式。`
-        : `You are a local coding agent working on Iris. Operate only through the visible Iris Workflow; never write frontend state directly.
-
-Repository: https://github.com/avabbbb/Iris
-
-Prepare:
-git clone https://github.com/avabbbb/Iris.git
-cd Iris
-npm install
-npm run iris:cli -- ensure --json
-npm run iris:cli -- status --json
-
-Read the graph first:
-npm run iris:cli -- workflow.inspect --summary --json
-
-Direct local media transfer (no S3/R2 needed):
-- Import local file to canvas: npm run iris:cli -- workflow.media.import --file <local-path> --idempotency-key <key> --json
-- Export canvas media to disk: npm run iris:cli -- workflow.export --node-ids <nodeId> --output <local-path> --json
-
-Constraints:
-- Read/write only through the iris CLI / Iris Skill Workflow contract; see .claude/skills/iris/SKILL.md.
-- Writes go through workflow.apply with projectId, expectedRevision and mutationId; batch related edits into one apply.
-- Never write React/Zustand, browser storage, Runtime databases or Provider private APIs directly.
-- Inspect before and after changes; ask the user before any paid generation.
-
-For DSH: run npm run dsh:profile:install, then switch to the Iris tab in the DSH main conversation and use the same natural-language instructions. Other agents should use the CLI setup above.`);
-  const steps = copy.steps;
   return (
-    <div className="agent-connections-page conn-page h-full min-h-0 overflow-y-auto" data-testid="agent-connections-page">
+    <div className="agent-connections-page conn-page h-full min-h-0 overflow-y-auto" data-testid="agent-connections-page" data-view="home">
       <div className="conn-page__col">
         <header className="conn-page__head">
           <h1 id="agent-connections-title">{zh ? '连接' : 'Connections'}</h1>
-          <p>{zh ? '网页版独立可用。需要时，再接上本机工具或你自己的 Agent。' : 'Iris works on its own in the browser. Connect local tools or your own agent only when you need them.'}</p>
+          <p>{zh ? '网页版独立可用，需要时再接上本机工具、你的 Agent 或创作软件。' : 'Iris works on its own in the browser. Connect local tools, your own agent or creative apps only when you need them.'}</p>
         </header>
-        {/* 2026-12-10：原来 Agent 抽屉 LOGO 菜单里的「连接状态」「连接指引」挪到这里，连接相关的事只在「连接」页一处。 */}
-        <div className="conn-page__group" role="group" aria-labelledby="agent-connections-status" data-testid="agent-connections-status">
-          <h2 id="agent-connections-status" className="conn-page__label">{zh ? '连接状态' : 'Connection status'}</h2>
-          <AgentActivityPanel language={language} view="status" />
-        </div>
-        <div className="conn-page__group" role="group" aria-labelledby="agent-connections-guide" data-testid="agent-connections-guide">
-          <h2 id="agent-connections-guide" className="conn-page__label">{zh ? '连接指引' : 'Connection guide'}</h2>
-          <AgentHostPicker projectTitle={project?.title} language={language} />
-        </div>
-        <LiveCreativeHostsPanel language={language} />
-        <div className="conn-page__group" role="group" aria-labelledby="agent-connections-agents">
-          <h2 id="agent-connections-agents" className="conn-page__label">{zh ? '外部 Agent' : 'External agents'}</h2>
-          <section className="conn-well" data-testid="agent-connections-surface" aria-labelledby="agent-connections-title">
+
+        <div className="conn-page__group" role="group" aria-labelledby="conn-cat-local" data-testid="conn-category-local">
+          <h2 id="conn-cat-local" className="conn-page__label">{zh ? '本机 Agent' : 'Local agent'}</h2>
+          <div className="conn-well">
             <ConnectionRow
               language={language}
-              status="idle"
-              name={copy.title}
-              state={hosted ? (zh ? '线上页面需经 Iris Link 连接' : 'Hosted page · connect through Iris Link') : (zh ? '本地工作区 · 可以接入' : 'Local workspace · ready to connect')}
-              detailsLabel={zh ? '接入步骤' : 'Setup'}
-              details={(
-                <>
-                  <p>{copy.body}</p>
-                  <p role="note" data-testid="agent-env-note" data-env={hosted ? 'hosted' : 'local'}>{hosted ? copy.envHosted : copy.envLocal}</p>
-                  <div data-testid="agent-dsh-steps">
-                    <AgentSetupGuide hostId="deepseek-harness" hostLabel="DeepSeek Harness" language={language} steps={steps} title={copy.stepsTitle} />
-                  </div>
-                  <p data-testid="agent-dsh-status">{copy.status}</p>
-                </>
-              )}
-            />
-            <ConnectionRow
-              language={language}
-              status="idle"
-              name={zh ? 'Codex · Claude Code · 你自己的 Agent' : 'Codex · Claude Code · your own agent'}
-              state={zh ? '复制一段提示词交给它，经 Iris CLI 操作可见画布' : 'Hand it one prompt; it drives the visible canvas through the Iris CLI'}
+              testId="local-link-row"
+              status={linkStatus === 'ready' ? 'on' : linkStatus === 'connecting' ? 'warn' : 'off'}
+              name={zh ? '本机 Iris 服务' : 'Local Iris service'}
+              state={localState}
+              moreLabel={zh ? '高级诊断' : 'Advanced diagnostics'}
               action={(
-                <button
-                  type="button"
-                  className="conn-row__action"
-                  aria-live="polite"
-                  onClick={async () => {
-                    if (!await copyToClipboard(handoffPrompt)) return;
-                    setCopiedPrompt(true);
-                    window.setTimeout(() => setCopiedPrompt(false), 1600);
-                  }}
-                >
-                  {copiedPrompt ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
-                  {copiedPrompt ? (zh ? '已复制' : 'Copied') : (zh ? '复制提示词' : 'Copy prompt')}
+                <button type="button" className="conn-row__action" data-testid="local-link-recheck" disabled={linkStatus === 'connecting'} onClick={requestReconnect}>
+                  <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" className={linkStatus === 'connecting' ? 'conn-spin' : undefined} />
+                  {zh ? '重新检测' : 'Check again'}
                 </button>
               )}
               details={(
+                <div className="conn-row__details-inner" data-testid="agent-connections-status">
+                  <p className="conn-row__details-title">{zh ? '高级诊断' : 'Advanced diagnostics'}</p>
+                  <AgentActivityPanel language={language} view="status" />
+                </div>
+              )}
+            />
+            <IrisBridgeRow state={live} />
+            <OneWorkspaceRow state={live} />
+            <LiveHostsStatusLine state={live} />
+          </div>
+        </div>
+
+        <div className="conn-page__group" role="group" aria-labelledby="conn-cat-agents" data-testid="conn-category-agents">
+          <h2 id="conn-cat-agents" className="conn-page__label">{zh ? '协作 Agent' : 'Your agent'}</h2>
+          <section className="conn-well" data-testid="agent-connections-surface" aria-labelledby="agent-connections-title">
+            <ConnectionRow
+              language={language}
+              testId="agent-handoff-row"
+              status="none"
+              name={zh ? '让你的 Agent 接入 Iris' : 'Connect your agent to Iris'}
+              state={zh ? '复制一段提示词，发给 Codex、Claude Code、WorkBuddy 等' : 'Codex, Claude Code, WorkBuddy, DeepSeek Harness or any other agent: send it this prompt'}
+              moreLabel={zh ? '预览提示词' : 'Preview prompt'}
+              action={<CopyPromptButton text={handoffPrompt} zh={zh} />}
+              details={(
                 <div className="conn-row__details-inner" data-testid="agent-handoff-prompt">
-                  <p>{zh ? '复制后直接发给 Codex / Claude Code / 你自己的 Agent。没有 DSH 也能通过 GitHub 源码和 Iris CLI 接入本地可见画布。' : 'Copy this into Codex, Claude Code or your own agent. It can use the GitHub source and Iris CLI without DSH.'}</p>
+                  <p>{zh ? '外部 Agent 通过 Iris 技能包和 Iris CLI 操作你看得见的画布，不需要常驻连接；提示词里已经写好当前项目和画布、读写命令和规则（付费步骤一律要你确认）。' : 'External agents work on your visible canvas through the Iris skill pack and the Iris CLI; no live connection is needed. The prompt carries the current project and canvas, the read / write commands and the rules (paid steps always need your confirmation).'}</p>
+                  <p role="note" data-testid="agent-env-note" data-env={hosted ? 'hosted' : 'local'}>
+                    {hosted
+                      ? (zh ? '你在线上页面（HTTPS）：浏览器不允许它直接访问本机 http 服务，所以提示词让 Agent 经 Iris Link（login web）连接这个标签页，模型 Key 留在浏览器里。' : 'You are on the hosted HTTPS page: the browser blocks local http, so the prompt connects the agent to this tab through Iris Link (login web); model keys stay in your browser.')
+                      : (zh ? '你在本地工作区：提示词让 Agent 用 ensure 启动并连接本机 Iris 服务。' : 'You are on a local workspace: the prompt has the agent start and attach to the local Iris service with ensure.')}
+                  </p>
                   <pre className="conn-code">{handoffPrompt}</pre>
                 </div>
               )}
             />
           </section>
         </div>
-        <p className="conn-page__foot">{copy.drawer}</p>
+
+        <div className="conn-page__group" role="group" aria-labelledby="conn-cat-apps" data-testid="conn-category-apps">
+          <h2 id="conn-cat-apps" className="conn-page__label">{zh ? '创作软件（MCP）' : 'Creative apps (MCP)'}</h2>
+          <div className="conn-well">
+            <CreativeAppRows state={live} />
+          </div>
+        </div>
+
+        <div className="conn-page__group" role="group" aria-labelledby="conn-cat-eval" data-testid="conn-category-eval">
+          <h2 id="conn-cat-eval" className="conn-page__label">{zh ? '评测' : 'Evaluation'}</h2>
+          <div className="conn-well">
+            <ConnectionRow
+              language={language}
+              testId="eval-workbench-row"
+              status="none"
+              name={zh ? '评测工作台' : 'Eval review workbench'}
+              state={zh ? '逐条复核 Iris 的对话轨迹：通过 / 不通过，再写一句理由' : 'Review Iris chat traces one by one: pass / fail plus a short critique'}
+              action={(
+                <button type="button" className="conn-row__action" data-testid="open-eval-workbench" onClick={() => setView('eval')}>
+                  <ClipboardCheck size={14} strokeWidth={1.75} aria-hidden="true" />
+                  {zh ? '打开' : 'Open'}
+                </button>
+              )}
+            />
+            <ConnectionRow
+              language={language}
+              testId="langfuse-row"
+              status={evalStore.kind === 'langfuse' ? 'on' : evalStore.configured ? 'warn' : 'idle'}
+              name={zh ? 'Langfuse（可选）' : 'Langfuse (optional)'}
+              state={langfuseState}
+              detailsLabel={zh ? '配置' : 'Configure'}
+              detailsIcon={<SlidersHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />}
+              details={(
+                <div className="conn-row__details-inner" data-testid="langfuse-setup">
+                  <p>{zh ? '不接 Langfuse 也能复核：批注存在本地 eval/review-data/。接上后，轨迹会同步过去，每个批次是一个标注队列，每条结论作为一条「通过 / 不通过 / 无法判断」结论记在轨迹上，理由写在评论里。' : 'Reviewing works without Langfuse: labels stay in eval/review-data/. With it, traces sync over, each batch becomes an annotation queue and each verdict is recorded on the trace as pass / fail / unknown with the critique as its comment.'}</p>
+                  <ol className="conn-steps">
+                    <li>{zh ? '自托管或用 Langfuse Cloud，在项目设置里创建 API Key。' : 'Self-host or use Langfuse Cloud and create an API key in the project settings.'}</li>
+                    <li>{zh ? '密钥只放在启动 Iris 开发服务的环境变量里（不会进浏览器、不会写进文件）：' : 'Put the keys only in the environment of the Iris dev server (never in the browser or a file):'}</li>
+                  </ol>
+                  <pre className="conn-code">{'IRIS_EVAL_STORE=langfuse\nLANGFUSE_HOST=http://localhost:3000\nLANGFUSE_PUBLIC_KEY=pk-lf-…\nLANGFUSE_SECRET_KEY=sk-lf-…\nnpm run dev'}</pre>
+                  <p>{zh ? '自托管步骤见仓库 docs/dev/langfuse-self-host.md。' : 'Self-hosting steps: docs/dev/langfuse-self-host.md in the repo.'}{storeLocation ? (zh ? ` 当前数据位置：${storeLocation}` : ` Data location: ${storeLocation}`) : ''}</p>
+                </div>
+              )}
+            />
+          </div>
+        </div>
+
+        <p className="conn-page__foot">{zh ? '不连接任何东西也可以在画布右侧的助手面板继续工作。' : 'Without any connection you can keep working in the assistant panel beside the canvas.'}</p>
       </div>
     </div>
   );

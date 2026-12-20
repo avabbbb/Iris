@@ -35,5 +35,14 @@
 .agent-member-page__head{display:flex;align-items:center;gap:8px}
 .agent-member-page__role{margin:0;color:var(--isl-ink)}
 .agent-member-page__summary{margin:0;padding:8px 10px;border:1px solid var(--isl-border);border-radius:10px}
+.agent-member-page__usage{margin:0;display:flex;min-width:0}
 .agent-member-page__note{margin:0;font-size:12px;color:var(--isl-ink-soft)}
 .agent-member-page .agent-new-chat-btn{align-self:flex-start}
+/* 2026-12-15：「+ 新增奶家人」与可移除的空闲成员（只有从菜单新增、还没聊过的才有 ×）。 */
+.agent-logo-menu__list .agent-logo-menu__add{color:var(--isl-ink-soft)}
+.agent-logo-menu__list .agent-logo-menu__add:hover{color:var(--isl-ink)}
+.agent-team-row{display:flex;align-items:center;gap:2px}
+.agent-team-row>button:first-child{min-width:0;flex:1}
+.agent-logo-menu__list .agent-team-remove{flex:0 0 auto;width:26px;height:26px;justify-content:center;padding:0;color:var(--isl-ink-ghost,var(--isl-ink-soft))}
+.agent-logo-menu__list .agent-team-remove:hover{color:var(--isl-ink)}
+.agent-team-notice{margin:4px 12px 0;color:var(--isl-ink-soft);font-size:11px;line-height:1.5}

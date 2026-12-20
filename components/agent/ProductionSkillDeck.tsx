@@ -337,7 +337,7 @@ export function ProductionSkillDeck({
   const stateFor = (skill: DeckSkill) => {
     if (!skill.enabled) return <span className="skill-hub__state is-off">{copy.disabled}</span>;
     if (attachment?.id === skill.id) return <span className="skill-hub__state is-active"><Check size={12} aria-hidden="true" /><span>{copy.inUse}</span></span>;
-    return <span className="skill-hub__state is-added" title={copy.added}><Check size={12} aria-hidden="true" /><span>{copy.added}</span></span>;
+    return <span className="skill-hub__state is-added" data-tip={copy.added}><Check size={12} aria-hidden="true" /><span>{copy.added}</span></span>;
   };
 
   const hubAction = (skill: DeckSkill) => {
@@ -345,11 +345,11 @@ export function ProductionSkillDeck({
     if (skill.installed && !skill.updateAvailable) return <span className="skill-hub__state is-added"><Check size={12} aria-hidden="true" /><span>{copy.added}</span></span>;
     if (skill.updateAvailable) return <button type="button" className="skill-hub__add is-wide" onClick={() => void startInstall(skill)}><RefreshCw size={12} aria-hidden="true" /><span>{copy.update}</span></button>;
     if (failedInstallId === skill.id) return <button type="button" className="skill-hub__add is-wide is-failed" aria-label={copy.install(skill.name)} onClick={() => void startInstall(skill)}><RefreshCw size={12} aria-hidden="true" /><span>{copy.retry}</span></button>;
-    return <button type="button" className="skill-hub__add" aria-label={copy.install(skill.name)} title={copy.install(skill.name)} onClick={() => void startInstall(skill)}><Plus size={15} aria-hidden="true" /></button>;
+    return <button type="button" className="skill-hub__add" aria-label={copy.install(skill.name)} data-tip={copy.install(skill.name)} onClick={() => void startInstall(skill)}><Plus size={15} aria-hidden="true" /></button>;
   };
 
   const detailsButton = (skill: DeckSkill) => (
-    <button type="button" className="skill-hub__details" aria-label={copy.details(skill.name)} title={copy.details(skill.name)} onClick={() => { setPreview(null); setView({ type: 'detail', key: skill.key }); }}>
+    <button type="button" className="skill-hub__details" aria-label={copy.details(skill.name)} data-tip={copy.details(skill.name)} onClick={() => { setPreview(null); setView({ type: 'detail', key: skill.key }); }}>
       <span>{language === 'zho' ? '详情' : 'Details'}</span><ChevronRight size={12} aria-hidden="true" />
     </button>
   );
@@ -589,7 +589,7 @@ export function ProductionSkillDeck({
             >
               <header className="skill-hub__header">
                 {view.type !== 'list' && (
-                  <button type="button" className="skill-hub__icon-btn" aria-label={copy.back} title={copy.back} onClick={() => setView({ type: 'list' })}><ChevronLeft size={15} aria-hidden="true" /></button>
+                  <button type="button" className="skill-hub__icon-btn" aria-label={copy.back} data-tip={copy.back} onClick={() => setView({ type: 'list' })}><ChevronLeft size={15} aria-hidden="true" /></button>
                 )}
                 <strong className="skill-hub__title">{headerTitle}</strong>
                 {view.type === 'list' && (
@@ -610,7 +610,7 @@ export function ProductionSkillDeck({
                               <button type="button" role="menuitem" onClick={() => void importSkill()}><FileUp size={13} aria-hidden="true" /><span>{copy.createImport}</span></button>
                             </>
                           ) : skillTemplates(language).map(template => (
-                            <button key={template.id} type="button" role="menuitem" title={template.description} onClick={() => { setMenu(null); setView({ type: 'edit', id: null, initial: { name: template.name, slug: template.slug, description: template.description, prompt: template.prompt, enabled: true } }); }}>
+                            <button key={template.id} type="button" role="menuitem" data-tip={template.description} onClick={() => { setMenu(null); setView({ type: 'edit', id: null, initial: { name: template.name, slug: template.slug, description: template.description, prompt: template.prompt, enabled: true } }); }}>
                               <Sparkles size={13} aria-hidden="true" /><span>{template.name}</span>
                             </button>
                           ))}

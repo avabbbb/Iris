@@ -6,8 +6,9 @@
 /* ── Page frame (Connections) ── */
 
 .conn-page {
-  /* one left edge for title, labels, dots and footnote: well inset 4 + row inset 14 */
-  --conn-edge: 18px;
+  /* Optical axis (2026-12-18): title, subtitle, group labels, row names / states and the footnote share the row TEXT
+     edge — well inset 4 + row inset 14 + dot 8 + gap 12 = 38. The status dots hang in the gutter left of it. */
+  --conn-edge: 38px;
   color: var(--isl-ink);
 }
 .conn-page__col {
@@ -125,7 +126,6 @@
 .conn-row__more:focus-visible,
 .conn-link:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 .conn-row__chev { transition: transform var(--craft-d-2) var(--craft-ease-out); }
-.conn-row__action .conn-row__chev { margin-right: -4px; color: var(--isl-ink-soft); }
 [aria-expanded='true'] > .conn-row__chev { transform: rotate(90deg); }
 
 /* ── Details: aligned to the text column (14 + 8 dot + 12 gap = 34) ── */
@@ -341,3 +341,60 @@
 .settings-suggest__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 2px var(--craft-s-3); padding: 0 var(--craft-s-3) var(--craft-s-3) 34px; }
 .settings-suggest__item { overflow: hidden; color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .conn-row__state--ink { color: var(--isl-ink); font-size: var(--craft-t-body); line-height: 18px; }
+
+/* ── Connections page, 2026-12-18 progressive disclosure: category groups, entry rows without a status,
+   numbered steps inside details, and a wide column for the eval workbench ── */
+.conn-row[data-status='none'] .conn-row__dot { visibility: hidden; }
+.conn-page__col--wide { width: min(100%, 1280px); }
+.conn-row__details-title { color: var(--isl-ink); font-weight: 600; }
+.conn-steps { display: grid; gap: var(--craft-s-1); margin: 0; padding-left: 18px; list-style: decimal outside; color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; }
+.conn-steps li::marker { color: var(--isl-ink-ghost); font-variant-numeric: tabular-nums; }
+.conn-row__details .agent-linkstatus { margin: 0; }
+a.conn-link { text-decoration: none; }
+
+/* ── Connections page, 2026-12-18 optical alignment (measured from screenshots, not boxes) ──
+   Trailing column: col 3 holds every labelled action and ends on one edge; col 4 is always a 32px chevron slot,
+   empty when a row has nothing to disclose. Leading column: the dot sits on the NAME line (a bullet for the name),
+   not between the two lines; rows without a status keep the empty slot so every name starts on the text axis. */
+.conn-page .conn-row__main { grid-template-columns: 8px minmax(0, 1fr) auto 32px; }
+.conn-page .conn-row__main > .conn-row__action--toggle { grid-column: 3; }
+/* text block = name 18 + gap 2 + state 16 = 36, centred in the row; the name line's centre is 9px above its centre */
+.conn-page .conn-row__dot { transform: translateY(-9px); }
+.conn-page .conn-status-line { padding-left: calc(var(--conn-edge) - var(--craft-s-1)); }
+@container connwell (max-width: 440px) {
+  .conn-page .conn-row__main { grid-template-columns: 8px minmax(0, 1fr) 32px; }
+  .conn-page .conn-row__main > .conn-row__action--toggle { grid-column: 2; grid-row: 2; justify-self: start; }
+  .conn-page .conn-row__main > .conn-row__more { grid-column: 3; grid-row: 1; }
+}
+
+/* ── Settings, 2026-12-19 optical alignment (the Connections rules, measured from screenshots, not boxes) ──
+   Two levels. Frame: the dialog title, lede and the first tab label sit on the well edge, like the form tabs' fields.
+   Text: inside a tab, section titles / details / notes / empty-state lines share the row TEXT edge
+   (well 4 + row 14 + dot 8 + gap 12 = 38) and the status dots hang in the gutter left of it, on the first text line. */
+.settings-dialog { --conn-edge: 38px; }
+.settings-dialog .settings-dialog__tabs [role='tab']:first-child { padding-left: 0; }
+.settings-dialog .settings-dialog__tabs [role='tab']:first-child > .settings-dialog__tab-indicator { left: 0; }
+.settings-dialog .settings-group__head,
+.settings-dialog .settings-group > .settings-group__note,
+.settings-dialog .settings-stack > .settings-group__note,
+.settings-dialog .settings-group > .settings-group__title { padding-left: var(--conn-edge); }
+/* the AI-services header already insets 4px; only its title moves, its actions keep the frame (they stack on a phone) */
+.settings-dialog .settings-api-section__header > .settings-group__title { padding-left: calc(var(--conn-edge) - var(--craft-s-1)); }
+.settings-dialog .conn-status-line { padding-left: calc(var(--conn-edge) - var(--craft-s-1)); }
+/* Trailing columns as on Connections: labelled actions end on col 3, col 4 is always a 32px slot (chevron), and a
+   switch ends on that slot's edge. */
+.settings-dialog .conn-row__main { grid-template-columns: 8px minmax(0, 1fr) auto 32px; }
+.settings-dialog .conn-row__main > .conn-row__action--toggle { grid-column: 3; }
+.settings-dialog .conn-row__main > .conn-switch { grid-column: 3 / 5; justify-self: end; }
+/* Dot on the first text line whatever the text's height (a wrapping state, a row without a name): the text block and
+   the dot both start at the top of one row that is centred in the row's height; the dot drops by half a line. */
+.settings-dialog .conn-row__main { align-content: center; }
+.settings-dialog .conn-row__main > .conn-row__text { align-self: start; }
+.settings-dialog .conn-row__main > .conn-row__dot { align-self: start; margin-top: 5px; }
+@container connwell (max-width: 440px) {
+  .settings-dialog .conn-row__main { grid-template-columns: 8px minmax(0, 1fr) 32px; }
+  .settings-dialog .conn-row__main > .conn-row__action--toggle { grid-column: 2; grid-row: 2; justify-self: start; }
+  .settings-dialog .conn-row__main > .conn-row__more,
+  .settings-dialog .conn-row__main > .conn-row__chevcell { grid-column: 3; grid-row: 1; }
+  .settings-dialog .conn-row__main > .conn-switch { grid-column: 3; grid-row: 1; }
+}

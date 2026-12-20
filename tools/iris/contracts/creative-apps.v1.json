@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18",
+  "note": "Creative apps an external agent can hand Iris output to. Iris does not run these MCP servers and bundles none of their code (several are GPL); the user installs them and their own agent connects. Rendered as one row per app on 连接 → 创作软件 and as an optional section of the copyable agent prompt. Facts from the 2026-12-18 survey; re-check sources before changing a claim.",
+  "creativeApps": [
+    {
+      "id": "resolve",
+      "label": "DaVinci Resolve",
+      "vendor": "Blackmagic Design",
+      "route": "mcp",
+      "fallbackRoutes": ["bridge", "timeline-file"],
+      "bridgeHostId": "resolve",
+      "official": true,
+      "server": "ResolveMCP（随 Resolve Studio 内置）",
+      "transport": "stdio",
+      "minVersion": "21.1",
+      "edition": "studio",
+      "license": "proprietary",
+      "cost": "需要 DaVinci Resolve Studio（一次性付费授权）；免费版没有 MCP，21.1 起也不能跑外部脚本",
+      "requiresLogin": false,
+      "status": { "zho": "官方 MCP · 需 Studio 21.1+", "en": "Official MCP · Studio 21.1+ only" },
+      "installSteps": {
+        "zho": [
+          "确认是 DaVinci Resolve Studio 21.1 或更新版本（免费版没有 MCP）",
+          "在 Resolve 里打开 File › Setup AI Assistants，选你的 Agent（Claude Code、Codex 等），它会写好客户端配置",
+          "先用 Iris CLI 导出成品（workflow.export），再让 Agent 用 ResolveMCP 把文件导入媒体池或时间线",
+          "免费版：从 Iris 导出文件后在 Resolve 里手动导入"
+        ],
+        "en": [
+          "Make sure you run DaVinci Resolve Studio 21.1 or newer (the free edition has no MCP)",
+          "In Resolve choose File › Setup AI Assistants and pick your agent (Claude Code, Codex …); it writes the client config",
+          "Export the result from Iris (workflow.export), then have the agent import the file into the media pool or a timeline through ResolveMCP",
+          "Free edition: export from Iris and import into Resolve by hand"
+        ]
+      },
+      "risks": ["AI 写的脚本拥有和 AI 客户端相同的磁盘与网络权限", "脚本 API 改不了调色参数，也不能修剪已有片段"],
+      "sources": ["https://www.blackmagicdesign.com/support/content/readme/baf7c071c0524fbf8ccc961925c9f443", "https://voyager.so/resources/apps/davinci-resolve"]
+    },
+    {
+      "id": "after-effects",
+      "label": "After Effects",
+      "vendor": "Adobe",
+      "route": "bridge",
+      "fallbackRoutes": ["mcp"],
+      "bridgeHostId": "after-effects",
+      "official": false,
+      "server": "Iris 面板（Iris Bridge）；可选第三方 kumoproductions/mcp-aftereffects（MIT）",
+      "transport": "stdio",
+      "minVersion": "2024",
+      "edition": null,
+      "license": "MIT（第三方 MCP）",
+      "cost": "无额外费用（需要你自己的 After Effects 授权）",
+      "requiresLogin": false,
+      "status": { "zho": "Iris 面板 · 社区 MCP 可选（Adobe 暂无官方）", "en": "Iris panel · community MCP optional (no official one yet)" },
+      "installSteps": {
+        "zho": [
+          "主路线：安装 Iris 的 After Effects 面板并打开 Iris Bridge，打开面板后这里会显示在线",
+          "可选：在 Agent 里注册第三方 MCP：claude mcp add aftereffects -- npx -y @kumoproductions/mcp-aftereffects",
+          "在 After Effects 偏好设置里允许脚本写文件和访问网络；建议先用它的只读模式"
+        ],
+        "en": [
+          "Main route: install the Iris After Effects panel and start Iris Bridge; the app shows as online once the panel is open",
+          "Optional: register the community MCP in your agent: claude mcp add aftereffects -- npx -y @kumoproductions/mcp-aftereffects",
+          "Allow scripts to write files and access the network in After Effects preferences; start with its read-only mode"
+        ]
+      },
+      "risks": ["没有 Adobe 官方 MCP（官方私测计划在 2027 年初）", "弹出模态对话框时脚本会卡住"],
+      "sources": ["https://voyager.so/resources/apps/after-effects", "https://raw.githubusercontent.com/kumoproductions/mcp-aftereffects/main/README.md"]
+    },
+    {
+      "id": "jianying",
+      "label": "剪映",
+      "vendor": "剪映（字节跳动）",
+      "route": "mcp",
+      "fallbackRoutes": ["bridge"],
+      "bridgeHostId": "jianying",
+      "official": true,
+      "server": "@capcut/jianying-mcp + jianying-create Skill",
+      "transport": "stdio",
+      "minVersion": null,
+      "edition": "桌面版（macOS / Windows x64）",
+      "license": "proprietary（SEE LICENSE IN LICENSE）",
+      "cost": "通过 MCP 提交的任务会扣剪映积分",
+      "requiresLogin": true,
+      "status": { "zho": "官方 MCP · 需登录剪映 · 会扣剪映积分", "en": "Official MCP · needs a Jianying login · spends Jianying credits" },
+      "installSteps": {
+        "zho": [
+          "先检查 Agent 里是否已经配置过 jianying，配置过就不要重复安装",
+          "把官方安装指南 https://jianying.com/jianying-pc-mcp.md 发给你的 Agent，让它按指南安装 MCP 和 jianying-create Skill",
+          "在剪映桌面版里登录账号；每次通过 MCP 提交任务前先确认要扣的积分",
+          "Iris 只交出成品文件和剪辑说明，不改写剪映草稿"
+        ],
+        "en": [
+          "Check whether your agent already has a jianying entry; do not install it twice",
+          "Give your agent the official guide https://jianying.com/jianying-pc-mcp.md and let it install the MCP and the jianying-create Skill",
+          "Sign in to the Jianying desktop app; confirm the credit cost before each task submitted through the MCP",
+          "Iris hands over finished files and an edit brief; it never rewrites Jianying drafts"
+        ]
+      },
+      "risks": ["按剪映积分计费", "版本更新很快", "新版草稿已加密：不要直接改写 draft_content.json"],
+      "sources": ["https://jianying.com/jianying-pc-mcp.md", "https://registry.npmjs.org/@capcut/jianying-mcp/latest"]
+    },
+    {
+      "id": "blender",
+      "label": "Blender",
+      "vendor": "Blender Foundation",
+      "route": "cli",
+      "fallbackRoutes": ["mcp"],
+      "bridgeHostId": null,
+      "official": true,
+      "server": "命令行 blender -b -P；实时交互可选官方 Blender Lab MCP",
+      "transport": "stdio",
+      "minVersion": "5.1（官方 MCP）",
+      "edition": null,
+      "license": "GPL-3.0+（Blender 与官方 MCP；用户自行安装，Iris 不打包）",
+      "cost": "免费",
+      "requiresLogin": false,
+      "status": { "zho": "命令行 · 官方 MCP 可选（Blender 5.1+）", "en": "CLI · official MCP optional (Blender 5.1+)" },
+      "installSteps": {
+        "zho": [
+          "确认本机能运行 blender 命令",
+          "先用 Iris CLI 导出图片、贴图或视频，再让 Agent 写一个 Python 脚本，用 blender -b -P 导入并渲染",
+          "需要实时交互时：按 https://www.blender.org/lab/mcp-server 安装官方 MCP（需 Blender 5.1+，建议在虚拟机里用）"
+        ],
+        "en": [
+          "Make sure the blender command runs on this machine",
+          "Export images, textures or video with the Iris CLI, then have the agent write a Python script and run blender -b -P to import and render",
+          "For live control install the official MCP from https://www.blender.org/lab/mcp-server (Blender 5.1+, a VM is recommended)"
+        ]
+      },
+      "risks": ["官方 MCP 会在 Blender 里执行 AI 写的代码，没有任何防护", "社区 mcp-for-blender 有付费功能和默认遥测"],
+      "sources": ["https://www.blender.org/lab/mcp-server", "https://projects.blender.org/lab/blender_mcp/raw/branch/main/readme_tools.rst"]
+    },
+    {
+      "id": "unreal",
+      "label": "Unreal Engine",
+      "vendor": "Epic Games",
+      "route": "mcp",
+      "fallbackRoutes": [],
+      "bridgeHostId": null,
+      "official": true,
+      "server": "Unreal MCP（引擎自带插件，实验功能）",
+      "transport": "http",
+      "minVersion": "5.8",
+      "edition": null,
+      "license": "Unreal Engine EULA",
+      "cost": "无额外费用（按 Unreal Engine 授权条款）",
+      "requiresLogin": false,
+      "status": { "zho": "官方 MCP（实验）· 需 UE 5.8+", "en": "Official MCP (experimental) · UE 5.8+" },
+      "installSteps": {
+        "zho": [
+          "在 Edit › Plugins 启用 Unreal MCP 和 All Toolsets，重启编辑器",
+          "在 Editor Preferences 里点 Generate Client Config，为你的 Agent 生成配置（默认地址 http://127.0.0.1:8000/mcp）",
+          "先用 Iris CLI 导出成品，再让 Agent 用 Unreal MCP 的导入工具把文件导进工程"
+        ],
+        "en": [
+          "Enable Unreal MCP and All Toolsets under Edit › Plugins and restart the editor",
+          "In Editor Preferences choose Generate Client Config for your agent (default endpoint http://127.0.0.1:8000/mcp)",
+          "Export the result with the Iris CLI, then have the agent import the files through the Unreal MCP import tool"
+        ]
+      },
+      "risks": ["实验功能", "本机端点没有鉴权，本机任何进程都能调用编辑器工具"],
+      "sources": ["https://dev.epicgames.com/documentation/unreal-engine/unreal-mcp-in-unreal-editor?lang=en-US"]
+    },
+    {
+      "id": "godot",
+      "label": "Godot",
+      "vendor": "Godot Engine",
+      "route": "cli",
+      "fallbackRoutes": ["mcp"],
+      "bridgeHostId": null,
+      "official": false,
+      "server": "命令行 godot --headless --script；实时编辑可选第三方 godot-ai（MIT）",
+      "transport": "stdio",
+      "minVersion": "4.7（godot-ai）",
+      "edition": null,
+      "license": "MIT（Godot 与 godot-ai）",
+      "cost": "免费",
+      "requiresLogin": false,
+      "status": { "zho": "命令行 · 社区 MCP 可选（暂无官方）", "en": "CLI · community MCP optional (no official one)" },
+      "installSteps": {
+        "zho": [
+          "确认本机能运行 godot 命令",
+          "先用 Iris CLI 导出贴图、音频或序列帧，再让 Agent 用 godot --headless --script 导入工程",
+          "需要实时编辑时：从资产商店安装第三方 godot-ai（需 Godot 4.7+ 和 uv），在 Dock 里点 Configure"
+        ],
+        "en": [
+          "Make sure the godot command runs on this machine",
+          "Export textures, audio or frame sequences with the Iris CLI, then have the agent import them with godot --headless --script",
+          "For live editing install the community godot-ai from the asset library (Godot 4.7+ and uv) and choose Configure in its dock"
+        ]
+      },
+      "risks": ["没有 Godot 官方 MCP", "godot-ai 有匿名遥测"],
+      "sources": ["https://github.com/hi-godot/godot-ai"]
+    }
+  ]
+}

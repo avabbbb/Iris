@@ -234,7 +234,7 @@ export function AgentConfirmCard({
       <AgentCardFoot start={<span className="agent-confirm__keys" aria-hidden="true">{keysHint}</span>}>
         {onDenyAll && queued > 0 && (
           <button type="button" className="agent-confirm__deny-all" data-testid="agent-confirm-deny-all" disabled={working !== null}
-            title={zh ? `拒绝这一轮里等你确认的全部 ${pendingTotal} 项（包括子 Agent 的）` : `Deny all ${pendingTotal} pending approvals in this turn (including sub-agents')`}
+            data-tip={zh ? `拒绝这一轮里等你确认的全部 ${pendingTotal} 项（包括子 Agent 的）` : `Deny all ${pendingTotal} pending approvals in this turn (including sub-agents')`}
             onClick={onDenyAll}>
             {zh ? `全部拒绝（${pendingTotal}）` : `Deny all (${pendingTotal})`}
           </button>

@@ -23,6 +23,7 @@ import { LocalExecError, probeLocalExecRuntimes } from './local-exec-runner.js';
 import { probeExternalAgents } from './external-agent-bridge.js';
 import { LocalAccessController } from './local-access.js';
 import { createLauncherSecretSource } from './launcher-secret.js';
+import { codexAppServerCall, listCodexThreads, readCodexThread } from './codex-threads.js';
 
 const { discoverAgentHosts } = await importIrisModule('host-discovery');
 const { getAgentIdentity } = await importIrisModule('host-registry');
@@ -812,10 +813,24 @@ export function startHttpServer() {
         || url.pathname === '/external-agents/delegate'
         || url.pathname === '/external-agents/conversations'
         || url.pathname === '/external-agents/conversations/share'
+        || url.pathname === '/external-agents/codex/threads'
+        || url.pathname.startsWith('/external-agents/codex/threads/')
       ) {
         try {
           if (request.method === 'GET' && url.pathname === '/external-agents/status') {
             return json(response, 200, { ok: true, agents: probeExternalAgents(), serverTime: new Date().toISOString() });
+          }
+          // 本机 Codex 会话只读（codex app-server thread/list / thread/read）；接着做走 /delegate + resumeThreadId。
+          if (request.method === 'GET' && url.pathname === '/external-agents/codex/threads') {
+            return json(response, 200, await listCodexThreads({
+              limit: url.searchParams.get('limit'),
+              cursor: url.searchParams.get('cursor'),
+              cwd: url.searchParams.get('cwd'),
+            }));
+          }
+          if (request.method === 'GET' && url.pathname.startsWith('/external-agents/codex/threads/')) {
+            const threadId = decodeURIComponent(url.pathname.slice('/external-agents/codex/threads/'.length));
+            return json(response, 200, await readCodexThread({ threadId }));
           }
           if (request.method === 'GET' && url.pathname === '/external-agents/conversations') {
             const projectId = url.searchParams.get('projectId') || '';
@@ -832,14 +847,23 @@ export function startHttpServer() {
           }
           if (request.method === 'POST' && url.pathname === '/external-agents/delegate') {
             const body = await readBody(request);
-            const result = await localAccess.delegate(body, localAccessActor(request, url));
+            // 额度百分比：本机有 codex app-server 时运行前后各读一次（限时，读不到就不带）。
+            const result = await localAccess.delegate(body, localAccessActor(request, url), { appServerCall: codexAppServerCall });
             const registered = [];
             for (const artifact of result.artifacts || []) {
               const saved = ingestIntoAgentInbox(artifact);
               if (saved.ok && saved.asset) registered.push(saved.asset);
             }
+            // codex exec --json 的步骤在 `item.completed.item` 里（command_execution / file_change）；之前只认顶层字段，Codex 的步骤一直是空的（真机 0.177.4 端到端实测，2026-12-14）。
+            const codexStep = item => {
+              if (!item || typeof item !== 'object') return '';
+              if (item.type === 'command_execution' && typeof item.command === 'string') return `$ ${item.command}`;
+              if (item.type === 'file_change' && Array.isArray(item.changes)) return `改 ${item.changes.map(c => c?.path).filter(Boolean).join('、')}`;
+              return '';
+            };
             const stepHighlights = (result.events || [])
-              .map(ev => (typeof ev.step === 'string' ? ev.step : typeof ev.tool === 'string' ? ev.tool : typeof ev.text === 'string' ? ev.text : ''))
+              .map(ev => (typeof ev.step === 'string' ? ev.step : typeof ev.tool === 'string' ? ev.tool : typeof ev.text === 'string' ? ev.text
+                : ev?.type === 'item.completed' ? codexStep(ev.item) : ''))
               .filter(Boolean)
               .slice(0, 6);
             const sharedTurn = recordByoaConversationTurn({

@@ -21,7 +21,7 @@ export function AgentCopyButton({ text, label, copiedLabel, showLabel = false, c
     <button
       type="button"
       className={`agent-copy-btn${showLabel ? ' has-label' : ''}${copied ? ' is-copied' : ''}${className ? ` ${className}` : ''}`}
-      title={current}
+      data-tip={current}
       aria-label={current}
       onClick={async () => {
         if (!await copyToClipboard(text)) return;

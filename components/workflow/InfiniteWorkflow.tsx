@@ -59,6 +59,7 @@ import { pushAgentGroup } from '../../stores/useAgentGroupInboxStore';
 import { ReferenceRegionPopover } from './ReferenceRegionPopover';
 import { buildTextAssetPrompt, canGenerateTextAssets, textAssetSpec } from './textAssets';
 import { WorkflowCreateMenu, type WorkflowCreateMenuState } from './WorkflowCreateMenu';
+import { WorkflowCanvasEmpty } from './WorkflowCanvasEmpty';
 import type { WorkflowSharedMedia } from './WorkflowConfigPanel';
 import { WorkflowStoryboardView, WorkflowViewSwitch } from './WorkflowStoryboardView';
 import { buildProductionBible, buildStoryboardView } from './productionBible';
@@ -2950,6 +2951,14 @@ export function InfiniteWorkflow({
     (onShowAgent ?? onOpenAgent)?.();
   }, [closeCreateMenu, language, onOpenAgent, onShowAgent]);
 
+  /** 空画布输入框：这句话交给共享 Agent 面板并按面板自己的发送路径发出（同一套审批 / 预算闸门，不另起 Agent）。 */
+  const askAgentFromEmptyCanvas = useCallback((text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    pushAgentGroup({ nodeIds: [], label: language === 'en' ? 'Canvas request' : '画布请求', prompt: trimmed, autoSend: true });
+    onOpenAgent?.();
+  }, [language, onOpenAgent]);
+
   /** 将选中素材与指令直接送入共享 Agent Chat 上下文（不再在画布上放独立 Agent 卡片节点）。 */
   const discussWithAgent = useCallback(async (ids: string[], initialPrompt?: string) => {
     const members = projectRef.current.nodes.filter(node => ids.includes(node.id) && !isAgentSessionNode(node) && node.isVisible !== false);
@@ -3941,16 +3950,8 @@ export function InfiniteWorkflow({
         onOpenTemplates={() => setTemplateModal('browse')}
       />
       {project.nodes.length === 0 && (
-        // The empty canvas is its own guide: one sentence and the two most common starts.
-        <div className="workflow-canvas-empty" data-workflow-overlay onPointerDown={event => event.stopPropagation()}>
-          <strong>{language === 'zho' ? '从一个节点开始' : 'Start with a node'}</strong>
-          <span>{language === 'zho' ? '双击空白处可以添加任意节点，也可以把图片或视频直接拖进来。' : 'Double-click anywhere to add a node, or drop an image or video here.'}</span>
-          <div className="workflow-canvas-empty__actions">
-            <button type="button" className="is-primary" onClick={() => addNode('image')}>{language === 'zho' ? '图片节点' : 'Image node'}</button>
-            <button type="button" onClick={() => addNode('video')}>{language === 'zho' ? '视频节点' : 'Video node'}</button>
-          </div>
-          <button type="button" className="workflow-canvas-empty__sample" data-testid="workflow-open-sample" onClick={openSampleCanvas}>{language === 'zho' ? '或打开示例画布，无需 Key' : 'Or open the sample canvas — no key needed'}</button>
-        </div>
+        // 空画布本身就是引导：一行「双击画布」、四张建节点的卡、一句话交给 Agent（见 WorkflowCanvasEmpty）。
+        <WorkflowCanvasEmpty language={language} onAddNode={type => addNode(type)} onAsk={askAgentFromEmptyCanvas} onOpenSample={openSampleCanvas} />
       )}
       <div ref={worldRef} className="workflow-world" style={{ transform: `translate(${project.viewport.x}px, ${project.viewport.y}px) scale(${project.viewport.k})` }}>
         {groupFrames.map(({ batchId, group, manual, box }) => (

@@ -25,6 +25,9 @@ const generatedSkillProjectionPath = 'tools/iris/skill/iris/SKILL.md';
 // whole tree (not just SKILL.md) catches a missing commands/ or scripts/ dir.
 const skillPackageProjections = [
   { canonical: 'skills/iris', snapshot: '.agents/skills/iris' },
+  // Eval skill (how to evaluate Iris itself): same canonical → snapshot rule for both agent dirs.
+  { canonical: 'skills/iris-eval', snapshot: '.agents/skills/iris-eval' },
+  { canonical: 'skills/iris-eval', snapshot: '.claude/skills/iris-eval' },
 ];
 const packageJson = JSON.parse(fs.readFileSync(path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'package.json'), 'utf8'));
 const minimumNodeVersion = String(packageJson.engines?.node || '').match(/\d+\.\d+\.\d+/)?.[0] || '';
@@ -47,6 +50,7 @@ const requiredDocPaths = [
   '.claude/skills/iris/SKILL.md',
   'skills/iris/SKILL.md',
   'skills/iris/scripts/install.md',
+  'skills/iris-eval/SKILL.md',
 ];
 
 const compatibilityMarker = /legacy|compatib|diagnos|debug|deprecated|historical|retired|removed|曾|历史|兼容|诊断|调试|旧路径|迁移|仅用于|不再|删除|替换|only for/i;

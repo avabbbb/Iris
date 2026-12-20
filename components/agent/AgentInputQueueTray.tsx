@@ -39,7 +39,7 @@ export function AgentInputQueueTray({ items, collapsed, onToggle, onSendNow, onR
         className="agent-input-queue__head"
         aria-expanded={!collapsed}
         aria-controls={listId}
-        title={collapsed ? copy.expand : copy.collapse}
+        data-tip={collapsed ? copy.expand : copy.collapse}
         onClick={onToggle}
       >
         <span className="agent-input-queue__title">{copy.title}</span>
@@ -51,16 +51,16 @@ export function AgentInputQueueTray({ items, collapsed, onToggle, onSendNow, onR
             <li key={item.id} className="agent-input-queue__row" data-kind={item.kind} data-testid="agent-input-queue-row">
               <CornerDownRight size={13} aria-hidden="true" className="agent-input-queue__glyph" />
               <span className="agent-input-queue__body">
-                <span className="agent-input-queue__text" title={item.text}>{item.text}</span>
+                <span className="agent-input-queue__text" data-tip={item.text}>{item.text}</span>
                 {item.kind === 'steer' && <span className="agent-input-queue__meta">{copy.steerMeta}</span>}
               </span>
               <span className="agent-input-queue__actions">
                 {item.kind === 'queued' && (
-                  <button type="button" className="agent-input-queue__action" aria-label={`${copy.sendNow} ${item.text}`} title={copy.sendNow} onClick={() => onSendNow(item.id)}>
+                  <button type="button" className="agent-input-queue__action" aria-label={`${copy.sendNow} ${item.text}`} data-tip={copy.sendNow} onClick={() => onSendNow(item.id)}>
                     <ArrowUp size={13} aria-hidden="true" />
                   </button>
                 )}
-                <button type="button" className="agent-input-queue__action" aria-label={`${copy.remove} ${item.text}`} title={copy.remove} onClick={() => onRemove(item.id)}>
+                <button type="button" className="agent-input-queue__action" aria-label={`${copy.remove} ${item.text}`} data-tip={copy.remove} onClick={() => onRemove(item.id)}>
                   <Trash2 size={13} aria-hidden="true" />
                 </button>
               </span>

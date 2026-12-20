@@ -96,17 +96,23 @@ export function parseExtensionIds(value: string | undefined | null): string[] {
 }
 
 export function createExtensionBridge(options: {
-  runtime: ChromeRuntimeLike | null;
+  /**
+   * chrome.runtime（或读取它的函数）。给函数时每次 connect 都重新读：刚装好插件的同一个标签页里，
+   * 浏览器可能稍后才把 chrome.runtime 挂出来，不用让用户另开标签页（2026-12-15）。
+   */
+  runtime: ChromeRuntimeLike | null | (() => ChromeRuntimeLike | null);
   extensionIds: string[];
   helloTimeoutMs?: number;
   requestTimeoutMs?: number;
 }): ExtensionBridge {
+  const currentRuntime = (): ChromeRuntimeLike | null => (typeof options.runtime === 'function' ? options.runtime() : options.runtime);
   const listeners = new Set<(state: ExtensionBridgeState) => void>();
+  let connecting: Promise<ExtensionBridgeState> | null = null;
   const handlers = new Map<string, ExtensionRequestHandler>();
   const pending = new Map<string, PendingRequest>();
   let port: ChromePortLike | null = null;
   let state: ExtensionBridgeState = {
-    status: !options.extensionIds.length ? 'unconfigured' : options.runtime ? 'idle' : 'not-installed',
+    status: !options.extensionIds.length ? 'unconfigured' : currentRuntime() ? 'idle' : 'not-installed',
     extensionId: null,
     extensionVersion: null,
     capabilities: [],
@@ -230,7 +236,12 @@ export function createExtensionBridge(options: {
         setState({ status: 'unconfigured' });
         return state;
       }
-      const runtime = options.runtime;
+      // 装好后的重新探测是轮询的：已经有一次在探测时并进去，不并发开多条 Port。
+      if (connecting) {
+        await connecting;
+        if (!requestPairing || !port) return state;
+      }
+      const runtime = currentRuntime();
       if (!runtime) {
         setState({ status: 'not-installed' });
         return state;
@@ -241,12 +252,21 @@ export function createExtensionBridge(options: {
         }
         return state;
       }
-      setState({ status: 'connecting' });
-      for (const extensionId of options.extensionIds) {
-        if (await tryConnect(runtime, extensionId, requestPairing)) return state;
+      const run = (async () => {
+        // 从「未安装」重新探测时不经过 connecting：引导卡在探测期间不闪没。
+        if (state.status !== 'not-installed') setState({ status: 'connecting' });
+        for (const extensionId of options.extensionIds) {
+          if (await tryConnect(runtime, extensionId, requestPairing)) return state;
+        }
+        setState({ status: 'not-installed', extensionId: null, extensionVersion: null, capabilities: [] });
+        return state;
+      })();
+      connecting = run;
+      try {
+        return await run;
+      } finally {
+        if (connecting === run) connecting = null;
       }
-      setState({ status: 'not-installed', extensionId: null, extensionVersion: null, capabilities: [] });
-      return state;
     },
     disconnect() {
       const current = port;
@@ -279,7 +299,7 @@ export function createExtensionBridge(options: {
       return state.status === 'approved' && Boolean(state.extensionId) && state.capabilities.includes(capability);
     },
     openChannel(name) {
-      const runtime = options.runtime;
+      const runtime = currentRuntime();
       if (!runtime || state.status !== 'approved' || !state.extensionId) return null;
       try {
         return runtime.connect(state.extensionId, { name });
@@ -312,7 +332,7 @@ let sharedBridge: ExtensionBridge | null = null;
 export function getExtensionBridge(): ExtensionBridge {
   if (!sharedBridge) {
     sharedBridge = createExtensionBridge({
-      runtime: browserRuntime(),
+      runtime: browserRuntime,
       extensionIds: parseExtensionIds([
         import.meta.env.VITE_IRIS_EXTENSION_IDS || import.meta.env.VITE_FLOVART_EXTENSION_IDS,
         IRIS_SIDELOAD_EXTENSION_ID,

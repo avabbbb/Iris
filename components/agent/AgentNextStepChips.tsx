@@ -7,7 +7,7 @@ export function AgentNextStepChips({ chips, language = 'zho', onPick }: { chips:
   return (
     <div className="agent-next-steps" role="group" aria-label={language === 'zho' ? '下一步' : 'Next steps'} data-testid="agent-next-steps">
       {chips.map(chip => (
-        <button key={chip.id} type="button" className="agent-next-steps__chip" title={chip.prompt} onClick={() => onPick(chip)} data-chip={chip.id}>
+        <button key={chip.id} type="button" className="agent-next-steps__chip" data-tip={chip.prompt} onClick={() => onPick(chip)} data-chip={chip.id}>
           {chip.label}
         </button>
       ))}

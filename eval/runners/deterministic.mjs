@@ -18,6 +18,7 @@ import { createMcpServer } from '../../tools/iris/mcp-server.js';
 import { createOperationGateway } from '../../tools/iris/operation-gateway.js';
 import { createEnvironmentRunner } from './environment.mjs';
 import { createRealProviderRunner } from './real-provider.mjs';
+import { createChatMockRunner, createChatModelRunner } from './chat.mjs';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -490,11 +491,13 @@ export function createRunner(name, controlled, options) {
     case 'codex': return createCodexRunner(controlled, options);
     case 'environment': return createEnvironmentRunner(controlled, options);
     case 'real-provider': return createRealProviderRunner(controlled, options);
+    case 'chat-mock': return createChatMockRunner(controlled, options);
+    case 'chat': return createChatModelRunner(controlled, options);
     default: throw new Error(`Unknown runner: ${name}`);
   }
 }
 
-export const RUNNER_NAMES = ['oracle', 'cli', 'mcp', 'codex', 'nop', 'environment', 'real-provider'];
+export const RUNNER_NAMES = ['oracle', 'cli', 'mcp', 'codex', 'nop', 'environment', 'real-provider', 'chat-mock', 'chat'];
 
 /**
  * Runners whose evidence comes from a live, non-deterministic or host-specific
@@ -507,4 +510,4 @@ export const RUNNER_NAMES = ['oracle', 'cli', 'mcp', 'codex', 'nop', 'environmen
  * A missing external capability is EXTERNAL_FAILURE, and a deterministic
  * admission gate must never read it as a task violation.
  */
-export const EXTERNAL_RUNNERS = new Set(['codex', 'real-provider', 'environment']);
+export const EXTERNAL_RUNNERS = new Set(['codex', 'real-provider', 'environment', 'chat']);

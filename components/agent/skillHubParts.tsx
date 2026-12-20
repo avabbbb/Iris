@@ -458,7 +458,7 @@ export function SkillDetail({
 
   const needsInstall = skill.source === 'hub' && (!skill.installed || skill.updateAvailable);
   const primaryAction = canUse && (
-    <button type="button" className="skill-hub__primary" disabled={!skill.enabled || attached || Boolean(useUnavailable)} title={useUnavailable} onClick={onUse}>
+    <button type="button" className="skill-hub__primary" disabled={!skill.enabled || attached || Boolean(useUnavailable)} data-tip={useUnavailable} onClick={onUse}>
       {attached ? <><Check size={13} aria-hidden="true" /><span>{copy.inUse}</span></> : <span>{copy.use}</span>}
     </button>
   );
@@ -483,8 +483,8 @@ export function SkillDetail({
         <>
           {author ? (
             skill.credit.authorUrl
-              ? <a className="skill-hub__hero-author" href={skill.credit.authorUrl} target="_blank" rel="noreferrer noopener" title={copy.byAuthor(skill.credit.author!)}>{author.name}{author.handle && <em>{author.handle}</em>}</a>
-              : <span className="skill-hub__hero-author" title={copy.byAuthor(skill.credit.author!)}>{author.name}{author.handle && <em>{author.handle}</em>}</span>
+              ? <a className="skill-hub__hero-author" href={skill.credit.authorUrl} target="_blank" rel="noreferrer noopener" data-tip={copy.byAuthor(skill.credit.author!)}>{author.name}{author.handle && <em>{author.handle}</em>}</a>
+              : <span className="skill-hub__hero-author" data-tip={copy.byAuthor(skill.credit.author!)}>{author.name}{author.handle && <em>{author.handle}</em>}</span>
           ) : <span className="skill-hub__hero-author">{copy.creditOriginal}</span>}
           {!original && (
             <a href={skill.credit.permalink || skill.credit.sourceUrl} target="_blank" rel="noreferrer noopener">

@@ -1,9 +1,16 @@
 // Agent 抽屉的标签页（2026-12-20，Raycast taste 余项 · Drawer tabs）：对话 / 改动 / 产出 / 任务 / 会话。
 // 结构学 Raycast Agents 侧面板的 Changes / Outputs / Tasks / Threads；颜色、圆角用 Iris 自己的 token。
 // 原来 LOGO 菜单里的「子 Agent 收据页」「运行日志」收进「任务」，「会话卡成员」收进「会话」（侧栏也有）。
-import { ChevronRight, Square, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { canvasLiveFor, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
+// 合并 origin/main（2026-12-20）：LOGO 菜单后来加的「+ 新增奶家人」/ 移除没聊过的成员 / 外部 Agent（Codex / Claude Code）运行与用量，
+// 一样不少地放进「任务」标签（「奶家人」「外部 Agent」两组）。
+import { ChevronRight, Plus, Square, X } from 'lucide-react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { canvasLiveFor, pushCanvasAgentOpen, useCanvasAgentStore } from '../../stores/useCanvasAgentStore';
+import { byoaExternalRunsStore } from '../../services/byoaExternalRuns';
+import { ByoaRunUsage, ByoaSpentNote } from './ByoaUsageChip';
+import { naiwaTeamRoster, type NaiwaRosterMember } from './naiwaTeamRoster';
+import { agentSessionNodeId, createNaiwaFamilyCard, isAgentSessionNode, isNaiwaFamilyCardId, naiwaFamilyRequestId, removeNaiwaFamilyCard } from '../workflow/agentSessionCard';
+import { naiwaCanvasMembers, naiwaNumbersFor } from '../brand/naiwaTeamModel';
 import { useAgentSessionDirectoryStore } from '../../stores/useAgentSessionDirectoryStore';
 import { useAgentThreadFeedStore } from './agentThreadFeedStore';
 import { useStudioHubStore } from '../../stores/useStudioHubStore';
@@ -72,7 +79,19 @@ export function useAgentDrawerData(projectId: string | undefined, language: Lang
     }),
   });
   const counts = agentTaskCounts(runs, subagents);
-  return { projectId, sessionId, nodes, runs, receipts, outputs, subagents, queue, related, relatedStatus, counts, mainRunning: Boolean(mainRun && (!mainRun.projectId || mainRun.projectId === projectId)) };
+  // 奶家人名单（含空闲的会话卡与外部运行）：和原 LOGO 菜单同一份 naiwaTeamRoster。
+  const externalRuns = useSyncExternalStore(byoaExternalRunsStore.subscribe, byoaExternalRunsStore.getSnapshot);
+  const rosterCards = useMemo(() => nodes.filter(node => isAgentSessionNode(node)).map(node => ({
+    id: node.id,
+    title: node.title,
+    // 菜单新增、还没有任何一轮记录的可以移除（会话本身留在历史里）。
+    removable: isNaiwaFamilyCardId(node.id) && !node.metadata.agentSession?.lastTurn,
+  })), [nodes]);
+  const roster = useMemo(
+    () => naiwaTeamRoster({ main: mainRun, live, subs: subRuns, projectId, language, external: externalRuns, ...(project ? { cards: rosterCards } : {}) }),
+    [mainRun, live, subRuns, projectId, language, externalRuns, project, rosterCards],
+  );
+  return { projectId, sessionId, nodes, runs, receipts, outputs, subagents, queue, related, relatedStatus, counts, roster, mainRunning: Boolean(mainRun && (!mainRun.projectId || mainRun.projectId === projectId)) };
 }
 
 export type AgentDrawerData = ReturnType<typeof useAgentDrawerData>;
@@ -188,7 +207,7 @@ function RunRow({ run, language, onOpen }: { run: AgentRun; language: Lang; onOp
     : <div className="agent-drawer-row">{body}</div>;
 }
 
-function TasksTab({ data, language }: { data: AgentDrawerData; language: Lang }) {
+function TasksTab({ data, language, onOpenChat }: { data: AgentDrawerData; language: Lang; onOpenChat: () => void }) {
   const zh = language === 'zho';
   const handlers = useAgentThreadFeedStore(state => state.handlers);
   const main = data.runs.find(run => run.kind === 'main');
@@ -204,7 +223,7 @@ function TasksTab({ data, language }: { data: AgentDrawerData; language: Lang })
           <h3>{zh ? '这段对话' : 'This conversation'}</h3>
           <div className="agent-drawer-list__item agent-drawer-row-wrap">
             <RunRow run={main} language={language} />
-            {handlers.stopMain && <button type="button" className="agent-drawer-icon-btn" aria-label={zh ? '停止这一轮' : 'Stop this turn'} title={zh ? '停止这一轮' : 'Stop this turn'} onClick={handlers.stopMain}><Square size={11} /></button>}
+            {handlers.stopMain && <button type="button" className="agent-drawer-icon-btn" aria-label={zh ? '停止这一轮' : 'Stop this turn'} data-tip={zh ? '停止这一轮' : 'Stop this turn'} onClick={handlers.stopMain}><Square size={11} /></button>}
           </div>
         </section>
       )}
@@ -227,16 +246,112 @@ function TasksTab({ data, language }: { data: AgentDrawerData; language: Lang })
           {data.queue.map(item => (
             <div key={item.id} className="agent-drawer-list__item agent-drawer-row-wrap" data-testid="agent-drawer-queue-row">
               <div className="agent-drawer-row"><span className="agent-drawer-mark" data-status="idle" aria-hidden="true" /><span className="agent-drawer-row__title">{item.text}</span></div>
-              {handlers.removeQueued && <button type="button" className="agent-drawer-icon-btn" aria-label={zh ? `移出排队：${item.text}` : `Remove from queue: ${item.text}`} title={zh ? '移出排队' : 'Remove'} onClick={() => handlers.removeQueued?.(item.id)}><X size={12} /></button>}
+              {handlers.removeQueued && <button type="button" className="agent-drawer-icon-btn" aria-label={zh ? `移出排队：${item.text}` : `Remove from queue: ${item.text}`} data-tip={zh ? '移出排队' : 'Remove'} onClick={() => handlers.removeQueued?.(item.id)}><X size={12} /></button>}
             </div>
           ))}
         </section>
       )}
+      <NaiwaFamilyGroup data={data} language={language} onOpenChat={onOpenChat} />
+      <ExternalRunsGroup data={data} language={language} />
       <details className="agent-drawer-log" data-testid="agent-drawer-log">
         <summary>{zh ? '运行日志' : 'Run log'}</summary>
         <AgentActivityPanel language={language} view="log" />
       </details>
     </div>
+  );
+}
+
+/** 奶家人：从「任务」里新增一只可以直接对话的奶蛙（就是一张画布会话卡），没聊过的可以移除（原 LOGO 菜单「+ 新增奶家人」）。 */
+function NaiwaFamilyGroup({ data, language, onOpenChat }: { data: AgentDrawerData; language: Lang; onOpenChat: () => void }) {
+  const zh = language === 'zho';
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const projectId = data.projectId;
+  if (!projectId) return null;
+  // 已经在「画布会话卡」里（有运行状态）的不重复列；这里只列空闲的成员卡。
+  const busyCardIds = new Set(data.runs.filter(run => run.kind === 'card').map(run => run.cardId || run.id));
+  const idle = data.roster.filter(member => member.kind === 'card' && member.state === 'idle' && !busyCardIds.has(member.id));
+  const leaderBusy = data.mainRunning;
+  const open = (member: NaiwaRosterMember) => {
+    if (leaderBusy) return;
+    const pending = useCanvasAgentStore.getState().requests.some(item => item.kind === 'open' && item.cardNodeId === member.id);
+    if (!pending) pushCanvasAgentOpen({ projectId, cardNodeId: member.id });
+    onOpenChat();
+  };
+  const add = async () => {
+    if (adding || leaderBusy) return;
+    setAdding(true);
+    setNotice(null);
+    try {
+      const requestId = naiwaFamilyRequestId();
+      const nodeId = agentSessionNodeId(requestId);
+      const ids = data.roster.filter(item => item.kind === 'card' || item.kind === 'sub').map(item => item.id);
+      const name = naiwaCanvasMembers([...ids, nodeId], language, naiwaNumbersFor(projectId)).get(nodeId)!.name;
+      const created = await createNaiwaFamilyCard({ projectId, title: name, requestId });
+      if (created.ok === false) { setNotice(created.error); return; }
+      pushCanvasAgentOpen({ projectId, cardNodeId: created.nodeId });
+      onOpenChat();
+    } finally {
+      setAdding(false);
+    }
+  };
+  const remove = async (member: NaiwaRosterMember) => {
+    const removed = await removeNaiwaFamilyCard({ projectId, nodeId: member.id });
+    if (removed.ok === false) setNotice(removed.error);
+  };
+  const busyTip = leaderBusy ? (zh ? '奶蛙正在回复，结束后再切换' : 'Naiwa is replying; switch when it finishes') : undefined;
+  return (
+    <section className="agent-drawer-group" data-testid="agent-drawer-family">
+      <h3>{zh ? '奶家人' : 'Naiwa family'}</h3>
+      {idle.map(member => (
+        <div key={member.id} className="agent-drawer-list__item agent-drawer-row-wrap" data-member-kind="card" data-member-state={member.state}>
+          <button type="button" className="agent-drawer-row" aria-disabled={leaderBusy || undefined} data-tip={busyTip} onClick={() => open(member)}>
+            <span className="agent-drawer-mark" data-status="idle" aria-hidden="true" />
+            <span className="agent-drawer-row__title"><strong>{member.name}</strong></span>
+            <span className="agent-drawer-row__meta">{member.status}</span>
+          </button>
+          {member.removable && (
+            <button type="button" className="agent-drawer-icon-btn" aria-label={zh ? `移除${member.name}` : `Remove ${member.name}`} data-tip={zh ? '移除' : 'Remove'} data-testid="agent-team-remove" onClick={() => void remove(member)}><X size={12} /></button>
+          )}
+        </div>
+      ))}
+      <button
+        type="button"
+        className="agent-drawer-row agent-drawer-row--add"
+        aria-disabled={adding || leaderBusy || undefined}
+        data-tip={leaderBusy ? (zh ? '奶蛙正在回复，结束后再新增' : 'Naiwa is replying; add one when it finishes') : undefined}
+        data-testid="agent-team-add"
+        onClick={() => void add()}
+      >
+        <Plus size={13} aria-hidden="true" />
+        <span className="agent-drawer-row__title">{zh ? '新增奶家人' : 'Add a family member'}</span>
+      </button>
+      {notice && <p className="agent-team-notice" role="status" data-testid="agent-team-notice">{notice}</p>}
+    </section>
+  );
+}
+
+/** 外部 Agent（Codex / Claude Code）：Iris 这次派出去的运行，带实际用量；失败但可能已消耗额度的标出来，不自动重试。 */
+function ExternalRunsGroup({ data, language }: { data: AgentDrawerData; language: Lang }) {
+  const zh = language === 'zho';
+  const external = data.roster.filter(member => member.kind === 'external');
+  if (!external.length) return null;
+  return (
+    <section className="agent-drawer-group" data-testid="agent-team-external-group">
+      <h3>{zh ? '外部 Agent' : 'External agents'}</h3>
+      {external.map(member => (
+        <div key={member.id} className="agent-drawer-list__item" data-member-kind="external" data-member-state={member.state}>
+          <div className="agent-drawer-row">
+            <span className="agent-drawer-mark" data-status={member.state === 'error' ? 'error' : member.state === 'working' ? 'running' : 'idle'} aria-hidden="true" />
+            <span className="agent-drawer-row__title"><strong>{member.name}</strong>{member.role ? ` · ${member.role}` : ''}</span>
+            <span className="agent-drawer-row__meta">{member.status}</span>
+          </div>
+          {member.summary && <p className="agent-drawer-row__note" role={member.state === 'error' ? 'alert' : undefined}>{member.summary}</p>}
+          {member.externalRun && <p className="agent-drawer-row__note"><ByoaRunUsage run={member.externalRun} language={language} testId={`agent-team-spent-${member.id}`} /></p>}
+          {member.mayHaveSpent && <ByoaSpentNote language={language} />}
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -275,7 +390,7 @@ export function AgentDrawerTabPanel({ tab, data, language = 'zho', onOpenChat }:
     <div className="agent-drawer-tab" role="tabpanel" aria-labelledby={`agent-drawer-tab-${tab}`} data-testid={`agent-drawer-panel-${tab}`}>
       {tab === 'changes' && <ChangesTab data={data} language={language} />}
       {tab === 'outputs' && <OutputsTab data={data} language={language} />}
-      {tab === 'tasks' && <TasksTab data={data} language={language} />}
+      {tab === 'tasks' && <TasksTab data={data} language={language} onOpenChat={onOpenChat} />}
       {tab === 'threads' && <ThreadsTab data={data} language={language} onOpened={onOpenChat} />}
     </div>
   );

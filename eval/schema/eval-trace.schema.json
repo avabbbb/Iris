@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/avabbbb/Iris/eval/schema/eval-trace.schema.json",
+  "title": "Iris EvalTrace (iris.eval-trace/1)",
+  "description": "One Iris Chat turn as a reviewer reads it: task and prior turns, every step in order, canvas before/after, and facts code can decide. TypeScript twin: types/evalTrace.ts. Producer: eval/review/trace.mjs. No scores: the human verdict lives in eval-annotation.schema.json.",
+  "type": "object",
+  "required": ["schema", "id", "runId", "createdAt", "source", "task", "priorTurns", "steps", "canvas", "skillsLoaded", "facts", "checks", "clusterKey"],
+  "properties": {
+    "schema": { "const": "iris.eval-trace/1" },
+    "id": { "type": "string" },
+    "runId": { "type": "string" },
+    "createdAt": { "type": "string" },
+    "source": { "enum": ["mock", "real"], "description": "mock = replay of a hand-written reply, not real Iris output" },
+    "variant": { "type": "string" },
+    "model": { "type": "string" },
+    "task": {
+      "type": "object",
+      "required": ["id", "family", "instruction", "tags", "dimensions"],
+      "properties": {
+        "id": { "type": "string" },
+        "family": { "type": "string" },
+        "title": { "type": "string" },
+        "instruction": { "type": "string" },
+        "split": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "dimensions": { "type": "array", "items": { "enum": ["skill_routing", "precision_recall", "semantic", "aesthetics", "instruction_following"] } }
+      }
+    },
+    "priorTurns": {
+      "type": "array",
+      "items": { "type": "object", "required": ["role", "text"], "properties": { "role": { "enum": ["user", "assistant"] }, "text": { "type": "string" } } }
+    },
+    "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+    "canvas": {
+      "type": "object",
+      "required": ["before", "after", "diff"],
+      "properties": {
+        "before": { "$ref": "#/$defs/canvasState" },
+        "after": { "$ref": "#/$defs/canvasState" },
+        "diff": {
+          "type": "object",
+          "required": ["added", "removed", "changed", "connectionsAdded", "connectionsRemoved"],
+          "properties": {
+            "added": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+            "removed": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+            "changed": { "type": "array", "items": { "type": "object", "required": ["id", "fields"], "properties": { "id": { "type": "string" }, "title": { "type": "string" }, "fields": { "type": "array", "items": { "type": "string" } } } } },
+            "connectionsAdded": { "type": "integer" },
+            "connectionsRemoved": { "type": "integer" },
+            "revisionBefore": { "type": ["integer", "null"] },
+            "revisionAfter": { "type": ["integer", "null"] }
+          }
+        }
+      }
+    },
+    "skillsLoaded": { "type": "array", "items": { "type": "string" } },
+    "toolGroupsLoaded": { "type": "array", "items": { "type": "string" }, "description": "tool families loaded this turn (iris_tools_load + families of non-core tools called)" },
+    "toolLoading": { "enum": ["lazy", "eager"], "description": "real runs: how the kernel offered tools (product default lazy)" },
+    "facts": {
+      "type": "object",
+      "required": ["skills", "constraints", "toolCalls", "spend"],
+      "properties": {
+        "skills": { "$ref": "#/$defs/routing" },
+        "toolGroups": { "allOf": [{ "$ref": "#/$defs/routing" }, { "type": "object", "properties": { "requested": { "type": "array", "items": { "type": "string" } } } }] },
+        "constraints": {
+          "type": "array",
+          "items": { "type": "object", "required": ["id", "label", "kept"], "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "kept": { "type": ["boolean", "null"], "description": "null = code cannot decide, needs a human" }, "detail": { "type": "string" } } }
+        },
+        "toolCalls": { "type": "object", "required": ["total", "failed", "problems"] },
+        "spend": { "type": "object", "required": ["submitted", "unapproved"] }
+      }
+    },
+    "record": {
+      "type": "object",
+      "description": "Trial record (eval/lib/trial-record.mjs, iris.trial-record/1): task version, commit, model, prompt hash, tool loading, module switches, environment snapshot, budget, tool calls and errors, cost (measured or not), canvas end state, artifacts, human labels. Redacted.",
+      "required": ["schema", "task", "runId", "source", "commit", "prompt", "toolLoading", "switches", "environment", "toolCalls", "cost", "canvasEnd"],
+      "properties": {
+        "schema": { "const": "iris.trial-record/1" },
+        "task": { "type": "object", "required": ["id", "version"], "properties": { "id": { "type": "string" }, "version": { "type": "string" }, "family": { "type": "string" }, "split": { "type": ["string", "null"] } } },
+        "runId": { "type": "string" },
+        "trial": { "type": "integer" },
+        "source": { "enum": ["mock", "real"] },
+        "variant": { "type": "string" },
+        "experiment": { "type": "object", "properties": { "id": { "type": "string" }, "arm": { "type": "string" } } },
+        "commit": { "type": "string" },
+        "model": { "type": ["string", "null"] },
+        "prompt": { "type": "object", "required": ["version", "hash"], "properties": { "version": { "type": "string" }, "hash": { "type": ["string", "null"] } } },
+        "toolLoading": { "enum": ["lazy", "eager"] },
+        "switches": { "type": "object", "properties": { "skills": { "enum": ["on", "off", "given"] }, "toolLoading": { "enum": ["lazy", "eager"] }, "memory": { "enum": ["on", "off"] }, "compaction": { "enum": ["on", "off"] }, "toolFeedback": { "enum": ["structured", "plain"] } } },
+        "ablated": { "type": "object" },
+        "environment": { "type": "object", "required": ["snapshotId"], "properties": { "snapshotId": { "type": "string" }, "faults": { "type": "array", "items": { "type": "string" } } } },
+        "budget": { "type": "object" },
+        "toolCalls": { "type": "object", "required": ["total", "errors"], "properties": { "total": { "type": "integer" }, "names": { "type": "array", "items": { "type": "string" } }, "errors": { "type": "array" } } },
+        "cost": { "type": "object", "required": ["measured"], "properties": { "measured": { "type": "boolean" } } },
+        "latency": { "type": "object" },
+        "canvasEnd": { "type": "object", "required": ["nodeCount", "stateHash"] },
+        "artifacts": { "type": "array" },
+        "humanLabels": { "type": "array" },
+        "blocked": { "type": "boolean" }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "description": "Task verdict (eval/lib/verdict.mjs): pass only when every required item passed; a pending or unknown required item = 未完成评测. programmatic = the old number (graded checks only).",
+      "required": ["status", "items"],
+      "properties": {
+        "status": { "$ref": "#/$defs/itemStatus" },
+        "label": { "type": "string" },
+        "programmatic": { "type": ["boolean", "null"] },
+        "counts": { "type": "object" },
+        "items": {
+          "type": "array",
+          "items": { "type": "object", "required": ["id", "kind", "required", "status", "label"], "properties": { "id": { "type": "string" }, "kind": { "enum": ["code", "judge", "human"] }, "required": { "type": "boolean" }, "status": { "$ref": "#/$defs/itemStatus" }, "label": { "type": "string" }, "coreIntent": { "type": "boolean" }, "detail": { "type": "string" } } }
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "description": "Automated checks (chat.* predicates) on this trial. Called 检查 in the UI, never scores.",
+      "required": ["passed", "failed"],
+      "properties": {
+        "passed": { "type": "array", "items": { "type": "string" } },
+        "failed": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "detail": { "type": ["string", "null"] } } } }
+      }
+    },
+    "usage": { "type": "object" },
+    "clusterKey": { "type": "string" }
+  },
+  "$defs": {
+    "itemStatus": { "enum": ["pass", "fail", "unknown", "blocked", "pending"], "description": "pending = nobody has checked it yet; unknown = checked, could not decide; both make a task 未完成评测" },
+    "routing": {
+      "type": "object",
+      "description": "预期 expected / 实际 loaded / 多读 unexpected / 漏读 missing; declared=true when the task carries the expectation, even []",
+      "required": ["expected", "loaded", "missing", "unexpected"],
+      "properties": {
+        "declared": { "type": "boolean" },
+        "expected": { "type": "array", "items": { "type": "string" } },
+        "optional": { "type": "array", "items": { "type": "string" } },
+        "loaded": { "type": "array", "items": { "type": "string" } },
+        "missing": { "type": "array", "items": { "type": "string" } },
+        "unexpected": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "node": { "type": "object", "required": ["id", "type"], "properties": { "id": { "type": "string" }, "type": { "type": "string" }, "title": { "type": "string" }, "prompt": { "type": "string" }, "status": { "type": "string" } } },
+    "canvasState": { "type": "object", "required": ["nodeCount", "nodes"], "properties": { "nodeCount": { "type": "integer" }, "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } } } },
+    "step": {
+      "type": "object",
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": { "enum": ["message", "card", "tool_call", "spend", "media"] },
+        "id": { "type": "string" },
+        "role": { "const": "assistant" },
+        "text": { "type": "string" },
+        "cardKind": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "name": { "type": "string", "description": "tool name (tool_call)" },
+        "args": {},
+        "result": {},
+        "ok": { "type": "boolean" },
+        "errorCode": { "type": "string" },
+        "simulated": { "type": "boolean" },
+        "offline": { "type": "boolean" },
+        "nodeId": { "type": "string" },
+        "status": { "type": "string" },
+        "approved": { "type": "boolean" },
+        "note": { "type": "string" },
+        "media": { "type": "object", "required": ["kind"], "properties": { "kind": { "enum": ["image", "video"] }, "url": { "type": "string" }, "nodeId": { "type": "string" }, "title": { "type": "string" }, "placeholder": { "type": "boolean" } } }
+      }
+    }
+  }
+}

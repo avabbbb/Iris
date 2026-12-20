@@ -245,7 +245,7 @@
 .agent-scroll-latest__btn { position: relative; display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--agent-line, var(--isl-border)); border-radius: var(--craft-r-sm, 10px); padding: 0; color: var(--isl-ink); background: var(--isl-card); box-shadow: var(--card-on-shell-shadow, 0 4px 14px rgba(0, 0, 0, .16)); cursor: pointer; pointer-events: auto; transition: background-color .12s ease; }
 .agent-scroll-latest__btn:hover { background: var(--agent-subtle, var(--isl-surface-2)); }
 .agent-scroll-latest__btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--isl-mint) 60%, transparent); outline-offset: 2px; }
-.agent-scroll-latest__btn[data-tip]:hover::after, .agent-scroll-latest__btn[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; border-radius: 6px; padding: 3px 8px; color: var(--isl-card); background: var(--isl-ink); font-size: 11px; line-height: 1.5; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
+/* 「回到最新」的提示改由共享提示层画（components/ui/tooltipLayer.ts，data-tip-placement="top"），不再用 ::after。 */
 @media (max-width: 560px) { .agent-turn-rail { right: 0; } .agent-turn-rail__tick { width: 5px; } .agent-turn-rail__preview { width: 200px; } }
 
 /* ── 引用回复：输入框上方的引用条 + 用户气泡里的引用块 ── */
@@ -502,3 +502,40 @@
 .canvas-selection-chip:hover .canvas-selection-chip__remove, .canvas-selection-chip__remove:focus-visible { opacity: 1; }
 .canvas-selection-chip__remove:focus-visible { outline: none; box-shadow: var(--craft-focus); }
 @media (hover: none) { .canvas-selection-chip__remove { opacity: 1; } }
+
+/* 上下文用量确认卡（AgentContextMeter，2026-12-18）：贴着用量按钮浮在上方的小玻璃卡；只用已有 token。 */
+.agent-context-meter.is-open { color: var(--isl-ink); border-color: var(--isl-border-strong); }
+.agent-compact-confirm {
+  position: fixed;
+  z-index: 2147482000;
+  display: grid;
+  gap: 6px;
+  width: 248px;
+  padding: 12px;
+  border: 1px solid var(--isl-glass-stroke);
+  border-radius: var(--isl-r);
+  /* 半透明玻璃（2026-12-18 用户要和空画布卡片一样透）：上浅下深的白色薄层 + 较淡底色，背后的对话柔和透出。 */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--isl-ink) 8%, transparent), color-mix(in srgb, var(--isl-ink) 3%, transparent)), color-mix(in srgb, #141518 34%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  backdrop-filter: blur(8px) saturate(150%);
+  box-shadow: var(--isl-glass-highlight), var(--isl-shadow-lg);
+  color: var(--isl-ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (prefers-reduced-transparency: reduce) { .agent-compact-confirm { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--isl-card); } }
+.agent-compact-confirm p { margin: 0; }
+.agent-compact-confirm__title { color: var(--isl-ink); font-size: 13px; font-weight: 600; }
+.agent-compact-confirm__usage { color: var(--isl-ink); font-variant-numeric: tabular-nums; }
+.agent-compact-confirm__hint { color: var(--isl-ink-ghost); }
+.agent-compact-confirm__skip { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--isl-ink-soft); cursor: pointer; user-select: none; }
+.agent-compact-confirm__skip input { width: 13px; height: 13px; margin: 0; accent-color: var(--isl-mint); cursor: pointer; }
+.agent-compact-confirm__skip:has(input:disabled) { opacity: .5; cursor: default; }
+.agent-compact-confirm__actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+.agent-compact-confirm__btn { height: 28px; padding: 0 12px; border: 1px solid var(--isl-border); border-radius: var(--isl-r-sm); background: transparent; color: var(--isl-ink); font-size: 12px; font-weight: 500; cursor: pointer; transition: background var(--motion-fast, 120ms) var(--ease-standard, ease); }
+.agent-compact-confirm__btn:hover:not(:disabled) { background: color-mix(in srgb, var(--isl-ink) 8%, transparent); }
+.agent-compact-confirm__btn.is-primary { border-color: transparent; background: var(--isl-ink); color: var(--isl-card); }
+.agent-compact-confirm__btn.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--isl-ink) 86%, var(--isl-card)); }
+.agent-compact-confirm__btn:disabled { opacity: .36; cursor: default; }
+.agent-compact-confirm__btn:focus-visible, .agent-compact-confirm__skip input:focus-visible { outline: 2px solid var(--isl-mint); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .agent-compact-confirm__btn { transition: none; } }

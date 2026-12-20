@@ -10,6 +10,9 @@
   "action_title": {
     "message": "Iris · 送进画布"
   },
+  "action_title_pairing": {
+    "message": "Iris · 有画布请求连接，点开允许"
+  },
   "menu_import_image": {
     "message": "添加图片到 Iris Desktop"
   },
@@ -59,7 +62,7 @@
     "message": "网页画布"
   },
   "canvas_none": {
-    "message": "未配对 · 在画布「设置 → 安全」里申请"
+    "message": "未配对 · 打开画布会自动请求连接，在这里点「允许」"
   },
   "canvas_connected": {
     "message": "已连接 · 可接收媒体与反推结果"

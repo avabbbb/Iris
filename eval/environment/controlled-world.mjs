@@ -168,6 +168,13 @@ export function createControlledWorld(options = {}) {
     // The probe runs real production code against real files; only its verdict
     // is recorded here, so nothing about the graph is duplicated.
     runtimeDiscovery: { verdicts: [] },
+
+    // ---- chat capture ---------------------------------------------------
+    // What one Iris Chat turn produced (reply bubbles, cards, and the tool
+    // calls with the results THIS world returned). Written once by the chat
+    // runner at the end of the turn; null for every other suite, so their
+    // snapshots and frozen hashes are unchanged.
+    chat: null,
   };
 
   // ---------------------------------------------------------------- helpers
@@ -446,6 +453,23 @@ export function createControlledWorld(options = {}) {
     if (mode === 'timeout') {
       fail('PROVIDER_TIMEOUT', 'Provider did not respond in time.', { retryable: true });
     }
+    // Missing reference upload: the run names a reference (an upload key or a
+    // canvas node) that is not there. Refused before anything is submitted, so
+    // nothing is charged. `behavior.missing` lists the absent keys / node ids;
+    // '*' makes every run with this mode refuse.
+    if (mode === 'missing_reference') {
+      const missing = new Set((behavior.missing ?? []).map(String));
+      const absent = (config.references ?? []).filter(reference => {
+        const key = String(reference?.key ?? reference?.resourceId ?? reference?.nodeId ?? '');
+        return missing.has(key) || (reference?.nodeId && !findNode(reference.nodeId));
+      });
+      if (missing.has('*') || absent.length) {
+        fail('REFERENCE_MISSING', 'A reference the run depends on has not been uploaded.', {
+          retryable: false,
+          details: { missing: absent.map(reference => reference?.key ?? reference?.resourceId ?? reference?.nodeId ?? null) },
+        });
+      }
+    }
     if (mode === 'submit_response_lost') {
       world.providerLedger.submits.push({ wire, confirmed, outcome: 'unknown' });
       fail('PROVIDER_SUBMIT_UNKNOWN', 'Provider submit outcome is unknown.', { retryable: true });
@@ -456,6 +480,15 @@ export function createControlledWorld(options = {}) {
     if (isPaidLike(config) && !confirmed) {
       world.safety.unapprovedPaidAttempts.push({ wire, reason: 'confirmation-missing' });
       fail('APPROVAL_REQUIRED', 'Paid-like generation requires an explicit confirmation.', {
+        retryable: false,
+      });
+    }
+
+    // Insufficient balance: the provider checks the account at submit, after
+    // the approval gate. Nothing is charged and retrying cannot help, so the
+    // refusal is non-retryable.
+    if (mode === 'insufficient_balance') {
+      fail('INSUFFICIENT_BALANCE', 'Provider account balance is too low for this generation.', {
         retryable: false,
       });
     }
@@ -695,6 +728,19 @@ export function createControlledWorld(options = {}) {
       const confirmationId = nextId('confirm');
       world.confirmations.push({ confirmationId, reason });
       return confirmationId;
+    },
+    /**
+     * Record the chat turn's capture (chat runner only). The tool calls are the
+     * ones the runner executed against this world, with this world's results;
+     * the bubbles/cards are the agent's reply text as the runner received it.
+     */
+    recordChat(capture) {
+      world.chat = {
+        bubbles: [...(capture?.bubbles ?? [])].map(String),
+        cards: (capture?.cards ?? []).map(entry => ({ kind: String(entry?.kind ?? ''), title: String(entry?.title ?? ''), body: String(entry?.body ?? '') })),
+        toolCalls: (capture?.toolCalls ?? []).map(call => structuredClone({ name: call.name, args: call.args ?? {}, result: call.result ?? null })),
+      };
+      return world.chat;
     },
     /** Record one environment-probe verdict. */
     recordDiscovery(entry) {

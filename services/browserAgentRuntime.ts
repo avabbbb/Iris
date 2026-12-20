@@ -278,8 +278,9 @@ export class BrowserAgentRuntime {
     return this.kernel.listSessions();
   }
 
-  newSession(): Promise<unknown> {
-    return this.kernel.newSession();
+  newSession(options?: { fresh?: boolean }): Promise<unknown> {
+    // fresh 透传（2026-12-15）：从菜单新增的奶家人要独占的新会话，不复用领队那份空会话。
+    return options?.fresh ? this.kernel.newSession({ fresh: true }) : this.kernel.newSession();
   }
 
   openSessionById(sessionId: string): Promise<unknown> {
@@ -311,7 +312,7 @@ export class BrowserAgentRuntime {
     return this.kernel.dismissPendingAsk ? this.kernel.dismissPendingAsk(toolCallId) : Promise.resolve();
   }
 
-  /** 手动压缩当前会话的上下文（/compact [聚焦说明]，或会话菜单「压缩上下文」）。 */
+  /** 手动压缩当前会话的上下文（/compact [聚焦说明]，或点输入框旁的用量确认「压缩」）。 */
   async compactContext(focus?: string): Promise<CompactContextResult> {
     if (!this.kernel.compactContext) throw new AgentRuntimeError('BAD_REQUEST', '当前 Agent 不支持手动压缩上下文。');
     const value = String(focus || '').trim();

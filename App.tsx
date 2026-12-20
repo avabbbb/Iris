@@ -66,6 +66,7 @@ const BrowserImportBridge = React.lazy(() => import('./components/extension/Brow
 const ExtensionInstallPrompt = React.lazy(() => import('./components/extension/ExtensionInstallPrompt').then(m => ({ default: m.ExtensionInstallPrompt })));
 import { WorkflowSessionGuard } from './components/workflow/WorkflowSessionGuard';
 import { useWorkflowWriterState } from './components/workflow/writerLock';
+import { useTooltipLayer } from './components/ui/tooltipLayer';
 
 type ThemePalette = {
     appBackground: string;
@@ -90,6 +91,8 @@ function isStorageQuotaError(err: unknown): boolean {
 }
 
 const App: React.FC = () => {
+    // 共享提示层（data-tip，贴着控件出现，不被光标挡住）：整页一个，Agent 面板里也会挂（引用计数）。
+    useTooltipLayer();
     const [dataReady, setDataReady] = useState(false);
     const [assetLibrary, setAssetLibrary] = useState<AssetLibrary>({ folders: [], items: [] });
     const [generationHistory, setGenerationHistory] = useState<GenerationHistoryItem[]>([]);

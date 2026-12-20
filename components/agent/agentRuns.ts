@@ -82,7 +82,10 @@ export function agentRunsFrom(input: {
     return !(input.projectId && sub.projectId && sub.projectId !== input.projectId);
   });
   // 有 projectId 时用这张画布本会话的发号记录：删掉一张同色卡后，别的卡号码不变（P5）。
-  const members = naiwaCanvasMembers([...onCanvas, ...subIds], language, input.projectId ? naiwaNumbersFor(input.projectId) : undefined);
+  const book = input.projectId ? naiwaNumbersFor(input.projectId) : undefined;
+  // 名单里已经发过号、还在画布上的空闲成员也参与分号（2026-12-15）：新跑起来的卡不会和它们撞号。
+  const idleNumbered = book && input.cardIds ? [...book.keys()].filter(id => input.cardIds!.has(id)) : [];
+  const members = naiwaCanvasMembers([...onCanvas, ...subIds, ...idleNumbered], language, book);
   for (const cardId of onCanvas) {
     const live = input.live[cardId];
     const phase = cardPhase(live);
@@ -144,7 +147,10 @@ export function agentRunStatus(run: AgentRun, language: Lang = 'zho'): string {
   if (run.phase === 'waiting') return run.naiwa === 'asking' ? (en ? 'Waiting for your answer' : '等你回答') : (en ? 'Waiting for approval' : '等你确认');
   if (run.phase === 'queued') return en ? 'Queued' : '排队中';
   if (run.phase === 'error') return en ? 'Failed' : '出错了';
-  return run.tool || (en ? 'Working' : '在做');
+  if (run.tool) return run.tool;
+  // 主面板这一轮在两批工具之间：模型在想下一步，写「思考中」而不是上一批的完成数（2026-12-15）。
+  if (run.kind === 'main') return en ? 'Thinking' : '思考中';
+  return en ? 'Working' : '在做';
 }
 
 /** 节点上的 Agent 标记（2026-12-08，差距报告 A3 · P1；参考 TapNow2 00:25：节点标题旁直接挂「生成中」）。 */

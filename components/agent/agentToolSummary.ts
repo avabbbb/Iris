@@ -290,7 +290,7 @@ export function toolReceiptHeadline(steps: ReadonlyArray<{ title: string; summar
   return sentence + (language === 'en' ? ` · ${steps.length} steps` : ` · ${steps.length} 步`);
 }
 
-/** 步骤卡头部：「3 个步骤 · 执行中」/「3 个步骤 · 已完成」/「… · 1 个失败」。只数真实状态。 */
+/** 步骤卡头部：「3 个步骤 · 执行中」/「… · 思考中」（一轮没结束）/「3 个步骤 · 已完成」/「… · 1 个失败」。只数真实状态。 */
 export function toolStepsHeadline(statuses: ReadonlyArray<'pending' | 'success' | 'error' | 'denied' | undefined>, running: boolean, language: Lang = 'zho'): { count: string; state: string; tone: 'active' | 'done' | 'error' | 'idle' } {
   const total = statuses.length;
   const failed = statuses.filter(status => status === 'error' || status === 'denied').length;
@@ -298,6 +298,8 @@ export function toolStepsHeadline(statuses: ReadonlyArray<'pending' | 'success' 
   const count = language === 'en' ? `${total} step${total === 1 ? '' : 's'}` : `${total} 个步骤`;
   if (pending && running) return { count, state: pick(language, '执行中', 'Running'), tone: 'active' };
   if (pending) return { count, state: pick(language, '未完成', 'Interrupted'), tone: 'idle' };
+  // 这一轮还在跑、只是这批工具都结束了（模型在想下一步）：不写「已完成」，那是收据的话（2026-12-15）。
+  if (running && !failed) return { count, state: pick(language, '思考中', 'Thinking'), tone: 'active' };
   if (failed) return { count, state: pick(language, `${failed} 个失败`, `${failed} failed`), tone: 'error' };
   return { count, state: pick(language, '已完成', 'Done'), tone: 'done' };
 }

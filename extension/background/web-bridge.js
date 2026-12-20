@@ -5,6 +5,7 @@ import { PAIRINGS_KEY, pairingTransition, readPairings, setPairingStatus } from 
 import { DIRECT_FETCH_CAPABILITY, DIRECT_FETCH_PORT_NAME, createDirectFetchHandler } from './direct-fetch.js';
 import { COMPANION_CAPABILITY } from './companion-bridge.js';
 import { BRIDGE_HOSTS_CAPABILITY, BRIDGE_SYNC_CAPABILITY } from './bridge-heartbeat.js';
+import { setPendingPairingBadge } from './action-badge.js';
 
 export const WEB_PORT_NAME = 'iris-web';
 export const WEB_PROTOCOL_VERSION = '1';
@@ -108,10 +109,14 @@ export function startWebBridge() {
     });
   });
 
+  // 有画布在「请求连接」时图标上挂待批准数，批准 / 拒绝后自动消失（service worker 重启后从存储重算）。
+  void readPairings().then(pairings => setPendingPairingBadge(pairings)).catch(() => {});
+
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes[PAIRINGS_KEY]) return;
     const before = changes[PAIRINGS_KEY].oldValue || {};
     const after = changes[PAIRINGS_KEY].newValue || {};
+    void setPendingPairingBadge(after).catch(() => {});
     for (const origin of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const oldStatus = before[origin]?.status;
       const newStatus = after[origin]?.status;

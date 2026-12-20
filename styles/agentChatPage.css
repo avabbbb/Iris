@@ -334,6 +334,8 @@
 }
 .iris-chat-page .agent-conversation--page .agent-composer .agent-approval-trigger { width: 28px; height: 28px; border-radius: var(--craft-r-sm); }
 .iris-chat-page .agent-conversation--page .agent-composer .agent-context-meter { display: none; }
+/* 外部 Agent 额度小签与上下文小签同款；聊天页照样显示（只在最近一次外部运行读到额度时才有）。 */
+.iris-chat-page .agent-conversation--page .agent-composer .agent-context-meter.agent-codex-quota { display: inline-flex; cursor: help; }
 /* 弹出菜单从胶囊上沿往上开，宽度不被胶囊裁掉。 */
 .iris-chat-page .agent-conversation--page .agent-composer .agent-attachment-menu { bottom: calc(100% + 12px); left: -8px; }
 
@@ -543,6 +545,16 @@
   border-radius: var(--craft-r-sm, 10px);
   background: var(--craft-hover);
 }
+.chat-side__byoa-skill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--craft-r-sm, 10px);
+  background: var(--craft-hover);
+}
+.chat-side__byoa-skill .chat-side__meta { margin: 0; min-width: 0; }
 .chat-side__byoa-turn-head {
   display: flex;
   align-items: center;
@@ -559,6 +571,53 @@
   font-size: 11px;
   line-height: 1.45;
 }
+
+/* 本机 Codex 会话（BYOA 路线 C ②）：只读最近几条 + 写一句让 Codex 接着做。 */
+.chat-side__codex-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.chat-side__codex-messages li {
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-side__codex-messages li b {
+  margin-right: 6px;
+  color: var(--isl-ink);
+  font-weight: 600;
+}
+.chat-side__codex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-side__codex-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chat-side__codex-compose textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid color-mix(in srgb, var(--isl-ink) 12%, transparent);
+  border-radius: var(--craft-r-sm, 10px);
+  padding: 6px 8px;
+  color: var(--isl-ink);
+  background: var(--isl-card);
+  font: inherit;
+  font-size: 12px;
+}
+.chat-side__codex-compose textarea:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+.chat-side__action:disabled { opacity: 0.5; cursor: default; }
 
 /* ── Craft · 空会话：奶蛙 + 一句话 + 居中的 composer（Hark 式），四个快捷入口退成一排安静的文字建议 ── */
 .iris-chat-page .agent-conversation--page[data-empty] .workflow-agent__body { justify-content: center; }
@@ -672,3 +731,6 @@
 }
 .agent-empty__setup:hover { text-decoration-color: currentColor; }
 .agent-empty__setup:focus-visible { outline: none; box-shadow: var(--craft-focus); border-radius: 4px; }
+
+/* 2026-12-14 Codex 会话行：本次用量单独一行（标题下），不挤标题行 */
+.chat-side__byoa-usage { display: flex; min-width: 0; }

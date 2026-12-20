@@ -60,6 +60,8 @@ export function canonicalLocalActionArgs(tool, args = {}) {
         agent: String(a.agent || '').trim().toLowerCase(),
         prompt: String(a.prompt || '').trim(),
         timeoutMs: Number(a.timeoutMs) || null,
+        // 接着做已有 Codex 会话：批准绑定到这条会话（没有时不出现，旧凭证哈希不变）。
+        ...(String(a.resumeThreadId || '').trim() ? { resumeThreadId: String(a.resumeThreadId).trim() } : {}),
       };
     case 'local.fs.write':
       return {

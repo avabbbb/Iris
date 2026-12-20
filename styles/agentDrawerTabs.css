@@ -163,3 +163,8 @@ button.agent-drawer-row:disabled { cursor: default; opacity: .6; }
   cursor: pointer;
 }
 .agent-next-steps__chip:hover { border-color: color-mix(in srgb, var(--isl-mint) 55%, transparent); background: color-mix(in srgb, var(--isl-mint) 10%, transparent); color: var(--isl-ink); }
+/* 合并 origin/main：「任务」里的奶家人 / 外部 Agent 两组（原 LOGO 菜单的新增、移除与外部运行）。 */
+.agent-drawer-row--add{color:var(--isl-ink-soft)}
+.agent-drawer-row--add:hover{color:var(--isl-ink)}
+.agent-drawer-row--add[aria-disabled="true"]{opacity:.5;cursor:default}
+.agent-drawer-row__note{margin:2px 12px 6px 28px;color:var(--isl-ink-soft);font-size:11px;line-height:1.5}

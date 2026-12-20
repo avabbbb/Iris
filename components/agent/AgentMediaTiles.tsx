@@ -47,7 +47,7 @@ export function AgentMediaTiles({ refs, nodes, max = 6, language = 'zho', compac
   return (
     <div className={'agent-media-tiles' + (compact ? ' is-compact' : '')} data-testid={testId} aria-label={en ? 'Referenced media' : '引用的素材'}>
       {shown.map(ref => <MediaTile key={ref.kind + ':' + (ref.id || ref.label)} refItem={ref} node={findReferenceNode(ref, nodes)} language={language} compact={compact} onOpen={onOpen} onRemove={onRemove} />)}
-      {overflow > 0 && <span className="agent-media-tile is-overflow" title={refs.slice(shown.length).map(ref => ref.label).join('、')}><span className="agent-media-tile__thumb">+{overflow}</span></span>}
+      {overflow > 0 && <span className="agent-media-tile is-overflow" data-tip={refs.slice(shown.length).map(ref => ref.label).join('、')}><span className="agent-media-tile__thumb">+{overflow}</span></span>}
     </div>
   );
 }
@@ -64,13 +64,13 @@ function MediaTile({ refItem, node, language, compact, onOpen, onRemove }: { ref
   const title = [missing ? (en ? `${label} (removed from canvas)` : `${label}（节点已不在画布上）`) : label, stateText, mediaSummary(refItem.media, language)].filter(Boolean).join('\n');
   return (
     <span className="agent-media-tile" data-missing={missing ? '' : undefined} data-state={state === 'ok' ? undefined : state} data-kind={node?.type}>
-      <button type="button" className="agent-media-tile__open" title={title} aria-label={(en ? 'Locate ' : '定位 ') + label + (stateText ? (en ? ` (${stateText})` : `（${stateText}）`) : '')} disabled={missing || !onOpen} onClick={() => onOpen?.(refItem)}>
+      <button type="button" className="agent-media-tile__open" data-tip={title} aria-label={(en ? 'Locate ' : '定位 ') + label + (stateText ? (en ? ` (${stateText})` : `（${stateText}）`) : '')} disabled={missing || !onOpen} onClick={() => onOpen?.(refItem)}>
         <span className="agent-media-tile__thumb">
           {thumb ? <img src={thumb} alt="" draggable={false} loading="lazy" /> : <TypeIcon node={missing ? undefined : node} size={compact ? 12 : 16} />}
           {node?.type === 'video' && !compact && <span className="agent-media-tile__play" aria-hidden="true"><Play size={9} fill="currentColor" /></span>}
           {duration && !compact && <span className="agent-media-tile__duration">{duration}</span>}
           {/* 状态角标：图标 + 颜色，文字给读屏与 tooltip（状态 = 图标 + 文字 + 颜色）。 */}
-          {stateText && <span className="agent-media-tile__state" data-state={state} title={stateText}>
+          {stateText && <span className="agent-media-tile__state" data-state={state} data-tip={stateText}>
             {state === 'missing' ? <ImageOff size={9} strokeWidth={2.5} aria-hidden="true" /> : <RefreshCw size={9} strokeWidth={2.5} aria-hidden="true" />}
             <span className="agent-media-tile__state-text">{stateText}</span>
           </span>}
@@ -86,7 +86,7 @@ function MediaTile({ refItem, node, language, compact, onOpen, onRemove }: { ref
 export function AgentMentionPill({ label, node, onOpen }: { label: string; node?: WorkflowNode; onOpen?: () => void }) {
   const thumb = useNodeThumb(node);
   return (
-    <button type="button" className="agent-mention-pill" data-missing={node ? undefined : ''} title={node ? label : label + '（节点已不在画布上）'} disabled={!node || !onOpen} onClick={onOpen}>
+    <button type="button" className="agent-mention-pill" data-missing={node ? undefined : ''} data-tip={node ? label : label + '（节点已不在画布上）'} disabled={!node || !onOpen} onClick={onOpen}>
       {thumb ? <img src={thumb} alt="" draggable={false} /> : <TypeIcon node={node} size={11} />}
       <span>{label}</span>
     </button>
@@ -96,7 +96,7 @@ export function AgentMentionPill({ label, node, onOpen }: { label: string; node?
 /** 用户气泡里 @ 的技能：与画布 @ 胶囊同一套行内样式，图标换成技能标记（对齐 oh-my-pi 气泡里的技能 chip）。 */
 export function AgentSkillPill({ label, title }: { label: string; title?: string }) {
   return (
-    <span className="agent-mention-pill agent-mention-pill--skill" data-kind="skill" title={title || label}>
+    <span className="agent-mention-pill agent-mention-pill--skill" data-kind="skill" data-tip={title || label}>
       <Sparkles size={11} aria-hidden="true" />
       <span>{label}</span>
     </span>

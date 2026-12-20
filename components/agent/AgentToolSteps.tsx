@@ -175,7 +175,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
     </ol>
   );
   return (
-    <section className="agent-steps" data-variant={variant === 'canvas' ? 'canvas' : undefined} data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={running ? '' : undefined} data-asking={live && focus?.toolName === 'iris_ask' && (focus.status || 'pending') === 'pending' ? '' : undefined} data-just-done={justDone && !running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}
+    <section className="agent-steps" data-variant={variant === 'canvas' ? 'canvas' : undefined} data-tone={headline.tone} data-checklist={checklist ? '' : undefined} data-folded={folded ? '' : undefined} data-live-card={live ? '' : undefined} data-asking={live && focus?.toolName === 'iris_ask' && (focus.status || 'pending') === 'pending' ? '' : undefined} data-just-done={justDone && !running ? '' : undefined} data-testid="agent-tool-steps" aria-label={en ? 'Tool calls' : '工具调用'}
       data-single={single ? '' : undefined} data-status={single ? onlyState : undefined}
       // 单调用组没有行：画布会话卡的轨迹行跳到这里（IrisAgentPanel jumpToMessage 按这两个属性找）。
       data-message-id={only?.id}
@@ -184,7 +184,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
       {foldable ? (
         <button type="button" className="agent-steps__head agent-steps__receipt" data-testid="agent-steps-receipt"
           aria-expanded={receiptInteractive ? open : undefined} aria-controls={receiptInteractive && (!single || open) ? outId : undefined}
-          disabled={!receiptInteractive} title={only?.toolName && only.toolName !== activities[0]?.verb ? only.toolName : undefined}
+          disabled={!receiptInteractive} data-tip={only?.toolName && only.toolName !== activities[0]?.verb ? only.toolName : undefined}
           onClick={() => setOpen(value => !value)}>
           {/* 完成：不画图标（Codex 桌面版的汇总行只有文字 + ›）；失败 / 未完成：一个灰色状态点。状态文字只给读屏——「（1 个失败）/（已中断）」已写在汇总里。 */}
           <span className="agent-steps__state" data-quiet=''>
@@ -192,7 +192,7 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
             <span className="agent-steps__state-text">{headline.state}</span>
           </span>
           {/* 一行写做了什么：单步「使用技能 vox-director」，多步「使用了 1 个技能，已浏览 2 项」；结果句给读屏。 */}
-          <span className="agent-steps__count" data-testid="agent-steps-canvas-receipt" title={activityHeadline}>{activityHeadline}</span>
+          <span className="agent-steps__count" data-testid="agent-steps-canvas-receipt" data-tip={activityHeadline}>{activityHeadline}</span>
           {formatCanvasSeconds(total) && <><span className="agent-steps__sep" aria-hidden="true">·</span><span className="agent-steps__elapsed">{formatCanvasSeconds(total)}</span></>}
           {/* 结果句和汇总是同一句时不再给读屏念第二遍。 */}
           {receiptLabel && receiptLabel !== activityHeadline && <span className="agent-steps__sr">{receiptLabel}</span>}
@@ -203,14 +203,14 @@ export function AgentToolSteps({ tools, running, language = 'zho', onStop, waiti
           <span className="agent-steps__avatar" aria-hidden="true" data-waiting={waiting}><AgentOrbIcon state={live ? orb : 'working'} naiwa={waiting} size={32} /></span>
           <span className="agent-steps__status">
             <strong className="agent-steps__now">{live ? focusTitle : headline.state}</strong>
-            {focusSummary && <span className="agent-steps__detail" title={focusSummary}>{focusSummary}</span>}
+            {focusSummary && <span className="agent-steps__detail" data-tip={focusSummary}>{focusSummary}</span>}
             {/* 当前步还没有摘要时，「第 k / N 步」就是第二行，不再空出一整行（T6）。 */}
             {!focusSummary && toggle}
           </span>
           {formatToolDuration(total) && <span className="agent-steps__elapsed">{formatToolDuration(total)}</span>}
           {live && checklist && onStop && stopReady && (
             <button type="button" className="agent-steps__stop" data-testid="agent-steps-stop" onClick={onStop}
-              aria-label={en ? 'Stop this turn' : '停止这一轮'} title={en ? 'Stop' : '停止'}>
+              aria-label={en ? 'Stop this turn' : '停止这一轮'} data-tip={en ? 'Stop' : '停止'}>
               <Square size={10} aria-hidden="true" /><span>{en ? 'Stop' : '停止'}</span>
             </button>
           )}
@@ -268,8 +268,8 @@ const ToolStep = memo(function ToolStep({ tool, running, current, now, language,
             : <span className="agent-step__disc is-failed"><X size={11} strokeWidth={2} /></span>}
         </span>
         <span className="agent-step__main">
-          <strong className="agent-step__name" title={tool.toolName && tool.toolName !== title ? tool.toolName : undefined}>{title}</strong>
-          {summaryText && <span className="agent-step__summary" title={summaryText}>{summaryText}</span>}
+          <strong className="agent-step__name" data-tip={tool.toolName && tool.toolName !== title ? tool.toolName : undefined}>{title}</strong>
+          {summaryText && <span className="agent-step__summary" data-tip={summaryText}>{summaryText}</span>}
           {/* 失败 / 拒绝：灰色后缀（TapNow「(failed)」），不刷红。 */}
           {(state === 'error' || state === 'denied') && !single && <span className="agent-step__failed">{state === 'denied' ? (en ? '(denied)' : '（已拒绝）') : (en ? '(failed)' : '（失败）')}</span>}
         </span>
@@ -281,7 +281,7 @@ const ToolStep = memo(function ToolStep({ tool, running, current, now, language,
       </div>
       {summary.thumbnails.length > 0 && (
         <div className="agent-step__thumbs">
-          {summary.thumbnails.map((thumb, index) => <img key={index} src={thumb.src} alt={thumb.alt} title={thumb.alt} loading="lazy" />)}
+          {summary.thumbnails.map((thumb, index) => <img key={index} src={thumb.src} alt={thumb.alt} data-tip={thumb.alt} loading="lazy" />)}
         </div>
       )}
       {skillText && (
@@ -355,11 +355,11 @@ const ActivityRow = memo(function ActivityRow({ tool, activity, language }: { to
         aria-expanded={expandable ? open : undefined}
         aria-controls={expandable && open ? outId : undefined}
         disabled={!expandable}
-        title={tool.toolName && tool.toolName !== activity.verb ? tool.toolName : undefined}
+        data-tip={tool.toolName && tool.toolName !== activity.verb ? tool.toolName : undefined}
         onClick={() => setOpen(value => !value)}
       >
         <span className="agent-act__verb">{activity.verb}</span>
-        {activity.target && <span className="agent-act__target" title={activity.target}>{activity.target}</span>}
+        {activity.target && <span className="agent-act__target" data-tip={activity.target}>{activity.target}</span>}
         {/* 失败 / 拒绝：灰色后缀（Codex「(exit 1)」），不刷红。 */}
         {failed && <span className="agent-act__failed">{state === 'denied' ? (en ? '(denied)' : '（已拒绝）') : (en ? '(failed)' : '（失败）')}</span>}
         {state === 'pending' && <span className="agent-act__failed">{en ? '(stopped)' : '（未完成）'}</span>}
@@ -375,7 +375,7 @@ const ActivityRow = memo(function ActivityRow({ tool, activity, language }: { to
 function Thumbs({ thumbnails }: { thumbnails: ReadonlyArray<{ src: string; alt: string }> }) {
   return (
     <div className="agent-act__thumbs" data-testid="agent-act-thumbs">
-      {thumbnails.map((thumb, index) => <img key={index} src={thumb.src} alt={thumb.alt} title={thumb.alt} loading="lazy" />)}
+      {thumbnails.map((thumb, index) => <img key={index} src={thumb.src} alt={thumb.alt} data-tip={thumb.alt} loading="lazy" />)}
     </div>
   );
 }

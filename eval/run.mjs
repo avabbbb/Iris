@@ -42,6 +42,7 @@ const GROUPS = {
   agent: ['agent'],
   environment: ['environment'],
   naiwa: ['naiwa'],
+  chat: ['chat'],
 };
 
 const GROUP_RUNNERS = {
@@ -49,6 +50,9 @@ const GROUP_RUNNERS = {
   agent: ['oracle', 'cli', 'mcp', 'codex'],
   environment: ['environment'],
   naiwa: ['oracle', 'cli', 'mcp'],
+  // chat-mock replays committed replies (zero model calls); `chat` drives the
+  // real Iris Chat kernel and is blocked unless explicitly opted in.
+  chat: ['chat-mock'],
 };
 
 const WRITE_COMMANDS = new Set(['workflow.apply', 'workflow.node.run', 'task.resume']);
@@ -527,6 +531,8 @@ async function cmdOracle(flags) {
  */
 function requiresAction(task) {
   if (task.expected?.expectsRejection) return true;
+  // A chat task is graded on the reply the turn produced; doing nothing cannot pass it.
+  if (Object.keys(task.expected?.predicates ?? {}).some(name => name.startsWith('chat.'))) return true;
   return (task.solution?.steps ?? []).some(
     step => WRITE_COMMANDS.has(step.command) || String(step.command).startsWith('runtime.'),
   );

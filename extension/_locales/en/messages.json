@@ -8,6 +8,9 @@
   "action_title": {
     "message": "Iris · Send to canvas"
   },
+  "action_title_pairing": {
+    "message": "Iris · A canvas wants to connect — open to allow"
+  },
   "menu_import_image": {
     "message": "Add image to Iris Desktop"
   },
@@ -57,7 +60,7 @@
     "message": "Web canvas"
   },
   "canvas_none": {
-    "message": "Not paired · request it in canvas Settings → Security"
+    "message": "Not paired · the canvas requests it automatically; click Allow here"
   },
   "canvas_connected": {
     "message": "Connected · receives media and prompts"

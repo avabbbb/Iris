@@ -60,7 +60,8 @@ describe('extension · dark only', () => {
     }
   });
 
-  it('ships as a new minor version', () => {
-    expect(JSON.parse(read('extension/manifest.json')).version).toBe('1.9.0');
+  it('ships as a new minor version (1.9.0 brought dark-only; later minors keep it)', () => {
+    const [major, minor] = String(JSON.parse(read('extension/manifest.json')).version).split('.').map(Number);
+    expect(major > 1 || (major === 1 && minor >= 9)).toBe(true);
   });
 });

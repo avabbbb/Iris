@@ -75,6 +75,33 @@ function buildFolderTree(entries: LocalFolderEntry[]): FolderNode {
   return root;
 }
 
+/** 每个文件夹源各自记住哪些子目录展开着（2026-12-15：默认全部收起，逐级展开）。 */
+export const LOCAL_FOLDER_EXPANDED_KEY_PREFIX = 'iris-local-folder-expanded:';
+
+function readExpandedFolders(sourceId: string | null): Set<string> {
+  if (!sourceId) return new Set();
+  try {
+    const raw = globalThis.localStorage?.getItem(LOCAL_FOLDER_EXPANDED_KEY_PREFIX + sourceId);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeExpandedFolders(sourceId: string | null, expanded: ReadonlySet<string>) {
+  if (!sourceId) return;
+  try {
+    const key = LOCAL_FOLDER_EXPANDED_KEY_PREFIX + sourceId;
+    if (expanded.size) globalThis.localStorage?.setItem(key, JSON.stringify([...expanded]));
+    else globalThis.localStorage?.removeItem(key);
+  } catch {
+    // 隐私模式 / 配额满：只是不记住展开状态，不影响浏览。
+  }
+}
+
+const sortedFolders = (node: FolderNode) => [...node.folders.values()].sort((left, right) => left.name.localeCompare(right.name));
+
 function formatBytes(bytes: number) {
   if (!Number.isFinite(bytes) || bytes <= 0) return '';
   if (bytes < 1024) return `${bytes} B`;
@@ -176,7 +203,8 @@ export const LocalFolderBrowser: React.FC<LocalFolderBrowserProps> = ({ language
   // 焦点在文件卡上时打字即筛选，↓ 从筛选框进入网格，方向键移动，Esc 先清空筛选。
   const gridKeys = useSearchGridKeyboard({ query, onQueryChange: setQuery, itemSelector: '.local-folder-card' });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
+  // 子目录默认收起成一叠（渐进展开）；展开过的按文件夹源记在 localStorage。
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => readExpandedFolders(sourceId ?? null));
   const [sourceCollapsed, setSourceCollapsed] = useState(false);
   const lastClickedIndex = useRef(-1);
   const [dropping, setDropping] = useState(false);
@@ -236,7 +264,7 @@ export const LocalFolderBrowser: React.FC<LocalFolderBrowserProps> = ({ language
     return () => { cancelled = true; };
   }, [activeId, scan]);
 
-  useEffect(() => { setSelected(new Set()); setSourceCollapsed(false); }, [activeId]);
+  useEffect(() => { setSelected(new Set()); setSourceCollapsed(false); setExpandedFolders(readExpandedFolders(activeId)); }, [activeId]);
 
   const pick = useCallback(async () => {
     setNotice(null);
@@ -330,19 +358,21 @@ export const LocalFolderBrowser: React.FC<LocalFolderBrowserProps> = ({ language
     if (keyword && !entry.relativePath.toLowerCase().includes(keyword)) return false;
     return true;
   }, [kindFilter, query]);
-  // 渲染顺序即 Shift 连选的顺序；折叠的目录不参与可见范围（筛选时自动展开）。
+  // 筛选 / 搜索时匹配项所在的目录自动展开；否则只有用户展开过的才展开。
+  const folderOpen = useCallback((path: string) => filtering || expandedFolders.has(path), [expandedFolders, filtering]);
+  // 渲染顺序即 Shift 连选的顺序：每一层先子目录、后散文件；收起的目录不参与可见范围（「全选可见」也只选这些）。
   const orderedEntries = useMemo(() => {
     const result: LocalFolderEntry[] = [];
     const walk = (node: FolderNode) => {
-      for (const entry of node.entries) if (matchesEntry(entry)) result.push(entry);
-      for (const child of node.folders.values()) {
-        if (!filtering && collapsedFolders.has(child.path)) continue;
+      for (const child of sortedFolders(node)) {
+        if (!folderOpen(child.path)) continue;
         walk(child);
       }
+      for (const entry of node.entries) if (matchesEntry(entry)) result.push(entry);
     };
     walk(tree);
     return result;
-  }, [collapsedFolders, filtering, matchesEntry, tree]);
+  }, [folderOpen, matchesEntry, tree]);
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
     const walk = (node: FolderNode): number => {
@@ -384,12 +414,29 @@ export const LocalFolderBrowser: React.FC<LocalFolderBrowserProps> = ({ language
     });
   };
   const toggleFolder = (path: string) => {
-    setCollapsedFolders(current => {
+    setExpandedFolders(current => {
       const next = new Set(current);
       if (next.has(path)) next.delete(path);
       else next.add(path);
+      writeExpandedFolders(activeId, next);
       return next;
     });
+  };
+  /** 收起的目录那一叠的封面：子树里最前面的最多 3 个匹配项（先自己这一层，再往下）。 */
+  const pilePreview = (node: FolderNode, limit = 3) => {
+    const out: LocalFolderEntry[] = [];
+    const walk = (current: FolderNode) => {
+      for (const entry of current.entries) {
+        if (out.length >= limit) return;
+        if (matchesEntry(entry)) out.push(entry);
+      }
+      for (const child of sortedFolders(current)) {
+        if (out.length >= limit) return;
+        walk(child);
+      }
+    };
+    walk(node);
+    return out;
   };
 
   const insertSelected = async () => {
@@ -480,33 +527,77 @@ export const LocalFolderBrowser: React.FC<LocalFolderBrowserProps> = ({ language
     );
   };
 
+  const renderPile = (child: FolderNode) => {
+    const count = folderCounts.get(child.path) || 0;
+    const preview = pilePreview(child);
+    return (
+      <div key={child.path} className="local-folder-group is-collapsed" data-testid={`local-folder-group-${child.path}`}>
+        <button
+          type="button"
+          className="local-folder-pile"
+          aria-expanded={false}
+          aria-label={zho ? `展开文件夹 ${child.name}，${count} 项` : `Expand folder ${child.name}, ${count} items`}
+          title={child.path}
+          onClick={() => toggleFolder(child.path)}
+          data-testid={`local-folder-pile-${child.path}`}
+        >
+          <span className="local-folder-pile__stack" data-count={preview.length} aria-hidden>
+            {preview.length
+              ? preview.map((entry, index) => (
+                <span key={entry.relativePath} className="local-folder-pile__layer" style={{ '--pile-i': index } as React.CSSProperties}>
+                  <LocalFolderThumb entry={entry} />
+                </span>
+              ))
+              : <span className="local-folder-pile__layer"><span className="local-folder-card__thumb"><FolderOpen size={14} /></span></span>}
+          </span>
+          <span className="local-folder-pile__meta">
+            <FolderOpen size={11} aria-hidden />
+            <span className="local-folder-group__name">{child.name}</span>
+            <span className="local-folder-group__count">{count}</span>
+          </span>
+        </button>
+      </div>
+    );
+  };
+
   const renderFolder = (node: FolderNode) => {
     const folderEntries = node.entries.filter(matchesEntry);
-    const children = [...node.folders.values()]
-      .filter(child => (folderCounts.get(child.path) || 0) > 0)
-      .sort((left, right) => left.name.localeCompare(right.name));
+    const children = sortedFolders(node).filter(child => (folderCounts.get(child.path) || 0) > 0);
+    // 每一层先子目录、后散文件。连续收起的子目录排成一格一叠，展开的占整行。
+    const blocks: React.ReactNode[] = [];
+    let piles: FolderNode[] = [];
+    const flushPiles = () => {
+      if (!piles.length) return;
+      blocks.push(<div key={'piles-' + piles[0].path} className="local-folder-group__items local-folder-group__piles">{piles.map(renderPile)}</div>);
+      piles = [];
+    };
+    for (const child of children) {
+      if (!folderOpen(child.path)) { piles.push(child); continue; }
+      flushPiles();
+      blocks.push(
+        <div key={child.path} className="local-folder-group is-expanded" data-testid={`local-folder-group-${child.path}`}>
+          <button
+            type="button"
+            className="local-folder-group__head"
+            aria-expanded
+            disabled={filtering}
+            title={filtering ? (zho ? '筛选时自动展开' : 'Expanded while filtering') : undefined}
+            onClick={() => toggleFolder(child.path)}
+          >
+            <ChevronDown size={12} />
+            <FolderOpen size={12} />
+            <span className="local-folder-group__name">{child.name}</span>
+            <span className="local-folder-group__count">{folderCounts.get(child.path) || 0}</span>
+          </button>
+          <div className="local-folder-group__children">{renderFolder(child)}</div>
+        </div>,
+      );
+    }
+    flushPiles();
     return (
       <>
+        {blocks}
         {folderEntries.length > 0 && <div className="local-folder-group__items">{folderEntries.map(renderCard)}</div>}
-        {children.map(child => {
-          const collapsed = !filtering && collapsedFolders.has(child.path);
-          return (
-            <div key={child.path} className="local-folder-group" data-testid={`local-folder-group-${child.path}`}>
-              <button
-                type="button"
-                className="local-folder-group__head"
-                aria-expanded={!collapsed}
-                onClick={() => toggleFolder(child.path)}
-              >
-                {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-                <FolderOpen size={12} />
-                <span className="local-folder-group__name">{child.name}</span>
-                <span className="local-folder-group__count">{folderCounts.get(child.path) || 0}</span>
-              </button>
-              {!collapsed && <div className="local-folder-group__children">{renderFolder(child)}</div>}
-            </div>
-          );
-        })}
       </>
     );
   };
