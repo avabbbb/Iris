@@ -22,9 +22,10 @@ import '../../styles/naiwaTeam.css';
 
 const PROJECT_BRIEF_TAG = 'project-brief';
 const APPROVAL_MODES_UI: ReadonlyArray<{ mode: ApprovalMode; zho: string; en: string }> = [
-  { mode: 'always-ask', zho: '手动', en: 'Manual' },
-  { mode: 'write', zho: '智能', en: 'Smart' },
-  { mode: 'yolo', zho: '自动', en: 'Auto' },
+  // 2026-12-20：与输入框权限按钮同名（询问 / 自动 / 完全访问）；这里设的是新对话的默认值，每段对话可在输入框里单独改。
+  { mode: 'always-ask', zho: '询问', en: 'Ask' },
+  { mode: 'write', zho: '自动', en: 'Auto' },
+  { mode: 'yolo', zho: '完全访问', en: 'Full Access' },
 ];
 const SOUND_PRESETS: ReadonlyArray<{ preset: NaiwaSpriteSoundPreset; zho: string; en: string; bars: readonly number[] }> = [
   { preset: 1, zho: '柔和软糖', en: 'Soft Clay', bars: [0.32, 0.58, 0.92, 0.66, 0.44, 0.72, 0.38] },
@@ -219,10 +220,10 @@ export function CanvasPreferencesPopover({
   );
 
   const modeHint = approvalMode === 'always-ask'
-    ? (en ? 'Agent asks before modifying canvas or spending credits.' : '手动：Agent 修改画布或产生费用前都会先问你。')
+    ? (en ? 'Agent asks before modifying canvas or spending credits.' : '询问：Agent 修改画布或产生费用前都会先问你。')
     : approvalMode === 'write'
-      ? (en ? 'Agent builds canvas cards directly; spend & delete still confirm.' : '智能：可直接搭卡片，付费与删除硬闸仍逐次确认。')
-      : (en ? 'Auto within active spend grant; ungranted spend & delete still ask.' : '自动：在有效预算授权内自动推进，未授权付费与删除仍拦截。');
+      ? (en ? 'Agent builds canvas cards directly; spend & delete still confirm.' : '自动：可直接搭卡片，付费与删除硬闸仍逐次确认。')
+      : (en ? 'Auto within active spend grant; ungranted spend & delete still ask.' : '完全访问：在有效预算授权内自动推进，未授权付费、删除、本机写入 / 执行仍拦截。');
 
   return (
     <div ref={rootRef} data-workflow-overlay onPointerDown={e => e.stopPropagation()}>

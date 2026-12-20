@@ -629,10 +629,32 @@ export interface WorkflowDraftConnectionChange {
   after?: WorkflowConnection;
 }
 
+/**
+ * 写入这次 ChangeSet 的 Agent 会话（2026-12-19，Raycast taste P0-2）：Timeline 的 rev 行写「· 会话名」，并能「打开线程 ›」跳回那段对话。
+ * 只在 actor = 'agent' 且写入来自内置 Agent 会话时记录；旧数据没有这个字段。
+ */
+export interface WorkflowDraftAgentAttribution {
+  /** 内置会话 id（iris.agent.sessions.<画布 id> 里的会话）。 */
+  sessionId: string;
+  /** 写入时的会话名（侧栏标题，或第一轮的问题开头）；显示时优先用会话目录里的最新标题。 */
+  name?: string;
+  /** 子 Agent 的角色（总管给的名字，如「分镜」）；主会话为空。 */
+  role?: string;
+  /**
+   * 子 Agent 的父会话（派出它的主面板会话，2026-12-20 Raycast taste P1-3）。子 Agent 没有自己的会话库（AGENTS.md §1.2），
+   * 所以 sessionId 也写父会话（「打开线程 ›」回到派发它的那段对话），这里再单独记一次，读的一方据此认出「这是子 Agent 写的」。
+   */
+  parentSessionId?: string;
+  /** 子 Agent 的运行 id（useCanvasAgentStore.subRuns 的键）；主会话为空。 */
+  subagentId?: string;
+}
+
 export interface WorkflowDraftChangeSet {
   id: string;
   at: string;
   actor: WorkflowDraftActor;
+  /** 哪个 Agent 会话写的（可选，旧 rev 没有）。 */
+  agent?: WorkflowDraftAgentAttribution;
   intent: string;
   status: WorkflowDraftChangeSetStatus;
   baseDraftVersion: number;
@@ -748,6 +770,8 @@ export interface WorkflowMutationEnvelope {
   intent?: string;
   ops: WorkflowDocumentOperation[];
   expectedObjectVersions?: Record<string, number>;
+  /** 写入来自哪个 Agent 会话（只在 source = 'agent' 时记进 ChangeSet；不参与幂等哈希）。 */
+  agent?: WorkflowDraftAgentAttribution;
 }
 
 export interface StylePreset {

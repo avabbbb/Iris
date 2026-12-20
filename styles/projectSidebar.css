@@ -203,18 +203,68 @@
   content: '';
 }
 .project-sidebar__session[data-state='unread'] .project-sidebar__session-title { color: var(--isl-ink); font-weight: 600; }
-/* 进行中：标题后一个 6px 强调色小点，轻微呼吸；减弱动效时静止。 */
-.project-sidebar__marker {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
+/*
+ * 行尾状态列（Raycast taste P0-1：结构学 Raycast 的「•••／蓝点／虚线圈」，颜色用 Iris token）。
+ * 14px 宽、靠右，空闲时留空位保持对齐；整行不着色，只有这个小标记。
+ */
+.project-sidebar__status {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 14px;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+/* 需要你（等批准 / 等回答 / 写入冲突）：暖橙圆 + 三个小点（sun 与 coral 混出来的橙，不另加颜色）。 */
+.project-sidebar__status[data-status='approval'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5px;
+  width: 12px;
+  height: 12px;
+  flex-basis: 12px;
+  margin: 0 1px;
+  border-radius: var(--isl-r-round, 999px);
+  background: color-mix(in srgb, var(--isl-sun) 50%, var(--isl-coral));
+}
+.project-sidebar__status[data-status='approval'] i {
+  display: block;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--isl-on-accent);
+}
+/* 出错：珊瑚色小点。 */
+.project-sidebar__status[data-status='error']::before {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--isl-r-round, 999px);
+  background: var(--isl-coral);
+  content: '';
+}
+/* 运行中：10px 虚线圈慢转（墨色，低调）；减弱动效时静止。 */
+.project-sidebar__status[data-status='running']::before {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--isl-ink) 55%, transparent);
+  border-radius: var(--isl-r-round, 999px);
+  content: '';
+  animation: project-sidebar-spin 2.4s linear infinite;
+}
+/* 有新结果：薄荷强调色小点。 */
+.project-sidebar__status[data-status='unread']::before {
+  width: 7px;
+  height: 7px;
   border-radius: var(--isl-r-round, 999px);
   background: var(--isl-mint);
-  animation: project-sidebar-breathe 1.6s var(--ease-standard) infinite;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--isl-mint) 22%, transparent);
+  content: '';
 }
-@keyframes project-sidebar-breathe { 50% { opacity: .35; } }
+@keyframes project-sidebar-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .project-sidebar__marker { animation: none; }
+  .project-sidebar__status[data-status='running']::before { animation: none; }
 }
 .project-sidebar__avatar {
   /* 头像 = NaiwaAgent avatar 档（20px）+ listMark：在做 = 身份色 270° 弧，等你 = 虚线环 + ?，做完 / 空闲 = 灰下去（styles/naiwa.css）。 */
@@ -226,23 +276,6 @@
 }
 .project-sidebar__session-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-sidebar__time { flex: 0 0 auto; color: var(--isl-ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
-/* 「新」徽标（参考 Inspora sidebar-active-state）：Agent 在用户没看时回复了。小号、强调色底、斜体微斜。 */
-.project-sidebar__badge {
-  flex: 0 0 auto;
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: var(--isl-r-xs);
-  background: var(--isl-mint);
-  /* 黑字压薄荷底（--isl-on-accent 压 --isl-mint ≈ 11:1，AA）。 */
-  color: var(--isl-on-accent);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
 .project-sidebar__empty { padding: 6px 8px; color: var(--isl-ink-soft); font-size: 11px; }
 
 .project-sidebar__user {
@@ -305,3 +338,82 @@
 
 /* 「总台」下的团队行（NaiwaTeam compact）：领队奶蛙 + 画布上活动中的家人 + 一句摘要，与会话行同一左缘。 */
 .project-sidebar__team { display: flex; align-items: center; min-width: 0; padding: 2px 10px 4px; overflow: hidden; }
+
+/*
+ * 会话行的「…」与置顶 / 稍后处理 / 已完成（2026-12-20，Raycast taste 余项）。
+ * 「…」悬停 / 聚焦 / 菜单打开时才出现，盖在时间那一格上；菜单就地展开在这一行下面（不浮出侧栏，不会被列表滚动区裁掉）。
+ */
+.project-sidebar__session-item { position: relative; min-width: 0; }
+.project-sidebar__session-more {
+  position: absolute;
+  top: 4px;
+  right: 22px;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--isl-r-sm, 6px);
+  background: var(--isl-surface-2);
+  color: var(--isl-ink-soft);
+  opacity: 0;
+  cursor: pointer;
+}
+.project-sidebar__session-item:hover .project-sidebar__session-more,
+.project-sidebar__session-item:focus-within .project-sidebar__session-more,
+.project-sidebar__session-item[data-menu-open='true'] .project-sidebar__session-more { opacity: 1; }
+.project-sidebar__session-more:hover,
+.project-sidebar__session-item[data-menu-open='true'] .project-sidebar__session-more { color: var(--isl-ink); background: color-mix(in srgb, var(--isl-ink) 12%, var(--isl-surface-2)); }
+.project-sidebar__session-item:hover .project-sidebar__time,
+.project-sidebar__session-item:focus-within .project-sidebar__time,
+.project-sidebar__session-item[data-menu-open='true'] .project-sidebar__time { visibility: hidden; }
+.project-sidebar__pin { flex: 0 0 auto; color: var(--isl-ink-soft); transform: rotate(35deg); }
+.project-sidebar__session-menu {
+  display: grid;
+  gap: 1px;
+  margin: 2px 0 4px;
+  padding: 4px;
+  border: 1px solid var(--isl-border);
+  border-radius: var(--isl-r-control, 10px);
+  background: var(--isl-surface, var(--isl-card));
+}
+.project-sidebar__session-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--isl-r-sm, 6px);
+  background: transparent;
+  color: var(--isl-ink);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.project-sidebar__session-menu button:hover { background: var(--isl-surface-2); }
+.project-sidebar__session-menu button svg { flex: 0 0 auto; color: var(--isl-ink-soft); }
+.project-sidebar__session-menu button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-sidebar__session-menu-label { padding: 4px 8px 2px; color: var(--isl-ink-soft); font-size: 10.5px; font-weight: 600; }
+.project-sidebar__session-menu-sep { height: 1px; margin: 3px 4px; background: var(--isl-border); }
+.project-sidebar__fold { min-width: 0; }
+.project-sidebar__fold-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--isl-r-sm, 6px);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: 11px;
+  cursor: pointer;
+}
+.project-sidebar__fold-toggle:hover { background: var(--isl-surface-2); color: var(--isl-ink); }
+.project-sidebar__fold-toggle svg { transition: transform 120ms ease; }
+.project-sidebar__fold-toggle[aria-expanded='true'] svg { transform: rotate(90deg); }
+.project-sidebar__fold-list { margin-left: 4px; }
+.project-sidebar__fold[data-lane='done'] .project-sidebar__session-title { color: var(--isl-ink-soft); }

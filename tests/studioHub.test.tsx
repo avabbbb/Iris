@@ -12,6 +12,7 @@ import type { StudioMediaItem } from '../components/studio/StudioMediaBrowser';
 import { listBundledProductionSkills } from '../services/productionSkillCatalog';
 import { useSkillHubStore } from '../stores/useSkillHubStore';
 import { HISTORY_FAVORITES_KEY, useStudioHubStore } from '../stores/useStudioHubStore';
+import { useAgentSessionDirectoryStore } from '../stores/useAgentSessionDirectoryStore';
 import { useUserSkillsStore } from '../stores/useUserSkillsStore';
 import { SKILL_ORDER_KEY } from '../components/studio/skillOrder';
 import { PlanSteps } from '../components/agent/plan/PlanSteps';
@@ -88,6 +89,48 @@ describe('StudioHub window', () => {
     await waitFor(() => expect((within(dialog).getAllByRole('button', { name: '使用' })[0] as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(within(dialog).getAllByRole('button', { name: '使用' })[0]);
     await waitFor(() => expect(attach).toHaveBeenCalledWith(expect.objectContaining({ id: bundled.id })));
+  });
+
+  it('Skills cards: a clean cover tile whose hover pill carries title, tags and @author · license; the full credit is on aria-describedby', async () => {
+    render(<StudioHub language="zho" historyItems={[]} onRemoveHistory={vi.fn()} />);
+    act(() => useStudioHubStore.getState().openHub('skills', 'all'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.querySelector('.studio-hub__card-desc, .studio-hub__card-body, .studio-hub__meta-pill')).toBeNull();
+    const voxCard = dialog.querySelector('[data-key="bundled:community.vox-director"]') as HTMLElement;
+    expect(voxCard.querySelector('.studio-hub__card-cover img')).toBeTruthy();
+    expect(voxCard.querySelector('.studio-hub__card-title')?.textContent).toBe('VOX Skill');
+    expect(voxCard.querySelector('.studio-hub__card-meta')?.textContent).toBe('视频 • 文案');
+    expect(voxCard.querySelector('.studio-hub__card-credit')?.textContent).toBe('@Alisa0808 · MIT');
+    expect(within(voxCard).getByTestId('skill-card-credit')).toHaveTextContent('作者 Alisa Qian (@Alisa0808) · 许可 MIT · 来源 Alisa0808/vox-director');
+    const open = within(voxCard).getByRole('button', { name: '查看 VOX Skill 详情' });
+    const describedBy = (open.getAttribute('aria-describedby') || '').split(' ');
+    expect(describedBy.map(id => document.getElementById(id)?.textContent).join(' ')).toContain('作者 Alisa Qian (@Alisa0808)');
+    expect(within(voxCard).getByRole('button', { name: '收藏 VOX Skill' })).toBeTruthy();
+    expect(within(dialog).getAllByTestId('skill-card-credit').length).toBeGreaterThanOrEqual(listBundledProductionSkills().length);
+  });
+
+  it('Skills detail inside the original shell: big cover + showcase strip, title, tags, credit (author · source · license) and one Use', async () => {
+    render(<StudioHub language="zho" historyItems={[]} onRemoveHistory={vi.fn()} />);
+    act(() => useStudioHubStore.getState().openHub('skills', 'all'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: '查看 VOX Skill 详情' }));
+    const thumbs = await within(dialog).findByTestId('skill-detail-gallery');
+    // 外壳不变：左栏还在，顶栏仍是「‹ Skills」返回。
+    expect(dialog.querySelector('.studio-hub__side')).toBeTruthy();
+    expect(dialog.querySelector('.studio-hub__head .studio-hub__btn')?.textContent).toBe('Skills');
+    expect(within(dialog).getByRole('heading', { name: /VOX Skill/ })).toBeTruthy();
+    const credit = within(dialog).getByTestId('skill-credit');
+    expect(credit).toHaveTextContent('Alisa Qian');
+    expect(credit).toHaveTextContent('@Alisa0808');
+    expect(credit).toHaveTextContent('许可MIT');
+    expect(within(credit).getByRole('link', { name: /来源/ })).toHaveAttribute('href', expect.stringContaining('github.com'));
+    expect(dialog.querySelector('.skill-hub__hero-tags')?.textContent).toContain('视频');
+    expect(within(dialog).getAllByRole('button', { name: '使用' })).toHaveLength(1);
+    const buttons = within(thumbs).getAllByRole('button');
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(buttons[2]);
+    expect(buttons[2]).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByTestId('skill-detail-cover').querySelector('img')?.getAttribute('alt')).toBe('示例作品 2');
   });
 
   it('Skills: Alt + arrow keys reorder the cards, the order persists to localStorage, and a recipe Skill shows its steps as a plan', async () => {
@@ -187,6 +230,43 @@ describe('StudioHub history Agent filter and Timeline', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '定位节点' }));
     expect(focus).toHaveBeenCalledWith(project.id, ['n1']);
     expect(useStudioHubStore.getState().open).toBe(false);
+  });
+
+  it('timeline: an agent rev names its session, lists node changes with counts, and opens the thread', async () => {
+    let project = createWorkflowProject('署名测试');
+    const step = (actor: 'ui' | 'agent', ops: Parameters<typeof applyWorkflowDraftChangeSet>[1]['ops'], agent?: { sessionId: string; name?: string }) => {
+      const result = applyWorkflowDraftChangeSet(project, { actor, intent: 'test', ops, ...(agent ? { agent } : {}) });
+      if (result.ok === false) throw new Error(result.error.message);
+      project = result.project;
+    };
+    step('ui', [{ type: 'add_node', node: { ...createWorkflowNode('n1', 'image', { x: 0, y: 0 }), title: '图片 1' } }]);
+    step('agent', [
+      { type: 'update_node', id: 'n1', metadata: { prompt: '雨夜' } },
+      { type: 'add_node', node: { ...createWorkflowNode('n2', 'video', { x: 400, y: 0 }), title: '片尾' } },
+    ], { sessionId: 's-poster', name: '写入时的名字' });
+    useWorkflowStore.setState({ projects: [project], activeProjectId: project.id });
+    const open = vi.fn();
+    useAgentSessionDirectoryStore.setState({ projectId: project.id, sessions: [{ id: 's-poster', title: '海报配色', updatedAt: new Date().toISOString() }], activeId: 'other', busy: false, seenAt: {}, handlers: { open, create: vi.fn() } });
+    render(<StudioHub language="zho" historyItems={[]} onRemoveHistory={vi.fn()} />);
+    act(() => useStudioHubStore.getState().openHub('timeline', project.id));
+    const dialog = await screen.findByRole('dialog');
+    const options = within(within(dialog).getByRole('listbox')).getAllByRole('option');
+    // 目录里的最新标题优先于写入时记下的名字；旧的 / 用户写入没有署名。
+    expect(within(options[0]).getByTestId('timeline-agent')).toHaveTextContent('· 海报配色');
+    expect(within(options[1]).queryByTestId('timeline-agent')).toBeNull();
+    fireEvent.click(within(options[0]).getByText(/Agent 添加了/));
+    const counts = within(options[0]).getByLabelText('新增 1 个，删除 0 个，修改 1 个');
+    expect(counts).toHaveTextContent('+1~1');
+    const changes = within(options[0]).getByTestId('timeline-changes');
+    const rows = within(changes).getAllByRole('listitem');
+    expect(rows.map(row => row.getAttribute('data-marker'))).toEqual(['add', 'change']);
+    expect(rows[0]).toHaveTextContent('+片尾视频');
+    expect(rows[1]).toHaveTextContent('~图片 1提示词');
+    expect(within(options[0]).getByRole('button', { name: '恢复到此版本' })).toBeTruthy();
+    fireEvent.click(within(options[0]).getByTestId('timeline-open-thread'));
+    expect(open).toHaveBeenCalledWith('s-poster');
+    expect(useStudioHubStore.getState().open).toBe(false);
+    useAgentSessionDirectoryStore.setState({ projectId: null, sessions: [], activeId: '', handlers: null });
   });
 
   it('timeline: restoring asks first, saves a safety snapshot and commits one undoable change', async () => {

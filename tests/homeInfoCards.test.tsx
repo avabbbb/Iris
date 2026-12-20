@@ -67,7 +67,8 @@ describe('「新」 badge contrast (dark only, AA)', () => {
 
   it('black on-accent label on the mint fill, ≥ 4.5:1, with no light-theme override left', () => {
     const css = readFileSync('styles/projectSidebar.css', 'utf8');
-    expect(css).toMatch(/\.project-sidebar__badge \{[^}]*background: var\(--isl-mint\);[^}]*color: var\(--isl-on-accent\);/);
+    // 2026-12-19：「新」徽标换成状态列的薄荷点；仍压 on-accent 的只剩「需要你」橙圆里的三个小点。
+    expect(css).toMatch(/\.project-sidebar__status\[data-status='approval'\] i \{[^}]*background: var\(--isl-on-accent\);/);
     expect(css).not.toMatch(/data-theme/);
     expect(token('--isl-on-accent')).toBe('#0a0a0b');
     expect(ratio(token('--isl-on-accent'), token('--isl-mint'))).toBeGreaterThanOrEqual(4.5);

@@ -264,7 +264,7 @@
 .agent-plan .agent-plan__group { display: inline-flex; min-width: 0; align-items: center; gap: 4px; }
 .agent-plan .agent-plan__model .flv-machine,
 .agent-plan .agent-plan__group-name { color: var(--isl-ink); }
-.agent-plan__assets { display: grid; min-width: 0; gap: 8px; margin: 8px 8px 0; border-radius: 10px; padding: 6px 8px; background: color-mix(in srgb, var(--isl-ink) 4%, transparent); }
+.agent-plan__assets { display: grid; min-width: 0; gap: 8px; margin: 8px 8px 0; border-radius: var(--card-r-inner, 6px); padding: 6px 8px; background: color-mix(in srgb, var(--isl-ink) 4%, transparent); }
 .agent-plan__toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; border: 0; padding: 2px 0; color: var(--isl-ink); background: transparent; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .agent-plan__toggle > strong { font-weight: 650; }
 .agent-plan__toggle > span { display: inline-flex; align-items: center; gap: 2px; color: var(--isl-ink-soft); font-size: 11px; }
@@ -273,7 +273,7 @@
 .agent-plan__toggle svg.is-open { transform: rotate(90deg); }
 .agent-plan__assets .iris-plan { max-height: 240px; overflow: auto; font-size: 11px; }
 .agent-plan__mandate { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 8px 0; color: var(--isl-ink-soft); font-size: 11px; }
-.agent-plan__mandate input[type='number'] { width: 48px; height: 22px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--isl-ink) 14%, transparent); border-radius: 6px; color: var(--isl-ink); background: var(--isl-card); font: inherit; }
+.agent-plan__mandate input[type='number'] { width: 48px; height: 22px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--isl-ink) 14%, transparent); border-radius: var(--card-r-key, 4px); color: var(--isl-ink); background: var(--isl-card); font: inherit; }
 .agent-plan__note { margin: 0; padding: 0 4px; color: var(--p-ghost, var(--isl-ink-ghost)); font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
 .agent-conversation__body > .agent-plan-wrap, .workflow-agent__body > .agent-plan-wrap { margin: 0 0 8px; max-height: 60%; overflow: auto; }
 @media (prefers-reduced-motion: reduce) { .agent-turn-rail__tick { transition: none; } }

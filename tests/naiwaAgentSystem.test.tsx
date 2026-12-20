@@ -529,13 +529,13 @@ describe('奶家人团队（多 Agent，照 TapNow Super Agent 组织图）', ()
 describe('奶蛙接进产品（2026-12-03 第二次提交）', () => {
   const src = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
-  it('sidebar avatars carry listMark; the coordinator row mounts the compact team from real canvas sessions only', () => {
+  it('sidebar avatars carry listMark; the duplicate team row is gone (status column + thread cards are the primary places, 2026-12-20)', () => {
     const sidebar = src('components/project/ProjectSidebar.tsx');
     const avatars = sidebar.match(/<NaiwaAgent [^>]*\/>/g) ?? [];
-    expect(avatars.length).toBeGreaterThanOrEqual(2);
+    expect(avatars.length).toBeGreaterThanOrEqual(1);
     for (const tag of avatars) expect(tag).toMatch(/\blistMark\b/);
-    expect(sidebar).toMatch(/<NaiwaTeam variant=\{'compact'\}/);
-    expect(sidebar).toMatch(/naiwaTeamMembersFromCanvasLive\(canvasLive/);
+    expect(sidebar).not.toMatch(/<NaiwaTeam variant=\{'compact'\}/);
+    expect(sidebar).not.toMatch(/requestCanvasCoordinatorDesk/);
     // 侧栏 / 胶囊 / 卡片的注释里不再有「外环」。
     for (const path of ['components/project/ProjectSidebar.tsx', 'styles/projectSidebar.css', 'components/agent/AgentWorkingOrb.tsx']) expect(src(path), path).not.toMatch(/外环颜色|身份色环、|奶蛙与它的外环|按会话着色的外环/);
   });

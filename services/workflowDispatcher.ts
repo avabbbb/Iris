@@ -23,7 +23,7 @@ import { isWorkflowNodeTool, resolveWorkflowNodeToolCommand, workflowNodeToolIsP
 import { getWorkflowOperationCapabilityByNodeTool, parseWorkflowOperationNodeToolArguments } from '../components/workflow/operationRegistry';
 import { getWorkflowPersistenceError, useWorkflowStore } from '../components/workflow/store';
 import { reorderReferenceOperations } from '../components/workflow/references';
-import type { WorkflowConnection, WorkflowDocumentOperation, WorkflowMutationSource, WorkflowNode, WorkflowNodeMetadata, WorkflowNodeType, WorkflowProject } from '../components/workflow/types';
+import type { WorkflowConnection, WorkflowDocumentOperation, WorkflowDraftAgentAttribution, WorkflowMutationSource, WorkflowNode, WorkflowNodeMetadata, WorkflowNodeType, WorkflowProject } from '../components/workflow/types';
 import { normalizeWorkflowExecutionError, type WorkflowExecutor, type WorkflowRunCommand, type WorkflowRunResult } from './workflowExecutor';
 import { displayError } from './displayError';
 import { buildProductionBible } from '../components/workflow/productionBible';
@@ -49,6 +49,8 @@ export interface WorkflowCommandEnvelope {
   source: 'ui' | 'cli' | 'agent' | 'operator';
   idempotencyKey?: string;
   caller?: { agentIdentity?: string; hostSessionId?: string };
+  /** 内置 Agent 会话的署名（source = 'agent'）：文档写入时记进 ChangeSet，Timeline 据此写「· 会话名」。 */
+  agent?: WorkflowDraftAgentAttribution;
   workspaceLease?: {
     leaseId: string;
     agentIdentity: string;
@@ -828,6 +830,7 @@ export function createWorkflowDispatcher(dependencies: WorkflowDispatcherDepende
       intent: options.intent,
       ops: operations,
       expectedObjectVersions: options.expectedObjectVersions || {},
+      ...(envelope.source === 'agent' && envelope.agent?.sessionId ? { agent: envelope.agent } : {}),
     });
     if (applied.ok === false) return error(envelope.id, applied.error.code, applied.error.message, {
       expectedRevision: applied.error.expectedRevision,

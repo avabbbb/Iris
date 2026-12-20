@@ -5,11 +5,13 @@ const PREAMBLE = /^(\[(创作模式|首选(视频|图片)模型): [^\]]+\]\s*)+\
 // 内核把易变单轮上下文（宿主状态、已读技能、记忆提醒）放在用户消息最前面（services/promptCacheEngine.ts formatTurnDeltaEnvelope），
 // 它只写给模型；气泡里去掉，否则第二轮起用户会看到 <iris_turn_context>…。
 const TURN_DELTA = /^\s*<iris_turn_context>[\s\S]*?<\/iris_turn_context>\s*/;
+// @ 指定的本轮技能原文（services/userSkillContext.ts turnSkillsBlock）：只写给模型，技能在气泡里显示成正文里的 @胶囊。
+const TURN_SKILLS = /<iris_turn_skills>[\s\S]*?<\/iris_turn_skills>\s*/g;
 
 /** 把内核里存的用户消息还原成用户当时看到的样子：正文 + 「引用：@…」「附件：…」。 */
 export function displayUserTurnText(text: string): string {
   if (!text) return text;
-  const blocks = text.replace(TURN_DELTA, '').replace(PREAMBLE, '').split(/\n{2,}/);
+  const blocks = text.replace(TURN_DELTA, '').replace(TURN_SKILLS, '').replace(PREAMBLE, '').split(/\n{2,}/);
   const out: string[] = [];
   for (const block of blocks) {
     const trimmed = block.trim();
@@ -18,6 +20,8 @@ export function displayUserTurnText(text: string): string {
       if (labels.length) out.push('引用：' + labels.join('、'));
       continue;
     }
+    // 「本轮技能：- @名称（skillId=…）」：技能已由正文里的 @胶囊表示，不再重复一行。
+    if (trimmed.startsWith('本轮技能：')) continue;
     if (trimmed.startsWith('本轮附带的本地媒体')) {
       const names = [...trimmed.matchAll(/「(.+?)」/g)].map(match => match[1]);
       if (names.length) out.push('附件：' + names.join('、'));
@@ -50,6 +54,16 @@ const TOOL_LABELS: Record<string, { zho: string; en: string }> = {
   iris_memory: { zho: '项目记忆', en: 'Project memory' },
   iris_pipeline_run_start: { zho: '创建制作 run', en: 'Start run' },
   iris_pipeline_run_get: { zho: '读取制作 run', en: 'Read run' },
+  iris_canvas_summary: { zho: '读取画布概要', en: 'Read canvas summary' },
+  iris_canvas_layout: { zho: '整理画布布局', en: 'Arrange canvas' },
+  iris_canvas_lineage: { zho: '查看节点来源', en: 'Trace lineage' },
+  iris_workflow_history: { zho: '查看画布历史', en: 'Read canvas history' },
+  iris_generate: { zho: '生成', en: 'Generate' },
+  iris_tools_load: { zho: '加载工具', en: 'Load tools' },
+  iris_tool_search: { zho: '搜索工具', en: 'Search tools' },
+  iris_skill_search: { zho: '搜索技能', en: 'Search skills' },
+  iris_delegate_subagent: { zho: '派出子 Agent', en: 'Delegate to subagent' },
+  iris_code_project: { zho: '代码项目', en: 'Code project' },
 };
 
 /** 工具卡标题用人话；未登记的工具（插件等）保持原名。 */

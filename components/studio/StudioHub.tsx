@@ -10,12 +10,15 @@ import {
   parseSkillImport,
   pickTextFile,
   resolveSkillAttachment,
+  creditSourceLabel,
+  SKILL_CATEGORY_LABELS,
   SKILL_COPY,
   SkillDetail,
   SkillEditor,
   SkillMark,
   skillMatches,
   skillTemplates,
+  splitAuthor,
   useSkillCatalog,
   type DeckSkill,
   type EditorDraft,
@@ -407,6 +410,7 @@ function SkillsPane({ copy, language, section }: { copy: StudioHubCopy; language
                     copy={copy}
                     skillCopy={skillCopy}
                     cardCopy={cardCopy}
+                    language={language}
                     sourceLabel={sourceLabel(skill)}
                     favorite={favoriteIds.has(skill.id)}
                     attached={attachedId === skill.id}
@@ -457,6 +461,8 @@ function SkillsPane({ copy, language, section }: { copy: StudioHubCopy; language
                 onInstall={() => void install(detailSkill)}
                 onRefresh={() => void refreshLocal()}
                 plan={<SkillPlan skill={detailSkill} language={language} />}
+                layout="stage"
+                useUnavailable={canAttach ? undefined : copy.useUnavailable}
               />
             )}
             {view.type === 'detail' && !detailSkill && <p className="studio-hub__empty">{skillCopy.noMatch}</p>}
@@ -488,12 +494,9 @@ function SkillsPane({ copy, language, section }: { copy: StudioHubCopy; language
             </div>
           )}
           <div className="studio-hub__ghost" ref={ghostRef} aria-hidden="true" style={{ width: drag.width, height: drag.height }}>
-            <div className="studio-hub__card studio-hub__ghost-card" data-reduce={reduceMotion ? 'true' : undefined}>
-              <SkillCardFace skill={dragSkill} />
-              <span className="studio-hub__card-foot">
-                <span className="studio-hub__meta-pill" data-source={dragSkill.source}>{sourceLabel(dragSkill)}</span>
-                <span className="studio-hub__ghost-use">{copy.use}</span>
-              </span>
+            <div className="studio-hub__card studio-hub__ghost-card" data-cover={dragSkill.cover ? undefined : 'none'} data-reduce={reduceMotion ? 'true' : undefined}>
+              <SkillCardFace skill={dragSkill} tags={cardTags(dragSkill, language)} credit={cardCredit(dragSkill, skillCopy, sourceLabel(dragSkill)).short} />
+              <span className="studio-hub__card-foot"><span className="studio-hub__card-use">{copy.use}</span></span>
             </div>
           </div>
         </>,
@@ -513,29 +516,61 @@ function SkillsPane({ copy, language, section }: { copy: StudioHubCopy; language
 type SkillCopy = (typeof SKILL_COPY)[keyof typeof SKILL_COPY];
 type CardCopy = (typeof translations)[keyof typeof translations]['skillCards'];
 
-/** 卡面（内缩封面 + 粗体标题 + 等宽 $slug + 两行渐隐说明）：网格里的卡和手里拖着的浮层共用。 */
-function SkillCardFace({ skill }: { skill: DeckSkill }) {
+/** 卡片上的类别（内置 Skill 的 presentation.tags）：「视频 • 文案」；没有类别的 Skill 返回空串。 */
+function cardTags(skill: DeckSkill, language: 'en' | 'zho'): string {
+  const labels = SKILL_CATEGORY_LABELS[language];
+  return (skill.tags || []).map(tag => labels[tag]).filter(Boolean).join(' • ');
+}
+
+/**
+ * 卡片署名：short 放在悬停胶囊里（「@作者 · 许可」），full 是读屏 / aria-describedby 用的完整署名。
+ * 外部改编的 Skill 必须看得见原作者与许可；没有署名的（我的 / 本机 / Hub）退回来源。
+ */
+function cardCredit(skill: DeckSkill, skillCopy: SkillCopy, sourceLabel: string): { short: string; full: string } {
+  const credit = skill.credit;
+  if (!credit) return { short: sourceLabel, full: sourceLabel };
+  const original = credit.adaptation === 'iris-original' || !credit.author;
+  const author = credit.author ? splitAuthor(credit.author) : null;
+  const who = original || !author ? skillCopy.creditOriginal : author.handle || author.name;
+  return {
+    short: `${who} · ${credit.license}`,
+    full: [
+      original || !credit.author ? skillCopy.creditOriginal : skillCopy.byAuthor(credit.author),
+      `${skillCopy.creditLicense} ${credit.license}`,
+      !original ? `${skillCopy.creditSource} ${creditSourceLabel(credit.sourceUrl)}` : '',
+    ].filter(Boolean).join(' · '),
+  };
+}
+
+/**
+ * 卡面：4:3 封面铺满整张卡（无边框、无内框），左上角的胶囊写「标题 / 类别 • 类别 · @作者 · 许可」。
+ * 有封面时胶囊悬停 / 聚焦才出现；没有封面（我的 / Hub）时一直显示。网格里的卡和手里拖着的浮层共用。
+ */
+function SkillCardFace({ skill, tags, credit }: { skill: DeckSkill; tags: string; credit: string }) {
   return (
     <>
       <span className="studio-hub__card-cover" data-tone-seed={skill.seed % 4}>
         {skill.cover ? <img src={skill.cover} alt="" draggable={false} /> : <SkillMark seed={skill.seed} large />}
       </span>
-      <span className="studio-hub__card-body">
-        <strong>{skill.name}</strong>
-        <em className="flv-machine">{skill.handle}</em>
-        <span className="studio-hub__card-desc">{skill.description}</span>
+      <span className="studio-hub__card-label">
+        <span className="studio-hub__card-title">{skill.name}</span>
+        <span className="studio-hub__card-sub">
+          {tags && <span className="studio-hub__card-meta">{tags}</span>}
+          <span className="studio-hub__card-credit">{credit}</span>
+        </span>
       </span>
     </>
   );
 }
 
 /**
- * Hub 网格里的 Skill 卡：Bleep App 卡片语言（Inspora · Rolando）——半透明磨砂面、上沿更亮的 1px 细线、柔和宽阴影、16px 圆角；
- * 封面内缩 10px、自带 10px 圆角；粗体小标题 + 等宽幽灵色 $slug + 两行渐隐说明 + 底部来源胶囊；悬停微浮起并露出右上角「…」。
+ * Hub 网格里的 Skill 卡：干净的 4:3 封面方块（圆角 = craft-r-md，没有边框 / 阴影 / 浮起），
+ * 悬停或键盘聚焦时左上角浮出标题胶囊（类别 + @作者 · 许可），右下角浮出 ♡ / … / 使用；
+ * 安装 / 更新 / 已停用是状态，一直显示在左下角。完整署名挂在 aria-describedby 上。
  * 按住拖动排序 / 拖到输入框使用（useSkillCardDrag）；聚焦时 Alt + 方向键调整顺序。
  */
 function SkillCard({
-  skill, index, total, copy, skillCopy, cardCopy, sourceLabel, favorite, attached, canAttach, installing, hintId, menuOpen, dragging, dropSide,
+  skill, index, total, copy, skillCopy, cardCopy, language, sourceLabel, favorite, attached, canAttach, installing, hintId, menuOpen, dragging, dropSide,
   onPointerDown, onMove, onOpen, onMenu, onToggleFavorite, onUse, onInstall,
 }: {
   skill: DeckSkill;
@@ -544,6 +579,7 @@ function SkillCard({
   copy: StudioHubCopy;
   skillCopy: SkillCopy;
   cardCopy: CardCopy;
+  language: 'en' | 'zho';
   sourceLabel: string;
   favorite: boolean;
   attached: boolean;
@@ -563,6 +599,8 @@ function SkillCard({
 }) {
   const needsInstall = skill.source === 'hub' && (!skill.installed || skill.updateAvailable);
   const usable = !needsInstall && skill.enabled;
+  const creditId = useId();
+  const credit = cardCredit(skill, skillCopy, sourceLabel);
   const cardMenuKeys = useMenuKeyboard({ open: menuOpen, onClose: () => onMenu(false) });
   const menuItem = (key: string, icon: ReactNode, label: string, action: () => void, disabled = false) => (
     <button key={key} type="button" role="menuitem" disabled={disabled} onClick={() => { onMenu(false); action(); }}>{icon}<span>{label}</span></button>
@@ -571,6 +609,7 @@ function SkillCard({
     <li
       data-key={skill.key}
       className="studio-hub__card"
+      data-cover={skill.cover ? undefined : 'none'}
       data-off={skill.enabled ? undefined : 'true'}
       data-dragging={dragging ? 'true' : undefined}
       data-drop={dropSide}
@@ -584,21 +623,42 @@ function SkillCard({
         onMove(delta);
       }}
     >
-      <button type="button" className="studio-hub__card-open" aria-label={skillCopy.details(skill.name)} aria-describedby={hintId} draggable={false} onClick={onOpen}>
-        <SkillCardFace skill={skill} />
+      <button type="button" className="studio-hub__card-open" aria-label={skillCopy.details(skill.name)} aria-describedby={`${creditId} ${hintId}`} draggable={false} onClick={onOpen}>
+        <SkillCardFace skill={skill} tags={cardTags(skill, language)} credit={credit.short} />
       </button>
-      <button
-        type="button"
-        className="studio-hub__card-more"
-        data-no-drag
-        aria-label={cardCopy.more(skill.name)}
-        title={cardCopy.more(skill.name)}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        onClick={() => onMenu(!menuOpen)}
-      >
-        <MoreHorizontal size={15} aria-hidden="true" />
-      </button>
+      <span id={creditId} className="studio-hub__sr" data-testid="skill-card-credit">{credit.full}</span>
+      {(needsInstall || !skill.enabled) && (
+        <div className="studio-hub__card-state" data-no-drag>
+          {needsInstall ? (
+            <button type="button" className="studio-hub__card-pill is-strong" disabled={installing} onClick={onInstall}>
+              <RefreshCw size={12} className={installing ? 'is-spinning' : undefined} aria-hidden="true" /><span>{skill.updateAvailable ? copy.update : copy.install}</span>
+            </button>
+          ) : (
+            <span className="studio-hub__card-pill">{copy.off}</span>
+          )}
+        </div>
+      )}
+      <div className="studio-hub__card-foot" data-no-drag>
+        <button type="button" className="studio-hub__card-icon studio-hub__like" aria-pressed={favorite} aria-label={favorite ? skillCopy.unfavorite(skill.name) : skillCopy.favorite(skill.name)} title={favorite ? skillCopy.unlike : skillCopy.like} onClick={onToggleFavorite}>
+          <Heart size={14} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="studio-hub__card-icon studio-hub__card-more"
+          aria-label={cardCopy.more(skill.name)}
+          title={cardCopy.more(skill.name)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => onMenu(!menuOpen)}
+        >
+          <MoreHorizontal size={15} aria-hidden="true" />
+        </button>
+        {usable && (
+          <button type="button" className="studio-hub__card-use" disabled={!canAttach} title={canAttach ? undefined : copy.useUnavailable} onClick={onUse}>
+            {attached ? <Check size={13} aria-hidden="true" /> : null}<span>{copy.use}</span>
+          </button>
+        )}
+      </div>
       {menuOpen && (
         <div
           className="skill-hub__menu studio-hub__menu studio-hub__card-menu"
@@ -614,23 +674,6 @@ function SkillCard({
           {menuItem('later', <ArrowRight size={13} aria-hidden="true" />, cardCopy.moveLater, () => onMove(1), index >= total - 1)}
         </div>
       )}
-      <div className="studio-hub__card-foot" data-no-drag>
-        <span className="studio-hub__meta-pill" data-source={skill.source}>{sourceLabel}</span>
-        <button type="button" className="studio-hub__like" aria-pressed={favorite} aria-label={favorite ? skillCopy.unfavorite(skill.name) : skillCopy.favorite(skill.name)} onClick={onToggleFavorite}>
-          <Heart size={14} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
-        </button>
-        {needsInstall ? (
-          <button type="button" className="studio-hub__btn" disabled={installing} onClick={onInstall}>
-            <RefreshCw size={13} className={installing ? 'is-spinning' : undefined} aria-hidden="true" /><span>{skill.updateAvailable ? copy.update : copy.install}</span>
-          </button>
-        ) : !skill.enabled ? (
-          <span className="skill-hub__state is-off">{copy.off}</span>
-        ) : (
-          <button type="button" className="studio-hub__btn is-primary" disabled={!canAttach} title={canAttach ? undefined : copy.useUnavailable} onClick={onUse}>
-            {attached ? <Check size={13} aria-hidden="true" /> : null}<span>{copy.use}</span>
-          </button>
-        )}
-      </div>
     </li>
   );
 }

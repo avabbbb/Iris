@@ -1,0 +1,22 @@
+/* 设置 › 安全 ›「Agent 已保存的允许」：每行下面一个小范围标签（这段对话 / 所有项目），颜色只用 Iris token。 */
+.agent-grants__row .conn-row__text { min-width: 0; }
+.agent-grants__row .conn-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-grants__scope {
+  display: inline-block;
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 3px;
+  padding: 1px 7px;
+  overflow: hidden;
+  border-radius: var(--isl-r-round, 999px);
+  background: color-mix(in srgb, var(--isl-ink) 7%, transparent);
+  color: var(--isl-ink-soft);
+  font-size: 10.5px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-grants__scope[data-scope='everywhere'] { background: color-mix(in srgb, var(--isl-sun) 18%, transparent); color: var(--isl-ink); }
+.agent-grants__scope[data-scope='session'] { background: color-mix(in srgb, var(--isl-mint) 16%, transparent); color: var(--isl-ink); }
+.agent-grants__scope[data-scope='project'] { background: color-mix(in srgb, var(--isl-mint) 10%, color-mix(in srgb, var(--isl-sun) 10%, transparent)); color: var(--isl-ink); }
+.agent-grants__foot { margin: 6px 2px 0; color: var(--isl-ink-soft); font-size: 11px; line-height: 1.6; }

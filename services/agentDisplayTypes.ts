@@ -1,5 +1,11 @@
 import type { TurnSourceMedia } from './turnContext';
 
+/** 用户消息里 @ 的技能。 */
+export interface AgentMessageSkill {
+  id: string;
+  label: string;
+}
+
 export interface AgentMessageReference {
   /** nodeId / assetId；旧消息只剩名字时为空。 */
   id?: string;
@@ -42,6 +48,8 @@ export interface WorkflowAgentDisplayMessage {
   thinkingMs?: number;
   /** 用户消息引用的画布节点 / 素材（显示为素材卡；正文里的 @名称 显示为缩略图胶囊）。 */
   references?: AgentMessageReference[];
+  /** 用户消息里 @ 的技能（只作用于那一轮）：气泡里正文的 @名称 显示成技能胶囊。 */
+  skills?: AgentMessageSkill[];
   /** 工具调用的真实起止时间（毫秒时间戳），用于步骤行的用时；快照恢复的卡片没有。 */
   startedAt?: number;
   endedAt?: number;

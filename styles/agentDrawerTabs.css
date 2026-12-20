@@ -1,0 +1,165 @@
+/*
+ * Agent 抽屉标签页（2026-12-20，Raycast taste 余项）：对话 / 改动 / 产出 / 任务 / 会话。
+ * 结构学 Raycast Agents 侧面板；颜色只用 Iris token，圆角用 --isl-r-control，不写 hex。整条链 min-width:0，长文字截断，不裁切。
+ */
+.agent-drawer-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--isl-ink) 8%, transparent);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.agent-drawer-tabs::-webkit-scrollbar { display: none; }
+.agent-drawer-tabs__tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--isl-r-control, 10px);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.agent-drawer-tabs__tab:hover { background: color-mix(in srgb, var(--isl-ink) 6%, transparent); color: var(--isl-ink); }
+.agent-drawer-tabs__tab.is-active { background: color-mix(in srgb, var(--isl-ink) 9%, transparent); color: var(--isl-ink); font-weight: 600; }
+.agent-drawer-tabs__badge {
+  min-width: 14px;
+  padding: 0 4px;
+  border-radius: var(--isl-r-round, 999px);
+  background: color-mix(in srgb, var(--isl-ink) 9%, transparent);
+  color: var(--isl-ink-soft);
+  font-family: var(--font-machine, ui-monospace, monospace);
+  font-size: 10px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.agent-drawer-tabs__badge[data-tone='needs'] { background: color-mix(in srgb, var(--isl-sun) 50%, var(--isl-coral)); color: var(--isl-on-accent); }
+
+.agent-drawer-tab { display: grid; gap: 10px; min-width: 0; padding: 10px 12px 16px; color: var(--isl-ink); font-size: 12.5px; }
+.agent-drawer-tab__empty { margin: 18px 4px; color: var(--isl-ink-soft); font-size: 12px; line-height: 1.6; }
+.agent-drawer-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.agent-drawer-list__item { min-width: 0; }
+.agent-drawer-list__item[data-open='true'] .agent-changes { margin: 4px 0 8px; }
+/* 改动卡的行用负外边距做悬停出血；在抽屉里把出血挪到行容器上，行本身不再超出容器（原先 395px 落在 389px 里）。 */
+.agent-drawer-list__item .agent-changes__rows { margin-inline: -6px; }
+.agent-drawer-list__item .agent-changes__row { margin-inline: 0; }
+.agent-drawer-row-wrap { display: flex; align-items: center; gap: 4px; }
+.agent-drawer-row-wrap > .agent-drawer-row { flex: 1 1 auto; }
+.agent-drawer-row {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--isl-r-control, 10px);
+  background: transparent;
+  color: var(--isl-ink);
+  font: inherit;
+  text-align: left;
+}
+button.agent-drawer-row { cursor: pointer; }
+button.agent-drawer-row:hover { background: color-mix(in srgb, var(--isl-ink) 6%, transparent); }
+button.agent-drawer-row:disabled { cursor: default; opacity: .6; }
+.agent-drawer-row__chev { flex: 0 0 auto; color: var(--isl-ink-soft); transition: transform 120ms ease; }
+.agent-drawer-list__item[data-open='true'] .agent-drawer-row__chev { transform: rotate(90deg); }
+.agent-drawer-row__mono,
+.agent-drawer-row__counts { flex: 0 0 auto; font-family: var(--font-machine, ui-monospace, monospace); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agent-drawer-row__mono { color: var(--isl-ink-soft); }
+.agent-drawer-row__counts { display: inline-flex; gap: 6px; }
+.agent-drawer-row__counts [data-kind='add'] { color: var(--isl-mint-deep, var(--isl-mint)); }
+.agent-drawer-row__counts [data-kind='remove'] { color: var(--isl-coral-deep, var(--isl-coral)); }
+.agent-drawer-row__counts [data-kind='change'] { color: color-mix(in srgb, var(--isl-sun) 62%, var(--isl-ink)); }
+:root[data-theme='dark'] .agent-drawer-row__counts [data-kind='add'] { color: var(--isl-mint); }
+:root[data-theme='dark'] .agent-drawer-row__counts [data-kind='remove'] { color: var(--isl-coral); }
+:root[data-theme='dark'] .agent-drawer-row__counts [data-kind='change'] { color: var(--isl-sun); }
+.agent-drawer-row__title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-drawer-row__title strong { font-weight: 600; }
+.agent-drawer-row__meta { flex: 0 0 auto; color: var(--isl-ink-soft); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.agent-drawer-row__meta[data-phase='waiting'] { color: color-mix(in srgb, var(--isl-sun) 50%, var(--isl-coral)); font-weight: 600; }
+.agent-drawer-row__kind { flex: 0 0 auto; min-width: 36px; color: var(--isl-ink-soft); font-size: 10.5px; }
+.agent-drawer-group { display: grid; gap: 4px; min-width: 0; }
+.agent-drawer-group h3 { margin: 0 0 2px; padding: 0 8px; color: var(--isl-ink-soft); font-size: 11px; font-weight: 600; }
+.agent-drawer-icon-btn {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--isl-r-control, 10px);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  cursor: pointer;
+}
+.agent-drawer-icon-btn:hover { background: color-mix(in srgb, var(--isl-ink) 8%, transparent); color: var(--isl-ink); }
+.agent-drawer-outputs .agent-media-tiles { flex-wrap: wrap; }
+.agent-drawer-log { border-top: 1px solid color-mix(in srgb, var(--isl-ink) 8%, transparent); padding-top: 8px; }
+.agent-drawer-log > summary { padding: 4px 8px; color: var(--isl-ink-soft); font-size: 11.5px; cursor: pointer; }
+
+/* 状态标记：与项目侧栏状态列同一套（需要你 = 暖橙 •••，出错 = 珊瑚点，运行中 = 墨色虚线圈，有新结果 = 薄荷点，空闲 = 空位）。 */
+.agent-drawer-mark { position: relative; display: inline-grid; flex: 0 0 14px; place-items: center; width: 14px; height: 14px; }
+.agent-drawer-mark[data-status='approval'] { display: inline-flex; align-items: center; justify-content: center; gap: 1.5px; width: 12px; height: 12px; flex-basis: 12px; margin: 0 1px; border-radius: var(--isl-r-round, 999px); background: color-mix(in srgb, var(--isl-sun) 50%, var(--isl-coral)); }
+.agent-drawer-mark[data-status='approval'] i { display: block; width: 2px; height: 2px; border-radius: 50%; background: var(--isl-on-accent); }
+.agent-drawer-mark[data-status='error']::before { width: 7px; height: 7px; border-radius: var(--isl-r-round, 999px); background: var(--isl-coral); content: ''; }
+.agent-drawer-mark[data-status='running']::before { box-sizing: border-box; width: 10px; height: 10px; border: 1.5px dashed color-mix(in srgb, var(--isl-ink) 55%, transparent); border-radius: var(--isl-r-round, 999px); content: ''; animation: agent-drawer-spin 2.4s linear infinite; }
+.agent-drawer-mark[data-status='unread']::before { width: 7px; height: 7px; border-radius: var(--isl-r-round, 999px); background: var(--isl-mint); content: ''; }
+.agent-drawer-mark[data-status='idle']::before { box-sizing: border-box; width: 7px; height: 7px; border: 1.5px solid color-mix(in srgb, var(--isl-ink) 30%, transparent); border-radius: var(--isl-r-round, 999px); content: ''; }
+@keyframes agent-drawer-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .agent-drawer-mark[data-status='running']::before { animation: none; } }
+
+.agent-logo-mark { display: inline-grid; flex: 0 0 auto; place-items: center; width: 28px; height: 28px; }
+.agent-logo-mark img { display: block; width: 20px; height: 20px; border-radius: 6px; }
+
+/* 输入框上方「N 运行中 · M 需要你」：一颗小胶囊，点一下跳到侧栏 / 对话里的那张卡。 */
+.agent-run-chip-row { display: flex; justify-content: flex-start; padding: 0 12px 6px; }
+.agent-run-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border: 1px solid color-mix(in srgb, var(--isl-ink) 10%, transparent);
+  border-radius: var(--isl-r-round, 999px);
+  background: var(--isl-card);
+  color: var(--isl-ink-soft);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.agent-run-chip:hover { color: var(--isl-ink); background: color-mix(in srgb, var(--isl-ink) 6%, var(--isl-card)); }
+.agent-run-chip[data-needs='true'] { color: var(--isl-ink); }
+.agent-run-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+
+/* 最后一条回复下面的「下一步」胶囊：描边小胶囊，可换行，不裁切。 */
+.agent-next-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; min-width: 0; }
+.agent-next-steps__chip {
+  max-width: 100%;
+  height: 26px;
+  padding: 0 11px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--isl-ink) 12%, transparent);
+  border-radius: var(--isl-r-round, 999px);
+  background: transparent;
+  color: var(--isl-ink-soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.agent-next-steps__chip:hover { border-color: color-mix(in srgb, var(--isl-mint) 55%, transparent); background: color-mix(in srgb, var(--isl-mint) 10%, transparent); color: var(--isl-ink); }

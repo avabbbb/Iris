@@ -364,12 +364,12 @@
 .agent-confirm__blocked { margin: 6px 12px 0; color: var(--state-blocked); font-size: 11.5px; overflow-wrap: anywhere; }
 .agent-confirm__plan { display: flex; flex-direction: column; gap: 2px; margin: 6px 12px 0; padding: 0; list-style: none; color: var(--isl-ink); font-size: 12px; line-height: 18px; }
 .agent-confirm__plan > li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent-confirm__more { min-width: 0; margin: 8px 8px 0; border: 1px solid var(--card-line); border-radius: 10px; padding: 6px 8px; background: var(--card-inset); }
+.agent-confirm__more { min-width: 0; margin: 8px 4px 0; border: 1px solid var(--card-line); border-radius: var(--card-r-inner, 6px); padding: 6px 7px; background: var(--card-inset); }
 .agent-confirm__more summary { width: max-content; max-width: 100%; color: var(--isl-ink-soft); font-size: 11.5px; cursor: pointer; }
 .agent-confirm__more summary:hover { color: var(--isl-ink); }
 .agent-confirm__more .iris-plan { max-height: 220px; margin-top: 6px; font-size: 11px; }
-.agent-confirm__cap { display: block; margin: 8px 12px 0; color: var(--isl-ink-soft); font-size: 11.5px; line-height: 2; overflow-wrap: anywhere; }
-.agent-confirm__cap input { width: 48px; height: 22px; margin: 0 4px; padding: 0 6px; border: 1px solid var(--card-line); border-radius: 6px; background: var(--card-inset); color: var(--isl-ink); font: inherit; }
+.agent-confirm__cap { display: block; margin: 2px 8px 4px 30px; color: var(--isl-ink-soft); font-size: 11.5px; line-height: 2; overflow-wrap: anywhere; }
+.agent-confirm__cap input { width: 48px; height: 22px; margin: 0 4px; padding: 0 6px; border: 1px solid var(--card-line); border-radius: var(--card-r-key, 4px); background: var(--card-inset); color: var(--isl-ink); font: inherit; }
 .workflow-agent__mode { display: inline-flex; border: 1px solid var(--wf-border); border-radius: 6px; padding: 2px; } .workflow-agent__mode button { border-radius: 4px; padding: 3px 6px; font-size: 10px; } .workflow-agent__mode button.is-active { color: var(--wf-text); background: color-mix(in srgb,var(--wf-accent) 16%,transparent); }
 .workflow-agent__message-attachments { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; margin-top: 5px; } .workflow-agent__message-attachments img { width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
 .workflow-agent__attachments { display: flex; gap: 6px; padding: 7px 9px 0; overflow-x: auto; } .workflow-agent__attachments > div { position: relative; flex: 0 0 48px; height: 48px; } .workflow-agent__attachments img { width: 100%; height: 100%; border-radius: 6px; object-fit: cover; } .workflow-agent__attachments button { position: absolute; top: 2px; right: 2px; display: grid; place-content: center; width: 18px; height: 18px; border: 0; border-radius: 50%; color: white; background: rgba(0,0,0,.58); cursor: pointer; }

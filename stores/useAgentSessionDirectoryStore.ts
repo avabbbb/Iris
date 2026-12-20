@@ -56,7 +56,7 @@ export const useAgentSessionDirectoryStore = create<AgentSessionDirectoryState>(
 
 /** 旧版本存下的标题可能以只给模型看的 <iris_turn_context> 开头（且被截断、没有闭合）：这种标题当作没有标题。 */
 export function cleanAgentSessionTitle(title: string): string {
-  const stripped = (title || '').replace(/<iris_turn_context>[\s\S]*?(<\/iris_turn_context>|$)/g, '').trim();
+  const stripped = (title || '').replace(/<iris_turn_(context|skills)>[\s\S]*?(<\/iris_turn_\1>|$)/g, '').trim();
   return stripped;
 }
 

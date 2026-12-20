@@ -18,7 +18,7 @@ import { browserAgentTaskLayer, BROWSER_TASKABLE_COMMANDS } from './browserAgent
 import { taskArgsHash } from '../agent/task-layer.js';
 import { withWorkflowHumanApproval, workflowCommandNeedsConfirmation } from './workflowDispatcher';
 import type { ProductionSkillAttachment } from './productionSkillCatalog';
-import { isUserSkillAttachment, skillSystemContext } from './userSkillContext';
+import { isUserSkillAttachment, skillSystemContext, turnSkillsBlock } from './userSkillContext';
 import { workflowConfirmRequest } from './workflowConfirmRequest';
 import type { AgentConfirmRequest } from './agentSpendMandate';
 import { readConfirmVerdict, type AgentConfirmVerdict } from './runApproval';
@@ -26,7 +26,7 @@ import { AGENT_BROWSER_COMMANDS } from '../tools/iris/agent-surface.js';
 import { agentToolInputSchema, getAgentToolSpecs } from '../tools/iris/agent-tools.js';
 import { createLegacyTodoTool, LEGACY_TODO_TOOL_NAME } from '../agent/todo.js';
 import type { ImageContent } from '@earendil-works/pi-ai';
-import type { WorkflowNode } from '../components/workflow/types';
+import type { WorkflowDraftAgentAttribution, WorkflowNode } from '../components/workflow/types';
 import { useWorkflowStore } from '../components/workflow/store';
 import { formatStudioHostContextSummary } from '../components/workflow/hostLink';
 import { resolveNodeOrAlternate } from '../components/workflow/batchAlternates';
@@ -62,6 +62,7 @@ import { gateCommandSurfaceTool, gateReadOnlyTool, gateTool, type GatedAgentTool
 import { buildAgentAskForm, type AgentAskForm, type AgentAskSpec } from '../components/agent/agentAskForm';
 import { formatSearchSources, searchAgentWeb, WEB_SEARCH_TOOL_NAME, type AgentSearchCredential, type SearchRecency } from './agentWebSearch';
 import { formatGrepMatches, grepLocalFolders, LOCAL_GREP_TOOL_NAME } from './agentLocalGrep';
+import { createLocalAccessAgentTools } from './localAccessAgentTools';
 import { resolveToolApproval, toolApprovalFor, type ApprovalContext } from './agentToolPolicy';
 import type { UserApiKey } from '../types';
 import { displayError } from './displayError';
@@ -161,9 +162,9 @@ function deriveTitle(entries: unknown[]): string {
     if (entry?.type === 'message' && entry.message?.role === 'user') {
       const raw = (entry.message.content || []).filter(block => block.type === 'text').map(block => block.text || '').join('\n\n');
       // 只取用户自己写的段落：引用 / 附件 / 画面这类系统附注不进标题。
-      // <iris_turn_context> 只写给模型（promptCacheEngine），不能成为会话标题。
-      const text = raw.replace(/<iris_turn_context>[\s\S]*?<\/iris_turn_context>/g, '').split(/\n{2,}/).map(part => part.trim())
-        .filter(part => part && !/^(引用上下文：|本轮附带的本地媒体|已附带画面：|注意：本轮附带的本地媒体)/.test(part))
+      // <iris_turn_context> / <iris_turn_skills>（@ 技能原文）只写给模型，不能成为会话标题。
+      const text = raw.replace(/<iris_turn_context>[\s\S]*?<\/iris_turn_context>/g, '').replace(/<iris_turn_skills>[\s\S]*?<\/iris_turn_skills>/g, '').split(/\n{2,}/).map(part => part.trim())
+        .filter(part => part && !/^(引用上下文：|本轮技能：|本轮附带的本地媒体|已附带画面：|注意：本轮附带的本地媒体)/.test(part))
         .join(' ').trim();
       if (text) return text.slice(0, 24) || '新对话';
     }
@@ -1201,6 +1202,8 @@ export interface BrowserAgentToolDependencies {
   ask?: (request: AgentAskRequest) => Promise<AgentAskResult>;
   /** 当前 Agent 回合的幂等键（可逆写操作合并进同一 ChangeSet） */
   activeChangeSetId: string;
+  /** 当前回合的会话署名（会话 id + 名字）：命令面写入时记进 ChangeSet，Timeline 写「· 会话名」并能跳回线程。 */
+  getAgentAttribution?: () => WorkflowDraftAgentAttribution | undefined;
   /** 读取当前画布节点；提供时注册 iris_workflow_media_view，让 Agent 看图片/视频的真实画面 */
   getNodes?: () => readonly WorkflowNode[];
   /** DeepSeek 搜索凭证；提供时注册 iris_web_search */
@@ -1245,6 +1248,7 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
   };
   // 命令面工具共用的一次调用：策略层 → 浏览器契约 → 需要时请用户确认后带批准重发。
   const runCommand = async (command: string, params: Record<string, unknown>) => {
+    const attribution = dependencies.getAgentAttribution?.();
     const envelope = {
       id: crypto.randomUUID(),
       command,
@@ -1255,6 +1259,7 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
       },
       source: 'agent',
       idempotencyKey: dependencies.activeChangeSetId,
+      ...(attribution ? { agent: attribution } : {}),
     } as const;
     await guard(command, params);
     let result = await workflowContract.dispatch(envelope);
@@ -1493,6 +1498,8 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
   const extraTools: GatedAgentTool[] = [...canvasTools, ...taskTools];
   extraTools.push(gateTool(createWebSearchTool(dependencies.webSearch), guard));
   extraTools.push(gateTool(createLocalGrepTool(), guard));
+  // 本地访问 P0：只在桌面版 / 本机开发页且本机 Runtime 已连接并支持本地访问时注册；写 / 执行 / 委派逐次确认。
+  extraTools.push(...createLocalAccessAgentTools({ projectId: dependencies.projectId }).map(tool => gateTool(tool, guard)));
   if (dependencies.ask) extraTools.push(gateReadOnlyTool(createAskTool(dependencies.ask)));
   if (dependencies.getNodes) extraTools.push(gateReadOnlyTool(createMediaViewTool(dependencies.getNodes)));
   // Cut 剪辑页已从主入口退役：仅在显式 includeCutTools=true 时才挂载，避免默认每轮携带 11 个冗余工具与 Prompt。
@@ -1506,6 +1513,8 @@ export function createBrowserAgentTools(dependencies: BrowserAgentToolDependenci
     confirm: dependencies.confirm,
     getApproval: () => dependencies.getApproval?.() ?? FAIL_CLOSED_APPROVAL,
     subagentModel: () => (dependencies.subagentRoute ? routeTextModelClient(dependencies.subagentRoute) : null),
+    // 子 Agent 的写入以当前回合的会话为父会话署名（Raycast taste P1-3）。
+    ...(dependencies.getAgentAttribution ? { getAgentAttribution: dependencies.getAgentAttribution } : {}),
   }).map(tool => gateTool(tool, guard)));
   return [...commandTools, ...extraTools];
 }
@@ -2168,6 +2177,8 @@ export class BrowserAgentKernel {
   private unsubscribe: (() => void) | null = null;
   private listeners = new Set<(event: { type: string; [key: string]: unknown }) => void>();
   private activeChangeSetId = '';
+  /** 当前回合属于哪个会话（send 时记下）：命令面写入的 ChangeSet 据此署名。 */
+  private turnAttribution: WorkflowDraftAgentAttribution | undefined;
   private boundProductionSkill: ProductionSkillAttachment | null = null;
   private productionSkillBindingError: string | null = null;
   private systemPrompt: string;
@@ -2407,11 +2418,12 @@ export class BrowserAgentKernel {
   }
 
   /** 易变单轮上下文（宿主状态、已读技能、记忆提醒）严格放在当轮消息尾部，永不击穿 L0/L1 缓存前缀。 */
-  private composeVolatileTurnDelta(projectMemory = ''): string {
+  private composeVolatileTurnDelta(projectMemory = '', turnSkills: readonly ProductionSkillAttachment[] = []): string {
     const entries = this.skillCatalog.list();
-    const forced = this.boundProductionSkill
-      ? (resolveSkillEntry(entries, this.boundProductionSkill.id)?.id || this.boundProductionSkill.displayName)
-      : null;
+    // 绑定的强制技能（/ 选的，随会话）+ 这条消息 @ 的技能（只本轮），去重后一起列在「本轮指定技能」。
+    const forcedIds = [...(this.boundProductionSkill ? [this.boundProductionSkill] : []), ...turnSkills]
+      .map(skill => resolveSkillEntry(entries, skill.id)?.id || skill.displayName);
+    const forced = forcedIds.length ? [...new Set(forcedIds)].join(', ') : null;
     const activeProject = useWorkflowStore.getState().projects.find(p => p.id === this.projectId);
     const hostContext = activeProject ? formatStudioHostContextSummary(activeProject) : '';
     const nudge = this.memory ? formatMemoryNudge(this.memoryNudge) : '';
@@ -2935,6 +2947,33 @@ export class BrowserAgentKernel {
     if (!bound) return [];
     const entry = resolveSkillEntry(this.skillCatalog.list(), bound.id);
     if (!entry || this.skillLedger.hasFullRead(entry.id, this.compactionEpoch)) return [];
+    return this.skillReadMessages(entry.id);
+  }
+
+  /**
+   * 这条消息 @ 的技能（对齐 oh-my-pi：每个 /skill:<name> token 在发送那一轮注入技能原文，按正文顺序、去重）。
+   * 技能目录里有的：每次都完整读一次（同强制技能的注入方式，哪怕之前读过——用户这一轮明确点名了它）；
+   * 目录里没有的（我的 Skill 等）：原文作为本轮用户消息的一段带上。都不绑定会话，下一条消息不再带。
+   */
+  private async turnSkillMessages(turnSkills: readonly ProductionSkillAttachment[], alreadyRead: ReadonlySet<string>): Promise<{ messages: AgentMessage[]; block: string }> {
+    const entries = this.skillCatalog.list();
+    const messages: AgentMessage[] = [];
+    const inline: ProductionSkillAttachment[] = [];
+    const seen = new Set(alreadyRead);
+    for (const skill of turnSkills) {
+      const entry = resolveSkillEntry(entries, skill.id);
+      const key = entry?.id || skill.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (entry) messages.push(...await this.skillReadMessages(entry.id));
+      else inline.push(skill);
+    }
+    return { messages, block: turnSkillsBlock(inline) };
+  }
+
+  /** 生成一次完整的技能读取（iris_skill_read 工具调用 + 结果），面板显示「已读取 xxx 技能」。 */
+  private async skillReadMessages(entryId: string): Promise<AgentMessage[]> {
+    const entry = { id: entryId };
     const result = await readSkillForAgent({
       catalog: this.skillCatalog,
       ledger: this.skillLedger,
@@ -3011,11 +3050,20 @@ export class BrowserAgentKernel {
     return true;
   }
 
-  async send(text: string, images: ImageContent[] = [], skillAttachment?: ProductionSkillAttachment | null, turnContext?: TurnContextDraft | null): Promise<unknown> {
+  /**
+   * skillAttachment：/ 选的技能，绑定到会话（undefined = 不变，null = 解绑）。
+   * turnSkills：这条消息 @ 的技能，只作用于这一轮，不写绑定记录。
+   */
+  async send(text: string, images: ImageContent[] = [], skillAttachment?: ProductionSkillAttachment | null, turnContext?: TurnContextDraft | null, turnSkills: readonly ProductionSkillAttachment[] = []): Promise<unknown> {
     if (!this.agent || !this.session) throw new Error('Iris Agent session is not open');
     const prompt = String(text || '').trim();
     if (!prompt && images.length === 0) throw new Error('Iris Agent message is empty');
     this.activeChangeSetId = crypto.randomUUID();
+    try {
+      const metadata = await this.session.getMetadata();
+      const name = deriveTitle(await allEntries(this.session)) || prompt.split('\n')[0].trim().slice(0, 24);
+      this.turnAttribution = metadata?.id ? { sessionId: String(metadata.id), ...(name ? { name } : {}) } : undefined;
+    } catch { this.turnAttribution = undefined; }
 
     if (skillAttachment === null) {
       if (this.boundProductionSkill) {
@@ -3041,14 +3089,14 @@ export class BrowserAgentKernel {
 
     this.turnActive = true;
     try {
-      return await this.runTurn(prompt, images, turnContext ?? null);
+      return await this.runTurn(prompt, images, turnContext ?? null, turnSkills);
     } finally {
       this.turnActive = false;
       this.pendingTurnContexts.clear();
     }
   }
 
-  private async runTurn(prompt: string, images: ImageContent[], turnContext: TurnContextDraft | null = null): Promise<unknown> {
+  private async runTurn(prompt: string, images: ImageContent[], turnContext: TurnContextDraft | null = null, turnSkills: readonly ProductionSkillAttachment[] = []): Promise<unknown> {
     if (!this.agent) throw new Error('Iris Agent session is not open');
     this.syncThinkingLevel();
     this.midTurnExhausted = false;
@@ -3072,11 +3120,14 @@ export class BrowserAgentKernel {
     }
     // 压缩期间用户点了停止：这一轮不再发送（用户消息也不写入会话）。
     if (this.cancelEpoch !== cancelEpoch) throw new Error(AGENT_ABORTED_MESSAGE);
-    const forced = await this.forcedSkillMessages();
+    const boundForced = await this.forcedSkillMessages();
+    const boundForcedId = boundForced.length && this.boundProductionSkill ? resolveSkillEntry(this.skillCatalog.list(), this.boundProductionSkill.id)?.id : undefined;
+    const perTurn = await this.turnSkillMessages(turnSkills, new Set(boundForcedId ? [boundForcedId] : []));
+    const forced = [...boundForced, ...perTurn.messages];
     // 项目记忆跟着本轮用户消息走（只在上下文里还没有这一版时注入），不进系统提示词。
     const memoryBlock = await this.composeMemoryTurnBlock(agent.state.messages);
-    const volatileDelta = this.composeVolatileTurnDelta(memoryBlock);
-    const turnText = volatileDelta ? `${volatileDelta}\n\n${prompt}` : prompt;
+    const volatileDelta = this.composeVolatileTurnDelta(memoryBlock, turnSkills);
+    const turnText = [volatileDelta, perTurn.block, prompt].filter(Boolean).join('\n\n');
     const userMessage = {
       role: 'user',
       content: [{ type: 'text', text: turnText }, ...images],
@@ -3156,6 +3207,11 @@ export class BrowserAgentKernel {
     if (!this.session || !toolCallId) return;
     await this.session.appendCustomEntry(INTERRUPTED_DISMISSED_ENTRY, { toolCallId });
     await this.repo?.persist(this.session);
+  }
+
+  /** 当前（或最近一轮）回合的会话署名；还没发过消息时为空。 */
+  agentAttribution(): WorkflowDraftAgentAttribution | undefined {
+    return this.turnAttribution;
   }
 
   async snapshot(): Promise<{

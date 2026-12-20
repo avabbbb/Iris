@@ -22,6 +22,17 @@ export interface StudioHubHandlers {
   attachSkill?: (attachment: ProductionSkillAttachment) => void;
 }
 
+/**
+ * 从对话里的「改动」回执卡跳到 Timeline（2026-12-20，Raycast taste P1-1）：打开 Timeline、选中并展开这条 rev；
+ * restore = true 时同时摊开「恢复到这里」原有的确认框（不另做一套恢复 / 确认）。nonce 让同一条 rev 可以再点一次。
+ */
+export interface StudioTimelineFocus {
+  projectId: string;
+  changeSetId: string;
+  restore?: boolean;
+  nonce: number;
+}
+
 interface StudioHubState {
   open: boolean;
   hub: StudioHubKind;
@@ -32,6 +43,10 @@ interface StudioHubState {
   historyFavorites: ReadonlySet<string>;
   historyFavoritesLoaded: boolean;
   openHub: (hub: StudioHubKind, section?: string | null) => void;
+  /** 待 Timeline 消费的跳转（见 StudioTimelineFocus）；消费后清空。 */
+  timelineFocus: StudioTimelineFocus | null;
+  openTimelineAt: (projectId: string, changeSetId: string, options?: { restore?: boolean }) => void;
+  clearTimelineFocus: (nonce: number) => void;
   setSection: (hub: StudioHubKind, section: string | null) => void;
   close: () => void;
   toggleSidebar: () => void;
@@ -49,6 +64,14 @@ export const useStudioHubStore = create<StudioHubState>((set, get) => ({
   historyFavorites: new Set(),
   historyFavoritesLoaded: false,
   openHub: (hub, section = null) => set({ open: true, hub, section }),
+  timelineFocus: null,
+  openTimelineAt: (projectId, changeSetId, options) => set(state => ({
+    open: true,
+    hub: 'timeline',
+    section: projectId,
+    timelineFocus: { projectId, changeSetId, ...(options?.restore ? { restore: true } : {}), nonce: (state.timelineFocus?.nonce ?? 0) + 1 },
+  })),
+  clearTimelineFocus: nonce => set(state => (state.timelineFocus?.nonce === nonce ? { timelineFocus: null } : state)),
   setSection: (hub, section) => set({ hub, section }),
   close: () => set({ open: false }),
   toggleSidebar: () => set(state => ({ sidebarCollapsed: !state.sidebarCollapsed })),

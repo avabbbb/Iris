@@ -31,30 +31,37 @@ describe('project sidebar active state (Inspora sidebar-active-state)', () => {
     return Object.fromEntries(screen.getAllByTestId('project-session').map(row => [row.getAttribute('title'), row]));
   }
 
-  it('marks the active row, shows a tiny 新 badge on unread rows and a running marker while busy', () => {
+  const status = (row: Element) => row.querySelector('[data-testid="project-session-status"]')?.getAttribute('data-status');
+
+  it('marks the active row; the right-aligned status slot shows running while busy and a new-result dot on unread rows', () => {
     const rows = mount(true);
     expect(rows['当前对话'].getAttribute('data-state')).toBe('running');
     expect(rows['当前对话'].getAttribute('aria-current')).toBe('true');
-    expect(rows['当前对话'].querySelector('.project-sidebar__marker')).not.toBeNull();
+    expect(status(rows['当前对话'])).toBe('running');
     expect(rows['有新回复'].getAttribute('data-state')).toBe('unread');
-    expect(rows['有新回复'].querySelector('.project-sidebar__badge')?.textContent).toBe('新');
+    expect(status(rows['有新回复'])).toBe('unread');
+    expect(screen.getByRole('img', { name: '有新结果' })).toBeTruthy();
     expect(rows['旧对话'].getAttribute('data-state')).toBe('idle');
-    expect(rows['旧对话'].querySelector('.project-sidebar__badge, .project-sidebar__marker')).toBeNull();
+    expect(status(rows['旧对话'])).toBe('idle');
+    // 空闲行的状态列是空位（只为对齐），不读出来。
+    expect(rows['旧对话'].querySelector('[data-testid="project-session-status"]')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('idle active row is "active", with no marker', () => {
+  it('idle active row is "active", with an empty status slot', () => {
     const rows = mount(false);
     expect(rows['当前对话'].getAttribute('data-state')).toBe('active');
-    expect(rows['当前对话'].querySelector('.project-sidebar__marker')).toBeNull();
+    expect(status(rows['当前对话'])).toBe('idle');
   });
 
-  it('styles: active row darkens with an ink mix, badge uses tokens, the marker stops under reduced motion', () => {
+  it('styles: active row darkens with an ink mix, status marks use tokens, the running ring stops under reduced motion', () => {
     const css = readFileSync('styles/projectSidebar.css', 'utf8');
     expect(css).toMatch(/\.project-sidebar__session\.is-active,[^{]*\{[^}]*color-mix\(in srgb, var\(--isl-ink\) 9%, transparent\)/);
-    expect(css).toMatch(/\.project-sidebar__badge \{[^}]*border-radius: var\(--isl-r-xs\)/);
-    // Craft §17 (2026-12-03): no italic / skew on badges.
-    expect(css).not.toMatch(/\.project-sidebar__badge \{[^}]*(font-style: italic|skewX)/);
-    expect(css).toMatch(/prefers-reduced-motion: reduce\)[^{]*\{\s*\.project-sidebar__marker \{ animation: none; \}/);
+    expect(css).toMatch(/\.project-sidebar__status \{[^}]*flex: 0 0 14px/);
+    expect(css).toMatch(/\.project-sidebar__status\[data-status='unread'\]::before \{[^}]*background: var\(--isl-mint\)/);
+    expect(css).toMatch(/\.project-sidebar__status\[data-status='running'\]::before \{[^}]*dashed/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)[^{]*\{\s*\.project-sidebar__status\[data-status='running'\]::before \{ animation: none; \}/);
+    // 列表行不整行着色（Raycast 的红绿整行底色只属于 diff 视图）。
+    expect(css).not.toMatch(/\.project-sidebar__session\[data-state='(approval|error|running|unread)'\] \{[^}]*background/);
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });

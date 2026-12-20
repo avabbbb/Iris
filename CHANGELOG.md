@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat(skills): 内置 Skill 库补 8 个影音制作 Skill（AI 视频导演、图生视频提示词、节拍剪辑、动效美术指导、短视频脚本与口播、字幕翻译与断句、歌词写作、短片成片方法），均改编自许可清楚的开源仓库并在 SKILL.md / manifest / 界面写明作者、来源提交与许可（`.agents/skills/THIRD_PARTY_NOTICES.md`）；Skill 格式加 `presentation.cover / gallery`，库、/ 选择器、@ 菜单与详情显示封面，详情显示作者 · 来源 · 许可与示例作品；VOX Skill 同步上游 Alisa0808/vox-director@6a85a7c（1.1.0，补 A-roll / C-roll / 主持人模式，封面与示例作品用上游 showcase）。单测 tests/bundledSkillLibrary.test.tsx
+
 - fix(byoa): 外部 Agent 启动参数——codex 加 `--sandbox workspace-write`（能往授权目录写产物；对照 codex-cli 0.175.0 `exec --help`），claude 加 `--verbose --permission-mode acceptEdits`（2.1.337 的 `--print` + `stream-json` 不带 `--verbose` 直接报错退出）；给外部 Agent 的说明里 `./iris-outputs/` 产物类型补上 Markdown / CSV。单测 tests/externalAgentBridgeArgv.test.ts。报告 docs/reports/2026-12-10-byoa-bridge-f4/
 
 - fix(workflow): 刷新 / 关页时保住 0.4 秒自动保存窗口内的最后一次编辑（F4）——pagehide 时同步记一份卸载日志到 localStorage，下次启动优先用它并补写回 IndexedDB。移植自 fix/sv-f3-f4 @91217ebd，单测 tests/workflowStore.test.ts

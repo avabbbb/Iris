@@ -86,6 +86,16 @@ export function getKeyModelIds(key: UserApiKey, capability?: 'text' | 'image' | 
   });
 }
 
+/** 服务里用户实际选定的模型（默认模型 + 选定列表 + 手填），不含内置预设；用于列表里的「N 个模型」计数。没选过任何模型时退回含预设的完整列表。 */
+export function getKeySelectedModelIds(key: UserApiKey): string[] {
+  const models: string[] = [];
+  const seen = new Set<string>();
+  addUniqueModel(models, seen, key.defaultModel);
+  key.models?.forEach(model => addUniqueModel(models, seen, model.id));
+  key.customModels?.forEach(model => addUniqueModel(models, seen, model));
+  return models.length > 0 ? models : getKeyModelIds(key);
+}
+
 export function keyOwnsBareModel(key: UserApiKey, model?: string): boolean {
   const bareModel = modelRefModelId(model);
   const product = bareModel.startsWith('flovart:') ? getProductModel(bareModel) : undefined;

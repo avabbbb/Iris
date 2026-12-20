@@ -32,9 +32,10 @@ export type ToolApprovalDecision = ToolTier | ToolApprovalObject;
 
 /**
  * 审批模式（OMP 同名）：
- * - always-ask（界面「手动」，默认，2026-12-01 起）：自动批准 read；write / exec 都询问。
- * - write（界面「智能」）：自动批准 read + write；exec 询问。
- * - yolo（界面「自动」）：全部自动批准；但 Iris 的硬闸（未被授权覆盖的付费、删除）和显式用户拒绝仍然生效——
+ * 界面名（2026-12-20 起，按对话记在输入框里）：询问 / 自动 / 完全访问（Ask / Auto / Full Access）；之前叫 手动 / 智能 / 自动。
+ * - always-ask（界面「询问」，默认，2026-12-01 起）：自动批准 read；write / exec 都询问。
+ * - write（界面「自动」）：自动批准 read + write；exec 询问。
+ * - yolo（界面「完全访问」）：全部自动批准；但 Iris 的硬闸（未被授权覆盖的付费、删除）和显式用户拒绝仍然生效——
  *   也就是只在已有预算 / 付费授权（SpendGrant、会话预算）范围内跳过确认。
  * OMP 的 always-ask-cached 依赖文件路径授权，画布工具没有文件目标，不提供。
  */
@@ -303,12 +304,41 @@ function creativeWorkbenchToolApproval(tool: string, args: Record<string, unknow
   }
 }
 
+// 本地访问工具（本地访问 P0，2026-12-20；只在桌面版 / 本机开发页且 Runtime 已连接时注册，见 services/localAccessAgentTools.ts）。
+// 读授权文件夹按 read；写文件、本地执行、委派 Codex / Claude 用显式 prompt 策略：任何模式（含 yolo）、任何用户 allow 都要逐次确认，
+// 无人值守 / 委派回合里直接拒绝（resolveToolApproval 的 headless 规则），也不提供会话授权。
+export const LOCAL_WRITE_REASON = '写入本地文件';
+export const LOCAL_EXEC_REASON = '在本机执行命令';
+/** iris_local_exec 带 allowNetwork: true（2026-12-20）：子进程不再断网，确认卡上写明。 */
+export const LOCAL_EXEC_NETWORK_REASON = '在本机执行命令（需要联网）';
+export const LOCAL_DELEGATE_REASON = '交给本机 Codex / Claude 执行';
+const localAction = (tier: ToolTier, reason: string): ToolApprovalObject => ({ tier, policy: 'prompt', reason });
+
+export function localAccessToolApproval(tool: string, args: Record<string, unknown> = {}): ToolApprovalObject | undefined {
+  switch (tool) {
+    case 'iris_local_folders':
+    case 'iris_local_list':
+    case 'iris_local_read':
+      return { tier: 'read' };
+    case 'iris_local_write':
+      return localAction('write', LOCAL_WRITE_REASON);
+    case 'iris_local_exec':
+      return localAction('exec', args.allowNetwork === true ? LOCAL_EXEC_NETWORK_REASON : LOCAL_EXEC_REASON);
+    case 'iris_local_delegate':
+      return localAction('exec', LOCAL_DELEGATE_REASON);
+    default:
+      return undefined;
+  }
+}
+
 /**
  * 命令的审批声明。未知命令按 exec（fail safe）。
  * workflow.apply 含删除操作时升级为 exec + 删除覆盖；workflow.node.tool 及图片 / 视频 / 音频工具调用 AI 服务时为 exec + 费用覆盖。
  */
 export function toolApprovalFor(command: string, args: Record<string, unknown> = {}): ToolApprovalObject {
   if (READ_COMMANDS.has(command)) return { tier: 'read' };
+  const local = localAccessToolApproval(command, args);
+  if (local) return local;
   const cut = cutToolApproval(command, args);
   if (cut) return cut;
   const creative = creativeWorkbenchToolApproval(command, args);
@@ -426,3 +456,123 @@ export function writeUserToolPolicy(policy: UserToolPolicyMap, storage: RWStorag
 
 /** 会话授权键：同一工具、同一 tier。 */
 export const sessionGrantKey = (tool: string, tier: ToolTier) => `${tool}\u0000${tier}`;
+
+// ---------------------------------------------------------------------------
+// 按对话的权限模式 + 「只在这个项目」的始终允许（2026-12-20，Raycast taste 审批余项）
+// ---------------------------------------------------------------------------
+// 输入框里的 询问 / 自动 / 完全访问 = always-ask / write / yolo，记在这段对话上（换对话各是各的，刷新后还在）。
+// 没记过的对话用全局默认（readApprovalMode）。完全访问（yolo）只记在这段对话：不会变成新对话的默认值。
+// 完全访问仍然挡不住：工具 / 用户 deny、未被付费授权覆盖的付费、删除，以及本机写入 / 执行 / 委派（显式 prompt 策略，见 localAccessToolApproval）。
+// 项目授权只在「按 tier 询问、可授予」的那一步生效（resolveInteractive 末尾的 isGranted），所以碰不到硬闸和本机动作。
+
+const SESSION_MODE_KEY = 'iris.agent.sessionApprovalMode';
+const SESSION_MODE_LIMIT = 200;
+const sessionModeId = (projectId: string, sessionId: string) => `${projectId}\u0000${sessionId}`;
+
+function readJsonMap(storage: RWStorage | undefined, key: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(storage?.getItem(key) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+  } catch {
+    return {};
+  }
+}
+
+/** 这段对话记下的权限模式；没记过返回 undefined（调用方回落到全局默认）。 */
+export function readSessionApprovalMode(projectId: string, sessionId: string, storage: RWStorage | undefined = defaultStorage()): ApprovalMode | undefined {
+  if (!projectId || !sessionId) return undefined;
+  const value = readJsonMap(storage, SESSION_MODE_KEY)[sessionModeId(projectId, sessionId)];
+  return APPROVAL_MODES.includes(value as ApprovalMode) ? value as ApprovalMode : undefined;
+}
+
+/** 这段对话该用的模式：记过的 > 全局默认。 */
+export function approvalModeForSession(projectId: string, sessionId: string, storage: RWStorage | undefined = defaultStorage()): ApprovalMode {
+  return readSessionApprovalMode(projectId, sessionId, storage) ?? readApprovalMode(storage);
+}
+
+export function writeSessionApprovalMode(projectId: string, sessionId: string, mode: ApprovalMode, storage: RWStorage | undefined = defaultStorage()): void {
+  if (!projectId || !sessionId) return;
+  try {
+    const map = readJsonMap(storage, SESSION_MODE_KEY);
+    const id = sessionModeId(projectId, sessionId);
+    delete map[id];
+    map[id] = migrateApprovalMode(mode);
+    // 只留最近的 SESSION_MODE_LIMIT 条（对象按插入顺序，最新的在后）。
+    const entries = Object.entries(map).filter(([, value]) => APPROVAL_MODES.includes(value as ApprovalMode));
+    storage?.setItem(SESSION_MODE_KEY, JSON.stringify(Object.fromEntries(entries.slice(-SESSION_MODE_LIMIT))));
+  } catch {
+    // 存储不可用时只在本次生效。
+  }
+}
+
+/** 新对话的默认值跟着最近一次的选择走，但完全访问不往外带（只管选它的那段对话）。 */
+export function rememberDefaultApprovalMode(mode: ApprovalMode, storage: RWStorage | undefined = defaultStorage()): void {
+  if (mode !== 'yolo') writeApprovalMode(mode, storage);
+}
+
+const PROJECT_GRANTS_KEY = 'iris.agent.projectGrants';
+export const PROJECT_GRANTS_EVENT = 'iris:agent-project-grants-changed';
+
+export interface ProjectGrant {
+  projectId: string;
+  /** sessionGrantKey(tool, tier)。 */
+  key: string;
+  label: string;
+  grantedAt: number;
+}
+
+/** 本机动作（写文件 / 执行 / 委派）永远逐次确认：不能存成项目授权。 */
+export function projectGrantAllowed(key: string): boolean {
+  const tool = key.split('\u0000')[0] || '';
+  const local = localAccessToolApproval(tool);
+  return Boolean(tool) && (!local || local.tier === 'read');
+}
+
+export function readProjectGrants(storage: RWStorage | undefined = defaultStorage()): ProjectGrant[] {
+  const out: ProjectGrant[] = [];
+  for (const [projectId, raw] of Object.entries(readJsonMap(storage, PROJECT_GRANTS_KEY))) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      const item = value as Partial<ProjectGrant> | null;
+      if (!item || !projectGrantAllowed(key)) continue;
+      out.push({ projectId, key, label: typeof item.label === 'string' && item.label ? item.label : key.split('\u0000')[0], grantedAt: Number(item.grantedAt) || 0 });
+    }
+  }
+  return out.sort((a, b) => b.grantedAt - a.grantedAt);
+}
+
+export function hasProjectGrant(projectId: string, key: string, storage: RWStorage | undefined = defaultStorage()): boolean {
+  if (!projectId || !key || !projectGrantAllowed(key)) return false;
+  const raw = readJsonMap(storage, PROJECT_GRANTS_KEY)[projectId];
+  return Boolean(raw && typeof raw === 'object' && (raw as Record<string, unknown>)[key]);
+}
+
+function writeProjectGrantMap(map: Record<string, unknown>, storage: RWStorage | undefined) {
+  try {
+    const clean = Object.fromEntries(Object.entries(map).filter(([, value]) => value && typeof value === 'object' && Object.keys(value as object).length));
+    if (Object.keys(clean).length) storage?.setItem(PROJECT_GRANTS_KEY, JSON.stringify(clean));
+    else storage?.removeItem(PROJECT_GRANTS_KEY);
+  } catch {
+    // 存储不可用时不记。
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PROJECT_GRANTS_EVENT));
+}
+
+/** 记一条「只在这个项目」的始终允许；本机动作拒绝记，返回 false。 */
+export function addProjectGrant(grant: ProjectGrant, storage: RWStorage | undefined = defaultStorage()): boolean {
+  if (!grant.projectId || !projectGrantAllowed(grant.key)) return false;
+  const map = readJsonMap(storage, PROJECT_GRANTS_KEY);
+  const current = map[grant.projectId] && typeof map[grant.projectId] === 'object' ? { ...(map[grant.projectId] as Record<string, unknown>) } : {};
+  current[grant.key] = { label: grant.label, grantedAt: grant.grantedAt };
+  map[grant.projectId] = current;
+  writeProjectGrantMap(map, storage);
+  return true;
+}
+
+export function revokeProjectGrant(projectId: string, key: string, storage: RWStorage | undefined = defaultStorage()): void {
+  const map = readJsonMap(storage, PROJECT_GRANTS_KEY);
+  const current = map[projectId] && typeof map[projectId] === 'object' ? { ...(map[projectId] as Record<string, unknown>) } : {};
+  delete current[key];
+  map[projectId] = current;
+  writeProjectGrantMap(map, storage);
+}

@@ -31,7 +31,7 @@ export type SubagentModelClient = (input: { system: string; prompt: string; sign
   | { ok: false; reason: 'no_route' | 'network' | 'http_error'; error: string }
 >;
 
-export type SubagentProgressPhase = 'running' | 'waiting' | 'done' | 'error';
+export type SubagentProgressPhase = 'running' | 'waiting' | 'done' | 'error' | 'stopped';
 
 export interface SubagentProgress {
   subagentId: string;
@@ -67,6 +67,11 @@ export interface SubagentWorkerDeps {
   getApproval?: () => ApprovalContext;
   approve?: SubagentApproveFn;
   onProgress?: (update: SubagentProgress) => void;
+  /**
+   * 登记这个子 Agent 自己的停止入口（Raycast taste P1-2）：父对话里它那张卡片的「停止」只 abort 它，不碰同批的其它子 Agent。
+   * 返回撤销登记的函数；worker 结束时调用。
+   */
+  registerStop?: (subagentId: string, stop: () => void) => () => void;
   /** 每个子 Agent 最多几步（一步 = 一次模型调用）；缺省 6。 */
   maxSteps?: number;
   newNodeId?: () => string;
@@ -268,91 +273,120 @@ export function createModelSubagentWorker(deps: SubagentWorkerDeps): SubagentWor
   let counter = 0;
   const newNodeId = deps.newNodeId ?? (() => `sub_note_${Date.now().toString(36)}_${(counter += 1)}`);
   return async (ctx: CoordinatorSubagentExecutorContext) => {
-    const { task, subagentId, signal } = ctx;
+    const { task, subagentId } = ctx;
+    // 自己的 abort：父信号（整轮停止 / 调度器）传下来，卡片上的「停止」只停这一个。
+    const own = new AbortController();
+    const forward = () => own.abort();
+    if (ctx.signal.aborted) own.abort(); else ctx.signal.addEventListener('abort', forward, { once: true });
+    const signal = own.signal;
+    const unregisterStop = deps.registerStop?.(subagentId, () => own.abort());
     const report = (update: Omit<SubagentProgress, 'subagentId' | 'role' | 'intent'>) => deps.onProgress?.({ subagentId, role: task.role, intent: task.intent, ...update });
-    if (!deps.model) {
-      report({ phase: 'error', summary: SUBAGENT_NO_MODEL_MESSAGE });
-      throw Object.assign(new Error(SUBAGENT_NO_MODEL_MESSAGE), { code: 'SUBAGENT_NO_MODEL' });
-    }
-    const tools = SUBAGENT_TOOLS.filter(tool => task.maxTier === 'write' || tool.tier === 'read');
-    const transcript: string[] = [];
-    const affected = new Set<string>();
-    report({ phase: 'running', tool: '思考', ...(task.targetNodeIds?.length ? { targetNodeIds: [...task.targetNodeIds] } : {}) });
+    const stopped = () => Object.assign(new Error('已停止'), { name: 'AbortError', code: 'ABORTED' });
     try {
-      for (let step = 0; step < maxSteps; step += 1) {
-        if (signal.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' });
-        const reply = await deps.model({ system: systemPrompt(task, tools), prompt: userPrompt(task, transcript), signal });
-        if (reply.ok === false) {
-          const message = reply.reason === 'no_route' ? SUBAGENT_NO_MODEL_MESSAGE : `模型调用失败：${clip(reply.error, 120)}`;
-          throw Object.assign(new Error(message), { code: reply.reason === 'no_route' ? 'SUBAGENT_NO_MODEL' : 'SUBAGENT_MODEL_ERROR' });
-        }
-        const parsed = parseStep(reply.text);
-        if (!parsed) {
-          transcript.push(`${step + 1}. （你的回复不是约定的 JSON，请只回一个 JSON 对象）`);
-          continue;
-        }
-        if (parsed.done === true) {
-          const summary = parsed.summary || '已完成';
-          report({ phase: 'done', summary });
-          return { summary, affectedNodeIds: [...affected] };
-        }
-        const tool = TOOL_BY_NAME.get(parsed.tool);
-        const targets = argTargets(parsed.args);
-        if (!tool || !tools.includes(tool)) {
-          transcript.push(`${step + 1}. 调用 ${parsed.tool} → 不可用（只能用：${tools.map(item => item.name).join(' / ')}）`);
-          continue;
-        }
-        const guardVerdict = ctx.loopGuard.beforeToolCall(tool.name, parsed.args);
-        if (!guardVerdict.allowed) {
-          throw Object.assign(new Error(`子 Agent 在原地打转，已停下：${guardVerdict.message || guardVerdict.reason || tool.name}`), { code: 'SUBAGENT_LOOP' });
-        }
-        report({ phase: 'running', tool: tool.label, ...(targets.length ? { targetNodeIds: targets } : {}), ...(parsed.say ? { say: clip(parsed.say, 60) } : {}) });
-        if (tool.tier !== 'read') {
-          const resolution = resolveToolApproval({ ...(deps.getApproval?.() ?? { mode: 'always-ask' }), tool: `subagent.${tool.name}`, decision: { tier: tool.tier }, maxTier: task.maxTier === 'write' ? 'write' : 'read' });
-          if (resolution.action === 'deny') {
-            transcript.push(`${step + 1}. ${tool.name} → 被策略拒绝：${resolution.reason || ''}`);
+      if (!deps.model) {
+        report({ phase: 'error', summary: SUBAGENT_NO_MODEL_MESSAGE });
+        throw Object.assign(new Error(SUBAGENT_NO_MODEL_MESSAGE), { code: 'SUBAGENT_NO_MODEL' });
+      }
+      const tools = SUBAGENT_TOOLS.filter(tool => task.maxTier === 'write' || tool.tier === 'read');
+      const transcript: string[] = [];
+      const affected = new Set<string>();
+      report({ phase: 'running', tool: '思考', ...(task.targetNodeIds?.length ? { targetNodeIds: [...task.targetNodeIds] } : {}) });
+      try {
+        for (let step = 0; step < maxSteps; step += 1) {
+          if (signal.aborted) throw stopped();
+          const reply = await deps.model({ system: systemPrompt(task, tools), prompt: userPrompt(task, transcript), signal });
+          // 模型客户端在 abort 后也可能正常返回：停了就不再往下走。
+          if (signal.aborted) throw stopped();
+          if (reply.ok === false) {
+            const message = reply.reason === 'no_route' ? SUBAGENT_NO_MODEL_MESSAGE : `模型调用失败：${clip(reply.error, 120)}`;
+            throw Object.assign(new Error(message), { code: reply.reason === 'no_route' ? 'SUBAGENT_NO_MODEL' : 'SUBAGENT_MODEL_ERROR' });
+          }
+          const parsed = parseStep(reply.text);
+          if (!parsed) {
+            transcript.push(`${step + 1}. （你的回复不是约定的 JSON，请只回一个 JSON 对象）`);
             continue;
           }
-          if (resolution.action === 'prompt') {
-            if (!deps.approve) {
-              transcript.push(`${step + 1}. ${tool.name} → 需要用户确认，但这次派发没人能确认，已拒绝。`);
-              continue;
-            }
-            report({ phase: 'waiting', tool: tool.label, ...(targets.length ? { targetNodeIds: targets } : {}) });
-            const approved = await deps.approve({
-              subagentId,
-              role: task.role,
-              tool: tool.name,
-              summary: `${task.role}：${tool.label}${parsed.say ? ` · ${clip(parsed.say, 40)}` : ''}`,
-              args: parsed.args,
-              tier: resolution.tier,
-              ...(resolution.hardGate === 'spend' || resolution.hardGate === 'delete' ? { hardGate: resolution.hardGate } : {}),
-            });
-            if (!approved) {
-              transcript.push(`${step + 1}. ${tool.name} → 用户拒绝了。换个不需要改画布的做法，或直接汇报。`);
-              report({ phase: 'running', tool: '思考' });
-              continue;
-            }
-            report({ phase: 'running', tool: tool.label, ...(targets.length ? { targetNodeIds: targets } : {}) });
+          if (parsed.done === true) {
+            const summary = parsed.summary || '已完成';
+            report({ phase: 'done', summary });
+            return { summary, affectedNodeIds: [...affected] };
           }
+          const tool = TOOL_BY_NAME.get(parsed.tool);
+          const targets = argTargets(parsed.args);
+          if (!tool || !tools.includes(tool)) {
+            transcript.push(`${step + 1}. 调用 ${parsed.tool} → 不可用（只能用：${tools.map(item => item.name).join(' / ')}）`);
+            continue;
+          }
+          const guardVerdict = ctx.loopGuard.beforeToolCall(tool.name, parsed.args);
+          if (!guardVerdict.allowed) {
+            throw Object.assign(new Error(`子 Agent 在原地打转，已停下：${guardVerdict.message || guardVerdict.reason || tool.name}`), { code: 'SUBAGENT_LOOP' });
+          }
+          report({ phase: 'running', tool: tool.label, ...(targets.length ? { targetNodeIds: targets } : {}), ...(parsed.say ? { say: clip(parsed.say, 60) } : {}) });
+          if (tool.tier !== 'read') {
+            const resolution = resolveToolApproval({ ...(deps.getApproval?.() ?? { mode: 'always-ask' }), tool: `subagent.${tool.name}`, decision: { tier: tool.tier }, maxTier: task.maxTier === 'write' ? 'write' : 'read' });
+            if (resolution.action === 'deny') {
+              transcript.push(`${step + 1}. ${tool.name} → 被策略拒绝：${resolution.reason || ''}`);
+              continue;
+            }
+            if (resolution.action === 'prompt') {
+              if (!deps.approve) {
+                transcript.push(`${step + 1}. ${tool.name} → 需要用户确认，但这次派发没人能确认，已拒绝。`);
+                continue;
+              }
+              report({ phase: 'waiting', tool: tool.label, ...(targets.length ? { targetNodeIds: targets } : {}) });
+              const approved = await raceAbort(deps.approve({
+                subagentId,
+                role: task.role,
+                tool: tool.name,
+                summary: `${task.role}：${tool.label}${parsed.say ? ` · ${clip(parsed.say, 40)}` : ''}`,
+                args: parsed.args,
+                tier: resolution.tier,
+                ...(resolution.hardGate === 'spend' || resolution.hardGate === 'delete' ? { hardGate: resolution.hardGate } : {}),
+              }), signal);
+              if (signal.aborted) throw stopped();
+              if (!approved) {
+                transcript.push(`${step + 1}. ${tool.name} → 用户拒绝了。换个不需要改画布的做法，或直接汇报。`);
+                report({ phase: 'running', tool: '思考' });
+                continue;
+              }
+              report({ phase: 'running', tool: tool.label, ...(targets.length ? { targetNodeIds: targets } : {}) });
+            }
+          }
+          let resultText: string;
+          try {
+            const result = await tool.run(parsed.args, { project: deps.getProject(), commitOps: ctx.commitOps, newNodeId, allowedNodeIds: task.targetNodeIds, lane: task.role });
+            result.affected?.forEach(id => affected.add(id));
+            resultText = result.text;
+          } catch (error) {
+            resultText = `出错：${error instanceof Error ? error.message : String(error)}`;
+          }
+          ctx.loopGuard.afterToolResult({ isError: resultText.startsWith('出错'), ...(resultText.startsWith('出错') ? { errorText: resultText } : {}), mutatedState: tool.tier !== 'read' && !resultText.startsWith('出错') });
+          transcript.push(`${step + 1}. ${tool.name} ${JSON.stringify(parsed.args)} → ${clip(resultText, 600)}`);
         }
-        let resultText: string;
-        try {
-          const result = await tool.run(parsed.args, { project: deps.getProject(), commitOps: ctx.commitOps, newNodeId, allowedNodeIds: task.targetNodeIds, lane: task.role });
-          result.affected?.forEach(id => affected.add(id));
-          resultText = result.text;
-        } catch (error) {
-          resultText = `出错：${error instanceof Error ? error.message : String(error)}`;
+        const summary = `步数用完（${maxSteps} 步）还没结论；已做：${transcript.length} 步`;
+        report({ phase: 'done', summary });
+        return { summary, affectedNodeIds: [...affected] };
+      } catch (error) {
+        if (signal.aborted) {
+          report({ phase: 'stopped', summary: '已停止' });
+          throw error instanceof Error && error.name === 'AbortError' ? error : stopped();
         }
-        ctx.loopGuard.afterToolResult({ isError: resultText.startsWith('出错'), ...(resultText.startsWith('出错') ? { errorText: resultText } : {}), mutatedState: tool.tier !== 'read' && !resultText.startsWith('出错') });
-        transcript.push(`${step + 1}. ${tool.name} ${JSON.stringify(parsed.args)} → ${clip(resultText, 600)}`);
+        report({ phase: 'error', summary: error instanceof Error ? error.message : String(error) });
+        throw error;
       }
-      const summary = `步数用完（${maxSteps} 步）还没结论；已做：${transcript.length} 步`;
-      report({ phase: 'done', summary });
-      return { summary, affectedNodeIds: [...affected] };
-    } catch (error) {
-      report({ phase: 'error', summary: error instanceof Error ? error.message : String(error) });
-      throw error;
+    } finally {
+      ctx.signal.removeEventListener('abort', forward);
+      unregisterStop?.();
     }
   };
+}
+
+/** 等确认时被停止：不再等那张确认卡，直接按停止处理。那张确认卡仍留在面板上（之后点什么都不会再让这个子 Agent 动）。 */
+function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | false> {
+  if (signal.aborted) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const onAbort = () => resolve(false);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(value => { signal.removeEventListener('abort', onAbort); resolve(value); }, () => { signal.removeEventListener('abort', onAbort); resolve(false); });
+  });
 }

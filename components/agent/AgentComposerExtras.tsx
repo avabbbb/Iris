@@ -1,10 +1,12 @@
-import { ArrowRight, BookOpen, Box, Check, Clapperboard, Image as ImageIcon, LayoutGrid, ScanSearch, Sparkles, Upload, Video, WandSparkles, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ArrowRight, BookOpen, Box, Check, ChevronDown, Clapperboard, Hand, Image as ImageIcon, LayoutGrid, RotateCw, ScanSearch, ShieldAlert, Sparkles, Upload, Video, WandSparkles, X } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import type { ApprovalMode } from '../../services/agentToolPolicy';
 import { getProductModels, type ProductModelDefinition } from '../../services/productModelCatalog';
 import { AGENT_CREATION_MODES, type AgentCreationMode } from '../../services/canvasSkillRecipe';
 import { NaiwaAgent } from '../brand/NaiwaAgent';
 import { NaiwaTeam, type NaiwaTeamMember } from '../brand/NaiwaTeam';
 import '../../styles/agentPanelLibtv.css';
+import '../../styles/agentPermissionMode.css';
 
 type Lang = 'en' | 'zho';
 const ui = (language: Lang, zho: string, en: string) => (language === 'zho' ? zho : en);
@@ -176,6 +178,73 @@ export function ModelPickerControl({ value, onChange, open, onOpenChange, langua
               );
             })}
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 按对话的权限模式（2026-12-20，Raycast taste 审批余项；结构参照 Codex 的 Ask / Auto / Full Access）：
+ * 询问 = always-ask，自动 = write，完全访问 = yolo（services/agentToolPolicy.ts 的 ApprovalMode，不是新的审批系统）。
+ * 输入框底栏一枚带字的小按钮，一眼看到当前模式；非「询问」变暖色，「完全访问」更醒目。
+ * 完全访问也不放行：删除、未被付费授权覆盖的付费生成、本机写文件 / 执行命令 / 委派。
+ */
+export const PERMISSION_MODES: ReadonlyArray<{ mode: ApprovalMode; zho: string; en: string; hintZho: string; hintEn: string; icon: typeof Hand }> = [
+  { mode: 'always-ask', zho: '询问', en: 'Ask', hintZho: '读取直接做；每次改画布或执行前都先问你', hintEn: 'Reads run; every edit or action asks first', icon: Hand },
+  { mode: 'write', zho: '自动', en: 'Auto', hintZho: '读取和可逆修改直接做；高风险操作仍然问', hintEn: 'Reads and reversible edits run; high-risk actions still ask', icon: RotateCw },
+  { mode: 'yolo', zho: '完全访问', en: 'Full Access', hintZho: '不再逐次问；付费、删除、本机写入 / 执行仍要你确认', hintEn: 'Stops asking; paid runs, deletes and local writes / commands still ask', icon: ShieldAlert },
+];
+
+export function permissionModeLabel(mode: ApprovalMode, language: Lang): string {
+  const item = PERMISSION_MODES.find(entry => entry.mode === mode) ?? PERMISSION_MODES[0];
+  return ui(language, item.zho, item.en);
+}
+
+/** calm = 询问；warm = 自动；hot = 完全访问。 */
+export function permissionModeTone(mode: ApprovalMode): 'calm' | 'warm' | 'hot' {
+  return mode === 'yolo' ? 'hot' : mode === 'write' ? 'warm' : 'calm';
+}
+
+export function PermissionModePicker({ mode, open, onOpenChange, onSelect, language, ariaName, children }: {
+  mode: ApprovalMode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (mode: ApprovalMode) => void;
+  language: Lang;
+  /** 读屏名前缀（「审批模式」），读作「审批模式：询问」。 */
+  ariaName?: string;
+  /** 菜单底部的附加内容（按工具策略等）。 */
+  children?: ReactNode;
+}) {
+  const current = PERMISSION_MODES.find(entry => entry.mode === mode) ?? PERMISSION_MODES[0];
+  const Icon = current.icon;
+  const name = ariaName || ui(language, '权限模式', 'Permission mode');
+  const label = ui(language, current.zho, current.en);
+  return (
+    <div className="agent-mode-control agent-approval-control agent-permission" data-testid="agent-permission-mode" data-tone={permissionModeTone(mode)}>
+      <button type="button" className="agent-permission__trigger" aria-label={`${name}：${label}`}
+        title={`${label} · ${ui(language, current.hintZho, current.hintEn)} · ${ui(language, '只管这段对话', 'This conversation only')}`}
+        aria-expanded={open} aria-haspopup="menu" onClick={() => onOpenChange(!open)}>
+        <Icon size={13} aria-hidden="true" />
+        <span className="agent-permission__label">{label}</span>
+        <ChevronDown size={11} aria-hidden="true" className="agent-permission__chev" />
+      </button>
+      {open && (
+        <div className="agent-mode-menu agent-permission__menu" role="menu" aria-label={name}>
+          <p className="agent-permission__scope">{ui(language, '这段对话的权限 · 换对话各管各的', 'Permission for this conversation')}</p>
+          {PERMISSION_MODES.map(item => {
+            const ItemIcon = item.icon;
+            return (
+              <button key={item.mode} type="button" role="menuitem" aria-pressed={mode === item.mode} data-mode={item.mode}
+                onClick={() => { if (mode !== item.mode) onSelect(item.mode); onOpenChange(false); }}>
+                <ItemIcon size={16} aria-hidden="true" />
+                <span><strong>{ui(language, item.zho, item.en)}</strong><small>{ui(language, item.hintZho, item.hintEn)}</small></span>
+                {mode === item.mode && <Check size={14} aria-hidden="true" />}
+              </button>
+            );
+          })}
+          {children}
         </div>
       )}
     </div>

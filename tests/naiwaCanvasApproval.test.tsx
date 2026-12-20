@@ -39,9 +39,9 @@ describe('canvas live projection is scoped to one canvas', () => {
     expect(writes.length).toBeGreaterThanOrEqual(7);
     for (const line of writes) expect(line).toContain('projectId: project.id');
     expect(panel).toContain('setLive(state.request.cardNodeId, { projectId: project.id, ...runnerLive(');
-    for (const file of ['components/project/ProjectSidebar.tsx', 'components/agent/IrisAgentPanel.tsx']) {
-      expect(readFileSync(file, 'utf8')).toMatch(/naiwaTeamMembersFromCanvasLive\(canvasLiveFor\(/);
-    }
+    // 2026-12-20（Raycast taste 余项）：侧栏不再有团队行，但它读画布 live 时仍按画布过滤；团队图只留在面板空状态里。
+    expect(readFileSync('components/agent/IrisAgentPanel.tsx', 'utf8')).toMatch(/naiwaTeamMembersFromCanvasLive\(canvasLiveFor\(/);
+    expect(readFileSync('components/project/ProjectSidebar.tsx', 'utf8')).toMatch(/canvasLiveFor\(canvasLive, canvas\.id,/);
   });
 });
 

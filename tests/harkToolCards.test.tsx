@@ -35,26 +35,28 @@ describe('Hark tool cards', () => {
     expect(receipt).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('T1/T4/T3 (2026-12-08 B2): the receipt reads 完成了 N 个操作 with the result sentence for screen readers; no 执行完成 badge; no sub-second timings', () => {
+  it('T1/T4/T3 (2026-12-14 Codex): the receipt says what was done (verb + target), the result sentence stays for screen readers; no 执行完成 badge; no sub-second timings', () => {
     const done = { ...tool('a', 'success', '读取画布'), detail: { content: [{ type: 'text', text: JSON.stringify({ nodes: [{ title: 'a' }, { title: 'b' }], edges: [] }) }] } };
     render(<AgentToolSteps tools={[done]} running={false} />);
     const receipt = screen.getByTestId('agent-steps-receipt');
-    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('完成了 1 个操作');
+    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('读取画布 2 个节点 · 0 条连线');
     expect(receipt.querySelector('.agent-steps__sr')?.textContent).toBe('读取了画布：2 个节点、0 条连线');
     expect(receipt.querySelector('.agent-steps__state')).toHaveAttribute('data-quiet');
     expect(receipt.querySelector('.agent-steps__elapsed')).toBeNull();
     fireEvent.click(receipt);
     expect(screen.queryByText('执行完成')).toBeNull();
     expect(document.querySelector('.agent-step__chip')).toBeNull();
-    expect(document.querySelector('.agent-step__time')?.textContent).toBe('');
+    expect(document.querySelector('.agent-act__time')).toBeNull();
   });
 
-  it('T4: a failed single step keeps its status label (the receipt says it once, in the summary)', () => {
+  it('T4: a failed single step says so once, in the receipt, with a grey status dot; the row carries a grey (失败) suffix', () => {
     render(<AgentToolSteps tools={[tool('a', 'error', '定位节点')]} running={false} />);
-    fireEvent.click(screen.getByTestId('agent-steps-receipt'));
-    expect(document.querySelector('.agent-step__chip')).toHaveTextContent('执行失败');
-    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__count')).toHaveTextContent('完成了 1 个操作（1 个失败）');
+    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__count')).toHaveTextContent('定位节点（1 个失败）');
     expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__state i')).not.toBeNull();
+    // 单调用 = 一层（2026-12-14）：失败只在收据里说一次，点开直接是输出，没有中间一行再写「（失败）」。
+    fireEvent.click(screen.getByTestId('agent-steps-receipt'));
+    expect(screen.queryByTestId('agent-act-row')).toBeNull();
+    expect(screen.getByTestId('agent-act-output')).toBeInTheDocument();
   });
 
   it('C5: 已思考 is not rendered under 1s without text; with text it shows no 0s', () => {
@@ -66,28 +68,53 @@ describe('Hark tool cards', () => {
     expect(screen.getByTestId('agent-reasoning')).toHaveTextContent('已思考 4s');
   });
 
-  it('B2 (2026-12-08, TapNow): opening the receipt shows ONE timeline — 已思考 first, each step with its result sentence, failures as a grey (失败) suffix', () => {
+  it('B2 → Codex (2026-12-14): opening the receipt shows ONE indented list — 已思考 first, one 「verb target」 row per call, output hidden until the row is opened', () => {
     const done = { ...tool('a', 'success', '读取画布'), detail: { content: [{ type: 'text', text: JSON.stringify({ nodes: [{ title: 'a' }], edges: [] }) }] } };
-    const failed = { ...tool('b', 'error', '查阅资产目录'), detail: { content: [{ type: 'text', text: '目录不存在' }] } };
+    const failed = { ...tool('b', 'error', '查阅资产目录'), toolName: 'iris_asset_list', detail: { content: [{ type: 'text', text: '目录不存在' }] } };
     render(<AgentToolSteps tools={[done, failed]} running={false} thought={{ text: '先看看画布。', ms: 1200 }} />);
     const receipt = screen.getByTestId('agent-steps-receipt');
-    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('完成了 2 个操作（1 个失败）');
+    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('已浏览 1 项，已执行 1 项（1 个失败）');
     const list = document.querySelector('.agent-steps__list')!;
     expect(list).toHaveAttribute('hidden');
     expect(receipt).toHaveAttribute('aria-controls', list.id);
     fireEvent.click(receipt);
     expect(list).not.toHaveAttribute('hidden');
     expect(list).toHaveAttribute('data-timeline');
+    expect(list).toHaveAttribute('data-activity');
     // 没有二级「查看步骤」
     expect(screen.queryByTestId('agent-steps-result')).toBeNull();
     expect(screen.queryByTestId('agent-steps-more')).toBeNull();
     const rows = within(list as HTMLElement).getAllByRole('listitem');
     expect(rows[0]).toHaveAttribute('data-testid', 'agent-step-thought');
     expect(rows[0]).toHaveTextContent('已思考 1s');
-    expect(rows[1]).toHaveTextContent('读取了画布：1 个节点、0 条连线');
-    expect(rows[2].querySelector('.agent-step__failed')?.textContent).toBe('（失败）');
-    expect(rows[2].querySelector('.agent-step__disc.is-failed')).not.toBeNull();
-    expect(rows[2].querySelector('.agent-step__disc.is-error')).toBeNull();
+    expect(rows[1].querySelector('.agent-act__verb')?.textContent).toBe('读取画布');
+    expect(rows[1].querySelector('.agent-act__target')?.textContent).toBe('1 个节点 · 0 条连线');
+    expect(rows[2].querySelector('.agent-act__failed')?.textContent).toBe('（失败）');
+    // 没有圆盘图标、没有原始数据直出：输出点开那一行才出现，是一块等宽预览。
+    expect(list.querySelector('.agent-step__disc')).toBeNull();
+    expect(list.querySelector('pre')).toBeNull();
+    fireEvent.click(within(rows[2]).getByTestId('agent-act-row'));
+    expect(within(rows[2]).getByTestId('agent-act-output').querySelector('pre')?.textContent).toBe('目录不存在');
+  });
+
+  it('Codex: a skill read reads 「使用技能 id」, never dumps the SKILL.md frontmatter; opening the row previews ≤5 lines with 「… 另有 N 行」 and the full text on demand', () => {
+    const body = ['---', 'name: vox-director', 'description: x', '---', '# VOX', 'a', 'b', 'c'].join('\n');
+    const skill: WorkflowAgentDisplayMessage = {
+      id: 'tool-s', role: 'tool', text: '读取技能', title: '读取技能', toolName: 'iris_skill_read', status: 'success', startedAt: 1000, endedAt: 1100,
+      args: { id: 'vox-director', forced: true }, detail: { content: [{ type: 'text', text: '【技能 vox-director · SKILL.md】\n' + body }], details: { forced: true } },
+    };
+    render(<AgentToolSteps tools={[skill]} running={false} />);
+    const receipt = screen.getByTestId('agent-steps-receipt');
+    expect(receipt.querySelector('.agent-steps__count')?.textContent).toBe('使用技能 vox-director');
+    expect(screen.queryByText(/强制使用/)).toBeNull();
+    expect(document.body.textContent).not.toContain('name: vox-director');
+    // 单调用 = 一层：点收据直接是 ≤5 行预览，没有中间那行「使用技能 vox-director」。
+    fireEvent.click(receipt);
+    expect(screen.queryByTestId('agent-act-row')).toBeNull();
+    const pre = screen.getByTestId('agent-skill-content');
+    expect(pre.textContent!.split('\n')).toHaveLength(5);
+    fireEvent.click(screen.getByText('… 另有 3 行'));
+    expect(screen.getByTestId('agent-skill-content').textContent).toBe(body);
   });
 
   it('B2: a thinking-only assistant message right before a finished tool group folds into that group; a live group keeps it separate', () => {
@@ -112,11 +139,16 @@ describe('Hark tool cards', () => {
     expect(document.querySelector('.agent-steps__detail')).toBeNull();
   });
 
-  it('T2: a finished step is a plain grey tick (no mint disc); the receipt has a tick, not a mint dot', () => {
+  it('T2 → Codex: a finished receipt has no icon (text + ›), a finished row has no disc; the old step-disc styles stay for the live card', () => {
     render(<AgentToolSteps tools={[tool('a', 'success', '读取画布')]} running={false} />);
-    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__tick')).not.toBeNull();
-    expect(document.querySelector('.agent-step__disc.is-done')).not.toBeNull();
+    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__tick')).toBeNull();
+    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__state i')).toBeNull();
+    expect(screen.getByTestId('agent-steps-receipt').querySelector('.agent-steps__chev')).not.toBeNull();
+    expect(document.querySelector('.agent-step__disc')).toBeNull();
     expect(css).toMatch(/\.agent-step__disc\.is-done \{[^}]*color: var\(--isl-ink-soft\);[^}]*background: transparent;/);
+    const activityCss = readFileSync('styles/agentToolActivity.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(activityCss).toMatch(/\.agent-act__out pre \{[^}]*var\(--font-machine/);
+    expect(activityCss).not.toMatch(/violet|8b5cf6|999px/i);
   });
 
   it('one status at a time: no typing indicator while the live card is the last thing in the turn', () => {
@@ -164,7 +196,9 @@ describe('Hark tool cards', () => {
   it('tokens only: mint accent, craft materials, concentric buttons, no violet, no pills, reduced motion', () => {
     expect(css).toMatch(/\.flv-card\.agent-confirm \{[^}]*--card-accent: var\(--isl-mint\);/);
     expect(css).toMatch(/\.flv-card\.agent-ask \{[^}]*--card-accent: var\(--isl-mint\);/);
-    expect(css).toMatch(/\.flv-card\.agent-confirm \.flv-card__btn \{[^}]*border-radius: calc\(var\(--craft-r-lg\) - var\(--craft-s-2\)\)/);
+    // 2026-12-13：圆角收紧（外框 --card-r 10，选项行同心 10 − 4 = 6）。
+    expect(css).toMatch(/\.flv-card\.agent-confirm \{[^}]*border-radius: var\(--card-r\);/);
+    expect(css).toMatch(/\.flv-card\.agent-confirm \.agent-confirm__option \{[^}]*border-radius: calc\(var\(--card-r\) - var\(--craft-s-1\)\)/);
     expect(css).not.toMatch(/violet|8b5cf6|state-think|999px|r-round/i);
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.workflow-agent__typing > i \{ animation: none;/);
     expect(readFileSync('RouterHost.tsx', 'utf8')).toMatch(/path="\/cards"/);

@@ -8,6 +8,7 @@ import { fitGroupFrames, groupFitSeeds } from './canvasGroups';
 import type {
   WorkflowConnection,
   WorkflowDraftActor,
+  WorkflowDraftAgentAttribution,
   WorkflowDraftChangeSet,
   WorkflowDocumentOperation,
   WorkflowMutationEnvelope,
@@ -30,6 +31,8 @@ export interface WorkflowDraftChangeSetRequest {
   actor: WorkflowDraftActor;
   intent: string;
   ops: WorkflowDocumentOperation[];
+  /** 写入的 Agent 会话（只在 actor = 'agent' 时记录）。 */
+  agent?: WorkflowDraftAgentAttribution;
   baseDraftVersion?: number;
   expectedObjectVersions?: Record<string, number>;
 }
@@ -104,11 +107,25 @@ function mergeChangeEntries<T extends { id: string; before?: unknown; after?: un
   return [...merged.values()];
 }
 
+function cleanAttribution(agent: WorkflowDraftAgentAttribution): WorkflowDraftAgentAttribution {
+  const name = agent.name?.trim().slice(0, 48);
+  const role = agent.role?.trim().slice(0, 24);
+  const parentSessionId = agent.parentSessionId?.trim();
+  const subagentId = agent.subagentId?.trim().slice(0, 80);
+  return {
+    sessionId: agent.sessionId,
+    ...(name ? { name } : {}),
+    ...(role ? { role } : {}),
+    ...(parentSessionId ? { parentSessionId } : {}),
+    ...(subagentId ? { subagentId } : {}),
+  };
+}
+
 function appendChangeSet(
   project: WorkflowProject,
   before: WorkflowDraftFrame,
   after: WorkflowDraftFrame,
-  request: Pick<WorkflowDraftChangeSetRequest, 'id' | 'actor' | 'intent'>,
+  request: Pick<WorkflowDraftChangeSetRequest, 'id' | 'actor' | 'intent' | 'agent'>,
 ) {
   const nodes = after.nodes.map(node => versionNode(before.nodes.find(item => item.id === node.id), node));
   const connections = after.connections.map(connection => (
@@ -127,6 +144,8 @@ function appendChangeSet(
   if (mergeable) {
     const changeSet: WorkflowDraftChangeSet = {
       ...last!,
+      // 同一回合合并进同一 ChangeSet：先前没记到会话时补上。
+      ...(!last!.agent && request.actor === 'agent' && request.agent?.sessionId ? { agent: cleanAttribution(request.agent) } : {}),
       intent: last!.intent,
       status: 'completed',
       resultDraftVersion,
@@ -151,6 +170,7 @@ function appendChangeSet(
     id: request.id || nanoid(),
     at: new Date().toISOString(),
     actor: request.actor,
+    ...(request.actor === 'agent' && request.agent?.sessionId ? { agent: cleanAttribution(request.agent) } : {}),
     intent: request.intent,
     status: 'completed',
     baseDraftVersion,
@@ -308,6 +328,7 @@ export function applyWorkflowMutation(project: WorkflowProject, envelope: Workfl
     actor: mutationActor(envelope.source),
     intent: envelope.intent || '编辑 Workflow',
     ops: envelope.ops,
+    ...(envelope.agent ? { agent: envelope.agent } : {}),
     baseDraftVersion: currentRevision,
     expectedObjectVersions: envelope.expectedObjectVersions,
   });
