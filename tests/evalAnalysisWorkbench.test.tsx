@@ -52,9 +52,17 @@ const ANALYSIS: EvalAnalysisData = {
   experimentReport: {
     experiment: 'phase1-pilot', model: 'deepseek/deepseek-v4-flash', k: 3, tasks: 67, source: 'mock', status: 'planned — not run',
     arms: [
-      { id: 'product', label: '产品默认（技能检索 · lazy）', switches: '产品默认', source: 'mock', metrics: { trials: 201, executed: 201, blocked: 0, passAt1: 0.075, notFullyEvaluated: 0.925, passPowK: 0.075, falseSuccessRate: 0, askRate: 0.328, interventionRate: 0.328, costMeasured: false, costPerSuccess: null, latencyMsP50: 15 } },
-      { id: 'skills-off', label: '技能关', switches: '技能 off', source: 'mock', metrics: { trials: 201, executed: 201, blocked: 0, passAt1: 0, notFullyEvaluated: 0, passPowK: 0, falseSuccessRate: 0.104, askRate: 0.299, interventionRate: 0.343, costMeasured: false, costPerSuccess: null, latencyMsP50: 12 } },
+      { id: 'product', label: '产品默认（技能检索 · lazy）', switches: '产品默认', source: 'mock', metrics: { trials: 201, executed: 201, blocked: 0, passAt1: 0.075, notFullyEvaluated: 0.925, passPowK: 0.075, falseSuccessRate: 0, askRate: 0.328, interventionRate: 0.328, costMeasured: false, costPerSuccess: null, latencyMsP50: 15 }, attention: { minutes: 109.89, readMinutes: 93.14, writeMinutes: 0, switchMinutes: 16.75, minutesPerTrial: 0.547, acceptedPerAttentionHour: 8.19, askRate: 0.328, missingFacts: 0, params: { readTokensPerMin: 300, writeTokensPerMin: 30, switchSeconds: 5, tokenizer: 'approx-cjk1-latin4' } } },
+      { id: 'skills-off', label: '技能关', switches: '技能 off', source: 'mock', metrics: { trials: 201, executed: 201, blocked: 0, passAt1: 0, notFullyEvaluated: 0, passPowK: 0, falseSuccessRate: 0.104, askRate: 0.299, interventionRate: 0.343, costMeasured: false, costPerSuccess: null, latencyMsP50: 12 }, attention: { minutes: 103.45, readMinutes: 86.7, writeMinutes: 0, switchMinutes: 16.75, minutesPerTrial: 0.515, acceptedPerAttentionHour: 0, askRate: 0.299, missingFacts: 0, params: { readTokensPerMin: 300, writeTokensPerMin: 30, switchSeconds: 5, tokenizer: 'approx-cjk1-latin4' } } },
     ],
+    gate: {
+      baseline: 'product', epsilon: 0.05, metric: 'verified pass rate over assigned trials', lockedEpsilon: 0.05, lockedAt: '2026-12-21T01:10:00.000Z',
+      bootstrap: { resamples: 2000, seed: 20261220, confidence: 0.95, paired: 'tasks' }, note: 'mock replays and / or estimated resources',
+      arms: [
+        { arm: 'product', label: '产品默认（技能检索 · lazy）', q: 0.0746, accepted: 15, assigned: 201, notRun: 0, resource: { source: 'estimate', perAssigned: 33203, unit: 'tokens (estimate)' }, verdict: 'baseline', verdictLabel: '基线', verdictNote: '其它臂都和它比' },
+        { arm: 'skills-off', label: '技能关', q: 0, accepted: 0, assigned: 201, notRun: 0, resource: { source: 'estimate', perAssigned: 31156.39, unit: 'tokens (estimate)' }, deltaQ: -0.0746, ci: [-0.1493, -0.0149], qualityClass: 'crosses-margin', resourceDelta: -2046.6, resourceRelative: -0.0616, verdict: 'inconclusive', verdictLabel: '没有结论', verdictNote: '区间跨过 −ε：加跑次数，或按取舍报告' },
+      ],
+    },
     comparisons: [{ a: 'product', b: 'skills-off', diff: { passAt1: -0.075, falseSuccessRate: 0.104 }, flipped: 67, examples: [{ taskId: 'chat-s02-seed', before: { arm: 'product', status: 'pending', reply: '明白，雪景第二段和公司旗都按你的版本进主版。', failed: [] }, after: { arm: 'skills-off', status: 'fail', reply: '我建议保留 B 版。', failed: ['chat.has_none#no-insisting'] } }] }],
   },
 };
@@ -109,6 +117,25 @@ describe('评测工作台 · 分析 / 实验', () => {
     const diff = screen.getByTestId('evr-comparisons');
     expect(diff).toHaveTextContent('产品默认（技能检索 · lazy） → 技能关Pass@1 −7.5%虚报完成 +10.4%67 条翻转');
     expect(diff).toHaveTextContent('我建议保留 B 版。（没过：chat.has_none#no-insisting）');
+  });
+
+  it('实验: the quality gate gives a verdict per arm against the baseline (ε fixed before the run), attention minutes per arm, no score', async () => {
+    render(<EvalReviewWorkbench initialClient={devLikeClient(ANALYSIS)} initialView="experiment" />);
+    const gate = await screen.findByTestId('evr-gate-table');
+    expect(screen.getByTestId('evr-exp-gate')).toHaveTextContent('对照 产品默认（技能检索 · lazy） · ε = 5 个百分点');
+    expect(screen.getByTestId('evr-gate-mock')).toHaveTextContent('只说明质量门能跑通');
+    const base = within(gate).getByText('产品默认（技能检索 · lazy）').closest('tr')!;
+    expect([...base.querySelectorAll('td')].map(cell => cell.textContent)).toEqual(['15 / 201', '—', '33,203 token（计划估算，没量）', '—', '基线']);
+    const off = within(gate).getByText('技能关').closest('tr')!;
+    expect([...off.querySelectorAll('td')].map(cell => cell.textContent)).toEqual(['0 / 201', '−7.5%（−14.9% ~ −1.5%）', '31,156 token（计划估算，没量）', '−6.2%', '没有结论']);
+    expect(screen.getByTestId('evr-exp-gate')).toHaveTextContent('没跑、被拦、未完成评测都算没通过');
+    expect(screen.getByTestId('evr-exp-gate')).toHaveTextContent('运行时已锁定 ε = 5 个百分点');
+    const attention = screen.getByTestId('evr-attention-table');
+    const row = within(attention).getByText('产品默认（技能检索 · lazy）').closest('tr')!;
+    expect([...row.querySelectorAll('td')].map(cell => cell.textContent)).toEqual(['109.89', '93.14', '0', '16.75', '8.19', '32.8%']);
+    expect(screen.getByTestId('evr-exp-attention')).toHaveTextContent('读 300 token / 分钟，写 30 token / 分钟，每回到会话一次 5 秒');
+    expect(screen.getByTestId('evr-exp-attention')).toHaveTextContent('不是 o200k_base');
+    expect(document.body.textContent).not.toMatch(/评分|打分|\/ ?5 分|总分|综合得分/);
   });
 
   it('the queue marks a task whose required items are not all checked as 「未完成评测」', () => {

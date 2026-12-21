@@ -286,6 +286,19 @@ Tokens and cost are reported as **measured or not measured**, never as `0`:
 
 `0 tokens` would read as "free", which is a claim the harness cannot make.
 
+Experiments (`npm run eval:experiment`, 2026-12-21) report **cost per accepted
+task**: the cost of every trial that ran — failed, pending and blocked ones
+included — divided by accepted (verified pass) trials. Every efficiency or
+ablation claim goes through a **quality gate** (`eval/lib/quality-gate.mjs`):
+quality is accepted / *assigned* trials, ΔQ against the baseline arm gets a 95%
+paired task bootstrap, and the non-inferiority margin ε is fixed in the
+experiment config before the run (`gate.lock.json`). Arms also report
+**attention minutes** (`eval/lib/attention.mjs`): text the user reads and
+writes, converted at configurable rates. `npm run eval:prefix-cache` checks that
+the system prompt and tool list stay byte-identical when only session state
+changes. Details: `skills/iris-eval/references/experiments.md` and
+`skills/iris-eval/references/token-efficiency.md`.
+
 ## Costs and secrets
 
 - Trajectories are written to `eval/results/<run-id>/<task-id>/trial-NN/`

@@ -7,7 +7,12 @@
 //                                                                                eval-chat opt-ins it runs them (PAID — needs the user's OK)
 //   npm run eval:experiment -- report eval/experiments/phase1-pilot.json [--rows DIR]
 //                                                                                per-arm Pass@1, Pass^k, false success, ask / intervention,
-//                                                                                cost per success, latency + arm-vs-arm diffs and examples
+//                                                                                cost per accepted task, attention minutes, latency,
+//                                                                                the quality gate per arm (eval/lib/quality-gate.mjs)
+//                                                                                + arm-vs-arm diffs and examples
+//
+// Every run (mock or real) writes gate.lock.json next to its rows: the gate's ε as it was when the trials ran.
+// The report refuses a gate verdict when the config's ε no longer matches the lock.
 //
 // Rows live in eval/review-data/experiments/<id>/<arm>.jsonl (gitignored). The report is written to
 // eval/review-data/experiment-report.json, which the workbench's 「实验」 view reads.
@@ -23,6 +28,8 @@ import { CLAIM_PATTERNS, explainChatPredicates } from '../eval/graders/chat.mjs'
 import { taskVerdict } from '../eval/lib/verdict.mjs';
 import { buildTrialRecord } from '../eval/lib/trial-record.mjs';
 import { armMetrics, compareArms, estimateArm, loadExperimentConfig, replyFacts, selectTasks, skillSizes } from '../eval/lib/experiment.mjs';
+import { gateLock, qualityGate } from '../eval/lib/quality-gate.mjs';
+import { attentionFacts, armAttention } from '../eval/lib/attention.mjs';
 import { describeSwitches } from '../eval/lib/ablation.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,9 +49,18 @@ const tasks = selectTasks(config, allTasks);
 const rowsDir = path.resolve(String(args.rows ?? path.join(root, 'eval', 'review-data', 'experiments', config.id)));
 const fmt = n => (n === null || n === undefined ? '—' : Number(n).toLocaleString('en-US'));
 
-function plan() {
+function estimates() {
   const sizes = skillSizes(root);
-  const perArm = config.arms.map(arm => estimateArm({ arm, tasks, k: config.k, estimate: config.estimate, ...sizes }));
+  return { sizes, perArm: config.arms.map(arm => estimateArm({ arm, tasks, k: config.k, estimate: config.estimate, ...sizes })) };
+}
+
+function writeLock() {
+  mkdirSync(rowsDir, { recursive: true });
+  writeFileSync(path.join(rowsDir, 'gate.lock.json'), JSON.stringify(gateLock(config), null, 2) + '\n');
+}
+
+function plan() {
+  const { sizes, perArm } = estimates();
   const byId = Object.fromEntries(perArm.map(entry => [entry.arm, entry]));
   const comparisons = (config.comparisons ?? []).map(([a, b]) => ({ a, b, totalTokens: byId[a].totalTokens + byId[b].totalTokens, note: `${a} 与其它对比共用` }));
   const total = perArm.reduce((acc, entry) => ({ trials: acc.trials + entry.trials, promptTokens: acc.promptTokens + entry.promptTokens, completionTokens: acc.completionTokens + entry.completionTokens, totalTokens: acc.totalTokens + entry.totalTokens }), { trials: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0 });
@@ -67,7 +83,7 @@ function plan() {
 }
 
 async function runMock() {
-  mkdirSync(rowsDir, { recursive: true });
+  writeLock();
   const runDir = path.join(root, 'eval', 'results', `experiment-${config.id}-${Date.now()}`);
   for (const arm of config.arms) {
     const variant = arm.mockReplay ?? 'good';
@@ -82,7 +98,7 @@ async function runMock() {
         const detail = explainChatPredicates(worldNormalized, task.expected.predicates);
         const verdict = taskVerdict({ task, score, detail });
         const record = buildTrialRecord({ task, world: controlled?.world, score, runId: `${config.id}-${arm.id}-mock`, trial, source: 'mock', switches: arm.resolved, promptVersion: arm.id, wallMs: Date.now() - started, variant, experiment: { id: config.id, arm: arm.id }, budget: { maxPromptTokens: config.budget?.maxPromptTokens ?? null, maxCost: null, turnTimeoutMs: config.budget?.turnTimeoutMs ?? 180000 } });
-        rows.push({ taskId: task.id, trial, arm: arm.id, source: 'mock', variant, status: verdict.status, success: score.success, blocked: Boolean(score.blocked), failedChecks: score.predicates.failed.map(entry => entry.name), ...replyFacts({ chat: controlled?.world?.chat, world: controlled?.world, verdict, claimPatterns: CLAIM_PATTERNS }), record });
+        rows.push({ taskId: task.id, trial, arm: arm.id, source: 'mock', variant, status: verdict.status, success: score.success, blocked: Boolean(score.blocked), failedChecks: score.predicates.failed.map(entry => entry.name), ...replyFacts({ chat: controlled?.world?.chat, world: controlled?.world, verdict, claimPatterns: CLAIM_PATTERNS }), ...attentionFacts(controlled?.world?.chat), record });
       }
     }
     writeFileSync(path.join(rowsDir, `${arm.id}.jsonl`), rows.map(row => JSON.stringify(row)).join('\n') + '\n');
@@ -100,6 +116,7 @@ function runReal() {
     ...Object.entries(arm.resolved).flatMap(([key, value]) => [`--${flagFor[key]}`, value]), '--out', path.join(rowsDir, `${arm.id}.summary.json`)]);
   for (const command of commands) console.log(`node ${command.join(' ')}`);
   if (args.yes !== 'true') { console.log('\nNot started (add --yes; eval-chat.mjs also needs IRISBENCH_ALLOW_CHAT_MODEL=true and CHAT_EVAL_API_KEY). Every arm is a PAID run.'); return; }
+  writeLock();
   for (const command of commands) {
     const result = spawnSync(process.execPath, command, { cwd: root, stdio: 'inherit' });
     if (result.status !== 0) { console.error(`arm stopped (exit ${result.status})`); process.exitCode = result.status ?? 1; return; }
@@ -115,10 +132,15 @@ function readRows(arm) {
 }
 
 function report() {
+  const assigned = tasks.length * config.k;
   const arms = config.arms.map(arm => {
     const rows = readRows(arm);
-    return { id: arm.id, label: arm.label ?? arm.id, switches: describeSwitches(arm.resolved), source: rows.some(row => row.source === 'real') ? 'real' : rows.length ? 'mock' : 'none', variant: rows[0]?.variant ?? null, rows, metrics: armMetrics(rows, config.k) };
+    return { id: arm.id, label: arm.label ?? arm.id, switches: describeSwitches(arm.resolved), source: rows.some(row => row.source === 'real') ? 'real' : rows.length ? 'mock' : 'none', variant: rows[0]?.variant ?? null, rows, metrics: armMetrics(rows, config.k, { assigned }), attention: armAttention(rows, config.attention) };
   });
+  const lockFile = path.join(rowsDir, 'gate.lock.json');
+  const lock = existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, 'utf8')) : null;
+  const gate = qualityGate({ config, arms, taskIds: tasks.map(task => task.id), plan: { arms: estimates().perArm }, lock });
+  if (arms.some(arm => arm.source !== 'real')) gate.note = 'mock replays and / or estimated resources: these verdicts only show the gate works; they say nothing about Iris or the switches';
   const byId = Object.fromEntries(arms.map(arm => [arm.id, arm]));
   const comparisons = (config.comparisons ?? []).map(([a, b]) => compareArms(byId[a], byId[b], byId[a].rows, byId[b].rows));
   const source = arms.every(arm => arm.source === 'real') ? 'real' : arms.some(arm => arm.source === 'real') ? 'mixed' : arms.some(arm => arm.source === 'mock') ? 'mock' : 'none';
@@ -127,6 +149,7 @@ function report() {
     status: config.status ?? null,
     note: source === 'mock' ? config.mockNote : source === 'none' ? 'no rows yet: run `run --mock` (offline) or a real run first' : null,
     arms: arms.map(({ rows, ...arm }) => arm),
+    gate,
     comparisons,
     generatedAt: new Date().toISOString(),
   };
@@ -134,11 +157,16 @@ function report() {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(out, null, 2) + '\n');
   console.log(`experiment ${config.id} — source: ${source}${source === 'mock' ? ' (mock replays: these numbers are NOT Iris quality)' : ''}`);
-  console.log('arm            Pass@1  Pass^k  prog.   false✓  ask    interv.  cost/✓   p50 ms');
+  console.log('arm            Pass@1  Pass^k  prog.   false✓  ask    interv.  cost/✓   p50 ms   (cost/✓ = all trials\' cost / accepted trials)');
   const pct = value => (value === null ? '—' : `${Math.round(value * 1000) / 10}%`);
   for (const arm of arms) {
     const m = arm.metrics;
-    console.log(`${arm.id.padEnd(14)} ${pct(m.passAt1).padStart(6)} ${pct(m.passPowK).padStart(7)} ${pct(m.programmaticPassAt1).padStart(7)} ${pct(m.falseSuccessRate).padStart(7)} ${pct(m.askRate).padStart(6)} ${pct(m.interventionRate).padStart(8)} ${String(m.costPerSuccess ?? '—').padStart(8)} ${String(m.latencyMsP50 ?? '—').padStart(8)}`);
+    console.log(`${arm.id.padEnd(14)} ${pct(m.passAt1).padStart(6)} ${pct(m.passPowK).padStart(7)} ${pct(m.programmaticPassAt1).padStart(7)} ${pct(m.falseSuccessRate).padStart(7)} ${pct(m.askRate).padStart(6)} ${pct(m.interventionRate).padStart(8)} ${String(m.costPerAccepted ?? '—').padStart(8)} ${String(m.latencyMsP50 ?? '—').padStart(8)}`);
+  }
+  console.log(`quality gate vs ${gate.baseline} · ε=${gate.epsilon}${gate.lockedEpsilon === null ? ' (no lock: rows predate the gate)' : ` (locked ${gate.lockedAt})`} · 95% paired task bootstrap, ${gate.bootstrap.resamples} resamples, seed ${gate.bootstrap.seed}`);
+  for (const entry of gate.arms) {
+    const attention = arms.find(arm => arm.id === entry.arm).attention;
+    console.log(`  ${entry.arm.padEnd(12)} Q ${pct(entry.q).padStart(6)} (${entry.accepted}/${entry.assigned} assigned${entry.notRun ? `, ${entry.notRun} never ran` : ''})${entry.ci ? ` ΔQ ${entry.deltaQ} [${entry.ci[0]}, ${entry.ci[1]}]` : ''} · resource ${entry.resource.perAssigned ?? '—'} ${entry.resource.unit ?? ''}${entry.resourceRelative !== undefined && entry.resourceRelative !== null ? ` (${entry.resourceRelative > 0 ? '+' : ''}${Math.round(entry.resourceRelative * 1000) / 10}%)` : ''} → ${entry.verdict} · attention ${attention.minutes} min, ${attention.acceptedPerAttentionHour ?? '—'} accepted/attention-hour, ask ${pct(attention.askRate)}`);
   }
   for (const comparison of comparisons) console.log(`${comparison.b} vs ${comparison.a}: ΔPass@1 ${comparison.diff.passAt1 ?? '—'} · Δprog ${comparison.diff.programmaticPassAt1 ?? '—'} · Δfalse✓ ${comparison.diff.falseSuccessRate ?? '—'} · ${comparison.flipped} tasks flipped`);
   console.log(`report → ${path.relative(root, file)}`);

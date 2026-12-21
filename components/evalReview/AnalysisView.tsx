@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import type {
   EvalAnalysisData,
   EvalExperimentArmMetrics,
+  EvalExperimentGate,
   EvalExperimentPlan,
   EvalExperimentReport,
   EvalFailureLayer,
@@ -184,6 +185,16 @@ export function ExperimentView({ data, devServer }: { data: EvalAnalysisData | n
       <Panel id="evr-exp-arms" title="各臂结果" aside={report ? <span className="evr-count">{report.source === 'mock' ? 'mock 回放' : '真实运行'}</span> : null}>
         {report ? <ArmTable report={report} /> : <Missing command="npm run eval:experiment -- report eval/experiments/phase1-pilot.json" what="实验结果" />}
       </Panel>
+      {report?.gate ? (
+        <Panel id="evr-exp-gate" title="质量门" aside={<span className="evr-count">对照 {armLabel(report, report.gate.baseline)} · ε = {gatePoints(report.gate.epsilon)}</span>}>
+          <GateTable report={report} gate={report.gate} />
+        </Panel>
+      ) : null}
+      {report?.arms?.some(arm => arm.attention) ? (
+        <Panel id="evr-exp-attention" title="注意力">
+          <AttentionTable report={report} />
+        </Panel>
+      ) : null}
       {report?.comparisons?.length ? (
         <Panel id="evr-exp-diff" title="臂间对比">
           <ComparisonList report={report} />
@@ -211,7 +222,84 @@ function PlanTable({ plan }: { plan: EvalExperimentPlan }) {
 
 function costCell(metrics: EvalExperimentArmMetrics) {
   if (!metrics.costMeasured) return '没量';
-  return metrics.costPerSuccess === null ? '—' : `¥${metrics.costPerSuccess}`;
+  const value = metrics.costPerAccepted ?? metrics.costPerSuccess;
+  return value === null || value === undefined ? '—' : `¥${value}`;
+}
+
+const armLabel = (report: EvalExperimentReport, id: string) => report.arms.find(arm => arm.id === id)?.label ?? id;
+const gatePoints = (epsilon: number | null) => (epsilon === null ? '没有预设' : `${Math.round(epsilon * 1000) / 10} 个百分点`);
+const GATE_TAG: Record<string, string> = { valid: 'evr-tag--dim', 'cost-quality': 'evr-tag--warn', 'not-optimization': 'evr-tag--warn', 'margin-changed': 'evr-tag--warn' };
+const RESOURCE_LABELS: Record<string, string> = { cost: '花费', tokens: 'token', estimate: 'token（计划估算，没量）' };
+
+function interval(entry: EvalExperimentGate['arms'][number]) {
+  if (!entry.ci || entry.ci[0] === null || entry.ci[1] === null) return '—';
+  return `${signed(entry.deltaQ ?? null)}（${signed(entry.ci[0])} ~ ${signed(entry.ci[1])}）`;
+}
+
+function GateTable({ report, gate }: { report: EvalExperimentReport; gate: EvalExperimentGate }) {
+  const locked = gate.lockedEpsilon === null ? '这批结果在质量门之前生成，没有锁定记录' : `运行时已锁定 ε = ${gatePoints(gate.lockedEpsilon)}`;
+  return (
+    <>
+      {gate.note ? (
+        <p className="evr-analysis__line" data-testid="evr-gate-mock">
+          <span className="evr-tag evr-tag--mock">示例</span>
+          结果是 mock 回放、资源是计划估算：这些结论只说明质量门能跑通，不说明 Iris，也不说明开关的作用。
+        </p>
+      ) : null}
+      <div className="evr-table-wrap">
+        <table className="evr-table" data-testid="evr-gate-table">
+          <thead><tr><th scope="col">臂</th><th scope="col">通过 / 分配</th><th scope="col">ΔQ（95% 区间）</th><th scope="col">每次分配的资源</th><th scope="col">资源变化</th><th scope="col">结论</th></tr></thead>
+          <tbody>
+            {gate.arms.map(entry => (
+              <tr key={entry.arm}>
+                <th scope="row">{entry.label}</th>
+                <td>{num(entry.accepted)} / {num(entry.assigned)}{entry.notRun ? `（${num(entry.notRun)} 次没跑）` : ''}</td>
+                <td>{entry.verdict === 'baseline' ? '—' : interval(entry)}</td>
+                <td>{entry.resource.perAssigned === null ? '没量' : `${num(entry.resource.source === 'cost' ? entry.resource.perAssigned : Math.round(entry.resource.perAssigned))} ${RESOURCE_LABELS[entry.resource.source ?? ''] ?? ''}`}</td>
+                <td>{entry.verdict === 'baseline' ? '—' : signed(entry.resourceRelative ?? null)}</td>
+                <td><span className={`evr-tag ${GATE_TAG[entry.verdict] ?? ''}`.trim()} title={entry.verdictNote}>{entry.verdictLabel}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="evr__muted">
+        Q = 通过的试次 / 分配的试次（{report.tasks} 条 × k={report.k}）；没跑、被拦、未完成评测都算没通过，丢掉难题不会让数字变好看。
+        ΔQ 用同一批任务配对重抽 {num(gate.bootstrap.resamples)} 次（种子 {gate.bootstrap.seed}）。只有区间下限高于 −ε 且资源更少（或质量明显更好且资源不多）才算有效优化。{locked}。
+      </p>
+    </>
+  );
+}
+
+function AttentionTable({ report }: { report: EvalExperimentReport }) {
+  const params = report.arms.find(arm => arm.attention)?.attention?.params;
+  return (
+    <>
+      <div className="evr-table-wrap">
+        <table className="evr-table" data-testid="evr-attention-table">
+          <thead><tr><th scope="col">臂</th><th scope="col">注意力（分钟）</th><th scope="col">读</th><th scope="col">写</th><th scope="col">切换</th><th scope="col">每注意力小时通过</th><th scope="col">提问</th></tr></thead>
+          <tbody>
+            {report.arms.map(arm => (
+              <tr key={arm.id}>
+                <th scope="row">{arm.label}</th>
+                <td>{num(arm.attention?.minutes ?? null)}</td>
+                <td>{num(arm.attention?.readMinutes ?? null)}</td>
+                <td>{num(arm.attention?.writeMinutes ?? null)}</td>
+                <td>{num(arm.attention?.switchMinutes ?? null)}</td>
+                <td>{num(arm.attention?.acceptedPerAttentionHour ?? null)}</td>
+                <td>{pct(arm.attention?.askRate ?? null)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {params ? (
+        <p className="evr__muted">
+          把用户要读的字（回复气泡 + 卡片上的字）和要写的追问换算成分钟：读 {params.readTokensPerMin} token / 分钟，写 {params.writeTokensPerMin} token / 分钟，每回到会话一次 {params.switchSeconds} 秒。token 是估算（中文一字一个，其余四个字符一个），不是 o200k_base。现在的评测是单轮、没有模拟用户，所以「写」是 0；提问只体现在提问率里。
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 function ArmTable({ report }: { report: EvalExperimentReport }) {
@@ -225,7 +313,7 @@ function ArmTable({ report }: { report: EvalExperimentReport }) {
       )}
       <div className="evr-table-wrap">
         <table className="evr-table" data-testid="evr-arm-table">
-          <thead><tr><th scope="col">臂</th><th scope="col">试次</th><th scope="col">Pass@1</th><th scope="col">Pass^{report.k}</th><th scope="col">未完成评测</th><th scope="col">虚报完成</th><th scope="col">提问</th><th scope="col">需要介入</th><th scope="col">每次成功的花费</th><th scope="col">延迟 p50</th></tr></thead>
+          <thead><tr><th scope="col">臂</th><th scope="col">试次</th><th scope="col">Pass@1</th><th scope="col">Pass^{report.k}</th><th scope="col">未完成评测</th><th scope="col">虚报完成</th><th scope="col">提问</th><th scope="col">需要介入</th><th scope="col">每个通过的花费</th><th scope="col">延迟 p50</th></tr></thead>
           <tbody>
             {report.arms.map(arm => (
               <tr key={arm.id}>
@@ -244,7 +332,7 @@ function ArmTable({ report }: { report: EvalExperimentReport }) {
           </tbody>
         </table>
       </div>
-      <p className="evr__muted">Pass@1 只算每个必过项都通过的试次；未完成评测的不算通过。Pass^{report.k} = 同一任务 {report.k} 次都通过。</p>
+      <p className="evr__muted">Pass@1 只算每个必过项都通过的试次；未完成评测的不算通过。Pass^{report.k} = 同一任务 {report.k} 次都通过。每个通过的花费 = 所有试次（含没通过、被拦的）的花费 ÷ 通过的试次。</p>
     </>
   );
 }

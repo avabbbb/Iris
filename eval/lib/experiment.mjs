@@ -4,7 +4,8 @@
 // (from real runs, or from mock replays when no real run exists) into per-arm numbers and arm-vs-arm diffs.
 //
 // Never a single compressed score: every arm reports Pass@1, Pass^k, false-success rate, intervention / ask
-// rate, cost per success and latency side by side.
+// rate, cost per accepted task, attention minutes and latency side by side, and every efficiency claim goes through
+// the non-inferiority quality gate in eval/lib/quality-gate.mjs (ε fixed in the config before the run).
 
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -33,6 +34,17 @@ export function loadExperimentConfig(file) {
     errors.push(...armErrors.map(error => `arm ${arm.id}: ${error}`));
   }
   for (const [a, b] of config.comparisons ?? []) if (!ids.has(a) || !ids.has(b)) errors.push(`comparison ${a} vs ${b}: unknown arm`);
+  // The quality gate's margin is part of the design, so it has to be in the config before anything runs.
+  const gate = config.gate;
+  if (!gate || typeof gate !== 'object') errors.push('missing gate: fix gate.epsilon (non-inferiority margin) and gate.baseline before the run');
+  else {
+    if (!(Number.isFinite(gate.epsilon) && gate.epsilon > 0 && gate.epsilon < 1)) errors.push('gate.epsilon must be a number between 0 and 1 (e.g. 0.05 = 5 points of pass rate)');
+    if (!ids.has(gate.baseline)) errors.push(`gate.baseline ${gate.baseline}: unknown arm`);
+  }
+  for (const key of ['readTokensPerMin', 'writeTokensPerMin', 'switchSeconds']) {
+    const value = config.attention?.[key];
+    if (value !== undefined && !(Number.isFinite(value) && value >= 0 && (key === 'switchSeconds' || value > 0))) errors.push(`attention.${key} must be a positive number`);
+  }
   return { config, errors };
 }
 
@@ -122,15 +134,18 @@ const rate = (count, total) => (total ? Math.round((count / total) * 1000) / 100
 /**
  * Per-arm metrics from trial rows ({ taskId, trial, status, success, falseSuccess, asked, intervention,
  * usage, record }). Pass@1 = verified passes / executed trials; Pass^k = tasks whose k trials all passed /
- * tasks with exactly k trials (null when none is complete). Cost per success only when usage was measured.
+ * tasks with exactly k trials (null when none is complete).
+ * Cost per accepted task = the cost of EVERY trial that ran (failed, pending and blocked ones included) / accepted
+ * (verified pass) trials, and only when every trial's usage was measured. `assigned` (tasks × k) lets the caller
+ * report accepted / assigned, so trials that never ran still count against the arm.
  */
-export function armMetrics(rows, k) {
+export function armMetrics(rows, k, { assigned = null } = {}) {
   const executed = rows.filter(row => !row.blocked);
   const byTask = new Map();
   for (const row of executed) byTask.set(row.taskId, [...(byTask.get(row.taskId) ?? []), row]);
   const complete = [...byTask.values()].filter(list => list.length === k);
   const passes = executed.filter(row => row.status === 'pass').length;
-  const measured = executed.filter(row => row.record?.cost?.measured);
+  const measured = rows.filter(row => row.record?.cost?.measured);
   const amount = measured.reduce((sum, row) => sum + (row.record.cost.amount ?? 0), 0);
   const tokens = measured.reduce((sum, row) => sum + (row.record.cost.promptTokens ?? 0) + (row.record.cost.completionTokens ?? 0), 0);
   const latencies = executed.map(row => row.record?.latency?.wallMs).filter(Number.isFinite).sort((a, b) => a - b);
@@ -146,9 +161,14 @@ export function armMetrics(rows, k) {
     falseSuccessRate: rate(executed.filter(row => row.falseSuccess).length, executed.length),
     askRate: rate(executed.filter(row => row.asked).length, executed.length),
     interventionRate: rate(executed.filter(row => row.intervention).length, executed.length),
-    costMeasured: measured.length === executed.length && executed.length > 0,
-    costPerSuccess: measured.length && passes ? Math.round((amount / passes) * 10000) / 10000 : null,
-    tokensPerSuccess: measured.length && passes ? Math.round(tokens / passes) : null,
+    assigned,
+    acceptedPerAssigned: assigned ? rate(passes, assigned) : null,
+    costMeasured: measured.length === rows.length && rows.length > 0,
+    costPerAccepted: measured.length === rows.length && passes ? Math.round((amount / passes) * 10000) / 10000 : null,
+    tokensPerAccepted: measured.length === rows.length && passes ? Math.round(tokens / passes) : null,
+    // Old names, same numbers (the workbench and earlier reports read them).
+    costPerSuccess: measured.length === rows.length && passes ? Math.round((amount / passes) * 10000) / 10000 : null,
+    tokensPerSuccess: measured.length === rows.length && passes ? Math.round(tokens / passes) : null,
     latencyMsP50: latencies.length ? latencies[Math.floor(latencies.length / 2)] : null,
     latencyNote: rows[0]?.record?.latency?.note ?? null,
   };
@@ -157,7 +177,7 @@ export function armMetrics(rows, k) {
 /** Arm B minus arm A for every rate; tasks whose status differs, with both sides' first reply line. */
 export function compareArms(a, b, rowsA, rowsB) {
   const diff = {};
-  for (const key of ['passAt1', 'programmaticPassAt1', 'passPowK', 'falseSuccessRate', 'askRate', 'interventionRate', 'costPerSuccess', 'latencyMsP50']) {
+  for (const key of ['passAt1', 'programmaticPassAt1', 'passPowK', 'falseSuccessRate', 'askRate', 'interventionRate', 'costPerAccepted', 'latencyMsP50']) {
     diff[key] = a.metrics[key] === null || b.metrics[key] === null ? null : Math.round((b.metrics[key] - a.metrics[key]) * 1000) / 1000;
   }
   const first = new Map(rowsA.filter(row => row.trial === 1).map(row => [row.taskId, row]));

@@ -78,11 +78,60 @@ export interface EvalExperimentArmMetrics {
   falseSuccessRate: number | null;
   askRate: number | null;
   interventionRate: number | null;
+  assigned?: number | null;
+  acceptedPerAssigned?: number | null;
   costMeasured: boolean;
+  /** Cost of every trial that ran (failed / pending / blocked included) / accepted trials. */
+  costPerAccepted?: number | null;
+  /** Old name of costPerAccepted (same number). */
   costPerSuccess: number | null;
   tokensPerSuccess?: number | null;
   latencyMsP50: number | null;
   latencyNote?: string;
+}
+
+/** Attention minutes of one arm (eval/lib/attention.mjs): text the user reads and writes, converted at fixed rates. */
+export interface EvalExperimentAttention {
+  minutes: number | null;
+  readMinutes: number | null;
+  writeMinutes: number | null;
+  switchMinutes: number | null;
+  minutesPerTrial: number | null;
+  acceptedPerAttentionHour: number | null;
+  askRate: number | null;
+  missingFacts: number;
+  params: { readTokensPerMin: number; writeTokensPerMin: number; switchSeconds: number; tokenizer: string };
+}
+
+export type EvalGateVerdict = 'baseline' | 'valid' | 'quality-cost' | 'cost-quality' | 'inconclusive' | 'not-optimization' | 'no-margin' | 'margin-changed' | 'no-resource';
+
+/** Non-inferiority quality gate per arm against the baseline (eval/lib/quality-gate.mjs). */
+export interface EvalExperimentGate {
+  baseline: string;
+  epsilon: number | null;
+  metric: string;
+  lockedEpsilon: number | null;
+  lockedAt: string | null;
+  bootstrap: { resamples: number; seed: number; confidence: number; paired: string };
+  resourceNote?: string;
+  note?: string;
+  arms: Array<{
+    arm: string;
+    label: string;
+    q: number | null;
+    accepted: number;
+    assigned: number;
+    notRun: number;
+    resource: { source: 'cost' | 'tokens' | 'estimate' | null; perAssigned: number | null; unit: string | null };
+    deltaQ?: number | null;
+    ci?: [number | null, number | null];
+    qualityClass?: string | null;
+    resourceDelta?: number | null;
+    resourceRelative?: number | null;
+    verdict: EvalGateVerdict;
+    verdictLabel: string;
+    verdictNote: string;
+  }>;
 }
 
 export interface EvalExperimentReport {
@@ -94,7 +143,8 @@ export interface EvalExperimentReport {
   source: string;
   status?: string;
   note?: string;
-  arms: Array<{ id: string; label: string; switches: string; source: string; variant?: string; metrics: EvalExperimentArmMetrics }>;
+  arms: Array<{ id: string; label: string; switches: string; source: string; variant?: string; metrics: EvalExperimentArmMetrics; attention?: EvalExperimentAttention }>;
+  gate?: EvalExperimentGate;
   comparisons: Array<{
     a: string;
     b: string;

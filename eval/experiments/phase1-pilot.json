@@ -19,6 +19,21 @@
     { "id": "eager", "label": "工具一次全给（eager）", "switches": { "toolLoading": "eager" }, "mockReplay": "good" }
   ],
   "comparisons": [["product", "skills-off"], ["product", "given-skill"], ["product", "eager"]],
+  "gate": {
+    "baseline": "product",
+    "epsilon": 0.05,
+    "metric": "verified pass rate over assigned trials (tasks × k; trials that never ran, were blocked or are 「未完成评测」 count as not accepted)",
+    "bootstrap": { "resamples": 2000, "seed": 20261220, "confidence": 0.95, "paired": "tasks" },
+    "fixedAt": "2026-12-21",
+    "why": "Non-inferiority margin fixed before any run (rule adapted from MiniMax Code §2.4). Each run writes gate.lock.json next to its rows; a report whose ε differs from the lock gives no verdict."
+  },
+  "attention": {
+    "readTokensPerMin": 300,
+    "writeTokensPerMin": 30,
+    "switchSeconds": 5,
+    "tokenizer": "approx-cjk1-latin4 (CJK 1 token per char, other text 4 chars per token; not o200k_base)",
+    "why": "Converts what the user reads (reply bubbles + card text) and writes (follow-ups after the first prompt) into minutes; rates from MiniMax Code §4.2 Example A."
+  },
   "estimate": {
     "promptSizes": { "eager": 27894, "lazy": 9466, "measuredAt": "2026-12-20", "how": "node scripts/measure-agent-prompt.mjs --mode both (offline: a local fake model server records the first request; approximate tokens)" },
     "callsPerTurn": 2.5,

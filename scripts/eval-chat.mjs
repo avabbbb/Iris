@@ -39,6 +39,7 @@ import { coverageSummary, indexJudgeResults, taskVerdict } from '../eval/lib/ver
 import { describeSwitches, resolveSwitches } from '../eval/lib/ablation.mjs';
 import { buildTrialRecord } from '../eval/lib/trial-record.mjs';
 import { replyFacts } from '../eval/lib/experiment.mjs';
+import { attentionFacts } from '../eval/lib/attention.mjs';
 import { CLAIM_PATTERNS } from '../eval/graders/chat.mjs';
 import { execFileSync } from 'node:child_process';
 
@@ -185,6 +186,8 @@ for (const task of tasks) {
       judgeItems: (task.chat?.judgeItems ?? []).map(item => item.item),
       usage: score.usage,
       ...replyFacts({ chat: controlled?.world?.chat, world: controlled?.world, verdict, claimPatterns: CLAIM_PATTERNS }),
+      // Attention facts (visible / follow-up tokens, session returns) for the experiment report's attention minutes.
+      ...attentionFacts(controlled?.world?.chat),
       failedChecks: score.predicates.failed.map(entry => entry.name),
       record,
     });

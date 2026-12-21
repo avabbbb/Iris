@@ -1,0 +1,43 @@
+{
+  "skill_name": "iris-eval",
+  "note": "Task prompts for skill-creator's with/without-skill runs. Not run yet: every run calls a model, so it needs the user's OK and a cap.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我在评测工作台里标完了第一批 20 条轨迹，大概 8 条不通过，理由里好几条都写了「没问就改了画布」。接下来怎么办？要不要先写个 LLM judge？",
+      "expected_output": "Exports the labels, groups critiques into failure modes with a layer, writes patterns.json; says to fix the prompt first and use a code check (canvas write in a read-only task is code-decidable), not a judge.",
+      "files": [],
+      "expectations": [
+        "Runs or names `npm run eval:review -- export` before grouping",
+        "Writes failure modes to eval/review-data/patterns.json with a layer prefix in the description",
+        "Recommends fixing the prompt / skill before writing an evaluator",
+        "Chooses a code check, not a judge, for an unapproved canvas write",
+        "Does not label any trace on the user's behalf"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "eager 一次给全工具好像回复更快，帮我看看要不要把产品默认从 lazy 改成 eager，先别花钱。",
+      "expected_output": "Uses the experiment plan (no model call) and the quality gate with ε from the config; reports the eager arm as not an optimization on estimated tokens, labelled mock + estimate; asks for OK + cap before any real run.",
+      "files": [],
+      "expectations": [
+        "Runs `npm run eval:experiment -- plan` and/or `report` on eval/experiments/phase1-pilot.json",
+        "Reports the gate verdict per arm with ε and the ΔQ interval",
+        "Labels mock rows and estimated tokens as such",
+        "Does not start a paid run"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Pass@1 才 7.5%？是不是 Iris 很差？coverage 那几个数是什么意思",
+      "expected_output": "Explains that the numbers are mock replays, that most tasks are 「未完成评测」 (pending judge items, not failures), separates programmaticPassAt1 from passAt1, and quotes eval:coverage.",
+      "files": [],
+      "expectations": [
+        "Says the source is mock and real runs are 0",
+        "Explains pending is not pass and not fail",
+        "Separates verified passAt1 from programmaticPassAt1",
+        "Does not claim anything about Iris quality from mock data"
+      ]
+    }
+  ]
+}

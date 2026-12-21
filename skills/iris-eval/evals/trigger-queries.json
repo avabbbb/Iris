@@ -1,0 +1,24 @@
+{
+  "skill_name": "iris-eval",
+  "note": "Should-trigger / should-not-trigger queries for skill-creator's description optimisation (scripts/run_loop.py). Not run yet: it calls a model several times per query, so it needs the user's OK and a cap.",
+  "queries": [
+    { "query": "帮我把评测工作台里这批不通过的批注归纳一下，看看都有哪几类失败", "should_trigger": true },
+    { "query": "上周改了 vox-director 的 SKILL.md，想知道 Iris 技能路由有没有变好，能不能跑个对比实验但先别花钱", "should_trigger": true },
+    { "query": "mutation 报告里 missing_deliverable 还有 40 个留给 judge 的，能不能补个代码检查把它们收掉", "should_trigger": true },
+    { "query": "eval:coverage 说 252 条任务有待检查项，这些算失败吗？报告里怎么写", "should_trigger": true },
+    { "query": "我想给「审美」写一个 LLM judge，标了 30 条通过 12 条不通过，够吗？", "should_trigger": true },
+    { "query": "skills-off 那组 token 少了 6%，算不算优化？", "should_trigger": true },
+    { "query": "generated a bunch of storyboard frames last week in the gen library, want to label which ones are usable and compare two model versions blind", "should_trigger": true },
+    { "query": "is iris's system prompt cache-friendly? does installing a skill mid-session blow the prefix cache", "should_trigger": true },
+    { "query": "写一份 Iris 评测阶段报告，结论先行，真实运行还是 0 次", "should_trigger": true },
+    { "query": "留出集能不能拿来看看哪里失败了然后调一下提示词", "should_trigger": true },
+    { "query": "tests/evalExperiment.test.ts 在 CI 上挂了，帮我修一下 vitest", "should_trigger": false },
+    { "query": "给 Iris 画布加一个按 Pass@1 排序的节点列表（产品功能）", "should_trigger": false },
+    { "query": "帮我写一个 vox-director 风格的 30 秒拼贴短片分镜", "should_trigger": false },
+    { "query": "Playwright 截图里实验 tab 的表格对不齐，修一下 CSS", "should_trigger": false },
+    { "query": "evaluate this python expression for me: sum(range(10))", "should_trigger": false },
+    { "query": "帮我评测一下 Claude Code 和 Codex 哪个写代码更好，网上有什么 benchmark", "should_trigger": false },
+    { "query": "DeepSeek 充值页面在哪，额度用完了", "should_trigger": false },
+    { "query": "把 eval-phase1 报告翻译成英文发给合作方", "should_trigger": false }
+  ]
+}

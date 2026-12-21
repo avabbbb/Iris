@@ -29,7 +29,20 @@
 两个只读视图，读离线脚本写在 `eval/review-data/` 里的文件（开发服务 `GET /__iris_eval/analysis`；哪个文件还没有，视图就写出生成它的命令；没有开发服务时说明只能在本地看）。措辞一律是「检查」，没有 1–5 分，也没有总分。
 
 - **分析**：① 覆盖——任务、代码检查通过、有待检查项的任务、待检查的必过项、真实运行，加一行「未完成评测」；② 评测器检查——每种变体的个数、该由哪一层发现、之前漏掉、现在抓到 / 留给 Judge 或人 / 漏掉，和一条例子作证据（`npm run eval:mutation`）；③ 失败分析——`npm run eval:analyze` 的记录：失败模式、层（Agent / 技能 / 工具 / 运行环境 / 上下文 / 记忆 / 生成 / 评测器）、严重程度、把握、条数，展开看「看到的」（只写事实）、证据（任务 · 步骤 · 检查 + 原话）、假设、建议、回归用例。没有证据的记录被拒收，只显示条数。
-- **实验**：计划（每臂试次、模型调用、输入 / 未命中缓存 / 输出 token，`npm run eval:experiment -- plan` 同时写 `experiment-plan.json`，不发任何请求）；各臂结果（Pass@1、Pass^k、未完成评测、虚报完成、提问、需要介入、每次成功的花费、延迟；mock 时标「示例」并写明不说明 Iris）；臂间对比（指标差和翻转的任务例子）。
+- **实验**：计划（每臂试次、模型调用、输入 / 未命中缓存 / 输出 token，`npm run eval:experiment -- plan` 同时写 `experiment-plan.json`，不发任何请求）；各臂结果（Pass@1、Pass^k、未完成评测、虚报完成、提问、需要介入、每个通过的花费、延迟；mock 时标「示例」并写明不说明 Iris）；**质量门**（2026-12-21，见下）；**注意力**（2026-12-21，见下）；臂间对比（指标差和翻转的任务例子）。
+
+### 质量门、注意力分钟、每个通过的花费（2026-12-21）
+
+规则改编自 MiniMax Code 报告（arXiv 2612.13801 §2.4、§4.2、§6.1；报告里的数字是厂商自报，这里一个都没用）。
+
+- **质量门**（`eval/lib/quality-gate.mjs`）：每个「更省 / 更好」的说法都和基线臂比，ε 在运行前写进实验配置（`gate.epsilon`，默认 0.05 = 5 个百分点的通过率）。质量 Q = 通过的试次 / **分配**的试次（任务 × k）：没跑、被拦、超预算、未完成评测都算没通过，所以丢掉难题不会让一臂显得更省。ΔQ 用同一批任务配对重抽（95%，2000 次，固定种子，可复现）。结论：有效优化 / 质量换成本 / 成本换质量（不算优化）/ 没有结论（加跑次数）/ 不算优化。资源依次取量到的花费、量到的 token、计划估算（标明是估算），只有两臂来源相同才比。每次运行在行数据旁写 `gate.lock.json`；配置里的 ε 和锁定的不一致就不下结论。
+- **注意力分钟**（`eval/lib/attention.mjs`）：把用户要读的字（回复气泡 + 卡片上的字）和要写的追问（第一句之后）换成分钟：读 300 token / 分钟、写 30 token / 分钟、每回到会话一次 5 秒（配置 `attention`）。token 是估算（中文一字一个，其余四个字符一个），不是 o200k_base。每臂报注意力分钟、每注意力小时通过数、提问率。现在的评测是单轮、没有模拟用户，「写」是 0。
+- **每个通过的花费** = 所有跑过的试次（含没通过、被拦的）的花费 ÷ 通过的试次；有一个试次没量到就写「没量」。
+- 现在全是 mock 回放 + 计划估算：质量门只证明能跑通，不说明 Iris。
+
+### 前缀缓存检查（2026-12-21）
+
+`npm run eval:prefix-cache`（`scripts/eval-prefix-cache.mjs`）用真实内核、真实工具 schema 和技能目录对着本地假模型服务跑两轮，中间只改一项会话状态，逐字节比较 system + 工具 + 历史，报告第一个不同的 token（估算）。不调模型，不改产品。必须稳定（坏了退出 1）：无变化、写了记忆、本轮带了画布节点。发现（只报告）：会话中装了技能 → 系统提示词在约第 2,344 个 token 处变化（技能目录），没有尾部通知；绑定我的技能 → 约第 2,946 个 token 处变化（绑定的技能接在系统提示词末尾）；`iris_tools_load` 展开 → 一轮里工具列表变一次（约第 2,956 个 token），之后稳定。细节见 `skills/iris-eval/references/token-efficiency.md`。
 
 ## 生成（检查已经生成的图片 / 视频）
 
@@ -104,8 +117,9 @@ npm run eval:core-intent -- --check      # 每条任务的核心意图和家族�
 npm run eval:mutation                    # 变异测试：好回复的单点故障变体，评测有没有发现（写 eval/review-data/mutation.json）
 npm run eval:experiment -- plan eval/experiments/phase1-pilot.json        # 消融实验计划 + 每臂 token 估算，不发请求（写 eval/review-data/experiment-plan.json）
 npm run eval:experiment -- run eval/experiments/phase1-pilot.json --mock  # 用 mock 回复离线跑通（数字不代表 Iris）
-npm run eval:experiment -- report eval/experiments/phase1-pilot.json      # 每臂指标 + 臂间差异（写 eval/review-data/experiment-report.json）
+npm run eval:experiment -- report eval/experiments/phase1-pilot.json      # 每臂指标 + 质量门 + 注意力分钟 + 臂间差异（写 eval/review-data/experiment-report.json）
 npm run eval:analyze                     # 失败分析：确定性聚类，每条记录带证据（写 eval/review-data/failures.json）
+npm run eval:prefix-cache                # 前缀缓存检查：会话状态变化时 system + 工具是否逐字节不变（写 .tmp/bench/prefix-cache.json）
 node scripts/eval-chat.mjs --mode mock --traces       # 任意 chat 评测顺带写轨迹
 npm run eval:review -- push-langfuse     # 把本地轨迹推到 Langfuse（需要 LANGFUSE_* 环境变量）
 ```
@@ -122,4 +136,4 @@ npm run eval:review -- push-langfuse     # 把本地轨迹推到 Langfuse（需�
 
 ## 评测流程 Skill
 
-`skills/iris-eval/SKILL.md`（副本在 `.agents/skills/iris-eval/`、`.claude/skills/iris-eval/`，由 `docs:check` 保证一致）：给 Agent 用的评测步骤——先看轨迹、人给通过 / 不通过 + 理由、归纳失败类型、先改提示词再写检查、Judge 用 TPR / TNR 验证。改编自 evals-skills（Apache-2.0，署名见 `third_party/evals-skills/`）。审计已有评测用 `skills/iris-eval/references/audit.md`。`tests/irisEvalSkill.test.ts` 保证里面提到的 `npm run` 脚本和文件路径都存在。
+`skills/iris-eval/`（副本在 `.agents/skills/iris-eval/`、`.claude/skills/iris-eval/`，由 `docs:check` 和 `tests/irisEvalSkill.test.ts` 保证逐字一致）：给 Agent 用的评测步骤——先看轨迹、人给通过 / 不通过 + 理由、归纳失败类型、先改提示词再写检查、Judge 用 TPR / TNR 验证、实验过质量门。2026-12-21 按 Anthropic skill-creator 的写法重排：`SKILL.md` 只留规则、路由表、主循环、输入输出和例子；细节按需读 `references/`（`tasks-and-traces.md`、`error-analysis.md`、`checks-and-judges.md`、`experiments.md`、`token-efficiency.md`、`audit.md`）；`evals/evals.json`（任务示例 + 期望）和 `evals/trigger-queries.json`（该触发 / 不该触发的问法）留给以后做描述优化——那一步要调模型，需要你点头并给上限，还没跑。改编自 evals-skills（Apache-2.0，署名见 `third_party/evals-skills/`）。`tests/irisEvalSkill.test.ts` 保证提到的 `npm run` 脚本、子命令、参数和文件路径都存在。
