@@ -1230,31 +1230,14 @@ button.iris-home__new:focus-visible { outline: none; box-shadow: inset var(--cra
   margin-top: 44px;
   isolation: isolate;
 }
-.iris-home__shelf::before { /* 暖白光带：贴着地平线最亮，往上淡成一层薄雾 */
-  content: '';
+/* 背景（2026-12-21）：Iris 自己的点阵夜景（HomeDitherHills：冷灰远山 + 薄荷月亮 + 闪点），铺满舞台，布局不变。 */
+.iris-home__hills {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: -1;
-  width: min(1200px, 96cqw);
-  height: 220px;
-  transform: translate(-50%, -62%);
-  background:
-    radial-gradient(50% 12% at 50% 80%, rgba(255, 244, 228, 0.5), rgba(255, 244, 228, 0) 100%),
-    radial-gradient(46% 60% at 50% 80%, rgba(200, 190, 175, 0.22), rgba(200, 190, 175, 0) 100%);
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-}
-.iris-home__ground {
-  position: absolute;
-  left: 50%;
-  top: calc(50% + 14px);
-  z-index: -2;
-  width: min(1400px, 100cqw);
-  height: 46cqh;
-  transform: translateX(-50%);
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
-  mask-image: linear-gradient(to bottom, #000 30%, transparent);
 }
 .iris-home__zone {
   position: absolute;
