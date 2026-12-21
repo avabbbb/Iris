@@ -30,7 +30,7 @@ Covers and galleries:
 | `lyric-writer` | [bitwize-music-studio/claude-ai-music-skills](https://github.com/bitwize-music-studio/claude-ai-music-skills) `skills/lyric-writer/` | bitwize-music-studio | CC0 1.0 | `7510d0e57da1f0dc86ec45beb4e5e3a69013538c` | `LICENSE` |
 | `make-the-film` | [JamesDimachkie/make-the-film](https://github.com/JamesDimachkie/make-the-film) `skills/make-the-film/` | James Dimachkie | Apache-2.0 | `04f6df4952349a4f6a3abfb4e542f7e1d3817f78` | `LICENSE` (modified files carry a change note), `assets/*` (preview frames) |
 
-`still-mad` and `creative-media-prep` are original Iris Skills.
+`still-mad`, `creative-media-prep` and `launch-video` are original Iris Skills.
 
 CC BY 4.0 (ai-video-director): © 2026 Serge Shima — https://sergeshima.com —
 source https://github.com/smixs/visual-skills — license

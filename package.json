@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:critical": "node scripts/run-critical-suite.mjs",
     "e2e:pipeline": "node scripts/e2e-pipeline-trace.mjs",
+    "e2e:launch-video": "node scripts/e2e-launch-video.mjs",
     "e2e:cli-link": "node scripts/e2e-cli-link.mjs",
     "e2e:pipeline:parity": "node scripts/e2e-pipeline-parity.mjs",
     "e2e:pipeline:remotion": "node scripts/e2e-pipeline-remotion.mjs",

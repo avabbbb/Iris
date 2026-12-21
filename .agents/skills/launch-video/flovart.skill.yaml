@@ -1,0 +1,57 @@
+schemaVersion: flovart.production-skill/1
+id: community.launch-video
+version: 0.1.0
+runtime:
+  minVersion: 0.3.0
+capabilities:
+  - media.capture
+  - audio.tts
+  - audio.transcribe
+  - media.render
+  - media.verify
+permissions:
+  network: none
+  secrets: none
+  filesystem: package-readonly
+gates:
+  - id: approve-script
+    type: spec
+  - id: review-mvp
+    type: review
+  - id: review-cut
+    type: review
+evals:
+  entry: evals/cases.json
+license: MIT
+provenance:
+  source: https://github.com/avabbbb/Iris
+  adaptation: iris-original
+presentation:
+  cover: assets/cover.webp
+  tags: [video, editing]
+  coverCredit: "Iris 端到端演练的真实渲染帧（演示页，非真实产品）"
+trustTier: bundled-example
+inputs:
+  - id: product
+    label: 产品
+    kind: longtext
+    required: true
+    placeholder: 仓库路径或 GitHub 链接，本地启动命令（例如 npm run dev → http://localhost:5173）
+  - id: audience
+    label: 给谁看
+    kind: longtext
+    placeholder: 例如：用 Claude Code 的独立开发者；不填就从 README 推断
+  - id: reference
+    label: 喜欢的参考视频（可选）
+    kind: longtext
+    placeholder: 链接，并写你喜欢它哪一点：开场、节奏、字体、运镜……
+  - id: duration
+    label: 成片时长
+    kind: choice
+    options: ["15 秒小样", "30 秒", "60 秒", "90 秒"]
+    default: 15 秒小样
+  - id: aspect
+    label: 画幅
+    kind: choice
+    options: ["16:9", "9:16", "1:1"]
+    default: "16:9"

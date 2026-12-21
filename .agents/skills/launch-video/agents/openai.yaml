@@ -1,0 +1,4 @@
+interface:
+  display_name: "产品发布视频"
+  short_description: "用真实录屏和配音，分六轮做出开发者产品的发布视频小样"
+  default_prompt: "Use $launch-video to make a launch video for my project with Iris."

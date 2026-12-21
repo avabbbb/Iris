@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "flovart.production-skill-evals/1",
+  "cases": [
+    {
+      "id": "mvp-15s-real-ui",
+      "prompt": "给我的 GitHub 项目做一条 15 秒发布视频小样，本地 npm run dev 能跑",
+      "expect": {
+        "durationMs": 15000,
+        "uiFromCaptureOnly": true,
+        "noGeneratedVideo": true,
+        "order": [
+          "wide",
+          "action",
+          "close-up"
+        ],
+        "voiceTrack": true,
+        "reviewedBeforeFinal": true
+      },
+      "grader": "trace"
+    },
+    {
+      "id": "reference-one-dimension",
+      "prompt": "参考这个视频的开场，其他按我们自己的风格：<link>",
+      "expect": {
+        "borrowedDimensions": [
+          "opening"
+        ],
+        "referenceMarkedWatchedOrNot": true,
+        "noFrameForFrameCopy": true
+      },
+      "grader": "conversation"
+    },
+    {
+      "id": "scoped-fix-keeps-locks",
+      "prompt": "字体、背景和配音都喜欢，只改第 6 到 9 秒的产品展示",
+      "expect": {
+        "lockedClipsUnchanged": true,
+        "patchScopedToReview": true,
+        "framesComparedWithPrevious": true
+      },
+      "grader": "trace"
+    }
+  ]
+}
