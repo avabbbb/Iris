@@ -122,7 +122,9 @@ describe('browser agent harness', () => {
     }
   });
 
-  it('puts a bound user Skill (not in the catalog) into the system prompt instead of a forced read', async () => {
+  // 2026-12-21: the bound user skill rides in the turn's user message (once per content hash), not in the system
+  // prompt, so binding one mid-session keeps the system + tools prefix cached (DeepSeek renders tools after system).
+  it('puts a bound user Skill (not in the catalog) into the turn message, not the system prompt, without a forced read', async () => {
     const { useUserSkillsStore } = await import('../stores/useUserSkillsStore');
     const { userSkillAttachment } = await import('../services/userSkillContext');
     const skill = { id: 'user-oral', name: '口播', description: '', prompt: '用口语化短句，每句不超过 12 字。', enabled: true } as never;
@@ -135,7 +137,11 @@ describe('browser agent harness', () => {
       await kernel.openSession();
       await kernel.send('写一段口播', [], userSkillAttachment(skill));
       const system = systemOf(bodies[0]);
-      expect(system).toContain('用口语化短句，每句不超过 12 字。');
+      expect(system).not.toContain('用口语化短句，每句不超过 12 字。');
+      const users = bodies[0].messages.filter(message => message.role === 'user');
+      const lastUser = JSON.stringify(users[users.length - 1]?.content ?? '');
+      expect(lastUser).toContain('用口语化短句，每句不超过 12 字。');
+      expect(lastUser).toContain('[绑定的用户技能]');
       expect(bodies[0].messages.filter(message => message.role === 'tool')).toHaveLength(0);
     } finally {
       useUserSkillsStore.setState({ skills: previous });
