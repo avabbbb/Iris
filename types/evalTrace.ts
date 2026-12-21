@@ -186,6 +186,8 @@ export interface EvalTraceVerdict {
   label: string;
   programmatic: boolean | null;
   counts: Record<EvalItemStatus, number>;
+  /** Diagnostic only, never a verdict: passed / decided required items (null when nothing was decided). */
+  itemScore?: { passed: number; decided: number; share: number } | null;
   items: EvalVerdictItem[];
 }
 
@@ -220,9 +222,12 @@ export interface EvalTrialRecord {
   ablated: Partial<EvalTrialSwitches>;
   environment: { snapshotId: string; faults: string[] };
   budget: { maxPromptTokens: number | null; maxCost: number | null; turnTimeoutMs: number };
-  toolCalls: { total: number; names: string[]; errors: Array<{ tool: string; code: string }> };
+  /** retries: calls to a tool whose previous call in the turn failed (absent before 2026-12-21). */
+  toolCalls: { total: number; names: string[]; errors: Array<{ tool: string; code: string }>; retries?: number };
+  /** Which checks made the verdict (eval/lib/checks-version.mjs); absent before 2026-12-21. */
+  checks?: { version: string | null };
   cost:
-    | { measured: true; promptTokens: number; cachedTokens: number; completionTokens: number; amount: number | null; currencyNote: string }
+    | { measured: true; promptTokens: number; cachedTokens: number; completionTokens: number; modelCalls?: number | null; amount: number | null; currencyNote: string }
     | { measured: false; note: string };
   latency: { wallMs: number | null; note: string | null };
   canvasEnd: { revision: number | null; nodeCount: number; connectionCount: number; stateHash: string };

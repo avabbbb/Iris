@@ -13,6 +13,11 @@
 // The old programmatic pass (every predicate the engine graded passed, judge items ignored) is kept as a
 // separate number, `programmatic`, so nobody mistakes it for the real verdict.
 //
+// `itemScore` (2026-12-21, after MiniMax Code App. B.2, which keeps a partial score q next to binary acceptance
+// z = 1[q = 1]): passed / decided required items. It is a DIAGNOSTIC only — how far a failed trial got — and never a
+// verdict, a pass rate or a gate input. Pending, unknown and blocked items are not in its denominator; `decided`
+// says how many items it rests on.
+//
 // Pure: no filesystem, no clock, no network.
 
 import { CORE_INTENT_KEY } from './core-intent.mjs';
@@ -41,7 +46,7 @@ export function indexJudgeResults(rows = []) {
  * @param {object} input.score   runTrial score (predicates.passed / predicates.failed, blocked, success)
  * @param {object} [input.detail] explainChatPredicates output (for item details)
  * @param {Map|Array} [input.judgeResults] judge / human results by task + item id
- * @returns {{ status, label, programmatic, items, counts }}
+ * @returns {{ status, label, programmatic, items, counts, itemScore }}
  */
 export function taskVerdict({ task, score, detail = {}, judgeResults = null }) {
   const blocked = Boolean(score?.blocked);
@@ -77,7 +82,9 @@ export function taskVerdict({ task, score, detail = {}, judgeResults = null }) {
   const has = status => required.some(item => item.status === status);
   const status = blocked ? 'blocked' : has('fail') ? 'fail' : has('pending') ? 'pending' : has('unknown') ? 'unknown' : 'pass';
   const counts = Object.fromEntries(ITEM_STATUSES.map(key => [key, required.filter(item => item.status === key).length]));
-  return { status, label: TASK_STATUS_LABEL[status], programmatic: blocked ? null : Boolean(score?.success), items, counts };
+  const decided = counts.pass + counts.fail;
+  const itemScore = blocked || !decided ? null : { passed: counts.pass, decided, share: Math.round((counts.pass / decided) * 1000) / 1000 };
+  return { status, label: TASK_STATUS_LABEL[status], programmatic: blocked ? null : Boolean(score?.success), items, counts, itemScore };
 }
 
 /**

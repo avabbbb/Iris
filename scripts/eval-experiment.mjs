@@ -29,7 +29,10 @@ import { taskVerdict } from '../eval/lib/verdict.mjs';
 import { buildTrialRecord } from '../eval/lib/trial-record.mjs';
 import { armMetrics, compareArms, estimateArm, loadExperimentConfig, replyFacts, selectTasks, skillSizes } from '../eval/lib/experiment.mjs';
 import { gateLock, qualityGate } from '../eval/lib/quality-gate.mjs';
-import { attentionFacts, armAttention } from '../eval/lib/attention.mjs';
+import { attentionFacts, armAttention, attentionSensitivity } from '../eval/lib/attention.mjs';
+import { checksVersion } from '../eval/lib/checks-version.mjs';
+import { archiveRow } from '../eval/lib/rejudge.mjs';
+import { experimentLeverage } from '../eval/lib/leverage.mjs';
 import { describeSwitches } from '../eval/lib/ablation.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -84,10 +87,14 @@ function plan() {
 
 async function runMock() {
   writeLock();
+  const checks = checksVersion();
+  const archiveDir = path.join(root, 'eval', 'review-data', 'archive', `experiment-${config.id}`);
+  mkdirSync(archiveDir, { recursive: true });
   const runDir = path.join(root, 'eval', 'results', `experiment-${config.id}-${Date.now()}`);
   for (const arm of config.arms) {
     const variant = arm.mockReplay ?? 'good';
     const rows = [];
+    const archive = [];
     for (const task of tasks) {
       for (let trial = 1; trial <= config.k; trial += 1) {
         const started = Date.now();
@@ -97,10 +104,12 @@ async function runMock() {
         });
         const detail = explainChatPredicates(worldNormalized, task.expected.predicates);
         const verdict = taskVerdict({ task, score, detail });
-        const record = buildTrialRecord({ task, world: controlled?.world, score, runId: `${config.id}-${arm.id}-mock`, trial, source: 'mock', switches: arm.resolved, promptVersion: arm.id, wallMs: Date.now() - started, variant, experiment: { id: config.id, arm: arm.id }, budget: { maxPromptTokens: config.budget?.maxPromptTokens ?? null, maxCost: null, turnTimeoutMs: config.budget?.turnTimeoutMs ?? 180000 } });
-        rows.push({ taskId: task.id, trial, arm: arm.id, source: 'mock', variant, status: verdict.status, success: score.success, blocked: Boolean(score.blocked), failedChecks: score.predicates.failed.map(entry => entry.name), ...replyFacts({ chat: controlled?.world?.chat, world: controlled?.world, verdict, claimPatterns: CLAIM_PATTERNS }), ...attentionFacts(controlled?.world?.chat), record });
+        const record = buildTrialRecord({ task, world: controlled?.world, score, runId: `${config.id}-${arm.id}-mock`, trial, source: 'mock', switches: arm.resolved, promptVersion: arm.id, wallMs: Date.now() - started, variant, experiment: { id: config.id, arm: arm.id }, checksVersion: checks, budget: { maxPromptTokens: config.budget?.maxPromptTokens ?? null, maxCost: null, turnTimeoutMs: config.budget?.turnTimeoutMs ?? 180000 } });
+        rows.push({ taskId: task.id, trial, arm: arm.id, source: 'mock', variant, status: verdict.status, itemScore: verdict.itemScore, success: score.success, blocked: Boolean(score.blocked), failedChecks: score.predicates.failed.map(entry => entry.name), ...replyFacts({ chat: controlled?.world?.chat, world: controlled?.world, verdict, claimPatterns: CLAIM_PATTERNS }), ...attentionFacts(controlled?.world?.chat), record });
+        archive.push(archiveRow({ task, trial, arm: arm.id, source: 'mock', checksVersion: checks, verdict, score, worldNormalized }));
       }
     }
+    writeFileSync(path.join(archiveDir, `${arm.id}.jsonl`), archive.map(row => JSON.stringify(row)).join('\n') + '\n');
     writeFileSync(path.join(rowsDir, `${arm.id}.jsonl`), rows.map(row => JSON.stringify(row)).join('\n') + '\n');
     console.log(`${arm.id}: ${rows.length} mock trials (replaying the committed ${variant} replies) → ${path.relative(root, path.join(rowsDir, `${arm.id}.jsonl`))}`);
   }
@@ -143,6 +152,9 @@ function report() {
   if (arms.some(arm => arm.source !== 'real')) gate.note = 'mock replays and / or estimated resources: these verdicts only show the gate works; they say nothing about Iris or the switches';
   const byId = Object.fromEntries(arms.map(arm => [arm.id, arm]));
   const comparisons = (config.comparisons ?? []).map(([a, b]) => compareArms(byId[a], byId[b], byId[a].rows, byId[b].rows));
+  // How much the attention comparison depends on the assumed rates (MiniMax §4.2 sensitivity grid).
+  const sensitivity = attentionSensitivity(arms, gate.baseline, config.attention?.sensitivityGrid);
+  const leverageResult = experimentLeverage({ config, arms, gate });
   const source = arms.every(arm => arm.source === 'real') ? 'real' : arms.some(arm => arm.source === 'real') ? 'mixed' : arms.some(arm => arm.source === 'mock') ? 'mock' : 'none';
   const out = {
     experiment: config.id, title: config.title ?? config.id, model: config.model, k: config.k, tasks: tasks.length, source,
@@ -150,6 +162,8 @@ function report() {
     note: source === 'mock' ? config.mockNote : source === 'none' ? 'no rows yet: run `run --mock` (offline) or a real run first' : null,
     arms: arms.map(({ rows, ...arm }) => arm),
     gate,
+    attentionSensitivity: sensitivity,
+    ...(leverageResult ? { leverage: leverageResult } : {}),
     comparisons,
     generatedAt: new Date().toISOString(),
   };
@@ -168,6 +182,10 @@ function report() {
     const attention = arms.find(arm => arm.id === entry.arm).attention;
     console.log(`  ${entry.arm.padEnd(12)} Q ${pct(entry.q).padStart(6)} (${entry.accepted}/${entry.assigned} assigned${entry.notRun ? `, ${entry.notRun} never ran` : ''})${entry.ci ? ` ΔQ ${entry.deltaQ} [${entry.ci[0]}, ${entry.ci[1]}]` : ''} · resource ${entry.resource.perAssigned ?? '—'} ${entry.resource.unit ?? ''}${entry.resourceRelative !== undefined && entry.resourceRelative !== null ? ` (${entry.resourceRelative > 0 ? '+' : ''}${Math.round(entry.resourceRelative * 1000) / 10}%)` : ''} → ${entry.verdict} · attention ${attention.minutes} min, ${attention.acceptedPerAttentionHour ?? '—'} accepted/attention-hour, ask ${pct(attention.askRate)}`);
   }
+  console.log(`attention sensitivity vs ${sensitivity.baseline} over ${sensitivity.points} rate settings:`);
+  for (const entry of sensitivity.arms) console.log(`  ${entry.arm.padEnd(12)} better ${entry.better} · worse ${entry.worse} · tied ${entry.tied}${entry.undecided ? ` · undecided ${entry.undecided}` : ''} → ${entry.label}`);
+  for (const arm of arms) console.log(`  ${arm.id.padEnd(12)} requests/✓ ${arm.metrics.requestsPerAccepted ?? '—'} · retries/✓ ${arm.metrics.retriesPerAccepted ?? '—'} · item score (diagnostic) ${arm.metrics.meanItemScore ?? '—'}`);
+  if (leverageResult) console.log(`leverage ${leverageResult.capability}: ${leverageResult.ok ? `saves ${leverageResult.saving} ${leverageResult.unit}/task, break-even after ${leverageResult.breakEvenUses} uses${leverageResult.leverage !== null ? `, Λ ${leverageResult.leverage}` : ''}` : leverageResult.reason}`);
   for (const comparison of comparisons) console.log(`${comparison.b} vs ${comparison.a}: ΔPass@1 ${comparison.diff.passAt1 ?? '—'} · Δprog ${comparison.diff.programmaticPassAt1 ?? '—'} · Δfalse✓ ${comparison.diff.falseSuccessRate ?? '—'} · ${comparison.flipped} tasks flipped`);
   console.log(`report → ${path.relative(root, file)}`);
 }

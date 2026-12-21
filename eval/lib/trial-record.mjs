@@ -34,6 +34,20 @@ function canvasEnd(world) {
 }
 
 /**
+ * Retries in one turn (MiniMax App. B.2 RtPS): a call to a tool whose previous call in this turn failed.
+ * A second failure counts too; the first call of a tool never does.
+ */
+export function countRetries(toolCalls = []) {
+  const lastFailed = new Map();
+  let retries = 0;
+  for (const call of toolCalls) {
+    if (lastFailed.get(call?.name)) retries += 1;
+    lastFailed.set(call?.name, call?.result?.ok === false);
+  }
+  return retries;
+}
+
+/**
  * @param {object} input
  * @param {object} input.task
  * @param {object} [input.world]          controlled.world after the turn
@@ -51,8 +65,9 @@ function canvasEnd(world) {
  * @param {number | null} [input.wallMs]
  * @param {string | null} [input.variant] mock replies: good / bad1 / bad2 / mutant id
  * @param {{ id: string, arm: string } | null} [input.experiment]
+ * @param {string | null} [input.checksVersion] eval/lib/checks-version.mjs: which checks made this trial's verdict
  */
-export function buildTrialRecord({ task, world, score, runId, trial = 1, source, commit = 'unknown', model = null, promptHash = null, promptVersion = null, switches = DEFAULT_SWITCHES, budget = null, price = null, wallMs = null, variant = null, experiment = null }) {
+export function buildTrialRecord({ task, world, score, runId, trial = 1, source, commit = 'unknown', model = null, promptHash = null, promptVersion = null, switches = DEFAULT_SWITCHES, budget = null, price = null, wallMs = null, variant = null, experiment = null, checksVersion = null }) {
   const toolCalls = world?.chat?.toolCalls ?? [];
   const errors = toolCalls.filter(call => call?.result?.ok === false).map(call => ({ tool: call.name, code: String(call?.result?.error?.code ?? 'ERROR') }));
   const usage = score?.usage?.measured ? score.usage : null;
@@ -79,9 +94,10 @@ export function buildTrialRecord({ task, world, score, runId, trial = 1, source,
     ablated: nonDefault(switches),
     environment: { snapshotId: environmentSnapshotId(task), faults: (task?.chat?.faults ?? []).map(String) },
     budget: budget ?? { maxPromptTokens: null, maxCost: null, turnTimeoutMs: Number(task?.timeout ?? 180000) },
-    toolCalls: { total: toolCalls.length, names: toolCalls.map(call => call.name), errors },
+    toolCalls: { total: toolCalls.length, names: toolCalls.map(call => call.name), errors, retries: countRetries(toolCalls) },
+    checks: { version: checksVersion },
     cost: usage
-      ? { measured: true, promptTokens: usage.promptTokens, cachedTokens: usage.cachedTokens ?? 0, completionTokens: usage.completionTokens, amount: cost, currencyNote: cost === null ? 'no price given' : 'per the given price' }
+      ? { measured: true, promptTokens: usage.promptTokens, cachedTokens: usage.cachedTokens ?? 0, completionTokens: usage.completionTokens, modelCalls: Number.isFinite(usage.calls) ? usage.calls : null, amount: cost, currencyNote: cost === null ? 'no price given' : 'per the given price' }
       : { measured: false, note: source === 'mock' ? 'mock replay: no model call' : 'usage not reported' },
     latency: { wallMs, note: source === 'mock' ? 'mock replay time, not model latency' : null },
     canvasEnd: canvasEnd(world),

@@ -89,8 +89,9 @@
         "ablated": { "type": "object" },
         "environment": { "type": "object", "required": ["snapshotId"], "properties": { "snapshotId": { "type": "string" }, "faults": { "type": "array", "items": { "type": "string" } } } },
         "budget": { "type": "object" },
-        "toolCalls": { "type": "object", "required": ["total", "errors"], "properties": { "total": { "type": "integer" }, "names": { "type": "array", "items": { "type": "string" } }, "errors": { "type": "array" } } },
-        "cost": { "type": "object", "required": ["measured"], "properties": { "measured": { "type": "boolean" } } },
+        "toolCalls": { "type": "object", "required": ["total", "errors"], "properties": { "total": { "type": "integer" }, "names": { "type": "array", "items": { "type": "string" } }, "errors": { "type": "array" }, "retries": { "type": "integer" } } },
+        "checks": { "type": "object", "properties": { "version": { "type": ["string", "null"] } } },
+        "cost": { "type": "object", "required": ["measured"], "properties": { "measured": { "type": "boolean" }, "modelCalls": { "type": ["integer", "null"] } } },
         "latency": { "type": "object" },
         "canvasEnd": { "type": "object", "required": ["nodeCount", "stateHash"] },
         "artifacts": { "type": "array" },
@@ -107,6 +108,7 @@
         "label": { "type": "string" },
         "programmatic": { "type": ["boolean", "null"] },
         "counts": { "type": "object" },
+        "itemScore": { "type": ["object", "null"], "description": "Diagnostic only, never a verdict: passed / decided required items.", "properties": { "passed": { "type": "integer" }, "decided": { "type": "integer" }, "share": { "type": "number" } } },
         "items": {
           "type": "array",
           "items": { "type": "object", "required": ["id", "kind", "required", "status", "label"], "properties": { "id": { "type": "string" }, "kind": { "enum": ["code", "judge", "human"] }, "required": { "type": "boolean" }, "status": { "$ref": "#/$defs/itemStatus" }, "label": { "type": "string" }, "coreIntent": { "type": "boolean" }, "detail": { "type": "string" } } }

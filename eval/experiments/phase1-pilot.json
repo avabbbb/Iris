@@ -4,26 +4,86 @@
   "status": "planned — not run (needs the user's OK and a token cap; text-model credits exhausted since 2026-12-10)",
   "tasks": {
     "set": "regression",
-    "select": { "families": ["S40", "S41", "S42", "S43"], "seedOfEveryOtherFamily": true },
+    "select": {
+      "families": [
+        "S40",
+        "S41",
+        "S42",
+        "S43"
+      ],
+      "seedOfEveryOtherFamily": true
+    },
     "expectedCount": 67,
     "why": "40 skill-routing tasks (where the three switches matter) + the seed of each of the 27 other families (one control per family)"
   },
   "model": "deepseek/deepseek-v4-flash",
-  "budget": { "maxPromptTokens": 9000000, "turnTimeoutMs": 180000, "note": "stop starting new trials once the arm has spent this many prompt tokens" },
-  "sampling": { "seed": 20261220, "temperature": "product default (not overridden)", "note": "the seed fixes task order and mock variant choice; the model API may ignore a sampling seed" },
+  "budget": {
+    "maxPromptTokens": 9000000,
+    "turnTimeoutMs": 180000,
+    "note": "stop starting new trials once the arm has spent this many prompt tokens"
+  },
+  "sampling": {
+    "seed": 20261220,
+    "temperature": "product default (not overridden)",
+    "note": "the seed fixes task order and mock variant choice; the model API may ignore a sampling seed"
+  },
   "k": 3,
   "arms": [
-    { "id": "product", "label": "产品默认（技能检索 · lazy）", "switches": {}, "mockReplay": "good" },
-    { "id": "skills-off", "label": "技能关", "switches": { "skills": "off" }, "mockReplay": "bad1" },
-    { "id": "given-skill", "label": "给定正确技能（不检索）", "switches": { "skills": "given" }, "mockReplay": "good" },
-    { "id": "eager", "label": "工具一次全给（eager）", "switches": { "toolLoading": "eager" }, "mockReplay": "good" }
+    {
+      "id": "product",
+      "label": "产品默认（技能检索 · lazy）",
+      "switches": {},
+      "mockReplay": "good"
+    },
+    {
+      "id": "skills-off",
+      "label": "技能关",
+      "switches": {
+        "skills": "off"
+      },
+      "mockReplay": "bad1"
+    },
+    {
+      "id": "given-skill",
+      "label": "给定正确技能（不检索）",
+      "switches": {
+        "skills": "given"
+      },
+      "mockReplay": "good"
+    },
+    {
+      "id": "eager",
+      "label": "工具一次全给（eager）",
+      "switches": {
+        "toolLoading": "eager"
+      },
+      "mockReplay": "good"
+    }
   ],
-  "comparisons": [["product", "skills-off"], ["product", "given-skill"], ["product", "eager"]],
+  "comparisons": [
+    [
+      "product",
+      "skills-off"
+    ],
+    [
+      "product",
+      "given-skill"
+    ],
+    [
+      "product",
+      "eager"
+    ]
+  ],
   "gate": {
     "baseline": "product",
     "epsilon": 0.05,
     "metric": "verified pass rate over assigned trials (tasks × k; trials that never ran, were blocked or are 「未完成评测」 count as not accepted)",
-    "bootstrap": { "resamples": 2000, "seed": 20261220, "confidence": 0.95, "paired": "tasks" },
+    "bootstrap": {
+      "resamples": 2000,
+      "seed": 20261220,
+      "confidence": 0.95,
+      "paired": "tasks"
+    },
     "fixedAt": "2026-12-21",
     "why": "Non-inferiority margin fixed before any run (rule adapted from MiniMax Code §2.4). Each run writes gate.lock.json next to its rows; a report whose ε differs from the lock gives no verdict."
   },
@@ -31,16 +91,54 @@
     "readTokensPerMin": 300,
     "writeTokensPerMin": 30,
     "switchSeconds": 5,
+    "recapSeconds": 0,
     "tokenizer": "approx-cjk1-latin4 (CJK 1 token per char, other text 4 chars per token; not o200k_base)",
-    "why": "Converts what the user reads (reply bubbles + card text) and writes (follow-ups after the first prompt) into minutes; rates from MiniMax Code §4.2 Example A."
+    "why": "Converts what the user reads (reply bubbles + card text) and writes (follow-ups after the first prompt) into minutes; rates from MiniMax Code §4.2 Example A. recapSeconds (re-reading earlier work on each return after the first, MiniMax A_recap) is 0 until measured; the sensitivity grid sweeps all four rates and the report says whether the comparison holds across them.",
+    "sensitivityGrid": {
+      "read": [
+        200,
+        300,
+        450
+      ],
+      "write": [
+        20,
+        30,
+        45
+      ],
+      "switch": [
+        3,
+        5,
+        10
+      ],
+      "recap": [
+        0,
+        15,
+        30
+      ]
+    }
   },
   "estimate": {
-    "promptSizes": { "eager": 27894, "lazy": 9466, "measuredAt": "2026-12-20", "how": "node scripts/measure-agent-prompt.mjs --mode both (offline: a local fake model server records the first request; approximate tokens)" },
+    "promptSizes": {
+      "eager": 27894,
+      "lazy": 9466,
+      "measuredAt": "2026-12-20",
+      "how": "node scripts/measure-agent-prompt.mjs --mode both (offline: a local fake model server records the first request; approximate tokens)"
+    },
     "callsPerTurn": 2.5,
     "completionPerCall": 400,
     "cachedShare": 0.87,
     "price": null,
     "assumptions": "2.5 model calls per turn, 400 completion tokens per call and 87% prompt-cache hits were measured on DeepSeek in eager mode earlier and are not re-measured; lazy turns that load tool groups carry every on-demand tool after the first call"
   },
-  "mockNote": "mockReplay only exists so the report pipeline can be exercised offline: each arm replays a committed reply variant (good / bad1). Those numbers say nothing about Iris or about the switches."
+  "mockNote": "mockReplay only exists so the report pipeline can be exercised offline: each arm replays a committed reply variant (good / bad1). Those numbers say nothing about Iris or about the switches.",
+  "leverage": {
+    "capability": "技能（技能索引 + iris_skill_read）",
+    "withArm": "product",
+    "withoutArm": "skills-off",
+    "unit": "tokens",
+    "build": null,
+    "upkeep": 0,
+    "uses": 0,
+    "why": "Break-even uses n* = (B + M) / Δ̄ (MiniMax Code §2.2 eq. 8). Δ̄ = tokens per accepted task without skills minus with them, from real runs only. B (tokens spent writing the skills) has not been measured: until it is filled in, the report says 没量."
+  }
 }

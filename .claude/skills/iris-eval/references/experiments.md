@@ -9,6 +9,10 @@ Read this before answering any "is this change / switch / model better or cheape
 - Quality gate (non-inferiority)
 - Attention minutes
 - Cost per accepted task
+- Requests, retries and item score
+- Attention sensitivity
+- Leverage: break-even uses of a capability
+- Checks version and re-judging
 - What to report
 
 ## Two-speed loop
@@ -103,9 +107,45 @@ Cost of every trial that ran (failed, pending and blocked ones included) ÷ acce
 trial's usage was measured (otherwise 没量). The same rule gives tokens per accepted task. Mock runs have no
 cost.
 
+## Requests, retries and item score
+
+After MiniMax Code App. B.2 (TPS / RPS / RtPS): `requestsPerAccepted` = model calls of every trial ÷ accepted
+trials (only when every trial reported its call count; mock runs have none), `retriesPerAccepted` = retries of every
+trial ÷ accepted trials, where a retry is a call to a tool whose previous call in the turn failed
+(`countRetries` in `eval/lib/trial-record.mjs`). `meanItemScore` averages each trial's `itemScore` (passed /
+decided required items): it shows how far failing trials got and is never a verdict or a gate input.
+
+## Attention sensitivity
+
+The attention rates are assumptions, so the report sweeps them (`attentionSensitivity` in `eval/lib/attention.mjs`,
+grid in the config's `attention.sensitivityGrid`; default reading 200 / 300 / 450, writing 20 / 30 / 45 tok/min,
+switch 3 / 5 / 10 s, recap 0 / 15 / 30 s = 81 settings). For each candidate it counts the settings where its accepted
+tasks per attention-hour beat, lose to or tie the baseline. Only a result that holds at every setting is stated as a
+conclusion; otherwise say it depends on the rates. `recapSeconds` (re-reading earlier work on each return after the
+first, MiniMax's A_recap) stays 0 in the main number until Iris has a measurement.
+
+## Leverage: break-even uses of a capability
+
+MiniMax Code §2.2 eq. 8 (`eval/lib/leverage.mjs`): a skill or workflow costs B (build) + M (upkeep) once and saves
+Δ̄ per accepted task, in one ledger (tokens or attention minutes, never mixed). Break-even n* = (B + M) / Δ̄;
+Λ = Σ Δ / (B + M) after n uses. The config's `leverage` block names `withArm`, `withoutArm`, `unit`, `build`,
+`upkeep`, `uses`. The report computes it only from real runs, and refuses when the gate shows no saving at
+non-inferior quality (removing the capability is 有效优化, or adding it is not). `build: null` → 没量.
+
+## Checks version and re-judging
+
+Every trial record carries `checks.version` (`eval/lib/checks-version.mjs`: a hash of the grader, derived-check,
+core-intent and verdict files). Two pass rates made by different check versions are not comparable. `--archive` on
+`scripts/eval-chat.mjs` (and every mock experiment run) keeps each trial's graded world in
+`eval/review-data/archive/`; `npm run eval:rejudge` re-runs the current code checks on those worlds at no model cost,
+writes the diff to `eval/review-data/rejudge/<version>.json` and never touches the archive, so the verdicts the
+trials had stay on record (MiniMax §6.1: 1,687 replays, 2 verdicts changed; vendor-reported). Judge and human items
+keep their stored result; the old programmatic pass is not recomputed.
+
 ## What to report
 
 Per arm: source (mock / real), Q with accepted / assigned, ΔQ and its interval, ε and whether it was locked,
 resource per assigned trial and its source, the verdict, attention minutes, accepted per attention-hour, ask
-rate, cost per accepted task. Never collapse these into one score. Mock rows and estimated resources only show
+rate, cost, requests and retries per accepted task, whether the attention comparison holds across the sensitivity
+grid, the checks version, and the leverage result when configured. Never collapse these into one score. Mock rows and estimated resources only show
 that the gate works; say so in the first sentence about them.

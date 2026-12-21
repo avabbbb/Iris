@@ -325,7 +325,7 @@ export function createChatModelRunner(controlled, { trajectory, entry, route, to
       // Kernel-order steps for the review trace (eval/review/trace.mjs); not part of the graded world.
       controlled.evalTurn = { ordered: outcome.steps ?? [], model: route.model, toolLoading: loading, promptHash: outcome.promptHash ?? null, switches: { ...switches, toolLoading: loading } };
       const usage = outcome.usage
-        ? { promptTokens: outcome.usage.promptTokens, completionTokens: outcome.usage.completionTokens, cachedTokens: outcome.usage.cachedTokens, measured: true }
+        ? { promptTokens: outcome.usage.promptTokens, completionTokens: outcome.usage.completionTokens, cachedTokens: outcome.usage.cachedTokens, calls: outcome.usage.calls, measured: true }
         : undefined;
       if (outcome.error) return { completedSteps: false, error: { code: 'CHAT_TURN_FAILED', message: String(outcome.error) }, ...(usage ? { usage } : {}) };
       return { completedSteps: true, ...(usage ? { usage } : {}) };

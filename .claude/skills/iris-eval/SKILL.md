@@ -20,7 +20,9 @@ vendor-reported and are never quoted as verified).
    failure modes come from the user's critiques of real traces.
 2. **Binary verdicts only:** `通过 / 不通过 / 无法判断` plus a free-text critique. No 1–5, no Likert, no
    per-dimension scoresheet, no aggregate score. A scale hides disagreement and nobody can act on "3.4".
-   Call automated evaluators 「检查」, never 评分器 / 打分.
+   Call automated evaluators 「检查」, never 评分器 / 打分. The one exception is `itemScore` (passed / decided
+   required items, after MiniMax's partial q next to binary z): a diagnostic of how far a failed trial got,
+   never a verdict, a pass rate or a gate input.
 3. **Fix the prompt before automating.** If the prompt or skill never asked for the behaviour, a check only
    measures that omission. Re-run the same traces after the fix; the before/after rate is the result.
 4. **Code before judge.** Anything code can decide (format, skill read, constraint kept, tool error,
@@ -80,9 +82,12 @@ vendor-reported and are never quoted as verified).
 7. **Experiments, two speeds.** Iterate on a small human-reviewed diagnostic slice (cheap, many rounds); only
    a converged change goes to the full regression suite, through the quality gate, and then once to the
    holdout. `npm run eval:experiment -- plan|run|report <config>`; `npm run eval:prefix-cache` for the prompt
-   prefix.
+   prefix. The report also gives requests and retries per accepted task, the attention sensitivity grid and,
+   when the config has a `leverage` block, a capability's break-even uses.
 8. **Keep it alive.** Re-run error discovery after any model, prompt, skill or tool change; re-validate judges
-   against fresh labels; final claims use the holdout once.
+   against fresh labels; final claims use the holdout once. After changing a check, run `npm run eval:rejudge`
+   on archived trials (written by `--archive` or a mock experiment run) and read the verdicts that changed
+   before trusting a new pass rate: a rise can be a looser check, not a better Iris.
 
 ## Inputs and outputs
 

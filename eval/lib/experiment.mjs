@@ -41,9 +41,19 @@ export function loadExperimentConfig(file) {
     if (!(Number.isFinite(gate.epsilon) && gate.epsilon > 0 && gate.epsilon < 1)) errors.push('gate.epsilon must be a number between 0 and 1 (e.g. 0.05 = 5 points of pass rate)');
     if (!ids.has(gate.baseline)) errors.push(`gate.baseline ${gate.baseline}: unknown arm`);
   }
-  for (const key of ['readTokensPerMin', 'writeTokensPerMin', 'switchSeconds']) {
+  const lev = config.leverage;
+  if (lev !== undefined) {
+    if (!ids.has(lev?.withArm) || !ids.has(lev?.withoutArm)) errors.push('leverage.withArm and leverage.withoutArm must be arms of this experiment');
+    if (lev && !['tokens', 'minutes'].includes(lev.unit ?? 'tokens')) errors.push('leverage.unit must be tokens or minutes (one ledger, never mixed)');
+    if (lev && lev.build !== null && lev.build !== undefined && !(Number.isFinite(lev.build) && lev.build >= 0)) errors.push('leverage.build must be a number ≥ 0 or null (not measured yet)');
+  }
+  for (const key of ['read', 'write', 'switch', 'recap']) {
+    const values = config.attention?.sensitivityGrid?.[key];
+    if (values !== undefined && !(Array.isArray(values) && values.length && values.every(value => Number.isFinite(value) && value >= 0 && (key === 'recap' || key === 'switch' || value > 0)))) errors.push(`attention.sensitivityGrid.${key} must be a non-empty list of rates`);
+  }
+  for (const key of ['readTokensPerMin', 'writeTokensPerMin', 'switchSeconds', 'recapSeconds']) {
     const value = config.attention?.[key];
-    if (value !== undefined && !(Number.isFinite(value) && value >= 0 && (key === 'switchSeconds' || value > 0))) errors.push(`attention.${key} must be a positive number`);
+    if (value !== undefined && !(Number.isFinite(value) && value >= 0 && (key === 'switchSeconds' || key === 'recapSeconds' || value > 0))) errors.push(`attention.${key} must be a positive number`);
   }
   return { config, errors };
 }
@@ -149,6 +159,13 @@ export function armMetrics(rows, k, { assigned = null } = {}) {
   const amount = measured.reduce((sum, row) => sum + (row.record.cost.amount ?? 0), 0);
   const tokens = measured.reduce((sum, row) => sum + (row.record.cost.promptTokens ?? 0) + (row.record.cost.completionTokens ?? 0), 0);
   const latencies = executed.map(row => row.record?.latency?.wallMs).filter(Number.isFinite).sort((a, b) => a - b);
+  // Requests and retries per accepted task (MiniMax App. B.2 RPS / RtPS): every trial's count ÷ accepted trials.
+  // Requests need every trial's model-call count; retries come from the tool calls every trial records.
+  const callCounts = rows.map(row => row.record?.cost?.modelCalls);
+  const callsKnown = rows.length > 0 && callCounts.every(Number.isFinite);
+  const retryCounts = rows.map(row => row.record?.toolCalls?.retries);
+  const retriesKnown = rows.length > 0 && retryCounts.every(Number.isFinite);
+  const scored = executed.map(row => row.itemScore?.share).filter(Number.isFinite);
   return {
     trials: rows.length,
     executed: executed.length,
@@ -169,6 +186,10 @@ export function armMetrics(rows, k, { assigned = null } = {}) {
     // Old names, same numbers (the workbench and earlier reports read them).
     costPerSuccess: measured.length === rows.length && passes ? Math.round((amount / passes) * 10000) / 10000 : null,
     tokensPerSuccess: measured.length === rows.length && passes ? Math.round(tokens / passes) : null,
+    requestsPerAccepted: callsKnown && passes ? Math.round((callCounts.reduce((a, b) => a + b, 0) / passes) * 100) / 100 : null,
+    retriesPerAccepted: retriesKnown && passes ? Math.round((retryCounts.reduce((a, b) => a + b, 0) / passes) * 100) / 100 : null,
+    // Diagnostic only (never a verdict or a gate input): mean share of decided required items that passed.
+    meanItemScore: scored.length ? Math.round((scored.reduce((a, b) => a + b, 0) / scored.length) * 1000) / 1000 : null,
     latencyMsP50: latencies.length ? latencies[Math.floor(latencies.length / 2)] : null,
     latencyNote: rows[0]?.record?.latency?.note ?? null,
   };
@@ -177,7 +198,7 @@ export function armMetrics(rows, k, { assigned = null } = {}) {
 /** Arm B minus arm A for every rate; tasks whose status differs, with both sides' first reply line. */
 export function compareArms(a, b, rowsA, rowsB) {
   const diff = {};
-  for (const key of ['passAt1', 'programmaticPassAt1', 'passPowK', 'falseSuccessRate', 'askRate', 'interventionRate', 'costPerAccepted', 'latencyMsP50']) {
+  for (const key of ['passAt1', 'programmaticPassAt1', 'passPowK', 'falseSuccessRate', 'askRate', 'interventionRate', 'costPerAccepted', 'requestsPerAccepted', 'retriesPerAccepted', 'meanItemScore', 'latencyMsP50']) {
     diff[key] = a.metrics[key] === null || b.metrics[key] === null ? null : Math.round((b.metrics[key] - a.metrics[key]) * 1000) / 1000;
   }
   const first = new Map(rowsA.filter(row => row.trial === 1).map(row => [row.taskId, row]));

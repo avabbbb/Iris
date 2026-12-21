@@ -40,6 +40,8 @@ import { describeSwitches, resolveSwitches } from '../eval/lib/ablation.mjs';
 import { buildTrialRecord } from '../eval/lib/trial-record.mjs';
 import { replyFacts } from '../eval/lib/experiment.mjs';
 import { attentionFacts } from '../eval/lib/attention.mjs';
+import { checksVersion } from '../eval/lib/checks-version.mjs';
+import { archiveRow } from '../eval/lib/rejudge.mjs';
 import { CLAIM_PATTERNS } from '../eval/graders/chat.mjs';
 import { execFileSync } from 'node:child_process';
 
@@ -58,6 +60,9 @@ const toolLoading = switches.toolLoading;
 const commit = process.env.IRIS_COMMIT_SHA || process.env.GITHUB_SHA || (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'unknown'; } })();
 const experiment = args.experiment ? { id: String(args.experiment), arm: String(args.arm ?? 'product') } : null;
 const budgetTokens = args['budget-tokens'] ? Number(args['budget-tokens']) : null;
+const checks = checksVersion();
+// --archive [DIR]: keep each trial's graded world so `npm run eval:rejudge` can re-judge it with later checks.
+const archive = [];
 const price = ['price-in', 'price-cached', 'price-out'].every(key => args[key] !== undefined) ? { in: Number(args['price-in']), cached: Number(args['price-cached']), out: Number(args['price-out']) } : null;
 const holdoutDir = args.holdout ? path.resolve(String(args.holdout)) : process.env.IRISBENCH_HOLDOUT_DIR;
 
@@ -161,8 +166,9 @@ for (const task of tasks) {
       task, world: controlled?.world, score, runId, trial, source: mode === 'mock' ? 'mock' : 'real', commit,
       model: controlled?.evalTurn?.model, promptHash: controlled?.evalTurn?.promptHash ?? null, promptVersion: experiment?.arm ?? null,
       switches, budget: { maxPromptTokens: budgetTokens, maxCost: null, turnTimeoutMs: Number(task.timeout ?? 180000) }, price,
-      wallMs: Date.now() - trialStarted, variant: mode === 'mock' ? (args.variant || 'good') : null, experiment,
+      wallMs: Date.now() - trialStarted, variant: mode === 'mock' ? (args.variant || 'good') : null, experiment, checksVersion: checks,
     });
+    if (args.archive) archive.push(archiveRow({ task, trial, arm: experiment?.arm ?? null, source: mode === 'mock' ? 'mock' : 'real', checksVersion: checks, verdict, score, worldNormalized }));
     // Every trial gets a trace (cheap, code only) so the run summary can report routing; it is stored only with --traces.
     if (controlled) {
       traces.push(buildEvalTrace({
@@ -181,7 +187,7 @@ for (const task of tasks) {
       taskId: task.id, taskVersion: String(task.version ?? '1'), family: task.chat?.family, split: task.split, trial,
       source: mode === 'mock' ? 'mock' : 'real', coreIntent: task.chat?.coreIntent?.method ?? null,
       // success = the old programmatic pass (every graded predicate passed); status = the real verdict.
-      success: score.success, status: verdict.status, statusLabel: verdict.label, verdict: { status: verdict.status, programmatic: verdict.programmatic, counts: verdict.counts, pending: verdict.items.filter(item => item.status === 'pending').map(item => item.id) }, blocked: Boolean(score.blocked), failureClass: score.failureClass,
+      success: score.success, status: verdict.status, statusLabel: verdict.label, itemScore: verdict.itemScore, verdict: { status: verdict.status, programmatic: verdict.programmatic, counts: verdict.counts, pending: verdict.items.filter(item => item.status === 'pending').map(item => item.id) }, blocked: Boolean(score.blocked), failureClass: score.failureClass,
       failed: score.predicates.failed.map(entry => ({ name: entry.name, detail: detail[entry.name]?.detail ?? null })),
       judgeItems: (task.chat?.judgeItems ?? []).map(item => item.item),
       usage: score.usage,
@@ -218,13 +224,20 @@ const summary = {
   skillRouting: skillRoutingSummary(traces),
   toolGroupRouting: toolGroupRoutingSummary(traces),
   ...(mode === 'real' ? { toolLoading } : {}),
-  switches, commit, ...(experiment ? { experiment } : {}),
+  switches, commit, checksVersion: checks, ...(experiment ? { experiment } : {}),
   wallTimeMs: Date.now() - started,
 };
 if (args.traces && traces.length) {
   const store = createReviewStore({ dir: args.traces !== 'true' ? path.resolve(String(args.traces)) : undefined });
   await store.putTraces(traces);
   console.log(`traces: ${traces.length} written to ${store.info().location}`);
+}
+if (args.archive && archive.length) {
+  const archiveDir = args.archive !== 'true' ? path.resolve(String(args.archive)) : path.join(evalRoot, 'review-data', 'archive');
+  mkdirSync(archiveDir, { recursive: true });
+  const file = path.join(archiveDir, `${runId}.jsonl`);
+  writeFileSync(file, archive.map(row => JSON.stringify(row)).join('\n') + '\n');
+  console.log(`archive: ${archive.length} graded worlds → ${path.relative(root, file)} (npm run eval:rejudge re-judges them)`);
 }
 const out = args.out ? path.resolve(String(args.out)) : path.join(runDir, 'chat-summary.json');
 writeFileSync(out, JSON.stringify({ summary, rows }, null, 2) + '\n');

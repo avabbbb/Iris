@@ -426,6 +426,7 @@ export function verdictView(verdict) {
     label: verdict.label,
     programmatic: verdict.programmatic,
     counts: verdict.counts,
+    ...(verdict.itemScore !== undefined ? { itemScore: verdict.itemScore } : {}),
     items: verdict.items.map(item => ({ id: item.id, kind: item.kind, required: item.required, status: item.status, label: item.label, ...(item.coreIntent ? { coreIntent: true } : {}), ...(item.detail ? { detail: item.detail } : {}) })),
   };
 }
