@@ -105,6 +105,13 @@ describe('optical alignment · 评测工作台', () => {
     expect(evr()).toMatch(/\.evr-gen__grid \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(260px, 320px\)[^}]*gap: var\(--craft-s-4\)/);
     expect(evr()).toMatch(/\.evr-gen-stage__media \{[^}]*object-fit: contain/);
   });
+  it('生成 checks: the status dot is the bullet of the first text line (line 18, dot 8 → 5 down); the house rules have no disclosure triangle, so their text starts on the facts axis', () => {
+    expect(evr()).toMatch(/\.evr-gen__check \{[^}]*grid-template-columns: 8px minmax\(0, 1fr\)[^}]*align-items: start/);
+    expect(evr()).toMatch(/\.evr-gen__check-dot \{[^}]*height: 8px;[^}]*margin-top: 5px/);
+    expect(evr()).toMatch(/\.evr-gen__check-text \{[^}]*line-height: 18px/);
+    expect(evr()).toMatch(/\.evr-ab__rules summary \{[^}]*list-style: none/);
+    expect(evr()).toMatch(/\.evr-ab__rules summary::-webkit-details-marker \{ display: none; \}/);
+  });
   it('tables put their first and last columns on the panel text edges', () => {
     expect(evr()).toMatch(/\.evr-table tr > :first-child \{ padding-left: 0; \}/);
     expect(evr()).toMatch(/\.evr-table tr > :last-child \{ padding-right: 0; \}/);

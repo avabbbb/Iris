@@ -428,6 +428,18 @@ IRISBENCH_ALLOW_CHAT_MODEL=true CHAT_EVAL_API_KEY=... \
 
 分析跑出来的一个评测器问题已修：不要求卡片的任务，核心意图按「所有回复」读（`scope: all`），不再因为「没有卡片」判坏回复不通过；代价是 21 个「卡片跑题、气泡没跑题」的变体从代码抓到变成留给 Judge（表里 287 / 23 / 0）。
 
+### 创作 brief 评测（2026-12-21，改编自 Cinetic）
+
+Chat 套件测 Iris 怎么回话；这一节测 Iris 做出来的**片子和图**。设计改编自 Cinetic 的评测（github.com/Leonxlnx/cinetic，MIT，署名见 `third_party/cinetic/`），只取免费的部分：brief、测量脚本、基线臂和冻结、检查者、报告模板都在，**真实回合一次都没跑**（要调模型、要生成，需要你点头并给上限）。
+
+- **brief**：`eval/creative/briefs.json`，8 个照真实用户口吻写的 brief（静止系 MAD 卡点、Iris 下个版本的发布片、角色海报组、分镜表、竖屏短视频、自带品牌的开场、本地素材剪辑、安静的更新视频），skill-creator 的 evals.json 格式。每条期望在 `expectation_tags` 里标 kind（measured / judged / human）和 origin（brief = 用户要的；iris-convention = Iris 惯例，基线没被告知，差距只能当上限读），安全门槛（`gate: "safety"`）单列、不进平均。`npm run eval:creative-round -- briefs` 校验并计数。
+- **测量**：`eval/creative/probe.mjs`（ffprobe / ffmpeg）。`--brief ID --run DIR` 判一次运行的测量类期望；`--library DIR` 给生成库每个产物写 `creative-checks.json`（本地）。每条结果带实测值、检查器（id / 版本 / 代码哈希 `chk_…`，和 chat 检查同一套版本：`eval/lib/checks-version.mjs` 的 `creativeChecksVersion`）和产物哈希；量不到就是「无法判断」，不算通过。
+- **基线臂**：`eval/experiments/creative-cinetic.json` 的 `bare-agent`——同一个 Agent 不带 Iris 技能和工具、用最强的真实替代（Codex 或 Claude Code + 官方 Remotion / HyperFrames 技能），同样的 brief 原文，只做一次，`npm run eval:creative-round -- freeze` 写 `FROZEN.json` 冻结，之后每轮重判。`eval/creative/frozen.mjs` 的 `gradeDrift`：文件没变、检查器也没变却翻了的条目 = 检查本身的噪声；检查器换版本、文件变了分开记。比这个噪声小的差距不算结论。
+- **估算**（`npm run eval:creative-round -- plan`，不发请求）：第一轮 Iris 8 次 + 基线 8 次 + 检查，约 800 万 token；之后每轮基线复用，约 610 万。单次数字借自 Cinetic 公布的平均值（Iris 每次 62.6 万 / 95 分钟，基线 23.1 万 / 33 分钟），不是 Iris 测的；没有价格，也没算生成费。
+- **检查者**：期望检查者（知道过程）、中立匿名比较、按 Iris 风格的匿名比较（看得到 `eval/creative/house-rules.mjs`）。只有通过 / 不通过和「哪个更好 + 理由」，没有 1–5 分和总分。理由标口味 / 手艺；`eval/analysis/creative-findings.mjs` 把手艺列为规则候选、口味记为分歧。
+- **规则台账**：`eval/creative/rules-ledger.json`，每条 Iris 惯例都能追到它来自哪个发现、哪个版本加的、CHANGELOG 哪一行；只收手艺发现。`npm run eval:creative-round -- ledger` 检查。
+- **报告**：`eval/creative/round-report.mjs`，固定六节：期望达成（按 brief / 惯例分开，门槛单列）、匿名 A/B（中立；按 Iris 风格）、冻结产物上的检查漂移、花费对比基线、哪些变成了规则、局限。示例 `eval/creative/examples/round-report.example.md` 全是假数据。
+
 ### 怎么读结果
 
 `eval/results/<run>/chat-summary.json`：`passAt1` 是所有执行过的试次里**核实通过**（每个必过项都通过）的比例；老的数字改名为 `programmaticPassAt1`（只看代码检查，Judge 条目不管），两者分开报，不再混用；`coverage` 是上面的覆盖度，`rows[].status` 是每条的状态（`pending` / `unknown` 在界面上写「未完成评测」）。以前的说明：老的 `passAt1` 是所有执行过的试次里通过的比例；`passPow5` 只统计正好跑满 5 次的任务，5 次全过才算这个任务稳定（`--repeat 5`）。`failuresByPredicateType` 告诉你最常挂哪类检查，`rows[].failed[].detail` 是每条挂掉的具体原因（比如「镜05 领导带 头盔」「时长加总 28.5（应为 30）」）。`judgePending` 是还需要 Judge 评的条目数。回归集涨了、留出集没动，说明是在拟合公开题。

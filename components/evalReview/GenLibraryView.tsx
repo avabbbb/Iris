@@ -1,11 +1,14 @@
 // 评测工作台 → 生成：人工检查已经生成好的图片 / 视频（冻结的生成库，不在这里生成任何东西）。
 // 每个产物一个二元结论（通过 / 不通过，看不出来就「无法判断」）+ 一句理由，和轨迹复核同一套结论条。
 // 这些标注之后用来验证自动检查（按失败类型算 TPR / TNR）、比较修复与多抽几张（best-of-N），所以每条都带 group：同一个任务的不同版本。
+// 2026-12-21：单个产物旁边列出脚本测量的检查（creative-checks.json，eval/creative/probe.mjs 写的，只在本地），
+// 实测值直接写在条目后面；两两比较分「中立 / 按 Iris 风格」两种方式，理由可标「口味 / 手艺」（只有手艺会变成规则候选）。
 import { ChevronLeft, ChevronRight, Download, FileUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EvalVerdict } from '../../types/evalTrace';
-import type { GenAnnotation, GenComparison, GenComparisonChoice, GenItem, GenLibraryInfo } from '../../types/evalGen';
-import { GEN_ANNOTATION_SCHEMA, GEN_COMPARISON_SCHEMA, genGroups, genLibrarySummary, genPairs } from '../../eval/review/gen-shape.mjs';
+import type { GenAnnotation, GenCheckResult, GenComparison, GenComparisonChoice, GenComparisonMode, GenItem, GenItemChecks, GenLibraryInfo, GenReasonTag } from '../../types/evalGen';
+import { GEN_ANNOTATION_SCHEMA, GEN_COMPARISON_SCHEMA, genComparisonMode, genGroups, genLibrarySummary, genPairs } from '../../eval/review/gen-shape.mjs';
+import { COMPARISON_MODE_LABELS, HOUSE_RULES, HOUSE_RULES_VERSION, REASON_TAG_LABELS } from '../../eval/creative/house-rules.mjs';
 import { isoTime } from '../../eval/review/shape.mjs';
 import { createGenBrowserClient, detectGenLibraryClient, GEN_EXPORT_NAME, type GenLibraryClient } from './genLibraryApi';
 import { VERDICT_LABELS, VerdictBar } from './VerdictBar';
@@ -50,7 +53,9 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
   const [kind, setKind] = useState<'all' | 'image' | 'video'>('all');
   const [onlyTodo, setOnlyTodo] = useState(false);
   const [mode, setMode] = useState<'single' | 'ab'>('single');
+  const [abMode, setAbMode] = useState<GenComparisonMode>('neutral');
   const [comparisons, setComparisons] = useState<GenComparison[]>([]);
+  const [checks, setChecks] = useState<Map<string, GenItemChecks>>(new Map());
   const drafts = useRef(new Map<string, Draft>());
   const anchor = useRef<HTMLSpanElement>(null);
   // Opening an item (or going back) starts at the workbench's top, not wherever the long list was scrolled to.
@@ -67,7 +72,8 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
   const reload = useCallback(async (active: GenLibraryClient) => {
     setLoading(true);
     try {
-      const [summary, list, notes, chosen] = await Promise.all([active.info(), active.listItems(), active.listAnnotations(), active.listComparisons?.() ?? Promise.resolve([])]);
+      const [summary, list, notes, chosen, measured] = await Promise.all([active.info(), active.listItems(), active.listAnnotations(), active.listComparisons?.() ?? Promise.resolve([]), active.listChecks?.().catch(() => null) ?? Promise.resolve(null)]);
+      setChecks(new Map((measured?.items ?? []).map(entry => [entry.itemId, entry])));
       setInfo(summary);
       setItems(list);
       setLabels(notes);
@@ -95,7 +101,7 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
   const groups = useMemo(() => genGroups(items) as Map<string, string[]>, [items]);
   const sources = useMemo(() => [...new Set(items.map(item => item.source))].sort(), [items]);
   const pairs = useMemo(() => genPairs(items, { salt: reviewer }) as Array<{ id: string; group: string; a: string; b: string }>, [items, reviewer]);
-  const compared = useMemo(() => new Map(comparisons.filter(row => row.reviewer === reviewer).map(row => [row.pairId, row])), [comparisons, reviewer]);
+  const compared = useMemo(() => new Map(comparisons.filter(row => row.reviewer === reviewer && genComparisonMode(row) === abMode).map(row => [row.pairId, row])), [comparisons, reviewer, abMode]);
   const canCompare = Boolean(client?.saveComparison) && pairs.length > 0;
   const rows = items.filter(item => (source === 'all' || item.source === source) && (kind === 'all' || item.kind === kind) && (!onlyTodo || !mine.has(item.id)));
 
@@ -131,7 +137,7 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
   const saveComparison = async (comparison: GenComparison) => {
     if (!client?.saveComparison) return null;
     const saved = await client.saveComparison(comparison);
-    setComparisons(list => [...list.filter(row => !(row.pairId === saved.pairId && row.reviewer === saved.reviewer)), saved]);
+    setComparisons(list => [...list.filter(row => !(row.pairId === saved.pairId && row.reviewer === saved.reviewer && genComparisonMode(row) === genComparisonMode(saved))), saved]);
     return saved;
   };
 
@@ -156,6 +162,7 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
         position={index >= 0 ? `${index + 1} / ${rows.length}` : ''}
         reviewer={reviewer}
         existing={mine.get(current.id) ?? null}
+        checks={checks.get(current.id) ?? null}
         draft={drafts.current.get(current.id) ?? null}
         onDraft={(id, draft) => { if (draft) drafts.current.set(id, draft); else drafts.current.delete(id); }}
         onSave={save}
@@ -185,10 +192,17 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
         <span ref={anchor} hidden />
         <div className="evr-toolbar">
           {modeField}
+          <label className="evr-field">
+            <span>判断标准</span>
+            <select value={abMode} onChange={event => setAbMode(event.target.value as GenComparisonMode)} data-testid="evr-ab-mode">
+              <option value="neutral">{COMPARISON_MODE_LABELS.neutral}</option>
+              <option value="house">{COMPARISON_MODE_LABELS.house}</option>
+            </select>
+          </label>
           <span className="evr-toolbar__spacer" />
-          <span className="evr-count" data-testid="evr-ab-count">已比较 {pairs.filter(pair => compared.has(pair.id)).length} / {pairs.length} 对</span>
+          <span className="evr-count" data-testid="evr-ab-count">{COMPARISON_MODE_LABELS[abMode]} · 已比较 {pairs.filter(pair => compared.has(pair.id)).length} / {pairs.length} 对</span>
         </div>
-        <GenCompare client={client} items={items} pairs={pairs} compared={compared} reviewer={reviewer} onSave={saveComparison} />
+        <GenCompare key={abMode} client={client} items={items} pairs={pairs} compared={compared} reviewer={reviewer} mode={abMode} onSave={saveComparison} />
       </div>
     );
   }
@@ -229,6 +243,7 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
         {rows.map(item => {
           const verdict = mine.get(item.id)?.verdict ?? 'todo';
           const variants = groups.get(item.group)?.length ?? 1;
+          const failing = checks.get(item.id)?.results.filter(result => result.status === 'fail').length ?? 0;
           return (
             <li key={item.id}>
               <button type="button" className="evr-item evr-item--gen" data-verdict={verdict} onClick={() => setCurrentId(item.id)} data-testid="evr-gen-item">
@@ -241,6 +256,7 @@ export function GenLibraryView({ initialClient, reviewer }: { initialClient?: Ge
                 <span className="evr-item__tags">
                   <span className="evr-tag">{KIND_LABELS[item.kind]}</span>
                   {variants > 1 && <span className="evr-tag">同组 {variants} 个</span>}
+                  {failing > 0 && <span className="evr-tag evr-tag--warn" data-testid="evr-gen-check-tag">{failing} 项检查没过</span>}
                   {item.source === 'mock' && <span className="evr-tag evr-tag--mock">示例</span>}
                 </span>
                 <span className="evr-item__verdict">{verdict === 'todo' ? '未检查' : VERDICT_LABELS[verdict]}</span>
@@ -316,13 +332,14 @@ function GenMedia({ client, item, anonymous = false }: { client: GenLibraryClien
     : <img className="evr-gen-stage__media" src={url} alt={item.brief ? short(item.brief, 60) : '生成的图片'} data-testid="evr-gen-media" />;
 }
 
-function GenReview({ client, item, siblings, position, reviewer, existing, draft, onDraft, onSave, onPrev, onNext, onOpen, onBack }: {
+function GenReview({ client, item, siblings, position, reviewer, existing, checks, draft, onDraft, onSave, onPrev, onNext, onOpen, onBack }: {
   client: GenLibraryClient;
   item: GenItem;
   siblings: GenItem[];
   position: string;
   reviewer: string;
   existing: GenAnnotation | null;
+  checks: GenItemChecks | null;
   draft: Draft | null;
   onDraft: (id: string, draft: Draft | null) => void;
   onSave: (annotation: GenAnnotation) => Promise<GenAnnotation | null>;
@@ -401,6 +418,7 @@ function GenReview({ client, item, siblings, position, reviewer, existing, draft
             <h3 className="evr-margin__title">任务</h3>
             <p className="evr-gen__brief" data-testid="evr-gen-brief">{item.brief || '没有记录当时的任务，只能看画面本身有没有瑕疵。'}</p>
           </section>
+          {checks && <GenChecks checks={checks} />}
           {item.prompt && (
             <section className="evr-gen__block">
               <h3 className="evr-margin__title">提示词</h3>
@@ -466,12 +484,13 @@ const CHOICES: Array<{ id: GenComparisonChoice; label: string; key: string }> = 
  * Anonymous A/B: the brief and references are shown (they are the task), the two outputs only as 「A」 / 「B」.
  * Model, version, id and source are hidden until this pair has a saved choice, then shown under each side.
  */
-function GenCompare({ client, items, pairs, compared, reviewer, onSave }: {
+function GenCompare({ client, items, pairs, compared, reviewer, mode, onSave }: {
   client: GenLibraryClient;
   items: GenItem[];
   pairs: Array<{ id: string; group: string; a: string; b: string }>;
   compared: Map<string, GenComparison>;
   reviewer: string;
+  mode: GenComparisonMode;
   onSave: (comparison: GenComparison) => Promise<GenComparison | null>;
 }) {
   const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
@@ -481,24 +500,26 @@ function GenCompare({ client, items, pairs, compared, reviewer, onSave }: {
   const saved = pair ? compared.get(pair.id) ?? null : null;
   const [choice, setChoice] = useState<GenComparisonChoice | null>(saved?.choice ?? null);
   const [reason, setReason] = useState(saved?.reason ?? '');
+  const [reasonTag, setReasonTag] = useState<GenReasonTag | null>(saved?.reasonTag ?? null);
   const [status, setStatus] = useState('');
   const [shownFor, setShownFor] = useState(pair?.id);
   if (pair && shownFor !== pair.id) {
     setShownFor(pair.id);
     setChoice(saved?.choice ?? null);
     setReason(saved?.reason ?? '');
+    setReasonTag(saved?.reasonTag ?? null);
     setStatus('');
   }
   const go = useCallback((delta: number) => setAt(value => (value + delta + pairs.length) % pairs.length), [pairs.length]);
   const save = useCallback(async (andNext: boolean) => {
     if (!pair) return;
     if (!choice) { setStatus('先选「A 更好 / B 更好 / 差不多 / 都不能用」'); return; }
-    const row = await onSave({ schema: GEN_COMPARISON_SCHEMA, pairId: pair.id, group: pair.group, a: pair.a, b: pair.b, choice, reason, reviewer, timestamp: isoTime() })
+    const row = await onSave({ schema: GEN_COMPARISON_SCHEMA, pairId: pair.id, group: pair.group, a: pair.a, b: pair.b, choice, reason, mode, reasonTag: reason.trim() ? reasonTag : null, reviewer, timestamp: isoTime() })
       .catch(failure => { setStatus(failure instanceof Error ? failure.message : String(failure)); return null; });
     if (!row) return;
     setStatus('已保存');
     if (andNext) go(1);
-  }, [pair, choice, reason, reviewer, onSave, go]);
+  }, [pair, choice, reason, reasonTag, mode, reviewer, onSave, go]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -531,6 +552,7 @@ function GenCompare({ client, items, pairs, compared, reviewer, onSave }: {
               <span className="evr-tag">{KIND_LABELS[sideA.kind]}</span>
               {sideA.family && <span className="evr-tag">{sideA.family}</span>}
               <span className="evr-tag">匿名 · 左右随机</span>
+              <span className="evr-tag" data-testid="evr-ab-mode-tag">{COMPARISON_MODE_LABELS[mode]}</span>
             </p>
           </div>
           <div className="evr-facts__nav">
@@ -540,6 +562,14 @@ function GenCompare({ client, items, pairs, compared, reviewer, onSave }: {
           </div>
         </div>
         {references.length > 0 && <p className="evr__muted">参考：{references.map(ref => [ref.role, ref.note].filter(Boolean).join(' · ') || ref.path || '没有保留文件').join('；')}</p>}
+        {mode === 'house' && (
+          <details className="evr-ab__rules" open data-testid="evr-ab-house-rules">
+            <summary>Iris 风格规则 {HOUSE_RULES_VERSION}：按这些规则比较；用户给的品牌和参考优先</summary>
+            <ol>
+              {HOUSE_RULES.map(rule => <li key={rule.id}><span className="evr-ab__rule-id">{rule.id}</span>{rule.text}</li>)}
+            </ol>
+          </details>
+        )}
       </header>
       <div className="evr-ab__pair">
         {([['A', sideA], ['B', sideB]] as Array<[string, GenItem]>).map(([label, item]) => (
@@ -561,6 +591,22 @@ function GenCompare({ client, items, pairs, compared, reviewer, onSave }: {
           <span className="conn-sr">理由（可选）</span>
           <textarea value={reason} onChange={event => setReason(event.target.value)} placeholder="理由（可选）：哪里更好，或者为什么都不能用。" rows={2} data-testid="evr-ab-reason" />
         </label>
+        <div className="evr-ab__tags" role="group" aria-label="理由是口味还是手艺">
+          {(['taste', 'craft'] as GenReasonTag[]).map(tag => (
+            <button
+              key={tag}
+              type="button"
+              aria-pressed={reasonTag === tag}
+              className="evr-ab__tag"
+              disabled={!reason.trim()}
+              onClick={() => setReasonTag(value => (value === tag ? null : tag))}
+              data-tip={tag === 'taste' ? '口味：见仁见智的偏好，只记录分歧，不改规则' : '手艺：谁都能指出来的毛病，会成为规则候选'}
+              data-testid={`evr-ab-tag-${tag}`}
+            >
+              {REASON_TAG_LABELS[tag]}
+            </button>
+          ))}
+        </div>
         <div className="evr-verdict__actions">
           <button type="button" className="evr__btn evr__btn--quiet" onClick={() => void save(false)}>保存</button>
           <button type="button" className="evr__btn evr__btn--primary" onClick={() => void save(true)} data-testid="evr-ab-save-next">保存并下一对</button>
@@ -568,6 +614,31 @@ function GenCompare({ client, items, pairs, compared, reviewer, onSave }: {
         {status && <p className="evr-verdict__status" role="status">{status}</p>}
       </div>
     </div>
+  );
+}
+
+const CHECK_STATUS_LABELS: Record<GenCheckResult['status'], string> = { pass: '通过', fail: '不通过', unknown: '无法判断' };
+
+/** Measured checks for one item: status, the expectation, and the measured value inline. No scores. */
+function GenChecks({ checks }: { checks: GenItemChecks }) {
+  const passed = checks.results.filter(result => result.status === 'pass').length;
+  return (
+    <section className="evr-gen__block" data-testid="evr-gen-checks">
+      <h3 className="evr-margin__title">检查 · 脚本测量 {passed} / {checks.results.length} 通过</h3>
+      <ul className="evr-gen__checks">
+        {checks.results.map(result => (
+          <li key={result.id} className="evr-gen__check" data-status={result.status} data-testid="evr-gen-check">
+            <span className="evr-gen__check-dot" aria-hidden="true" />
+            <span className="evr-gen__check-text">
+              <span className="conn-sr">{CHECK_STATUS_LABELS[result.status]}：</span>{result.text}
+              {result.origin === 'iris-convention' && <span className="evr-gen__check-origin"> · 惯例</span>}
+              <span className="evr-gen__check-value"> · 实测 {result.measured ?? '—'}{result.status !== 'pass' ? `，要求 ${result.expected}` : ''}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="evr__muted evr-gen__check-note">{checks.verifier.id} {checks.verifier.version} · 只测文件本身，画面好不好还要人看</p>
+    </section>
   );
 }
 

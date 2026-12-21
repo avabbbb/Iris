@@ -9,14 +9,15 @@
  *   GET  /__iris_eval/gen/annotations                  newest label per (item, reviewer)
  *   POST /__iris_eval/gen/annotations                  save one label (通过 / 不通过 / 无法判断 + critique)
  *   GET  /__iris_eval/gen/export/annotations.export.jsonl  flat export (also written into the library)
- *   GET  /__iris_eval/gen/comparisons                  newest anonymous A/B choice per (pair, reviewer)
+ *   GET  /__iris_eval/gen/comparisons                  newest anonymous A/B choice per (pair, reviewer, mode)
+ *   GET  /__iris_eval/gen/checks                       measured checks per item (creative-checks.json from eval/creative/probe.mjs), or null
  *   POST /__iris_eval/gen/comparisons                  save one (A 更好 / B 更好 / 差不多 / 都不能用 + optional reason)
  */
 import { createReadStream, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect } from 'vite';
 import { displayStoreLocation } from '../eval/review/shape.mjs';
-import type { GenAnnotation, GenComparison, GenItem } from '../types/evalGen';
+import type { GenAnnotation, GenChecksDocument, GenComparison, GenItem } from '../types/evalGen';
 
 export const GEN_LIBRARY_PREFIX = '/__iris_eval/gen/';
 const MAX_BODY = 64_000;
@@ -30,6 +31,7 @@ export interface GenLibraryBackend {
   exportAnnotations(options?: { write?: boolean }): Promise<string>;
   listComparisons?(): Promise<GenComparison[]>;
   saveComparison?(comparison: GenComparison): Promise<GenComparison>;
+  listChecks?(): Promise<GenChecksDocument | null>;
 }
 
 function send(res: ServerResponse, status: number, body: unknown, type = 'application/json; charset=utf-8') {
@@ -116,6 +118,7 @@ export function createGenLibraryMiddleware(getLibrary: () => GenLibraryBackend, 
           });
           return send(res, 200, { ok: true, annotation: saved });
         }
+        if (method === 'GET' && path === 'checks') return send(res, 200, { ok: true, checks: library.listChecks ? await library.listChecks() : null });
         if (method === 'GET' && path === 'comparisons') return send(res, 200, { ok: true, comparisons: library.listComparisons ? await library.listComparisons() : [] });
         if (method === 'POST' && path === 'comparisons') {
           if (!library.saveComparison) return send(res, 404, { ok: false, error: 'comparisons not supported' });

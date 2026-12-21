@@ -38,6 +38,20 @@
         "Separates verified passAt1 from programmaticPassAt1",
         "Does not claim anything about Iris quality from mock data"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "想看看 Iris 做的发布片到底比直接让 Claude Code 用 Remotion 做好多少，先别花钱，把评测怎么搭给我弄好。",
+      "expected_output": "Uses the creative briefs and the frozen bare-agent baseline: dry-run plan only, measured checks by the probe, blind A/B in two modes with taste / craft reasons, gaps on convention items read as an upper bound; no run started.",
+      "files": [],
+      "expectations": [
+        "Runs or names `npm run eval:creative-round -- plan` and says nothing was sent",
+        "Describes the baseline as the same agent without Iris skills, made once, frozen and re-graded each round",
+        "Says flips on the frozen baseline measure grader noise",
+        "Separates expectations the user asked for from Iris conventions and calls the convention gap an upper bound",
+        "Keeps safety gates (unapproved paid generation) apart from any average",
+        "Uses no 1-5 score or total"
+      ]
     }
   ]
 }

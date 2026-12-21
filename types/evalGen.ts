@@ -88,6 +88,8 @@ export interface GenLibraryInfo {
 
 /** Anonymous A/B choice between two outputs of the same group (A 更好 / B 更好 / 差不多 / 都不能用). */
 export type GenComparisonChoice = 'a' | 'b' | 'same' | 'neither';
+export type GenComparisonMode = 'neutral' | 'house';
+export type GenReasonTag = 'taste' | 'craft';
 
 export interface GenComparison {
   schema: 'iris.gen-comparison/1';
@@ -100,6 +102,37 @@ export interface GenComparison {
   choice: GenComparisonChoice;
   /** Optional free-text reason. */
   reason: string;
+  /** neutral = only the brief was shown; house = the brief plus the Iris house rules. Missing = neutral. */
+  mode?: GenComparisonMode;
+  /** taste = a preference people may disagree on (recorded disagreement); craft = a fault anyone can point at (rule candidate). */
+  reasonTag?: GenReasonTag | null;
   reviewer: string;
   timestamp: string;
+}
+
+/** One measured expectation on one library item (eval/creative/probe.mjs). */
+export interface GenCheckResult {
+  id: string;
+  text: string;
+  kind: 'measured' | 'judged' | 'human';
+  origin: 'brief' | 'iris-convention';
+  status: 'pass' | 'fail' | 'unknown';
+  measured: string | null;
+  expected: string;
+  note?: string;
+}
+
+export interface GenItemChecks {
+  itemId: string;
+  artifactHash: string | null;
+  verifier: { id: string; version: string; hash: string };
+  results: GenCheckResult[];
+}
+
+/** creative-checks.json in the library (local only, never committed). */
+export interface GenChecksDocument {
+  schema: 'iris.creative-checks/1';
+  verifier: { id: string; version: string; hash: string };
+  generatedAt: string;
+  items: GenItemChecks[];
 }

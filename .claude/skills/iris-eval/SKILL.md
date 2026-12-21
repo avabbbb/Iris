@@ -47,6 +47,11 @@ vendor-reported and are never quoted as verified).
    `eval-synth/source/`, xlsx, source images, real names or keys; the redaction scan must report 0 hits.
 10. **Report honestly.** Label mock as mock; never present mock pass rates, estimated tokens or another
     vendor's numbers as Iris quality.
+11. **Creative output: measure what a script can, compare the rest blind against a frozen baseline.** Briefs in
+    `eval/creative/briefs.json` tag every expectation measured / judged / human and brief / iris-convention;
+    convention items favour Iris, so their gap is an upper bound. Safety gates are never averaged. A/B reasons
+    are tagged taste or craft; only craft becomes a rule (ledger + CHANGELOG). Flips on the frozen baseline are
+    grader noise, so a gap smaller than that noise is no result.
 
 ## Where are you? Pick the step
 
@@ -58,6 +63,7 @@ vendor-reported and are never quoted as verified).
 | Have failure modes, want automation | Steps 4–6 | `references/checks-and-judges.md` |
 | "Is this change / switch better or cheaper?" | Step 7 | `references/experiments.md` |
 | Token cost, prompt cache, lazy tool loading | Step 7 | `references/token-efficiency.md` |
+| Generated films / images against creative briefs, baseline, blind A/B | Steps 3–7 for media | `references/creative-briefs.md` |
 | Changed model / prompt / skills / tools | Step 8, then Steps 2–3 again | — |
 
 ## The loop
@@ -94,6 +100,7 @@ vendor-reported and are never quoted as verified).
 | You read | You write |
 |---|---|
 | `eval/tasks/chat/*.json`, `eval/experiments/*.json` | traces and labels in `eval/review-data/` (gitignored) |
+| `eval/creative/briefs.json`, the local generation library | `creative-checks.json` in the library (local only), a round report |
 | traces: `EvalTrace` in `types/evalTrace.ts` | `eval/review-data/patterns.json` (failure modes) |
 | the user's labels: `npm run eval:review -- export` | checks in `eval/graders/`, `eval/lib/derived-checks.mjs` |
 | analysis files the workbench reads (coverage, mutation, failures, experiment plan / report) | a report in plain Chinese per `docs/reports/REPORT_STYLE.md` |

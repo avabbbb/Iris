@@ -29,6 +29,7 @@ export class GenLibraryStore {
       manifest: join(this.dir, 'manifest.jsonl'),
       labels: join(this.dir, 'labels.jsonl'),
       comparisons: join(this.dir, 'comparisons.jsonl'),
+      checks: join(this.dir, 'creative-checks.json'),
       export: join(this.dir, 'annotations.export.jsonl'),
     };
   }
@@ -91,7 +92,19 @@ export class GenLibraryStore {
     return row;
   }
 
-  /** Newest comparison per (pair, reviewer). */
+  /**
+   * Measured checks per item written by eval/creative/probe.mjs (`--library DIR` → creative-checks.json, local only),
+   * or null when the probe has not been run on this library.
+   */
+  async listChecks() {
+    if (!existsSync(this.files.checks)) return null;
+    try {
+      const doc = JSON.parse(readFileSync(this.files.checks, 'utf8'));
+      return doc?.schema === 'iris.creative-checks/1' && Array.isArray(doc.items) ? doc : null;
+    } catch { return null; }
+  }
+
+  /** Newest comparison per (pair, reviewer, mode). */
   async listComparisons() {
     return latestGenComparisons(readJsonl(this.files.comparisons));
   }

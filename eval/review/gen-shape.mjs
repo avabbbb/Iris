@@ -133,9 +133,16 @@ export function genMediaType(path) {
 // until the choice is saved. Which one is A is decided per (pair, reviewer) by a hash, so it is stable for one
 // reviewer and not systematically the earlier attempt. Choices: a (A 更好) / b (B 更好) / same (差不多) /
 // neither (都不能用) + an optional reason. No scale, no score.
+//
+// 2026-12-21 (Cinetic-style judges): each comparison is made in one of two modes — neutral (only the brief) or
+// house (the brief plus the Iris house rules, eval/creative/house-rules.mjs) — and its reason may be tagged
+// taste (a preference people disagree on, kept as disagreement) or craft (a fault anyone can point at, a rule
+// candidate; eval/analysis/creative-findings.mjs). A row without mode is neutral (rows written before then).
 
 export const GEN_COMPARISON_SCHEMA = 'iris.gen-comparison/1';
 export const GEN_COMPARISON_CHOICES = ['a', 'b', 'same', 'neither'];
+export const GEN_COMPARISON_MODES = ['neutral', 'house'];
+export const GEN_REASON_TAGS = ['taste', 'craft'];
 const MAX_PAIRS_PER_GROUP = 6;
 
 /** 32-bit FNV-1a + murmur3 finaliser (browser-safe, no crypto): deterministic sides and order. */
@@ -189,15 +196,22 @@ export function genComparisonError(row) {
   if (!GEN_COMPARISON_CHOICES.includes(row.choice)) return 'choice must be a | b | same | neither';
   if (typeof row.reason !== 'string') return 'reason must be a string';
   if (row.reason.length > 4000) return 'reason too long (max 4000)';
+  if (row.mode !== undefined && !GEN_COMPARISON_MODES.includes(row.mode)) return 'mode must be neutral | house';
+  if (row.reasonTag !== undefined && row.reasonTag !== null && !GEN_REASON_TAGS.includes(row.reasonTag)) return 'reasonTag must be taste | craft | null';
   if (typeof row.reviewer !== 'string' || !row.reviewer) return 'reviewer required';
   if (typeof row.timestamp !== 'string' || !row.timestamp) return 'timestamp required';
   return null;
 }
 
-/** Newest comparison per (pair, reviewer). */
+/** Mode of a comparison row (rows written before modes existed are neutral). */
+export function genComparisonMode(row) {
+  return row?.mode === 'house' ? 'house' : 'neutral';
+}
+
+/** Newest comparison per (pair, reviewer, mode). */
 export function latestGenComparisons(rows) {
   const latest = new Map();
-  for (const row of rows) if (!genComparisonError(row)) latest.set(`${row.pairId}\u0000${row.reviewer}`, row);
+  for (const row of rows) if (!genComparisonError(row)) latest.set(`${row.pairId}\u0000${row.reviewer}\u0000${genComparisonMode(row)}`, row);
   return [...latest.values()];
 }
 

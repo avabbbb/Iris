@@ -3,11 +3,12 @@
 //            labels are appended to labels.jsonl next to the manifest.
 //   browser  anywhere else: the reviewer picks the library folder (manifest.jsonl + media/ + refs/); files stay in this
 //            browser as object URLs, labels in localStorage, and leave as an annotations.export.jsonl download.
-import { GEN_ANNOTATION_SCHEMA, GEN_COMPARISON_SCHEMA, genAnnotationError, genComparisonError, genExportJsonl, latestGenAnnotations, latestGenComparisons, parseGenManifest, safeLibraryPath } from '../../eval/review/gen-shape.mjs';
-import type { GenAnnotation, GenComparison, GenItem, GenLibraryInfo } from '../../types/evalGen';
+import { GEN_ANNOTATION_SCHEMA, GEN_COMPARISON_SCHEMA, genAnnotationError, genComparisonError, genComparisonMode, genExportJsonl, latestGenAnnotations, latestGenComparisons, parseGenManifest, safeLibraryPath } from '../../eval/review/gen-shape.mjs';
+import type { GenAnnotation, GenChecksDocument, GenComparison, GenItem, GenLibraryInfo } from '../../types/evalGen';
 
 export const GEN_API = '/__iris_eval/gen/';
 export const GEN_EXPORT_NAME = 'annotations.export.jsonl';
+export const GEN_CHECKS_NAME = 'creative-checks.json';
 const LS_GEN_LABELS = 'iris.evalReview.gen.labels.v1';
 const LS_GEN_COMPARISONS = 'iris.evalReview.gen.comparisons.v1';
 
@@ -25,6 +26,8 @@ export interface GenLibraryClient {
   /** Anonymous A/B choices (newest per pair + reviewer). Optional: a client without them hides 两两比较. */
   listComparisons?(): Promise<GenComparison[]>;
   saveComparison?(comparison: GenComparison): Promise<GenComparison>;
+  /** Measured checks per item (creative-checks.json written by eval/creative/probe.mjs), or null when not probed. */
+  listChecks?(): Promise<GenChecksDocument | null>;
   /** Browser mode: load a picked library folder (or loose files including manifest.jsonl). */
   importFiles?(files: File[]): Promise<GenImportResult>;
 }
@@ -50,6 +53,7 @@ export function createGenDevClient(fetchImpl: typeof fetch = (input, init) => fe
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(annotation),
     }).then(json<{ annotation: GenAnnotation }>)).annotation,
     listComparisons: async () => (await get<{ comparisons: GenComparison[] }>('comparisons')).comparisons,
+    listChecks: async () => (await get<{ checks: GenChecksDocument | null }>('checks').catch(() => ({ checks: null }))).checks,
     saveComparison: async comparison => (await fetchImpl(GEN_API + 'comparisons', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(comparison),
     }).then(json<{ comparison: GenComparison }>)).comparison,
@@ -94,6 +98,7 @@ function relativeTo(file: File, base: string): string | null {
 
 export function createGenBrowserClient(urlFactory: (file: File) => string = file => URL.createObjectURL(file)): GenLibraryClient {
   let items: GenItem[] = [];
+  let checks: GenChecksDocument | null = null;
   let label = '';
   const files = new Map<string, File>();
   const urls = new Map<string, string>();
@@ -122,6 +127,14 @@ export function createGenBrowserClient(urlFactory: (file: File) => string = file
         if (clean) files.set(clean, file);
       }
       items = parsed.items as GenItem[];
+      const checksFile = picked.find(file => (file.name || '').toLowerCase() === GEN_CHECKS_NAME && relativeTo(file, base) === GEN_CHECKS_NAME);
+      checks = null;
+      if (checksFile) {
+        try {
+          const doc = JSON.parse(await readText(checksFile));
+          if (doc?.schema === 'iris.creative-checks/1' && Array.isArray(doc.items)) checks = doc as GenChecksDocument;
+        } catch { /* a broken checks file only hides the checklist */ }
+      }
       label = base.replace(/\/$/, '').split('/').pop() || '本浏览器';
       const missing = items.filter(item => !item.placeholder && !files.has(item.media)).map(item => item.id);
       return { items: items.length, problems: parsed.problems.length, missing };
@@ -135,11 +148,12 @@ export function createGenBrowserClient(urlFactory: (file: File) => string = file
       return row;
     },
     listComparisons: async () => latestGenComparisons(readComparisons()) as GenComparison[],
+    listChecks: async () => checks,
     saveComparison: async comparison => {
       const row = { ...comparison, schema: GEN_COMPARISON_SCHEMA } as GenComparison;
       const problem = genComparisonError(row);
       if (problem) throw new Error(problem);
-      writeComparisons([...readComparisons().filter(entry => !(entry.pairId === row.pairId && entry.reviewer === row.reviewer)), row]);
+      writeComparisons([...readComparisons().filter(entry => !(entry.pairId === row.pairId && entry.reviewer === row.reviewer && genComparisonMode(entry) === genComparisonMode(row))), row]);
       return row;
     },
     exportAnnotations: async () => genExportJsonl(latestGenAnnotations(readLabels()), items),

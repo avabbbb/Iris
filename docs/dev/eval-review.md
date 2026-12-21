@@ -77,6 +77,12 @@ npm run eval:review -- gen-check    # 数量（按类型 / 来源）、有多个
 npm run eval:review -- gen-export   # annotations.export.jsonl 写进生成库
 ```
 
+### 检查清单和两种比较方式（2026-12-21，改编自 Cinetic）
+
+- **检查清单**：`npm run eval:creative-round -- probe --library <生成库>`（或 `node eval/creative/probe.mjs --library <生成库>`）用 ffprobe / ffmpeg 量每个产物，写 `creative-checks.json` 到生成库里（只在本地，不进仓库）。打开单个产物时右栏多一块「检查 · 脚本测量 N / M 通过」：每条一个状态点 + 条目 + 「实测 …」（没过的再写「要求 …」），标「惯例」的是 Iris 自己的规则；列表里有没过的产物标「N 项检查没过」。只测文件本身（能不能解码、和 manifest 是否一致、画幅、短边、帧率、BT.709、冻结帧、黑场、循环接缝、有声音时的响度和真峰值），画面好不好仍要人看。开发服务 `GET /__iris_eval/gen/checks`；导入文件夹时一起读 `creative-checks.json`。
+- **两两比较的判断标准**：「中立」只看任务；「按 Iris 风格」在任务下面列出 Iris 风格规则 H1–H14（`eval/creative/house-rules.mjs`，用户给的品牌和参考优先）。两种方式各记各的（同一对在两种方式下各有一条）。理由写了以后可以标「口味」（见仁见智的偏好，只记录分歧）或「手艺」（谁都能指出来的毛病，会成为规则候选）；存为 `mode` / `reasonTag`。`npm run eval:analyze` 把手艺理由列为规则候选、口味理由列为分歧。
+- 规则怎么来：只有手艺发现能变成规则——`eval/creative/house-rules.mjs` 加一条并升版本，`eval/creative/rules-ledger.json` 记 发现 → 规则 → 版本，CHANGELOG 写一行，同一个提交。完整流程见 eval/README.md 的「创作 brief 评测」。
+
 仓库里只有 mock：`eval/review/fixtures/gen-library/manifest.jsonl`（`source: "mock"`，不带任何媒体），测试里的图是现写的 1×1 PNG。
 
 ## 数据
@@ -119,6 +125,9 @@ npm run eval:experiment -- plan eval/experiments/phase1-pilot.json        # 消�
 npm run eval:experiment -- run eval/experiments/phase1-pilot.json --mock  # 用 mock 回复离线跑通（数字不代表 Iris）
 npm run eval:experiment -- report eval/experiments/phase1-pilot.json      # 每臂指标 + 质量门 + 注意力分钟 + 臂间差异（写 eval/review-data/experiment-report.json）
 npm run eval:analyze                     # 失败分析：确定性聚类，每条记录带证据（写 eval/review-data/failures.json）
+npm run eval:creative-round -- briefs    # 创作 brief：校验 + 每个 brief 的期望数（测量 / 判断 / 人；brief / 惯例；门槛）
+npm run eval:creative-round -- plan      # 创作回合估算：Iris 每轮、基线只做一次（冻结），每臂 token / 分钟，不发请求
+npm run eval:creative-round -- report --example   # 回合报告示例（假数据，标「示例」）
 npm run eval:prefix-cache                # 前缀缓存检查：会话状态变化时 system + 工具是否逐字节不变（写 .tmp/bench/prefix-cache.json）
 node scripts/eval-chat.mjs --mode mock --traces       # 任意 chat 评测顺带写轨迹
 npm run eval:review -- push-langfuse     # 把本地轨迹推到 Langfuse（需要 LANGFUSE_* 环境变量）

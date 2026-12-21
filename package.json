@@ -70,6 +70,7 @@
     "eval:experiment": "node scripts/eval-experiment.mjs",
     "eval:analyze": "node scripts/eval-analyze.mjs",
     "eval:prefix-cache": "node scripts/eval-prefix-cache.mjs",
+    "eval:creative-round": "node scripts/eval-creative.mjs",
     "eval:rejudge": "node scripts/eval-rejudge.mjs",
     "eval:aigc": "node eval/aigc/run.mjs",
     "eval:aigc:validate": "node eval/aigc/run.mjs validate --takes eval/aigc/samples/takes.sample.jsonl --ratings eval/aigc/samples/ratings.sample.jsonl",

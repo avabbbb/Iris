@@ -465,6 +465,36 @@
 .evr-ab .evr-facts__title { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 .evr-ab .evr-verdict__buttons { flex-wrap: wrap; }
 .evr-ab .evr-gen-stage__media { max-height: max(260px, min(calc(100vh - 460px), 560px)); }
+/* judging mode 按 Iris 风格: the house rules under the task, quiet and numbered by rule id */
+.evr-ab__rules { margin-top: var(--craft-s-2); color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; }
+.evr-ab__rules summary { width: fit-content; list-style: none; cursor: pointer; color: var(--isl-ink-soft); }
+/* no disclosure triangle: the summary text itself starts on the facts' text axis, like the title above it */
+.evr-ab__rules summary::-webkit-details-marker { display: none; }
+.evr-ab__rules summary:focus-visible { outline: none; box-shadow: var(--craft-focus); border-radius: var(--craft-r-xs); }
+.evr-ab__rules ol { display: grid; gap: 2px; margin: var(--craft-s-1) 0 0; padding: 0; list-style: none; }
+.evr-ab__rules li { display: grid; grid-template-columns: 32px minmax(0, 1fr); overflow-wrap: anywhere; }
+.evr-ab__rule-id { color: var(--isl-ink-ghost); font-variant-numeric: tabular-nums; }
+/* reason tag 口味 / 手艺: between the reason and the save buttons */
+.evr-ab .evr-verdict { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.evr-ab__tags { display: inline-flex; gap: var(--craft-s-1); }
+.evr-ab__tag { height: 28px; border: 0; border-radius: var(--craft-r-sm); padding: 0 var(--craft-s-2); background: var(--craft-content); color: var(--isl-ink-soft); font: inherit; font-size: var(--craft-t-small); cursor: pointer; }
+.evr-ab__tag:hover:not(:disabled) { background: var(--craft-hover); color: var(--isl-ink); }
+.evr-ab__tag[aria-pressed='true'] { background: var(--craft-selected); color: var(--isl-ink); font-weight: 600; }
+.evr-ab__tag:disabled { opacity: 0.45; cursor: default; }
+.evr-ab__tag:focus-visible { outline: none; box-shadow: var(--craft-focus); }
+
+/* ── 生成 · 检查: measured checks of one item, the measured value inline. The dot is a bullet for the first
+   text line (line 18 → dot 8 sits 5 down), same colours as the queue's verdict dots. No scores. ── */
+.evr-gen__checks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.evr-gen__check { display: grid; grid-template-columns: 8px minmax(0, 1fr); column-gap: var(--craft-s-2); align-items: start; }
+.evr-gen__check-dot { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--isl-ink-ghost); }
+.evr-gen__check[data-status='pass'] .evr-gen__check-dot { background: var(--isl-mint); box-shadow: none; }
+.evr-gen__check[data-status='fail'] .evr-gen__check-dot { background: var(--isl-coral); box-shadow: none; }
+.evr-gen__check[data-status='unknown'] .evr-gen__check-dot { background: var(--isl-sun); box-shadow: none; }
+.evr-gen__check-text { min-width: 0; color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; overflow-wrap: anywhere; }
+.evr-gen__check[data-status='fail'] .evr-gen__check-text { color: var(--isl-ink); }
+.evr-gen__check-origin, .evr-gen__check-value { color: var(--isl-ink-ghost); font-variant-numeric: tabular-nums; }
+.evr-gen__check-note { margin: 0; font-size: var(--craft-t-meta); line-height: 16px; }
 
 /* ── Optical alignment (2026-12-18, measured from screenshots) ──
    Outer axis = the cards' outer edge: the back arrow's ink, the 示例数据 line, the toolbar, 之前的对话 / 这一轮,
@@ -495,7 +525,7 @@
   .evr-item--gen .evr-item__tags { grid-column: 3; }
   .evr-item--gen .evr-item__verdict { grid-column: 4; }
   .evr-margin { position: static; }
-  .evr-verdict { grid-template-columns: minmax(0, 1fr); }
+  .evr-verdict, .evr-ab .evr-verdict { grid-template-columns: minmax(0, 1fr); }
   .evr-item { grid-template-columns: 8px minmax(0, 1fr) auto; }
   .evr-item__tags { grid-column: 2; justify-content: flex-start; max-width: none; }
   .evr-item__verdict { grid-column: 3; grid-row: 1; }

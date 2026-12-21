@@ -4,6 +4,7 @@
 //
 //   npm run eval:analyze                       read eval/review-data (traces, annotations, mutation.json, coverage.json)
 //   npm run eval:analyze -- --dir DIR          another review store
+//   npm run eval:analyze -- --library DIR      generation library whose comparisons.jsonl holds A/B reasons (taste / craft)
 //   npm run eval:analyze -- --llm              OPTIONAL LLM pass that may only rewrite hypotheses / fixes of records that
 //                                              already have evidence. Disabled unless IRIS_ANALYST_LLM=true, --yes and
 //                                              ANALYST_API_KEY (+ ANALYST_BASE_URL, ANALYST_MODEL) are all set; it is a
@@ -17,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 import { createReviewStore } from '../eval/review/store.mjs';
 import { analyze, llmPassPayload, mergeLlmRewrite } from '../eval/analysis/analyst.mjs';
+import { creativeFindings } from '../eval/analysis/creative-findings.mjs';
+import { latestGenComparisons } from '../eval/review/gen-shape.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, index, all) => {
@@ -58,11 +61,20 @@ if (args.llm) {
   }
 }
 
-const out = { generatedAt: new Date().toISOString(), ...result, llm, note: 'Deterministic clusters (layer + failed check types + tool error codes). Mock traces prove the evaluator can see a fault shape; they are not Iris error rates.' };
+// Creative A/B reasons from the generation library (评测工作台 → 生成 → 两两比较): craft → rule candidates,
+// taste → recorded disagreement (eval/analysis/creative-findings.mjs). Read-only; absent library = empty.
+const genDir = path.resolve(String(args.library ?? process.env.IRIS_GEN_LIBRARY ?? path.join(dataDir, 'gen-library')));
+const genRows = existsSync(path.join(genDir, 'comparisons.jsonl'))
+  ? readFileSync(path.join(genDir, 'comparisons.jsonl'), 'utf8').split('\n').filter(line => line.trim()).map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean)
+  : [];
+const creative = creativeFindings({ comparisons: latestGenComparisons(genRows) });
+
+const out = { generatedAt: new Date().toISOString(), ...result, creative, llm, note: 'Deterministic clusters (layer + failed check types + tool error codes). Mock traces prove the evaluator can see a fault shape; they are not Iris error rates.' };
 const file = args.out ? path.resolve(String(args.out)) : path.join(dataDir, 'failures.json');
 mkdirSync(path.dirname(file), { recursive: true });
 writeFileSync(file, JSON.stringify(out, null, 2) + '\n');
 console.log(`inputs: ${result.inputs.traces} traces ${JSON.stringify(result.inputs.bySource)}, ${result.inputs.humanLabels} human labels, mutation ${result.inputs.mutation ? 'yes' : 'no'}, coverage ${result.inputs.coverage ? 'yes' : 'no'}`);
+console.log(`creative A/B: ${creative.inputs.comparisons} comparisons → ${creative.ruleCandidates.length} craft rule candidates, ${creative.disagreements.length} taste disagreements, ${creative.untagged.length} untagged reasons`);
 console.log(`records: ${result.records.length}, rejected (no evidence): ${result.rejected.length}; LLM pass: ${llm.ran ? 'ran' : llm.reason}`);
 for (const record of result.records.slice(0, Number(args.top ?? 10))) {
   console.log(`- [${record.severity}] ${record.layer.padEnd(9)} ×${String(record.count).padStart(3)}  ${record.failure_mode}  (confidence ${record.confidence}, evidence ${record.evidence.length})`);

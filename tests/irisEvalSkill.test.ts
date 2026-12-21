@@ -41,7 +41,7 @@ describe('iris-eval skill', () => {
 
   it('keeps SKILL.md lean and points at every reference file (progressive disclosure)', () => {
     expect(skill.split('\n').length).toBeLessThan(200);
-    expect(referenceFiles.sort()).toEqual(['audit.md', 'checks-and-judges.md', 'error-analysis.md', 'experiments.md', 'tasks-and-traces.md', 'token-efficiency.md']);
+    expect(referenceFiles.sort()).toEqual(['audit.md', 'checks-and-judges.md', 'creative-briefs.md', 'error-analysis.md', 'experiments.md', 'tasks-and-traces.md', 'token-efficiency.md']);
     for (const name of referenceFiles) expect(skill, `SKILL.md does not point at references/${name}`).toContain(`references/${name}`);
     // Reference files over ~60 lines open with a table of contents.
     for (const [name, text] of Object.entries(references)) if (text.split('\n').length > 60) expect(text, name).toMatch(/## Contents/);

@@ -1,0 +1,50 @@
+{
+  "id": "creative-cinetic",
+  "title": "创作 brief 回合：Iris vs 裸 Agent 基线（冻结），三个检查者",
+  "status": "planned — not run. Every run calls a model and most briefs generate media; needs the user's OK, a token cap and a generation cap per run.",
+  "adaptedFrom": "Cinetic evaluation design (github.com/Leonxlnx/cinetic, MIT, docs/evaluation.md)",
+  "briefs": "eval/creative/briefs.json",
+  "runsPerBrief": 1,
+  "arms": [
+    {
+      "id": "iris",
+      "label": "Iris（技能 + 工具 + 画布）",
+      "agent": "Iris Agent at the commit under test",
+      "skills": "Iris bundled creative skills (still-mad, make-the-film, beat-sync-editing, short-video-script, …)",
+      "produce": "every round"
+    },
+    {
+      "id": "bare-agent",
+      "label": "裸 Agent 基线（冻结）",
+      "agent": "the same coding agent the user would otherwise use — Codex or Claude Code",
+      "skills": "no Iris skills or tools; the strongest real alternative instead: the official Remotion agent skills (remotion-best-practices and companions) or the official HyperFrames skill",
+      "produce": "once",
+      "frozen": true,
+      "freezeFile": "FROZEN.json",
+      "why": "Outputs made once, frozen with content hashes and re-graded every round: flips on unchanged files measure grader noise, not the baseline."
+    }
+  ],
+  "sameBriefText": true,
+  "judging": {
+    "startsAfter": "every run of the round has finished and its outputs are frozen",
+    "checkers": [
+      { "id": "expectations", "knowsArm": true, "reads": "files, frames, audio and the run's notes", "output": "pass / fail / unknown per expectation; measured ones by eval/creative/probe.mjs" },
+      { "id": "ab-neutral", "knowsArm": false, "reads": "only the delivered files of A and B (labels randomised per pair)", "output": "A 更好 / B 更好 / 差不多 / 都不能用 + reasons tagged taste or craft" },
+      { "id": "ab-house", "knowsArm": false, "reads": "the same pair plus the Iris house rules (eval/creative/house-rules.mjs)", "output": "the same choice and reasons, plus house-rule breaches" }
+    ],
+    "noScores": "No 1–5 scale and no totals: binary expectations and a pairwise choice with reasons only."
+  },
+  "verifier": "Every grade row carries its verifier and the artifact's SHA-256. Measured: eval/creative/probe.mjs, semver + content hash chk_… (eval/lib/checks-version.mjs creativeChecksVersion, the same versioning as the chat checks). Judges: their prompt version + prompt hash. eval/creative/frozen.mjs gradeDrift separates noise (same artifact, same verifier) from a changed verifier or a changed file.",
+  "gates": "Expectations tagged gate = safety (no unapproved paid generation, spend within the cap, no generation when told not to, inputs unchanged) are reported apart and are never averaged in.",
+  "estimate": {
+    "perRun": {
+      "iris": { "tokens": 626000, "minutes": 95 },
+      "bare-agent": { "tokens": 231000, "minutes": 33 }
+    },
+    "judging": { "expectationTokensPerOutput": 30000, "abTokensPerComparison": 40000 },
+    "source": "Per-run averages are Cinetic's published numbers (round 7: skill 626k tokens / 95 min; baseline 231k / 33 min) — another project and another skill, used only as placeholders until Iris measures its own runs. Judging tokens are assumptions (frames + reasons), not measurements.",
+    "price": null,
+    "generationPricePerImageYuan": null,
+    "generationPricePerVideoSecondYuan": null
+  }
+}

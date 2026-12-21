@@ -12,6 +12,7 @@
     { "query": "is iris's system prompt cache-friendly? does installing a skill mid-session blow the prefix cache", "should_trigger": true },
     { "query": "写一份 Iris 评测阶段报告，结论先行，真实运行还是 0 次", "should_trigger": true },
     { "query": "留出集能不能拿来看看哪里失败了然后调一下提示词", "should_trigger": true },
+    { "query": "给 Iris 做的发布片和 Claude Code 做的放一起盲比，裁判说的理由哪些是口味哪些是手艺", "should_trigger": true },
     { "query": "tests/evalExperiment.test.ts 在 CI 上挂了，帮我修一下 vitest", "should_trigger": false },
     { "query": "给 Iris 画布加一个按 Pass@1 排序的节点列表（产品功能）", "should_trigger": false },
     { "query": "帮我写一个 vox-director 风格的 30 秒拼贴短片分镜", "should_trigger": false },
@@ -19,6 +20,7 @@
     { "query": "evaluate this python expression for me: sum(range(10))", "should_trigger": false },
     { "query": "帮我评测一下 Claude Code 和 Codex 哪个写代码更好，网上有什么 benchmark", "should_trigger": false },
     { "query": "DeepSeek 充值页面在哪，额度用完了", "should_trigger": false },
-    { "query": "把 eval-phase1 报告翻译成英文发给合作方", "should_trigger": false }
+    { "query": "把 eval-phase1 报告翻译成英文发给合作方", "should_trigger": false },
+    { "query": "帮我把这段 30 秒的发布片响度调到 -14 LUFS 再导出", "should_trigger": false }
   ]
 }
