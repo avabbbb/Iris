@@ -9,7 +9,8 @@
 // expansion, the requests inside turn 1) using eval/lib/prefix-cache.mjs, and reports the first differing token
 // (estimated: CJK 1 token per char, other text 4 chars per token). Scenarios marked `mustHold` are the contract the
 // kernel already documents (memory and turn context ride in the user message); the run exits 1 if one breaks.
-// The others are findings: where Iris changes its prefix mid-session today.
+// tools-expanded is a finding: lazy tool loading grows the tool list once, inside the first turn that needs it.
+// (skill-installed and user-skill-bound became must-hold on 2026-12-21, see services/promptCacheEngine.ts.)
 import { build } from 'esbuild';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -28,8 +29,8 @@ export const SCENARIOS = [
   { id: 'no-change', mustHold: true, needle: null },
   { id: 'memory-written', mustHold: true, needle: '品牌色 #FF6A00' },
   { id: 'turn-context-changed', mustHold: true, needle: null },
-  { id: 'skill-installed', mustHold: false, needle: 'poster-kit' },
-  { id: 'user-skill-bound', mustHold: false, needle: '我的海报规范' },
+  { id: 'skill-installed', mustHold: true, needle: 'poster-kit' },
+  { id: 'user-skill-bound', mustHold: true, needle: '我的海报规范' },
   { id: 'tools-expanded', mustHold: false, needle: null },
 ];
 

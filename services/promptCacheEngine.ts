@@ -48,6 +48,13 @@ export interface PromptCacheTurnDelta {
   memoryConflictNote?: string;
   memoryNudge?: string;
   canvasRegionContext?: string;
+  /**
+   * 2026-12-21：会话开始后才装上 / 卸掉的技能。技能目录在会话开始时冻结进 L0（见 kernel.composeSystemPrompt），
+   * 中途变化只走这里，免得改一行目录就让后面整段 system + tools 重新计费（DeepSeek 把工具拼在系统提示词后面）。
+   */
+  skillCatalogDelta?: string;
+  /** 2026-12-21：绑定的用户技能原文（只在上下文里还没有这一版时给），从 L1 挪到本轮尾部。 */
+  boundUserSkill?: string;
 }
 
 export interface PromptCacheCompiledPrefix {
@@ -503,13 +510,17 @@ export function formatTurnDeltaEnvelope(delta?: PromptCacheTurnDelta): string {
   const readLen = delta.readSkillIds ? delta.readSkillIds.length : 0;
   const hasConflict = Boolean(delta.memoryConflictNote);
   const hasNudge = Boolean(delta.memoryNudge);
-  if (!hasMemory && !hasHost && !hasRegion && !hasForced && readLen === 0 && !hasConflict && !hasNudge) return '';
+  const hasCatalogDelta = Boolean(delta.skillCatalogDelta);
+  const hasUserSkill = Boolean(delta.boundUserSkill);
+  if (!hasMemory && !hasHost && !hasRegion && !hasForced && readLen === 0 && !hasConflict && !hasNudge && !hasCatalogDelta && !hasUserSkill) return '';
 
   let body = '';
   const push = (line: string) => { body = body ? `${body}\n${line}` : line; };
   if (hasMemory) push(delta.projectMemory!.trim());
   if (hasHost) push(delta.hostContext!.trim());
   if (hasRegion) push(delta.canvasRegionContext!.trim());
+  if (hasCatalogDelta) push(delta.skillCatalogDelta!.trim());
+  if (hasUserSkill) push(delta.boundUserSkill!.trim());
   if (hasForced) push(`[本轮指定技能] ${delta.forcedSkillId}`);
   if (readLen === 1) {
     push(`[会话已读技能] ${delta.readSkillIds![0]}`);
@@ -563,3 +574,62 @@ export function auditPromptPrefixStability(systemPrompts: readonly string[]): {
 
 /** Process-wide shared prompt cache singleton (shared by all concurrent agents in the browser tab). */
 export const globalPromptCache = new PromptCacheEngine();
+
+// ---------------------------------------------------------------------------
+// 2026-12-21 会话内技能目录增量 / 绑定用户技能一次注入（prefix-cache 修复）
+// ---------------------------------------------------------------------------
+
+export const SKILL_CATALOG_DELTA_TITLE = '[技能目录变化]';
+export const BOUND_USER_SKILL_TITLE = '[绑定的用户技能]';
+
+/**
+ * 会话开始时冻结的目录（frozen）和现在的目录（current）之差，写成一段尾部提示；没有变化时返回 ''。
+ * 只列 id 和描述：新增的技能照常用 skill 读取工具读原文。
+ */
+export function formatSkillCatalogDelta(
+  frozen: ReadonlyArray<{ id: string }>,
+  current: ReadonlyArray<{ id: string; description: string }>,
+): string {
+  const before = new Set(frozen.map(entry => entry.id));
+  const now = new Set(current.map(entry => entry.id));
+  const added = current.filter(entry => !before.has(entry.id)).sort((a, b) => a.id.localeCompare(b.id));
+  const removed = [...before].filter(id => !now.has(id)).sort();
+  if (!added.length && !removed.length) return '';
+  const lines = [`${SKILL_CATALOG_DELTA_TITLE} 会话开始后技能目录有变化，以这里为准：`];
+  for (const entry of added) lines.push(`+ ${entry.id}：${entry.description}`);
+  for (const id of removed) lines.push(`- ${id}（已移除，不要再读）`);
+  return lines.join('\n');
+}
+
+function textOfMessage(message: unknown): string {
+  const content = (message as { content?: unknown } | null)?.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map(part => (part as { text?: unknown })?.text).filter(text => typeof text === 'string').join('\n');
+  return '';
+}
+
+/**
+ * 绑定的用户技能：上下文里已经注入过这一版（同一哈希）就返回 ''，否则返回带版本号的整段。
+ * 压缩把旧注入摘掉之后，下一轮会重新注入。
+ */
+export function boundUserSkillTurnBlock(skillText: string, messages: readonly unknown[]): string {
+  const text = String(skillText || '').trim();
+  if (!text) return '';
+  const marker = `${BOUND_USER_SKILL_TITLE}（版本 ${fastHash64(text)}）`;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i] as { role?: string } | null;
+    if (message?.role === 'user' && textOfMessage(message).includes(marker)) return '';
+  }
+  return `${marker}\n用户为本会话绑定了下面这份自己的技能，后续轮次照它做，与用户当前要求冲突时以用户为准：\n\n${text}`;
+}
+
+/** 同一段尾部提示已经出现在某条用户消息里 → ''（只发一次；压缩把它摘掉后会再发）。 */
+export function onceInUserMessages(text: string, messages: readonly unknown[]): string {
+  const value = String(text || '').trim();
+  if (!value) return '';
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i] as { role?: string } | null;
+    if (message?.role === 'user' && textOfMessage(message).includes(value)) return '';
+  }
+  return value;
+}

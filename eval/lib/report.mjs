@@ -413,6 +413,7 @@ export function renderReportMarkdown(report) {
         + ` (prompt ${efficiency.promptTokensTotal}, completion ${efficiency.completionTokensTotal})`);
       lines.push(`- Cost per success: ${efficiency.costPerSuccessUsd === null ? 'not measured' : `$${efficiency.costPerSuccessUsd.toFixed(6)}`}`
         + ` (total $${efficiency.costUsdTotal?.toFixed(6) ?? 'n/a'})`);
+      lines.push(`- Prompt cache hit: ${efficiency.cachedPromptShare === null || efficiency.cachedPromptShare === undefined ? 'not reported by the provider' : `${(efficiency.cachedPromptShare * 100).toFixed(1)}% (${efficiency.cachedPromptTokensTotal} of ${efficiency.promptTokensTotal} prompt tokens, provider-reported)`}`);
       lines.push(`- Usage measured on ${efficiency.usageMeasuredTrials} / ${efficiency.reportableUsageTrials} executed trial(s)`);
     }
   } else {

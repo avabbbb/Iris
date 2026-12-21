@@ -1,0 +1,78 @@
+[
+ {
+  "label": "after",
+  "scenario": "no-change",
+  "turn1": {
+   "prompt": 10398,
+   "cached": 0,
+   "listCost": 0.0031386
+  },
+  "turn1Repeat": {
+   "prompt": 10398,
+   "cached": 10368,
+   "listCost": 0.00009041
+  },
+  "turn2": {
+   "prompt": 10487,
+   "cached": 10368,
+   "listCost": 0.00011711
+  }
+ },
+ {
+  "label": "after",
+  "scenario": "memory-written",
+  "turn1": {
+   "prompt": 10401,
+   "cached": 10112,
+   "listCost": 0.00016657
+  },
+  "turn1Repeat": {
+   "prompt": 10401,
+   "cached": 10368,
+   "listCost": 0.00009131
+  },
+  "turn2": {
+   "prompt": 10739,
+   "cached": 10368,
+   "listCost": 0.00019271
+  }
+ },
+ {
+  "label": "after",
+  "scenario": "skill-installed",
+  "turn1": {
+   "prompt": 10401,
+   "cached": 10112,
+   "listCost": 0.00016657
+  },
+  "turn1Repeat": {
+   "prompt": 10401,
+   "cached": 10368,
+   "listCost": 0.00009131
+  },
+  "turn2": {
+   "prompt": 10524,
+   "cached": 10368,
+   "listCost": 0.00012821
+  }
+ },
+ {
+  "label": "after",
+  "scenario": "user-skill-bound",
+  "turn1": {
+   "prompt": 10402,
+   "cached": 10112,
+   "listCost": 0.00016687
+  },
+  "turn1Repeat": {
+   "prompt": 10402,
+   "cached": 10368,
+   "listCost": 0.00009161
+  },
+  "turn2": {
+   "prompt": 10551,
+   "cached": 10368,
+   "listCost": 0.00013631
+  }
+ }
+]

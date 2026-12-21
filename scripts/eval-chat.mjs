@@ -120,6 +120,28 @@ if (mode === 'mock') {
     console.error('\nNot starting: real mode needs --yes, IRISBENCH_ALLOW_CHAT_MODEL=true and CHAT_EVAL_API_KEY. Paid model calls are never made implicitly.');
     process.exit(3);
   }
+  // OpenCode Go (https://opencode.ai/inference/go/...) refuses requests without `x-opencode-session` and routes by it,
+  // which also keeps one trial's requests on one prompt cache. The session id is a hash of the first user message, so
+  // every request of a trial shares it and different tasks do not. Eval-only: the product kernel is not touched.
+  // Installed before the bundle loads, so the bundle's usage probe wraps this fetch and still counts usage.
+  const evalBaseUrl = args['base-url'] || process.env.CHAT_EVAL_BASE_URL || '';
+  if (/opencode\.ai\/inference\/go|opencode\.ai\/zen\/go/.test(evalBaseUrl)) {
+    const { createHash } = await import('node:crypto');
+    const realFetch = globalThis.fetch;
+    let runSalt = process.env.CHAT_EVAL_SESSION_SALT || `${Date.now()}`;
+    globalThis.fetch = (input, init = {}) => {
+      const url = typeof input === 'string' ? input : input?.url || '';
+      if (!url.startsWith(evalBaseUrl) || typeof init.body !== 'string') return realFetch(input, init);
+      let seed = init.body.slice(0, 4000);
+      try {
+        const parsed = JSON.parse(init.body);
+        const firstUser = (parsed.messages || []).find(message => message.role === 'user');
+        if (firstUser) seed = JSON.stringify(firstUser.content);
+      } catch { /* keep the raw slice */ }
+      const session = 'iris-eval-' + createHash('sha256').update(runSalt + seed).digest('hex').slice(0, 24);
+      return realFetch(input, { ...init, headers: { ...(init.headers || {}), 'x-opencode-session': session } });
+    };
+  }
   const { build } = await import('esbuild');
   const { viteShimPlugins } = await import('./bench/esbuild-vite-shims.mjs');
   const outDir = path.join(root, '.tmp', 'chat-eval');

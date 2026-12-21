@@ -597,7 +597,9 @@ export function aggregate(results) {
     promptTokens: totals.promptTokens + (result.usage.promptTokens ?? 0),
     completionTokens: totals.completionTokens + (result.usage.completionTokens ?? 0),
     costUsd: totals.costUsd + (result.usage.costUsd ?? 0),
-  }), { promptTokens: 0, completionTokens: 0, costUsd: 0 });
+    cachedTokens: totals.cachedTokens + (Number.isFinite(result.usage.cachedTokens) ? result.usage.cachedTokens : 0),
+    cachedReported: totals.cachedReported + (Number.isFinite(result.usage.cachedTokens) ? 1 : 0),
+  }), { promptTokens: 0, completionTokens: 0, costUsd: 0, cachedTokens: 0, cachedReported: 0 });
 
   const byLayer = countFailedLayers(results);
   const claims = countClaims(results);
@@ -630,6 +632,12 @@ export function aggregate(results) {
       promptTokensTotal: measuredUsage.length ? usageTotals.promptTokens : null,
       completionTokensTotal: measuredUsage.length ? usageTotals.completionTokens : null,
       costUsdTotal: measuredUsage.length ? usageTotals.costUsd : null,
+      // 2026-12-21: the provider's own cache-hit count (DeepSeek prompt_cache_hit_tokens / OpenAI cached_tokens).
+      // Only when every measured trial reported it; otherwise null, never a guess.
+      cachedPromptTokensTotal: measuredUsage.length && usageTotals.cachedReported === measuredUsage.length ? usageTotals.cachedTokens : null,
+      cachedPromptShare: measuredUsage.length && usageTotals.cachedReported === measuredUsage.length && usageTotals.promptTokens > 0
+        ? usageTotals.cachedTokens / usageTotals.promptTokens
+        : null,
       tokensPerSuccess: measuredUsage.length && successful.length
         ? (usageTotals.promptTokens + usageTotals.completionTokens) / successful.length
         : null,

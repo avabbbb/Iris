@@ -19,14 +19,14 @@ describe('npm run eval:prefix-cache', () => {
     const report = JSON.parse(readFileSync(out, 'utf8'));
     expect(report.broken).toEqual([]);
     const by = Object.fromEntries(report.scenarios.map((scenario: Record<string, any>) => [scenario.id, scenario]));
-    for (const id of ['no-change', 'memory-written', 'turn-context-changed']) {
+    // 2026-12-21: installing a skill or binding a user skill mid-session no longer moves the prefix; the change rides
+    // in the trailing user message (skill catalog frozen per session, bound user skill injected once in the turn).
+    for (const id of ['no-change', 'memory-written', 'turn-context-changed', 'skill-installed', 'user-skill-bound']) {
       expect(by[id], id).toMatchObject({ mustHold: true, holds: true, acrossTurns: { systemIdentical: true, toolsIdentical: true, historyStable: true, uncachedFromChange: 0 } });
     }
-    expect(by['memory-written'].changeInTrailingUserMessage).toBe(true);
-    for (const id of ['skill-installed', 'user-skill-bound', 'tools-expanded']) {
-      expect(by[id], id).toMatchObject({ mustHold: false });
-      expect(typeof by[id].acrossTurns.prefixStable).toBe('boolean');
-    }
+    for (const id of ['memory-written', 'skill-installed', 'user-skill-bound']) expect(by[id].changeInTrailingUserMessage, id).toBe(true);
+    expect(by['tools-expanded']).toMatchObject({ mustHold: false });
+    expect(typeof by['tools-expanded'].acrossTurns.prefixStable).toBe('boolean');
     // Tool expansion happens inside turn 1 (request 1 → 2); after that the expanded list stays put.
     expect(by['tools-expanded'].requests.turn1).toBe(2);
     expect(by['tools-expanded'].withinTurn1).toMatchObject({ systemIdentical: true, toolsIdentical: false, firstDiff: 'tools' });

@@ -54,6 +54,7 @@
 
 评测与质量记录：
 - **工程与产品技术博客（[docs/blog/README.md](blog/README.md)）**：
+  - [2026-12-21 装一个技能，缓存掉到 18%：从账单追到第几个 token，再照 Oh My Pi 修好](blog/2026-12-21-prompt-cache-skills.md)：技能目录按会话冻结、绑定技能挪到本轮尾部，DeepSeek 真实重放 18.3% → 98.5%，附 [图文版](blog/assets/2026-12-21-prompt-cache-skills/preview.html)
   - [2026-12-08 Iris 离「超级 Agent」还差几步：逐帧对照 TapNow / Hark](blog/2026-12-08-superagent-gap.md)：13 项差距分 P0–P4，附 [报告](reports/2026-12-08-superagent-gap/README.md)
   - [2026-12-05 66 毫秒：照着竞品录屏一帧一帧调画布手感](blog/2026-12-05-tapnow-canvas-feel.md)：逐帧计数 → 工具条 120ms、选中无光圈、奶蛙悬停会话卡、静止态零虚线、共用可见区；如实记录未完成项。
   - [2026-12-01 只有暗色：像 TapNow 一样，Iris 不再有浅色主题](blog/2026-12-01-dark-only.md)：删掉主题开关与浅色 token、把暗色块并进 `:root`、旧存档迁移、系统浅色下逐像素对比验收

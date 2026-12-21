@@ -6,6 +6,7 @@
 
 | 日期 | 标题 | 核心主题 |
 | --- | --- | --- |
+| 2026-12-21 | [装一个技能，缓存掉到 18%：从账单追到第几个 token，再照 Oh My Pi 修好](2026-12-21-prompt-cache-skills.md) | 技能目录按会话冻结、绑定的用户技能挪到本轮尾部；DeepSeek V4.1 Flash 真实重放：装技能后缓存命中 18.3% → 98.5%，绑定技能 23.2% → 98.3%；图文版 [preview.html](assets/2026-12-21-prompt-cache-skills/preview.html) |
 | 2026-12-08 | [清理：移除像素奶蛙渲染件与 #/naiwa 预览页](2026-12-08-naiwa-pixel-cleanup.md) | 产品只用原画奶蛙之后，只剩预览页和测试在用的 NaiwaPixel、#/naiwa 页面与样式一并移除；报告 [docs/reports/2026-12-08-naiwa-pixel-cleanup](../reports/2026-12-08-naiwa-pixel-cleanup/README.md) |
 | 2026-12-08 | [示例教程写进对话](2026-12-08-sample-tutorial-chat.md) | 新手示例「用奶蛙做一个 LOGO」每走一步，右侧对话同步出现你说的话、折叠的步骤和一句示例回复；报告 [docs/reports/2026-12-08-sample-tutorial-chat](../reports/2026-12-08-sample-tutorial-chat/README.md) |
 | 2026-12-08 | [奶蛙 N 号按会话固定](2026-12-08-naiwa-number-stable.md) | 删掉一张同色会话卡后，别的卡的「奶蛙 N 号」不再跳号；任务条、节点标记、完成提醒共用一份发号记录；报告 [docs/reports/2026-12-08-naiwa-number-stable](../reports/2026-12-08-naiwa-number-stable/README.md) |

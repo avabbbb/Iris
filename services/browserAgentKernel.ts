@@ -52,8 +52,11 @@ import { arrangeNodePositions, type WorkflowArrangeLayout } from './workflowArra
 import { workflowLayoutGapX } from './workflowHandleZone';
 import { toolCallMaySpend } from './agentPaidToolCalls';
 import {
+  boundUserSkillTurnBlock,
   fastHash64,
+  formatSkillCatalogDelta,
   formatTurnDeltaEnvelope,
+  onceInUserMessages,
   globalPromptCache,
   supportsAnthropicCacheControl,
   supportsOpenAiPromptCacheKey,
@@ -69,6 +72,7 @@ import { displayError } from './displayError';
 import { reasoningEchoFor, requiresEmptyReasoningContent, type ReasoningEcho } from './agentReasoning';
 import {
   buildSkillIndex,
+  type AgentSkillEntry,
   createSkillReadTool,
   formatSkillIndexPrompt,
   readSkillForAgent,
@@ -2195,6 +2199,12 @@ export class BrowserAgentKernel {
   private readonly skillLedger = new SkillReadLedger();
   /** 当前分支里的压缩次数；技能已读记录按它判断原文是否还在上下文里。 */
   private compactionEpoch = 0;
+  /**
+   * 2026-12-21：会话开始（或压缩）时冻结的技能目录。之后装上 / 卸掉的技能不改系统提示词，只在本轮尾部给增量，
+   * 免得 DeepSeek 等把工具拼在系统提示词后面的线路每装一个技能就把 system + tools 整段重新计费。
+   */
+  private frozenSkillIndex: { key: string; index: AgentSkillEntry[] } | null = null;
+  private skillSnapshotSession = 0;
   private readonly memory: AgentMemoryBackend | null;
   /** 调用方 / 模型对象声明的窗口；有效窗口见 contextWindow getter（学到的真实窗口更小时用学到的）。 */
   private readonly declaredContextWindow: number | undefined;
@@ -2345,6 +2355,9 @@ export class BrowserAgentKernel {
       .filter(entry => entry.type === 'custom' && entry.customType === SKILL_READ_ENTRY && entry.data)
       .map(entry => entry.data as SkillReadRecord));
     this.compactionEpoch = entries.filter(entry => entry.type === 'compaction').length;
+    // 换会话：技能目录重新拍快照。
+    this.skillSnapshotSession += 1;
+    this.frozenSkillIndex = null;
     // 按会话的全部 entry（含已被压缩摘掉的旧消息）判断是否展开过：压缩、刷新后工具列表不收回。
     this.toolsExpanded = hasExpandedTools(entries
       .filter(entry => entry.type === 'message')
@@ -2399,11 +2412,10 @@ export class BrowserAgentKernel {
    * 所以不同项目、不同会话的 system + tools 前缀逐字节相同。
    */
   private async composeSystemPrompt(): Promise<string> {
-    const entries = this.skillCatalog.list();
+    const index = this.frozenSkillIndexNow();
     // 静态技能目录（不含动态 read/forced 列表，避免读一个技能就击穿整条前缀缓存）
-    const staticSkills = formatSkillIndexPrompt(buildSkillIndex(entries), { read: [], forced: null });
-    const bound = this.boundProductionSkill;
-    const userSkill = bound && isUserSkillAttachment(bound) && !resolveSkillEntry(entries, bound.id) ? skillSystemContext(bound) : '';
+    const staticSkills = formatSkillIndexPrompt(index, { read: [], forced: null });
+    // 绑定的用户技能不再进 L1：它随本轮用户消息注入一次（composeVolatileTurnDelta → boundUserSkillTurnBlock）。
     const compiled = globalPromptCache.compile(
       {
         baseSystemPrompt: this.systemPrompt,
@@ -2413,12 +2425,27 @@ export class BrowserAgentKernel {
       },
       {
         projectId: this.projectId,
-        versionKey: `skill:${fastHash64(userSkill)}`,
-        boundUserSkill: userSkill,
+        versionKey: 'skill:none',
+        boundUserSkill: '',
       },
     );
     this.lastPromptCacheKey = compiled.promptCacheKey;
     return compiled.stableSystemPrompt;
+  }
+
+  /** 本会话（本次压缩后）冻结的技能目录；第一次调用时按当前目录拍快照。 */
+  private frozenSkillIndexNow(): AgentSkillEntry[] {
+    const key = `${this.skillSnapshotSession}:${this.compactionEpoch}`;
+    if (!this.frozenSkillIndex || this.frozenSkillIndex.key !== key) {
+      this.frozenSkillIndex = { key, index: buildSkillIndex(this.skillCatalog.list()) };
+    }
+    return this.frozenSkillIndex.index;
+  }
+
+  /** 绑定的用户技能（不在目录里的那种）的原文；没有时返回 ''。 */
+  private boundUserSkillText(): string {
+    const bound = this.boundProductionSkill;
+    return bound && isUserSkillAttachment(bound) && !resolveSkillEntry(this.skillCatalog.list(), bound.id) ? skillSystemContext(bound) : '';
   }
 
   /**
@@ -2442,8 +2469,10 @@ export class BrowserAgentKernel {
   }
 
   /** 易变单轮上下文（宿主状态、已读技能、记忆提醒）严格放在当轮消息尾部，永不击穿 L0/L1 缓存前缀。 */
-  private composeVolatileTurnDelta(projectMemory = '', turnSkills: readonly ProductionSkillAttachment[] = []): string {
+  private composeVolatileTurnDelta(projectMemory = '', turnSkills: readonly ProductionSkillAttachment[] = [], messages: readonly unknown[] = []): string {
     const entries = this.skillCatalog.list();
+    const skillCatalogDelta = onceInUserMessages(formatSkillCatalogDelta(this.frozenSkillIndexNow(), buildSkillIndex(entries)), messages);
+    const boundUserSkill = boundUserSkillTurnBlock(this.boundUserSkillText(), messages);
     // 绑定的强制技能（/ 选的，随会话）+ 这条消息 @ 的技能（只本轮），去重后一起列在「本轮指定技能」。
     const forcedIds = [...(this.boundProductionSkill ? [this.boundProductionSkill] : []), ...turnSkills]
       .map(skill => resolveSkillEntry(entries, skill.id)?.id || skill.displayName);
@@ -2457,6 +2486,8 @@ export class BrowserAgentKernel {
       readSkillIds: this.skillLedger.skillIds(),
       forcedSkillId: forced,
       memoryNudge: nudge,
+      skillCatalogDelta,
+      boundUserSkill,
     });
   }
 
@@ -3150,7 +3181,7 @@ export class BrowserAgentKernel {
     const forced = [...boundForced, ...perTurn.messages];
     // 项目记忆跟着本轮用户消息走（只在上下文里还没有这一版时注入），不进系统提示词。
     const memoryBlock = await this.composeMemoryTurnBlock(agent.state.messages);
-    const volatileDelta = this.composeVolatileTurnDelta(memoryBlock, turnSkills);
+    const volatileDelta = this.composeVolatileTurnDelta(memoryBlock, turnSkills, agent.state.messages);
     const turnText = [volatileDelta, perTurn.block, prompt].filter(Boolean).join('\n\n');
     const userMessage = {
       role: 'user',
