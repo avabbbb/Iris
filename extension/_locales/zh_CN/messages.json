@@ -1,10 +1,10 @@
 {
   "extension_name": {
-    "message": "Iris",
+    "message": "Iris - 右键送进 AI 画布",
     "description": "扩展名称"
   },
   "extension_description": {
-    "message": "把你右键选择的网页图片与视频送进 Iris 画布或 Desktop，并能直接反推提示词。同步来的 Key 本机加密保存，撤销配对即清空，不扫描整页。",
+    "message": "右键把网页图片、视频送进 Iris AI 画布，或一键反推提示词。Key 本机加密，不扫描整页。",
     "description": "扩展描述"
   },
   "action_title": {
