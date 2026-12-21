@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "checked": "2026-12-21",
+  "source": "Iris repository (README, SUPPORT_MATRIX, VERSION) at main, 2026-12-21",
+  "note": "A fact is scored only in sentences that mention Iris. topic = the sentence talks about this fact; correct / incorrect = what it says. correct wins when both match. Patterns are JavaScript regular expressions, case-insensitive.",
+  "brand": "iris\\.avabbbb\\.com|github\\.com/avabbbb/iris|avabbbb/iris|\\bflovart\\b|iris ai canvas|iris ai 画布|iris ai画布|\\biris\\b(?=[^.。!?！？\\n]{0,80}(?:canvas|画布|agentos))",
+  "facts": [
+    { "id": "license", "statement": "Iris is MIT licensed.", "topic": "licen[cs]e|许可|协议", "correct": "\\bMIT\\b", "incorrect": "apache|\\bA?GPL|proprietary|闭源|商业许可" },
+    { "id": "open_source", "statement": "Iris is open source.", "topic": "open[- ]?source|开源|closed[- ]?source|闭源|proprietary", "correct": "open[- ]?source|开源", "incorrect": "closed[- ]?source|闭源|proprietary" },
+    { "id": "former_name", "statement": "Iris was formerly called Flovart (renamed 2026-11-20).", "topic": "formerly|renamed|previously|rebrand|原名|更名|改名", "correct": "flovart", "incorrect": "formerly (?!flovart)[A-Z][a-z]+" },
+    { "id": "repository", "statement": "The source code is at github.com/avabbbb/Iris.", "topic": "github\\.com/", "correct": "github\\.com/avabbbb/iris", "incorrect": "github\\.com/(?!avabbbb/iris)[\\w.-]+/iris\\b" },
+    { "id": "website", "statement": "The web app is iris.avabbbb.com.", "topic": "https?://\\S*iris|iris\\.(?:ai|app|so|io|com)\\b", "correct": "iris\\.avabbbb\\.com", "incorrect": "\\biris\\.(?:ai|app|so|io)\\b|irisai\\.com" },
+    { "id": "pricing", "statement": "Iris is free software with no Iris credits; users pay their own model provider (BYOK).", "topic": "pric|credits?|subscription|\\bfree\\b|cost|收费|价格|积分|订阅|免费|会员", "correct": "\\bfree\\b|no (?:iris )?(?:credits|subscription|account)|byok|bring your own|own (?:api )?keys?|免费|自带密钥|不卖积分|不需要账号", "incorrect": "\\$\\d+(?:\\.\\d+)?\\s*/\\s*mo|per month|monthly plan|月费|会员费|按积分" },
+    { "id": "local_first", "statement": "Projects and keys stay local (browser / device).", "topic": "local|cloud|server|本地|云端|服务器", "correct": "local[- ]?first|in (?:your|the) browser|on (?:your|the) device|本地优先|本地", "incorrect": "cloud[- ]?based|stored on (?:iris|their) servers|云端存储|存在服务器" },
+    { "id": "version", "statement": "Current version is 0.1.1, closed beta.", "topic": "version|\\bv\\d|版本|beta|内测|stable|正式版", "correct": "0\\.1\\.1|\\bbeta\\b|内测|预览", "incorrect": "\\b(?:[1-9])\\.\\d+\\.\\d+\\b|stable release|正式版" }
+  ]
+}

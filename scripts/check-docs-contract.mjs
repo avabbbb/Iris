@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CANONICAL_COMMAND_REGISTRY } from '../tools/iris/registry.js';
 import { SKILL_COMMAND_NAMES } from '../tools/iris/skill-commands.js';
+// Iris Link commands (`login web`, `link status`, `agent …`) are dispatched by cli.js before the canonical registry.
+import { LINK_CLI_COMMAND_NAMES, linkCommandFromArgv } from '../tools/iris/link/agent-commands.js';
 
 const stableAgentSurface = [
   'ensure',
@@ -123,7 +125,10 @@ function readDocs(rootDir, relativePaths, errors) {
 
 function mentionedCommands(text) {
   const commands = new Set();
-  for (const match of text.matchAll(commandInvocation)) commands.add(match[1].toLowerCase());
+  for (const match of text.matchAll(commandInvocation)) {
+    const following = text.slice(match.index + match[0].length - match[1].length).split(/\s+/).slice(0, 3);
+    commands.add(linkCommandFromArgv(following)?.command || match[1].toLowerCase());
+  }
   for (const match of text.matchAll(schemaCommand)) commands.add(match[1].toLowerCase());
   return [...commands];
 }
@@ -141,7 +146,7 @@ export function checkDocsContract({ rootDir = path.resolve(path.dirname(fileURLT
 
   for (const { relativePath, text } of docs) {
     for (const command of mentionedCommands(text)) {
-      if (command.startsWith('<') || pseudoCliCommands.has(command) || lifecycleCommands.has(command) || command === 'tui' || SKILL_COMMAND_NAMES.has(command)) continue;
+      if (command.startsWith('<') || pseudoCliCommands.has(command) || lifecycleCommands.has(command) || command === 'tui' || SKILL_COMMAND_NAMES.has(command) || LINK_CLI_COMMAND_NAMES.has(command)) continue;
       const definition = CANONICAL_COMMAND_REGISTRY[command];
       if (!definition) {
         errors.push(`${relativePath}: command ${command} is not in the canonical registry`);

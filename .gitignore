@@ -125,3 +125,6 @@ blob-report/
 *.raw.webm
 *.mov
 eval/review-data/
+
+# wrangler dev local state (miniflare)
+.wrangler/

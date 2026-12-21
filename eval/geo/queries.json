@@ -1,0 +1,315 @@
+{
+ "version": 1,
+ "created": "2026-12-21",
+ "note": "Fixed GEO query set for Iris AI Canvas. Do not edit queries in place: add a new version so baselines stay comparable.",
+ "families": {
+  "brand": 5,
+  "category": 10,
+  "competitor_alternative": 10,
+  "agent_integration": 10,
+  "creative_scenario": 10,
+  "comparison": 5
+ },
+ "queries": [
+  {
+   "id": "geo-01",
+   "family": "brand",
+   "language": "en",
+   "query": "Iris AI Canvas"
+  },
+  {
+   "id": "geo-02",
+   "family": "brand",
+   "language": "zh",
+   "query": "Iris AI 画布 是什么"
+  },
+  {
+   "id": "geo-03",
+   "family": "brand",
+   "language": "en",
+   "query": "Flovart AI canvas"
+  },
+  {
+   "id": "geo-04",
+   "family": "brand",
+   "language": "en",
+   "query": "iris.avabbbb.com"
+  },
+  {
+   "id": "geo-05",
+   "family": "brand",
+   "language": "zh",
+   "query": "avabbbb Iris 开源 无限画布"
+  },
+  {
+   "id": "geo-06",
+   "family": "category",
+   "language": "en",
+   "query": "open-source AI infinite canvas"
+  },
+  {
+   "id": "geo-07",
+   "family": "category",
+   "language": "zh",
+   "query": "开源 AI 无限画布"
+  },
+  {
+   "id": "geo-08",
+   "family": "category",
+   "language": "en",
+   "query": "local-first AI canvas for image and video generation"
+  },
+  {
+   "id": "geo-09",
+   "family": "category",
+   "language": "zh",
+   "query": "本地优先 AI 画布 自带密钥"
+  },
+  {
+   "id": "geo-10",
+   "family": "category",
+   "language": "en",
+   "query": "open source node-based AI image and video canvas"
+  },
+  {
+   "id": "geo-11",
+   "family": "category",
+   "language": "zh",
+   "query": "AI 节点画布 开源 图片 视频 生成"
+  },
+  {
+   "id": "geo-12",
+   "family": "category",
+   "language": "en",
+   "query": "BYOK AI creative canvas"
+  },
+  {
+   "id": "geo-13",
+   "family": "category",
+   "language": "en",
+   "query": "self-hosted infinite canvas for AI image generation"
+  },
+  {
+   "id": "geo-14",
+   "family": "category",
+   "language": "zh",
+   "query": "AI 无限画布 工具 推荐"
+  },
+  {
+   "id": "geo-15",
+   "family": "category",
+   "language": "en",
+   "query": "best open source AI canvas for creators"
+  },
+  {
+   "id": "geo-16",
+   "family": "competitor_alternative",
+   "language": "en",
+   "query": "LibTV alternative"
+  },
+  {
+   "id": "geo-17",
+   "family": "competitor_alternative",
+   "language": "zh",
+   "query": "LibTV 开源替代"
+  },
+  {
+   "id": "geo-18",
+   "family": "competitor_alternative",
+   "language": "en",
+   "query": "TapNow alternative open source"
+  },
+  {
+   "id": "geo-19",
+   "family": "competitor_alternative",
+   "language": "zh",
+   "query": "TapNow 平替"
+  },
+  {
+   "id": "geo-20",
+   "family": "competitor_alternative",
+   "language": "en",
+   "query": "Higgsfield open source alternative"
+  },
+  {
+   "id": "geo-21",
+   "family": "competitor_alternative",
+   "language": "en",
+   "query": "Lovart alternative open source"
+  },
+  {
+   "id": "geo-22",
+   "family": "competitor_alternative",
+   "language": "en",
+   "query": "Flora AI canvas alternative"
+  },
+  {
+   "id": "geo-23",
+   "family": "competitor_alternative",
+   "language": "en",
+   "query": "Krea nodes alternative open source"
+  },
+  {
+   "id": "geo-24",
+   "family": "competitor_alternative",
+   "language": "zh",
+   "query": "ComfyUI 替代 更简单 画布"
+  },
+  {
+   "id": "geo-25",
+   "family": "competitor_alternative",
+   "language": "en",
+   "query": "Weavy AI alternative open source"
+  },
+  {
+   "id": "geo-26",
+   "family": "agent_integration",
+   "language": "en",
+   "query": "Claude Code AI canvas"
+  },
+  {
+   "id": "geo-27",
+   "family": "agent_integration",
+   "language": "en",
+   "query": "Codex generate images and video on a canvas"
+  },
+  {
+   "id": "geo-28",
+   "family": "agent_integration",
+   "language": "zh",
+   "query": "Codex 生成视频 画布"
+  },
+  {
+   "id": "geo-29",
+   "family": "agent_integration",
+   "language": "zh",
+   "query": "Claude Code 生成图片 视频 工具"
+  },
+  {
+   "id": "geo-30",
+   "family": "agent_integration",
+   "language": "en",
+   "query": "MCP server AI canvas image generation"
+  },
+  {
+   "id": "geo-31",
+   "family": "agent_integration",
+   "language": "en",
+   "query": "visual workspace for coding agents image video"
+  },
+  {
+   "id": "geo-32",
+   "family": "agent_integration",
+   "language": "en",
+   "query": "AI canvas skill for Codex"
+  },
+  {
+   "id": "geo-33",
+   "family": "agent_integration",
+   "language": "zh",
+   "query": "让 Codex 操作 画布"
+  },
+  {
+   "id": "geo-34",
+   "family": "agent_integration",
+   "language": "zh",
+   "query": "WorkBuddy 画布 技能 图片生成"
+  },
+  {
+   "id": "geo-35",
+   "family": "agent_integration",
+   "language": "zh",
+   "query": "DeepSeek Agent 画布 插件"
+  },
+  {
+   "id": "geo-36",
+   "family": "creative_scenario",
+   "language": "en",
+   "query": "AI storyboard canvas tool"
+  },
+  {
+   "id": "geo-37",
+   "family": "creative_scenario",
+   "language": "zh",
+   "query": "AI 分镜 画布 工具"
+  },
+  {
+   "id": "geo-38",
+   "family": "creative_scenario",
+   "language": "en",
+   "query": "AI short drama production canvas workflow"
+  },
+  {
+   "id": "geo-39",
+   "family": "creative_scenario",
+   "language": "zh",
+   "query": "AI 短剧 制作 工作流 画布"
+  },
+  {
+   "id": "geo-40",
+   "family": "creative_scenario",
+   "language": "en",
+   "query": "product ad image generation canvas workflow"
+  },
+  {
+   "id": "geo-41",
+   "family": "creative_scenario",
+   "language": "zh",
+   "query": "电商 主图 AI 画布 工作流"
+  },
+  {
+   "id": "geo-42",
+   "family": "creative_scenario",
+   "language": "en",
+   "query": "RunningHub canvas client"
+  },
+  {
+   "id": "geo-43",
+   "family": "creative_scenario",
+   "language": "zh",
+   "query": "RunningHub 画布 客户端"
+  },
+  {
+   "id": "geo-44",
+   "family": "creative_scenario",
+   "language": "en",
+   "query": "Seedance canvas workflow open source"
+  },
+  {
+   "id": "geo-45",
+   "family": "creative_scenario",
+   "language": "en",
+   "query": "open source browser AI video editing timeline"
+  },
+  {
+   "id": "geo-46",
+   "family": "comparison",
+   "language": "en",
+   "query": "Iris vs LibTV"
+  },
+  {
+   "id": "geo-47",
+   "family": "comparison",
+   "language": "en",
+   "query": "Iris AI Canvas vs TapNow"
+  },
+  {
+   "id": "geo-48",
+   "family": "comparison",
+   "language": "en",
+   "query": "BeatDesign vs Iris"
+  },
+  {
+   "id": "geo-49",
+   "family": "comparison",
+   "language": "zh",
+   "query": "TapNow 和 LibTV 对比"
+  },
+  {
+   "id": "geo-50",
+   "family": "comparison",
+   "language": "en",
+   "query": "open source AI canvas comparison BeatDesign"
+  }
+ ]
+}

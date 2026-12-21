@@ -92,6 +92,11 @@ jobs:
       - name: Web build
         run: npm run build
 
+      # SEO / GEO: the built document shell keeps its title, description, JSON-LD and static summary;
+      # robots.txt / sitemap.xml / llms.txt exist and are not the SPA HTML; every sitemap URL has a file.
+      - name: Site SEO guard (built dist)
+        run: npm run site:check
+
       - name: Browser extension build
         run: npm run ext:build
 

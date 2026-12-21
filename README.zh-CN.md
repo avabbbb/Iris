@@ -7,6 +7,11 @@
 </p>
 
 <p align="center">
+  <strong>Iris AI 画布（Iris AI Canvas）</strong>是开源、本地优先的 AI 无限画布，用来做图片和视频生成，也是 Coding Agent 的可视化工作区：图片、视频、音频、文本都是画布上的节点，模型用你自己的密钥（BYOK），Codex、Claude Code 等 Agent 读写你眼前的同一张画布，每次付费生成都由你确认。<br />
+  <sub>Iris AI Canvas · 原名 Flovart · <a href="https://github.com/avabbbb/Iris">github.com/avabbbb/Iris</a> · <a href="https://iris.avabbbb.com">iris.avabbbb.com</a> · <a href="https://iris.avabbbb.com/zh/about">中文介绍</a> · <a href="https://iris.avabbbb.com/guides/claude-code-ai-canvas">Claude Code 指南</a> · <a href="https://iris.avabbbb.com/guides/codex-image-video">Codex 指南</a></sub>
+</p>
+
+<p align="center">
   <strong>在空间中思考，以任何合适的方式创作，始终掌握作品的控制权。</strong>
 </p>
 

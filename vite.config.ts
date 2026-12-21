@@ -6,6 +6,8 @@ import { configDefaults } from 'vitest/config';
 import { llmProxyPlugin } from './server/viteLlmProxyPlugin';
 import { evalReviewPlugin } from './server/viteEvalReviewPlugin';
 import { checkBuildEnv, formatFindings } from './scripts/check-build-env.mjs';
+// Static product pages + robots.txt / sitemap.xml / llms.txt for iris.avabbbb.com (docs/site → dist/, build only).
+import { staticSitePlugin } from './scripts/site/build-site.mjs';
 
 // 生产构建前校验 VITE_* 环境（扩展 ID 非空且有效、旁加载 ID 与 manifest key 一致、没有拼错的变量名）。
 // 06d1647 之前生产构建没有扩展 ID，线上配不上对，构建却毫无报错。
@@ -58,7 +60,7 @@ export default defineConfig(() => {
           ignored: (p: string) => p.replaceAll(path.sep, '/').split('/').some((s) => s === 'target' || s === '.git' || s === '.tmp'),
         },
       },
-      plugins: [buildEnvCheckPlugin(), tailwindcss(), react(), llmProxyPlugin(), evalReviewPlugin()],
+      plugins: [buildEnvCheckPlugin(), tailwindcss(), react(), llmProxyPlugin(), evalReviewPlugin(), staticSitePlugin()],
       // 排除独立 HTML 文件，避免 esbuild 扫描其内联脚本报错
       optimizeDeps: {
         entries: ['index.html'],

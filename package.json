@@ -26,6 +26,8 @@
     "release:secret-audit": "node scripts/release-secret-audit.mjs",
     "release:dependency-audit": "npm audit --registry=https://registry.npmjs.org --audit-level=high",
     "docs:check": "node scripts/check-docs-contract.mjs",
+    "site:build": "node scripts/site/build-site.mjs --out dist",
+    "site:check": "node scripts/site/check-site.mjs dist",
     "guard:portability": "node scripts/check-portability.mjs",
     "guard:module-case": "node scripts/check-module-case.mjs",
     "guard:architecture": "node scripts/check-architecture.mjs",

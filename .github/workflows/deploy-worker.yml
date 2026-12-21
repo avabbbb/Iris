@@ -34,6 +34,9 @@ jobs:
           export VITE_APP_COMMIT_SHA="${GITHUB_SHA}"
           npx vite build
 
+      - name: Site SEO guard (built dist)
+        run: npm run site:check
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

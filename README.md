@@ -7,6 +7,11 @@
 </p>
 
 <p align="center">
+  <strong>Iris AI Canvas</strong> is an open-source, local-first AI infinite canvas for image and video generation, and the visual workspace for coding agents: you lay out images, videos, audio and notes as nodes, generate with your own model keys (BYOK), and Codex, Claude Code or another agent reads and edits the same canvas you see, with every paid run confirmed by you.<br />
+  <sub>Iris AI Canvas · formerly Flovart · <a href="https://github.com/avabbbb/Iris">github.com/avabbbb/Iris</a> · <a href="https://iris.avabbbb.com">iris.avabbbb.com</a> · <a href="https://iris.avabbbb.com/about">About</a> · <a href="https://iris.avabbbb.com/guides/claude-code-ai-canvas">Claude Code guide</a> · <a href="https://iris.avabbbb.com/guides/codex-image-video">Codex guide</a></sub>
+</p>
+
+<p align="center">
   <strong>Think spatially. Create with anything. Stay in control.</strong><br />
   <sub>在空间中思考，以任何合适的方式创作，始终掌握作品的控制权</sub>
 </p>

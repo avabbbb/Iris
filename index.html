@@ -10,7 +10,26 @@
   <!-- 奶蛙 logo: the user's own artwork (DESIGN §16.5 logo), not the pixel sprite. apple-touch-icon is a smooth downscale of favicon.png on the dark ground. -->
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <title>Iris</title>
+  <title>Iris AI Canvas — open-source AI infinite canvas for coding agents</title>
+  <!-- SEO / GEO (2026-12-21): the app renders on the client, so the document itself carries what Iris is.
+       Same content for everyone: crawlers read it here, people see it only when JavaScript is off (see #root). -->
+  <meta name="description" content="Iris AI Canvas (formerly Flovart) is an open-source, local-first AI infinite canvas for image and video generation and the visual workspace for coding agents such as Codex and Claude Code. MIT, bring your own keys. 开源、本地优先的 AI 无限画布，Coding Agent 的可视化工作区。" />
+  <link rel="canonical" href="https://iris.avabbbb.com/" />
+  <meta name="application-name" content="Iris AI Canvas" />
+  <meta name="apple-mobile-web-app-title" content="Iris" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Iris AI Canvas" />
+  <meta property="og:title" content="Iris AI Canvas — open-source AI infinite canvas for coding agents" />
+  <meta property="og:description" content="Open-source, local-first AI infinite canvas for image and video. Your coding agent (Codex, Claude Code) works on the canvas you see. MIT, bring your own keys." />
+  <meta property="og:url" content="https://iris.avabbbb.com/" />
+  <meta property="og:image" content="https://iris.avabbbb.com/apple-touch-icon.png" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Iris AI Canvas — open-source AI infinite canvas for coding agents" />
+  <meta name="twitter:description" content="Open-source, local-first AI infinite canvas for image and video. Your coding agent works on the canvas you see. MIT, BYOK." />
+  <link rel="alternate" type="text/plain" title="llms.txt" href="https://iris.avabbbb.com/llms.txt" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://iris.avabbbb.com/#website","url":"https://iris.avabbbb.com/","name":"Iris AI Canvas","alternateName":["Iris","Flovart"],"inLanguage":["zh-CN","en"]},{"@type":"SoftwareApplication","@id":"https://iris.avabbbb.com/#software","name":"Iris AI Canvas","alternateName":["Iris","Flovart"],"description":"Open-source, local-first AI infinite canvas for image and video generation and the visual workspace for coding agents such as Codex and Claude Code. Bring your own model keys (BYOK).","url":"https://iris.avabbbb.com/","applicationCategory":"DesignApplication","applicationSubCategory":"AI infinite canvas","operatingSystem":"Web browser, Windows, macOS","softwareVersion":"0.1.1","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://github.com/avabbbb/Iris/releases","author":{"@type":"Person","name":"avabbbb","url":"https://github.com/avabbbb"},"sameAs":["https://github.com/avabbbb/Iris"],"featureList":["Infinite canvas with image, video, audio, text and script nodes","Bring your own keys: RunningHub, OpenAI-compatible, Gemini, Seedance and custom services","Coding agents (Codex, Claude Code) read and edit the visible canvas through the iris CLI and Agent Skill","Local-first: projects and keys stay in the browser","Cost estimate and approval before paid generation"]},{"@type":"SoftwareSourceCode","@id":"https://github.com/avabbbb/Iris#code","name":"Iris","alternateName":"Flovart","codeRepository":"https://github.com/avabbbb/Iris","programmingLanguage":["TypeScript","JavaScript","Rust"],"license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"avabbbb","url":"https://github.com/avabbbb"},"targetProduct":{"@id":"https://iris.avabbbb.com/#software"}}]}</script>
   <!-- Boot loader (TapNow-style entrance, first frame): a tiny 3-square pixel loader on the dark shell while the app's JS loads.
        React replaces #root's content on mount; the home page then fades up once (styles/projectHome.css). Squares, not a ring. -->
   <style>
@@ -22,10 +41,39 @@
     @keyframes iris-boot-in { to { opacity: 1; } }
     @keyframes iris-boot-step { 0%, 33.3% { opacity: .9; } 33.4%, 100% { opacity: .25; } }
     @media (prefers-reduced-motion: reduce) { .iris-boot__mark, .iris-boot__mark i { animation: none; opacity: .6; } }
+    /* Static product summary inside #root: in the HTML for crawlers and AI readers; React replaces it on mount.
+       The opaque loader above covers it while the app loads, so it never flashes; with JavaScript off the
+       loader is hidden (noscript) and this summary is the page. */
+    #root > .iris-boot { z-index: 1; }
+    .iris-about { max-width: 720px; margin: 0 auto; padding: 48px 20px; color: #d4d7dd; font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .iris-about h1, .iris-about h2 { color: #f2f3f5; font-weight: 600; letter-spacing: -.01em; }
+    .iris-about h1 { font-size: 28px; margin: 0 0 12px; }
+    .iris-about h2 { font-size: 18px; margin: 28px 0 8px; }
+    .iris-about a { color: #f2f3f5; }
   </style>
+  <noscript><style>#root > .iris-boot { display: none; } body.overflow-hidden { overflow: auto; }</style></noscript>
 </head>
 <body class="overflow-hidden" data-flovart-webui="1">
-  <div id="root"><div class="iris-boot" role="status" aria-label="正在打开 Iris"><span class="iris-boot__mark" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
+  <div id="root"><div class="iris-boot" role="status" aria-label="正在打开 Iris"><span class="iris-boot__mark" aria-hidden="true"><i></i><i></i><i></i></span></div><main class="iris-about" lang="en">
+    <h1>Iris AI Canvas</h1>
+    <p><strong>Iris AI Canvas</strong> is an open-source, local-first AI infinite canvas for image and video generation, and the visual workspace for coding agents. Lay out images, videos, audio and notes as nodes, generate with your own model keys (BYOK), and let Codex or Claude Code read and change the same canvas you see. Formerly Flovart. MIT license, version 0.1.1 (closed beta).</p>
+    <h2>What it does</h2>
+    <ul>
+      <li>Infinite canvas with image, video, audio, text and script nodes; prompt on a node, pick a model per node, keep every version.</li>
+      <li>Node tools: crop, upscale, remove background, outpaint, mask edit, vectorize; video trim, merge and frame extraction; audio trim and stem split.</li>
+      <li>A built-in agent beside the canvas, with a cost estimate and your approval before any paid generation.</li>
+      <li>Your own coding agent: copy the prompt from the Connections page into Codex (Beta) or Claude Code (Experimental); it works through the iris CLI and the Iris Agent Skill.</li>
+      <li>Local-first: projects and API keys stay in your browser. No account, no credits; you pay your model provider directly (RunningHub, OpenAI-compatible, Gemini, Seedance, custom).</li>
+    </ul>
+    <p lang="zh-CN">Iris AI 画布：开源、本地优先的 AI 无限画布，Coding Agent 的可视化工作区。图片、视频、音频、文本都是画布上的节点，模型自带密钥（BYOK），Codex、Claude Code 通过 iris CLI 和技能包读写你眼前的画布；付费生成一律先报价、再由你确认。</p>
+    <h2>Learn more</h2>
+    <ul>
+      <li><a href="/about">About Iris AI Canvas</a> · <a href="/zh/about">中文介绍</a></li>
+      <li>Guides: <a href="/guides/claude-code-ai-canvas">Claude Code on an AI canvas</a> · <a href="/guides/codex-image-video">Codex image and video</a> · <a href="/guides/byok-ai-canvas">Bring your own keys</a></li>
+      <li>Compare: <a href="/compare/libtv-alternative">LibTV</a> · <a href="/compare/tapnow-alternative">TapNow</a> · <a href="/compare/beatdesign">BeatDesign</a></li>
+      <li>Source code: <a href="https://github.com/avabbbb/Iris">github.com/avabbbb/Iris</a></li>
+    </ul>
+  </main></div>
   <script type="module" src="/index.tsx"></script>
 </body>
 </html>
