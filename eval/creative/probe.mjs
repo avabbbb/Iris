@@ -38,11 +38,13 @@ import { creativeChecksVersion } from '../lib/checks-version.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const PROBE_SCHEMA = 'iris.creative-checks/1';
+// 1.1.0 (2026-12-21): the delivery-format conventions (common aspect, short side) apply to final deliverables only;
+// asset sheets, three-view / reference sheets, keyframes and other intermediates record them as n/a (不适用).
 // version = the semver a person bumps when a check's meaning changes; hash = the content hash of this file
 // (eval/lib/checks-version.mjs, the same `chk_` versioning as the chat checks), so any edit is visible on every result.
 export const VERIFIER = Object.freeze({
   id: 'iris-creative-probe',
-  version: '1.0.0',
+  version: '1.1.0',
   hash: creativeChecksVersion(),
 });
 
@@ -426,6 +428,38 @@ export function evaluateMeasure(measure, facts, ctx = {}) {
 
 // ----------------------------------------------------------------------------------------------- library profile
 
+// ----------------------------------------------------------------------------------------------- delivery scope
+
+// Words that mark an intermediate asset (made to feed a later step, not handed over as is).
+const INTERMEDIATE = /asset[-_ ]?sheets?|ref(?:erence)?[-_ ]?(?:sheet|image|board)s?|\breference\b|three[-_ ]?view|turn[-_ ]?around|(?:model|character|prop|style)[-_ ]?sheets?|key[-_ ]?frames?|first[-_ ]?frame|start[-_ ]?frame|storyboard|mood[-_ ]?board|intermediate|\bdraft\b|三视图|设定图|设定|道具表|站位图|母板|参考图|关键帧|首帧|尾帧|分镜|中间素材|素材表/i;
+// Words that mark a final deliverable (what the user publishes or hands over).
+const DELIVERABLE = /\bfinal\b|deliverable|poster|\bcover\b|thumbnail|social[-_ ]?(?:cut|post|video)?|short[-_ ]?video|\breel\b|trailer|finished[-_ ]?(?:film|video)|成片|海报|封面|短视频|社媒|交付物|宣传片|竖版成片|横版成片/i;
+
+const words = value => (Array.isArray(value) ? value.join(' ') : String(value ?? ''));
+
+/**
+ * Whether a library item is a final deliverable (finished video, poster, cover, social cut), so the delivery-format
+ * conventions apply to it. Order: an explicit `deliverable: true|false` on the item; then its tags / family / role /
+ * kind (an intermediate marker wins over a deliverable one: "poster asset sheet" is still a sheet); then the brief
+ * text, same order. Nothing that says "deliverable" → not a deliverable (the convention is n/a, never a fail).
+ * Returns { deliverable, reason }.
+ */
+export function deliveryScope(item = {}) {
+  if (typeof item.deliverable === 'boolean') return { deliverable: item.deliverable, reason: item.deliverable ? '标为交付物' : '标为非交付物' };
+  const structured = [words(item.tags), words(item.family), words(item.role), words(item.kind)].join(' ');
+  const brief = words(item.brief);
+  for (const [text, where] of [[structured, '标签'], [brief, '任务']]) {
+    const mid = text.match(INTERMEDIATE);
+    if (mid) return { deliverable: false, reason: `中间素材（${where}：${mid[0]}）` };
+    const fin = text.match(DELIVERABLE);
+    if (fin) return { deliverable: true, reason: `交付物（${where}：${fin[0]}）` };
+  }
+  return { deliverable: false, reason: '没有标成交付物' };
+}
+
+/** Library checks that only apply to final deliverables. */
+export const DELIVERABLE_ONLY = new Set(['common-aspect', 'short-side']);
+
 /**
  * The measured expectations every library item gets (the library has no per-item brief expectations): the file
  * decodes and is the frozen artifact, matches the manifest, and meets the Iris delivery conventions.
@@ -436,9 +470,9 @@ export function libraryProfile(item) {
     { id: 'frozen-artifact', text: 'SHA-256 和 manifest 记录的一致（冻结的产物没被换过）', origin: 'iris-convention', measure: { check: 'sha_matches' } },
   ];
   if (item.width && item.height) list.push({ id: 'size-matches-manifest', text: `尺寸和 manifest 记录的一致（${item.width}×${item.height}）`, origin: 'brief', measure: { check: 'size', width: item.width, height: item.height } });
-  list.push({ id: 'common-aspect', text: '画幅是常见比例之一（16:9、9:16、4:3、3:4、1:1、4:5、3:2、2:3、21:9，误差 ≤ 1%），交付时不用再裁', origin: 'iris-convention', measure: { check: 'common_aspect', tol: 0.01 } });
+  list.push({ id: 'common-aspect', text: '画幅是常见比例之一（16:9、9:16、4:3、3:4、1:1、4:5、3:2、2:3、21:9，误差 ≤ 1%），交付时不用再裁', origin: 'iris-convention', scope: 'deliverable', measure: { check: 'common_aspect', tol: 0.01 } });
   if (item.kind === 'image') {
-    list.push({ id: 'short-side', text: '短边 ≥ 720 px（能当 720p 关键帧用）', origin: 'iris-convention', measure: { check: 'min_short_side', px: 720 } });
+    list.push({ id: 'short-side', text: '短边 ≥ 720 px（交付清晰度）', origin: 'iris-convention', scope: 'deliverable', measure: { check: 'min_short_side', px: 720 } });
   } else {
     if (item.durationSec) list.push({ id: 'duration-matches-manifest', text: `时长和 manifest 记录的一致（${item.durationSec} s ±0.1）`, origin: 'brief', measure: { check: 'duration', value: item.durationSec, tol: 0.1 } });
     list.push(
@@ -471,27 +505,41 @@ export function probeLibrary(dir, { now = new Date().toISOString(), probe = prob
   const items = manifest.map(item => {
     const file = join(dir, ...String(item.media).split('/'));
     const facts = probe(file);
-    const results = libraryProfile(item).map(entry => ({ id: entry.id, text: entry.text, kind: entry.kind, origin: entry.origin, ...evaluateMeasure(entry.measure, facts, { item }) })).filter(r => r.status !== 'n/a');
-    return { itemId: item.id, artifactHash: facts.sha256 ?? null, verifier: VERIFIER, facts: COMPACT(facts), results };
+    const scope = deliveryScope(item);
+    const results = libraryProfile(item).map(entry => {
+      const head = { id: entry.id, text: entry.text, kind: entry.kind, origin: entry.origin };
+      // Delivery-format conventions on an intermediate: recorded as n/a (不适用), counted neither as pass nor fail.
+      if (entry.scope === 'deliverable' && !scope.deliverable) return { ...head, scope: 'deliverable', status: 'n/a', measured: null, expected: '只查成片交付物', note: scope.reason };
+      return { ...head, ...(entry.scope ? { scope: entry.scope } : {}), ...evaluateMeasure(entry.measure, facts, { item }) };
+    }).filter(r => r.status !== 'n/a' || r.scope === 'deliverable');
+    return { itemId: item.id, artifactHash: facts.sha256 ?? null, verifier: VERIFIER, deliverable: scope.deliverable, facts: COMPACT(facts), results };
   });
   return { schema: PROBE_SCHEMA, verifier: VERIFIER, generatedAt: now, source: 'local generation library', items, summary: summarizeChecks(items) };
 }
 
-/** Items passing every measured check, and the failing checks by count. */
+/**
+ * Items passing every applicable measured check, and the failing checks by count. n/a (不适用) results count
+ * neither as pass nor as fail and are left out of `checks`; they are tallied apart in `notApplicable`.
+ */
 export function summarizeChecks(items) {
   const failing = {};
   const unknownBy = {};
+  const naBy = {};
   for (const item of items) for (const r of item.results) {
     if (r.status === 'fail') failing[r.id] = (failing[r.id] ?? 0) + 1;
     if (r.status === 'unknown') unknownBy[r.id] = (unknownBy[r.id] ?? 0) + 1;
+    if (r.status === 'n/a') naBy[r.id] = (naBy[r.id] ?? 0) + 1;
   }
+  const byCount = table => Object.entries(table).sort((a, b) => b[1] - a[1]).map(([id, count]) => ({ id, count }));
   return {
     items: items.length,
-    allPass: items.filter(item => item.results.every(r => r.status === 'pass')).length,
+    allPass: items.filter(item => item.results.every(r => r.status === 'pass' || r.status === 'n/a')).length,
     anyFail: items.filter(item => item.results.some(r => r.status === 'fail')).length,
-    checks: items.reduce((n, item) => n + item.results.length, 0),
-    failingChecks: Object.entries(failing).sort((a, b) => b[1] - a[1]).map(([id, count]) => ({ id, count })),
-    unknownChecks: Object.entries(unknownBy).sort((a, b) => b[1] - a[1]).map(([id, count]) => ({ id, count })),
+    checks: items.reduce((n, item) => n + item.results.filter(r => r.status !== 'n/a').length, 0),
+    notApplicable: items.reduce((n, item) => n + item.results.filter(r => r.status === 'n/a').length, 0),
+    failingChecks: byCount(failing),
+    unknownChecks: byCount(unknownBy),
+    notApplicableChecks: byCount(naBy),
   };
 }
 
@@ -558,7 +606,7 @@ function main(argv) {
     const file = args.out ? resolve(String(args.out)) : join(dir, 'creative-checks.json');
     writeFileSync(file, JSON.stringify(doc, null, 2) + '\n');
     const s = doc.summary;
-    console.log(`${s.items} items, ${s.checks} measured checks; all pass: ${s.allPass}; any fail: ${s.anyFail}`);
+    console.log(`${s.items} items, ${s.checks} measured checks (${s.notApplicable} n/a); all pass: ${s.allPass}; any fail: ${s.anyFail}`);
     for (const row of s.failingChecks) console.log(`  fail ×${row.count}  ${row.id}`);
     for (const row of s.unknownChecks) console.log(`  unknown ×${row.count}  ${row.id}`);
     console.log(`→ ${file}`);

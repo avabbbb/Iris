@@ -26,6 +26,10 @@ const CHECKS: GenChecksDocument = {
       { id: 'common-aspect', text: '画幅是常见比例之一', kind: 'measured', origin: 'iris-convention', status: 'fail', measured: '1408×768 (1.833, nearest 16:9 off 3.1%)', expected: 'one of 16:9 …' },
       { id: 'lufs', text: '有声音时整体响度 -14 LUFS（±1.5）', kind: 'measured', origin: 'iris-convention', status: 'unknown', measured: null, expected: '-14 LUFS ±1.5' },
     ] },
+    { itemId: 'p2', artifactHash: 'y', verifier, deliverable: false, results: [
+      { id: 'decodes', text: '文件能完整解码', kind: 'measured', origin: 'iris-convention', status: 'pass', measured: 'decodes', expected: 'decodes' },
+      { id: 'common-aspect', text: '画幅是常见比例之一', kind: 'measured', origin: 'iris-convention', scope: 'deliverable', status: 'n/a', measured: null, expected: '只查成片交付物', note: '中间素材（标签：asset-sheet）' },
+    ] },
   ],
 };
 
@@ -62,6 +66,23 @@ describe('生成 · 检查清单（脚本测量）', () => {
     expect(rows[2]).toHaveTextContent('实测 —');
     expect(block).toHaveTextContent('iris-creative-probe 1.0.0');
     expect(document.body.textContent).not.toMatch(/评分|打分|总分|\/ ?5 分/);
+  });
+
+  it('不适用 rows (a convention on an intermediate) count neither as pass nor fail and do not flag the item', async () => {
+    const genClient = createGenBrowserClient(file => `blob:test/${file.name}`);
+    await genClient.importFiles!(picked(true));
+    render(<EvalReviewWorkbench initialClient={createBrowserClient()} initialGenClient={genClient} initialView="gen" />);
+    await screen.findByTestId('evr-gen-queue');
+    expect(screen.getAllByTestId('evr-gen-check-tag')).toHaveLength(1);
+    fireEvent.click(screen.getAllByTestId('evr-gen-item')[1]);
+    const block = await screen.findByTestId('evr-gen-checks');
+    expect(block).toHaveTextContent('检查 · 脚本测量 1 / 1 通过 · 1 项不适用');
+    const rows = within(block).getAllByTestId('evr-gen-check');
+    expect(rows.map(row => row.getAttribute('data-status'))).toEqual(['pass', 'n/a']);
+    expect(rows[1]).toHaveTextContent('不适用：画幅是常见比例之一');
+    expect(rows[1]).toHaveTextContent('不适用：中间素材（标签：asset-sheet），只查成片交付物');
+    expect(rows[1]).not.toHaveTextContent('实测');
+    expect(rows[1]).not.toHaveTextContent('不通过');
   });
 
   it('without creative-checks.json there is no checklist and no flag (nothing invented)', async () => {

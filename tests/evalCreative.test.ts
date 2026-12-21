@@ -2,7 +2,7 @@
 // 创作 brief 评测（改编自 Cinetic 的评测设计，MIT）：briefs.json 的格式和标签、媒体探针（用 ffmpeg 现做的小样片，
 // 没有 ffmpeg 时跳过）、冻结基线和检查漂移、规则台账、回合报告的固定章节、A/B 理由的口味 / 手艺分流。全部离线、不花钱。
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { creativeFindings } from '../eval/analysis/creative-findings.mjs';
 import { creativeChecksVersion } from '../eval/lib/checks-version.mjs';
 import { FROZEN_FILE, freezeOutputs, gradeDrift, verifyFrozen } from '../eval/creative/frozen.mjs';
 import { HOUSE_RULES, HOUSE_RULES_VERSION } from '../eval/creative/house-rules.mjs';
-import { CHECKS, evaluateMeasure, hasFfmpeg, libraryProfile, parseCsv, parseSrt, probeBriefRun, probeFile, VERIFIER } from '../eval/creative/probe.mjs';
+import { CHECKS, DELIVERABLE_ONLY, deliveryScope, evaluateMeasure, hasFfmpeg, libraryProfile, parseCsv, parseSrt, probeBriefRun, probeFile, probeLibrary, summarizeChecks, VERIFIER } from '../eval/creative/probe.mjs';
 import { briefErrors, briefStats, ledgerErrors, planCreativeRound } from '../eval/creative/round.mjs';
 import { buildRoundReport, exampleRoundData, REPORT_SECTIONS } from '../eval/creative/round-report.mjs';
 import { GEN_COMPARISON_SCHEMA, genComparisonError, genPairId, latestGenComparisons } from '../eval/review/gen-shape.mjs';
@@ -90,6 +90,79 @@ describe('probe checks on facts (no ffmpeg needed)', () => {
     expect(idle).toContain('bt709');
     expect(VERIFIER).toMatchObject({ id: 'iris-creative-probe', version: expect.stringMatching(/^\d+\.\d+\.\d+$/), hash: expect.stringMatching(/^chk_[0-9a-f]{12}$/) });
     expect(VERIFIER.hash).toBe(creativeChecksVersion());
+  });
+});
+
+describe('delivery-format conventions apply to final deliverables only (probe 1.1.0)', () => {
+  it('tells intermediates (asset / three-view / reference sheets, keyframes) from deliverables (film, poster, cover, social cut)', () => {
+    expect(deliveryScope({ family: 'asset-sheet' }).deliverable).toBe(false);
+    expect(deliveryScope({ tags: ['three-view'] }).deliverable).toBe(false);
+    expect(deliveryScope({ tags: ['reference-sheet'] }).deliverable).toBe(false);
+    expect(deliveryScope({ family: 'keyframe', brief: '结尾关键帧' }).deliverable).toBe(false);
+    expect(deliveryScope({ brief: '领导徒步装三视图（正 / 侧 / 背）' }).deliverable).toBe(false);
+    expect(deliveryScope({ tags: ['poster'] }).deliverable).toBe(true);
+    expect(deliveryScope({ family: 'social-cut' }).deliverable).toBe(true);
+    expect(deliveryScope({ kind: 'video', tags: ['final'] }).deliverable).toBe(true);
+    expect(deliveryScope({ brief: '活动海报，竖版' }).deliverable).toBe(true);
+    expect(deliveryScope({ brief: '公众号封面图' }).deliverable).toBe(true);
+    // an intermediate marker wins over a deliverable word ("a poster's asset sheet" is still a sheet)
+    expect(deliveryScope({ tags: ['poster', 'asset-sheet'] }).deliverable).toBe(false);
+    // tags speak before the brief; an explicit flag before both
+    expect(deliveryScope({ tags: ['poster'], brief: '照参考图做' }).deliverable).toBe(true);
+    expect(deliveryScope({ deliverable: true, family: 'asset-sheet' }).deliverable).toBe(true);
+    expect(deliveryScope({ deliverable: false, tags: ['poster'] }).deliverable).toBe(false);
+    // nothing says deliverable → not one (n/a, never a fail); a bare media kind is not enough
+    expect(deliveryScope({ kind: 'image' })).toEqual({ deliverable: false, reason: '没有标成交付物' });
+    expect(deliveryScope({ kind: 'video', family: 'live2d-idle-i2v' }).deliverable).toBe(false);
+    expect([...DELIVERABLE_ONLY].sort()).toEqual(['common-aspect', 'short-side']);
+    for (const entry of libraryProfile({ id: 'x', kind: 'image', width: 704, height: 768 }) as Array<{ id: string; scope?: string }>) expect(entry.scope === 'deliverable').toBe(DELIVERABLE_ONLY.has(entry.id));
+  });
+
+  it('a 704×768 three-view sheet records 不适用 for aspect and short side; a poster of the same size fails them; n/a counts neither way', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'iris-scope-'));
+    try {
+      mkdirSync(join(dir, 'media'));
+      const rows = [
+        { id: 'sheet', kind: 'image', media: 'media/sheet.png', family: 'asset-sheet', brief: '雪山装三视图', width: 704, height: 768, sha256: 'aa' },
+        { id: 'poster', kind: 'image', media: 'media/poster.png', tags: ['poster'], brief: '活动海报', width: 704, height: 768, sha256: 'bb' },
+        { id: 'cover', kind: 'image', media: 'media/cover.png', tags: ['cover'], brief: '封面', width: 1080, height: 1350, sha256: 'cc' },
+      ];
+      writeFileSync(join(dir, 'manifest.jsonl'), rows.map(row => JSON.stringify(row)).join('\n'));
+      const facts: Record<string, { file: string; exists: boolean; decodes: boolean; [key: string]: unknown }> = {
+        sheet: { file: 'sheet.png', exists: true, decodes: true, kind: 'image', sha256: 'aa', width: 704, height: 768 },
+        poster: { file: 'poster.png', exists: true, decodes: true, kind: 'image', sha256: 'bb', width: 704, height: 768 },
+        cover: { file: 'cover.png', exists: true, decodes: true, kind: 'image', sha256: 'cc', width: 1080, height: 1350 },
+      };
+      const doc = probeLibrary(dir, { now: 't', probe: (file: string) => facts[file.split(/[\\/]/).pop()!.replace('.png', '')] });
+      type Row = { id: string; status: string; scope?: string; measured: unknown; note?: string };
+      const byId: Record<string, { deliverable: boolean; results: Row[] }> = Object.fromEntries((doc.items as unknown as Array<{ itemId: string; deliverable: boolean; results: Row[] }>).map(item => [item.itemId, item]));
+      const status = (id: string, check: string) => byId[id].results.find(r => r.id === check)!;
+      expect(byId.sheet.deliverable).toBe(false);
+      expect(status('sheet', 'common-aspect')).toMatchObject({ status: 'n/a', scope: 'deliverable', measured: null });
+      expect(status('sheet', 'common-aspect').note ?? '').toContain('asset-sheet');
+      expect(status('sheet', 'short-side')).toMatchObject({ status: 'n/a' });
+      expect(status('sheet', 'decodes').status).toBe('pass');
+      expect(status('poster', 'common-aspect').status).toBe('fail');
+      expect(status('poster', 'short-side').status).toBe('fail');
+      expect(status('cover', 'common-aspect').status).toBe('pass');
+      expect(doc.summary).toMatchObject({ items: 3, allPass: 2, anyFail: 1, notApplicable: 2, notApplicableChecks: [{ id: 'common-aspect', count: 1 }, { id: 'short-side', count: 1 }] });
+      expect(doc.summary.checks).toBe(doc.items.reduce((n: number, item: { results: unknown[] }) => n + item.results.length, 0) - 2);
+      expect(doc.verifier).toEqual(VERIFIER);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('summary: an item whose only non-pass rows are n/a passes; an unknown still blocks all-pass', () => {
+    const row = (status: string) => ({ id: status, status });
+    const s = summarizeChecks([{ results: [row('pass'), row('n/a')] }, { results: [row('pass'), row('unknown')] }, { results: [row('fail'), row('n/a')] }]);
+    expect(s).toMatchObject({ items: 3, allPass: 1, anyFail: 1, checks: 4, notApplicable: 2 });
+  });
+
+  it('the checker version moved: 1.1.0 and a fresh chk_ hash, so drift reports show a changed verifier', () => {
+    expect(VERIFIER.version).toBe('1.1.0');
+    expect(VERIFIER.hash).toBe(creativeChecksVersion());
+    expect(VERIFIER.hash).not.toBe('chk_f977cfd5a206');
   });
 });
 

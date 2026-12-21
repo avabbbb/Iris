@@ -116,16 +116,21 @@ export interface GenCheckResult {
   text: string;
   kind: 'measured' | 'judged' | 'human';
   origin: 'brief' | 'iris-convention';
-  status: 'pass' | 'fail' | 'unknown';
+  /** n/a = 不适用: a delivery-format convention on an item that is not a final deliverable; neither pass nor fail. */
+  status: 'pass' | 'fail' | 'unknown' | 'n/a';
   measured: string | null;
   expected: string;
   note?: string;
+  /** 'deliverable' = the check applies to final deliverables only (eval/creative/probe.mjs deliveryScope). */
+  scope?: 'deliverable';
 }
 
 export interface GenItemChecks {
   itemId: string;
   artifactHash: string | null;
   verifier: { id: string; version: string; hash: string };
+  /** Whether the probe treated the item as a final deliverable (probe 1.1.0+). */
+  deliverable?: boolean;
   results: GenCheckResult[];
 }
 

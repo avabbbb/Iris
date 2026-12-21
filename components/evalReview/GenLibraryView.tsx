@@ -617,14 +617,19 @@ function GenCompare({ client, items, pairs, compared, reviewer, mode, onSave }: 
   );
 }
 
-const CHECK_STATUS_LABELS: Record<GenCheckResult['status'], string> = { pass: '通过', fail: '不通过', unknown: '无法判断' };
+const CHECK_STATUS_LABELS: Record<GenCheckResult['status'], string> = { pass: '通过', fail: '不通过', unknown: '无法判断', 'n/a': '不适用' };
 
-/** Measured checks for one item: status, the expectation, and the measured value inline. No scores. */
+/**
+ * Measured checks for one item: status, the expectation, and the measured value inline. No scores. 不适用 rows
+ * (delivery-format conventions on an intermediate such as an asset sheet) count neither way: the heading is
+ * passed / applicable.
+ */
 function GenChecks({ checks }: { checks: GenItemChecks }) {
   const passed = checks.results.filter(result => result.status === 'pass').length;
+  const notApplicable = checks.results.filter(result => result.status === 'n/a').length;
   return (
     <section className="evr-gen__block" data-testid="evr-gen-checks">
-      <h3 className="evr-margin__title">检查 · 脚本测量 {passed} / {checks.results.length} 通过</h3>
+      <h3 className="evr-margin__title">检查 · 脚本测量 {passed} / {checks.results.length - notApplicable} 通过{notApplicable > 0 ? ` · ${notApplicable} 项不适用` : ''}</h3>
       <ul className="evr-gen__checks">
         {checks.results.map(result => (
           <li key={result.id} className="evr-gen__check" data-status={result.status} data-testid="evr-gen-check">
@@ -632,7 +637,9 @@ function GenChecks({ checks }: { checks: GenItemChecks }) {
             <span className="evr-gen__check-text">
               <span className="conn-sr">{CHECK_STATUS_LABELS[result.status]}：</span>{result.text}
               {result.origin === 'iris-convention' && <span className="evr-gen__check-origin"> · 惯例</span>}
-              <span className="evr-gen__check-value"> · 实测 {result.measured ?? '—'}{result.status !== 'pass' ? `，要求 ${result.expected}` : ''}</span>
+              {result.status === 'n/a'
+                ? <span className="evr-gen__check-value"> · 不适用{result.note ? `：${result.note}` : ''}，{result.expected}</span>
+                : <span className="evr-gen__check-value"> · 实测 {result.measured ?? '—'}{result.status !== 'pass' ? `，要求 ${result.expected}` : ''}</span>}
             </span>
           </li>
         ))}

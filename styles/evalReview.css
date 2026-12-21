@@ -493,6 +493,7 @@
 .evr-gen__check[data-status='unknown'] .evr-gen__check-dot { background: var(--isl-sun); box-shadow: none; }
 .evr-gen__check-text { min-width: 0; color: var(--isl-ink-soft); font-size: var(--craft-t-small); line-height: 18px; overflow-wrap: anywhere; }
 .evr-gen__check[data-status='fail'] .evr-gen__check-text { color: var(--isl-ink); }
+.evr-gen__check[data-status='n/a'] .evr-gen__check-text { color: var(--isl-ink-ghost); }
 .evr-gen__check-origin, .evr-gen__check-value { color: var(--isl-ink-ghost); font-variant-numeric: tabular-nums; }
 .evr-gen__check-note { margin: 0; font-size: var(--craft-t-meta); line-height: 16px; }
 
