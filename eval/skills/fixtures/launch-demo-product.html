@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Demo · 一句话出片</title>
+<style>
+  body{margin:0;background:#0d0f10;color:#e8ecec;font:16px/1.5 system-ui,"WenQuanYi Micro Hei",sans-serif;display:grid;place-items:center;min-height:100vh}
+  main{width:880px;display:grid;gap:20px}
+  h1{font-size:44px;margin:0;letter-spacing:-.01em}
+  .bar{display:flex;gap:12px}
+  textarea{flex:1;height:64px;border-radius:12px;border:1px solid #2a2f31;background:#151819;color:inherit;padding:14px;font:inherit;resize:none}
+  button{border:0;border-radius:12px;padding:0 24px;background:#3ad9c9;color:#06201d;font:600 18px system-ui;cursor:pointer}
+  #result{display:none;border-radius:14px;border:1px solid #2a2f31;background:#151819;padding:24px}
+  #result.on{display:block}
+  #result b{font-size:28px;display:block;margin-bottom:6px}
+</style></head>
+<body><main>
+  <h1>Demo：一句话出片</h1>
+  <div class="bar"><textarea id="ask">把这张截图做成 15 秒的发布小样</textarea><button id="go">生成</button></div>
+  <section id="result"><b>小样已生成 · 15 秒</b>配音、字幕、节奏都已对齐（演示页，数据是假的）</section>
+</main>
+<script>document.getElementById('go').onclick=()=>setTimeout(()=>document.getElementById('result').classList.add('on'),600)</script>
+</body></html>

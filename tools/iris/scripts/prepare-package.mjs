@@ -31,7 +31,7 @@ await refreshDirectory(resolve(repoDir, '.agents', 'skills', 'open-iris'), resol
 // Bundled Production Skills also ship inside the package so the packaged
 // Managed Agent can bind them (skill/vox-director/); the loader checks both
 // the repo checkout and this packaged location.
-for (const name of ['vox-director', 'still-mad']) {
+for (const name of ['vox-director', 'still-mad', 'launch-video']) {
   await refreshDirectory(resolve(repoDir, '.agents', 'skills', name), resolve(packageDir, 'skill', name));
 }
 for (const [name, content] of Object.entries(PACKAGE_LAYOUT_ALIASES)) {

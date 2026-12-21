@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 2,
+  "output": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationMs": 15000
+  },
+  "tracks": {
+    "visual": [
+      {
+        "id": "hook-result",
+        "kind": "image",
+        "artifactId": "cap-result",
+        "startMs": 0,
+        "durationMs": 3000,
+        "fit": "contain",
+        "motion": {
+          "type": "pull",
+          "ease": "out"
+        },
+        "label": "hook: the result first",
+        "locked": false
+      },
+      {
+        "id": "ui-wide",
+        "kind": "image",
+        "artifactId": "cap-wide",
+        "startMs": 3000,
+        "durationMs": 2500,
+        "fit": "contain",
+        "motion": {
+          "type": "push",
+          "amount": 0.04,
+          "ease": "in-out"
+        },
+        "label": "wide: whole UI",
+        "locked": false
+      },
+      {
+        "id": "ui-action",
+        "kind": "video",
+        "artifactId": "rec-action",
+        "startMs": 5500,
+        "durationMs": 6000,
+        "fit": "contain",
+        "label": "action: real recording",
+        "locked": false
+      },
+      {
+        "id": "result-close",
+        "kind": "image",
+        "artifactId": "cap-result",
+        "startMs": 11500,
+        "durationMs": 1500,
+        "fit": "cover",
+        "motion": {
+          "type": "push",
+          "amount": 0.12,
+          "ease": "out"
+        },
+        "label": "close-up: result",
+        "locked": false
+      },
+      {
+        "id": "end-card",
+        "kind": "color",
+        "color": "#0b0b0c",
+        "startMs": 13000,
+        "durationMs": 2000,
+        "label": "end card",
+        "locked": false
+      }
+    ],
+    "text": [
+      {
+        "id": "t-hook",
+        "text": "一句话，出片",
+        "startMs": 300,
+        "durationMs": 2400,
+        "position": "center",
+        "locked": false
+      },
+      {
+        "id": "t-end",
+        "text": "npx skills add your/repo",
+        "startMs": 13200,
+        "durationMs": 1800,
+        "position": "center",
+        "locked": false
+      }
+    ],
+    "captions": [
+      {
+        "id": "c1",
+        "lineId": "v1",
+        "displayText": "写一句需求",
+        "startMs": 3000,
+        "durationMs": 2500,
+        "locked": false
+      },
+      {
+        "id": "c2",
+        "lineId": "v2",
+        "displayText": "它在你自己的项目里动手",
+        "startMs": 5500,
+        "durationMs": 6000,
+        "locked": false
+      }
+    ],
+    "audio": [
+      {
+        "id": "voice",
+        "role": "voice",
+        "artifactId": "vo-1",
+        "startMs": 3000,
+        "durationMs": 9500,
+        "locked": false
+      },
+      {
+        "id": "music",
+        "role": "music",
+        "artifactId": "bed-1",
+        "startMs": 0,
+        "gainDb": -14,
+        "duck": true,
+        "locked": false
+      }
+    ]
+  }
+}
