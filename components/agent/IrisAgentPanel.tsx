@@ -2792,7 +2792,7 @@ const userApiKeysRef = useRef(userApiKeys);
   }, [sampleGuide, conversationEmpty, project.nodes, language]);
   const showEmptyState = conversationEmpty && !sampleThread.length && (!setupGate || variant === 'page');
   // 复制与渲染用同一份可见消息：设置引导卡里的重复错误不导出。
-  const transcriptMessages = setupGate ? messages.filter(message => message.id !== 'agent-text-config') : messages;
+  const transcriptMessages = useMemo(() => (setupGate ? messages.filter(message => message.id !== 'agent-text-config') : messages), [setupGate, messages]);
   const uiLanguage: 'en' | 'zho' = language === 'zho' ? 'zho' : 'en';
   const conversationTurns = useMemo(() => splitConversationTurns(transcriptMessages), [transcriptMessages]);
   // 每一轮的回执（Raycast taste P1）：这个会话（含它派出的子 Agent）写进画布的 ChangeSet → 「改动」卡；子 Agent → 一行卡。
