@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildSite, loadPages, renderMarkdown, outputFileFor } from '../scripts/site/build-site.mjs';
-import { checkIndexHtml, checkSiteDir } from '../scripts/site/check-site.mjs';
+import { buildSite, loadPages, renderMarkdown, outputFileFor, renderRobots, SEARCH_BOTS, TRAINING_BOTS } from '../scripts/site/build-site.mjs';
+import { checkIndexHtml, checkSiteDir, checkRobots, parseRobots, robotsGroupFor } from '../scripts/site/check-site.mjs';
 
 type Page = { path: string; lang: string; kind: string; title: string; description: string; body: string; alternate?: string; updated: string };
 type SiteFile = { fileName: string; source: string };
@@ -82,6 +82,37 @@ describe('site SEO / GEO guard', () => {
         if (cmd !== 'start') expect(handoff, cmd).toContain(cmd === 'login' ? 'login web' : cmd);
       }
     }
+  });
+
+  it('robots.txt allows search / answer bots and keeps the AI-training opt-out (2026-12-22)', () => {
+    const robots = renderRobots() as string;
+    expect(checkRobots(robots)).toEqual([]);
+    expect(robots).toMatch(/^User-agent: \*\nContent-Signal: search=yes, ai-train=no, use=reference\nAllow: \/\nDisallow: \/api\/$/m);
+    expect(robots).toContain('Sitemap: https://iris.avabbbb.com/sitemap.xml');
+    const groups = parseRobots(robots);
+    const rules = (bot: string) => robotsGroupFor(groups, bot)!.rules.map((r: { field: string; value: string }) => `${r.field}:${r.value}`);
+    for (const bot of ['Googlebot', 'Bingbot', 'Baiduspider', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User',
+      'Claude-SearchBot', 'Claude-User', 'KimiBot', 'PetalBot', 'Applebot', 'DuckDuckBot', 'YandexBot', 'Sogou web spider', '360Spider']) {
+      expect(SEARCH_BOTS, bot).toContain(bot);
+      expect(rules(bot), bot).toContain('allow:/');
+      expect(rules(bot), bot).not.toContain('disallow:/');
+      expect(robotsGroupFor(groups, bot)!.agents, bot).toEqual([bot.toLowerCase()]);
+    }
+    for (const bot of ['GPTBot', 'ClaudeBot', 'anthropic-ai', 'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider',
+      'meta-externalagent', 'cohere-ai', 'Diffbot', 'MistralAI-Training', 'Amazonbot', 'GoogleOther', 'Google-CloudVertexBot']) {
+      expect(TRAINING_BOTS, bot).toContain(bot);
+      expect(rules(bot), bot).toEqual(['disallow:/']);
+    }
+    for (const bot of SEARCH_BOTS as string[]) expect(TRAINING_BOTS, bot).not.toContain(bot);
+  });
+
+  it('the robots guard catches a training bot let back in or a search bot blocked', () => {
+    const base = renderRobots() as string;
+    expect(checkRobots(base.replace('User-agent: GPTBot\nDisallow: /\n', ''))).toContain('robots.txt: training crawler GPTBot must be disallowed');
+    expect(checkRobots(base.replace('User-agent: KimiBot\nAllow: /', 'User-agent: KimiBot\nDisallow: /'))).toContain('robots.txt: search / answer bot KimiBot must be allowed');
+    expect(checkRobots(base.replace(/Content-Signal:.*\n/, '')).join('\n')).toMatch(/Content-Signal/);
+    // a Cloudflare-style managed block that disallows a search bot is caught too
+    expect(checkRobots('User-agent: Baiduspider\nDisallow: /\n\n' + base)).toContain('robots.txt: search / answer bot Baiduspider must be allowed');
   });
 
   it('the guard catches the SPA fallback answering for robots.txt / sitemap.xml', () => {

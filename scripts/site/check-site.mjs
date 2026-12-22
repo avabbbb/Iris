@@ -4,11 +4,12 @@
 //   - dist/index.html keeps its title, description, canonical, JSON-LD and the static summary inside #root
 //     (after the boot loader, so React replaces it on mount);
 //   - robots.txt, sitemap.xml, llms.txt and llms-full.txt exist and are not the SPA HTML;
+//   - robots.txt allows search / answer bots, disallows training-only crawlers, and carries the Content-Signal line;
 //   - every sitemap URL maps to a built file, and every page links only to pages that exist.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE_URL, REPO_URL } from './build-site.mjs';
+import { SITE_URL, REPO_URL, TRAINING_BOTS, SEARCH_BOTS, CONTENT_SIGNAL } from './build-site.mjs';
 
 export const INDEX_TITLE = 'Iris AI Canvas — open-source AI infinite canvas for coding agents';
 export const SUMMARY_MARKERS = [
@@ -52,6 +53,57 @@ export function checkIndexHtml(html) {
   return problems;
 }
 
+// Parse robots.txt into groups: { agents: [lowercased], rules: [{ field, value }] } (RFC 9309 grouping).
+export function parseRobots(text) {
+  const groups = [];
+  let cur = null;
+  let lastWasAgent = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    if (!line) continue;
+    const i = line.indexOf(':');
+    if (i < 0) continue;
+    const field = line.slice(0, i).trim().toLowerCase();
+    const value = line.slice(i + 1).trim();
+    if (field === 'user-agent') {
+      if (!lastWasAgent) { cur = { agents: [], rules: [] }; groups.push(cur); }
+      cur.agents.push(value.toLowerCase());
+      lastWasAgent = true;
+    } else {
+      lastWasAgent = false;
+      if (cur && field !== 'sitemap') cur.rules.push({ field, value });
+    }
+  }
+  return groups;
+}
+
+// The group that governs a bot: its own named group, else the * group.
+export function robotsGroupFor(groups, bot) {
+  const name = bot.toLowerCase();
+  return groups.find(g => g.agents.includes(name)) || groups.find(g => g.agents.includes('*')) || null;
+}
+
+const has = (group, field, value) => !!group && group.rules.some(r => r.field === field && r.value === value);
+
+export function checkRobots(robots) {
+  const problems = [];
+  const groups = parseRobots(robots);
+  const star = groups.find(g => g.agents.includes('*'));
+  if (!has(star, 'allow', '/')) problems.push('robots.txt: User-agent: * must Allow: /');
+  if (!has(star, 'disallow', '/api/')) problems.push('robots.txt: User-agent: * must Disallow: /api/');
+  if (!has(star, 'content-signal', CONTENT_SIGNAL)) problems.push(`robots.txt: User-agent: * must carry Content-Signal: ${CONTENT_SIGNAL}`);
+  for (const bot of SEARCH_BOTS) {
+    const g = robotsGroupFor(groups, bot);
+    if (!has(g, 'allow', '/') || has(g, 'disallow', '/')) problems.push(`robots.txt: search / answer bot ${bot} must be allowed`);
+  }
+  for (const bot of TRAINING_BOTS) {
+    const g = robotsGroupFor(groups, bot);
+    if (!g || g.agents.includes('*') || !has(g, 'disallow', '/') || has(g, 'allow', '/')) problems.push(`robots.txt: training crawler ${bot} must be disallowed`);
+  }
+  if (!robots.includes(`Sitemap: ${SITE_URL}/sitemap.xml`)) problems.push('robots.txt Sitemap line missing');
+  return problems;
+}
+
 export function checkSiteDir(dir) {
   const problems = [];
   const read = (rel) => { const f = path.join(dir, rel); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null; };
@@ -62,9 +114,7 @@ export function checkSiteDir(dir) {
     if (text == null) { problems.push(`${rel} missing`); continue; }
     if (isHtml(text)) problems.push(`${rel} is HTML (SPA fallback?)`);
   }
-  const robots = read('robots.txt') || '';
-  if (!/^User-agent: \*\nAllow: \//m.test(robots)) problems.push('robots.txt must allow all user agents');
-  if (!robots.includes(`Sitemap: ${SITE_URL}/sitemap.xml`)) problems.push('robots.txt Sitemap line missing');
+  problems.push(...checkRobots(read('robots.txt') || ''));
   if (!(read('llms.txt') || '').startsWith('# Iris AI Canvas')) problems.push('llms.txt must start with "# Iris AI Canvas"');
   const sitemap = read('sitemap.xml') || '';
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
