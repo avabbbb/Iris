@@ -1356,6 +1356,14 @@
       "watchers": 0,
       "releases": 44,
       "downloads": 154
+    },
+    {
+      "date": "2026-12-29",
+      "stars": 159,
+      "forks": 37,
+      "watchers": 0,
+      "releases": 45,
+      "downloads": 167
     }
   ],
   "releaseAssets": [
@@ -1368,20 +1376,44 @@
     {
       "release": "v0.1.1",
       "name": "SHA256SUMS-x86_64-pc-windows-msvc.txt",
-      "downloads": 10,
+      "downloads": 11,
       "updatedAt": "2026-11-22T17:01:09Z"
     },
     {
       "release": "v0.1.1",
       "name": "Iris_0.1.1_aarch64.dmg",
-      "downloads": 8,
+      "downloads": 9,
       "updatedAt": "2026-11-22T17:00:02Z"
     },
     {
       "release": "v0.1.1",
       "name": "iris-macos-15-sbom.spdx.json",
-      "downloads": 7,
+      "downloads": 8,
       "updatedAt": "2026-11-22T17:00:44Z"
+    },
+    {
+      "release": "v0.1.1",
+      "name": "latest.json",
+      "downloads": 8,
+      "updatedAt": "2026-11-22T17:12:29Z"
+    },
+    {
+      "release": "v0.1.1",
+      "name": "SHA256SUMS-aarch64-apple-darwin.txt",
+      "downloads": 8,
+      "updatedAt": "2026-11-22T17:00:44Z"
+    },
+    {
+      "release": "v0.1.1",
+      "name": "iris-ubuntu-22.04-sbom.spdx.json",
+      "downloads": 7,
+      "updatedAt": "2026-11-22T16:58:44Z"
+    },
+    {
+      "release": "v0.1.1",
+      "name": "Iris_0.1.1_amd64.AppImage",
+      "downloads": 7,
+      "updatedAt": "2026-11-22T16:58:27Z"
     },
     {
       "release": "v0.1.1",
@@ -1403,27 +1435,21 @@
     },
     {
       "release": "v0.1.1",
-      "name": "latest.json",
-      "downloads": 7,
-      "updatedAt": "2026-11-22T17:12:29Z"
-    },
-    {
-      "release": "v0.1.1",
-      "name": "SHA256SUMS-aarch64-apple-darwin.txt",
-      "downloads": 7,
-      "updatedAt": "2026-11-22T17:00:44Z"
-    },
-    {
-      "release": "v0.1.1",
-      "name": "iris-ubuntu-22.04-sbom.spdx.json",
+      "name": "iris-agent-toolkit-manifest.json",
       "downloads": 6,
-      "updatedAt": "2026-11-22T16:58:44Z"
+      "updatedAt": "2026-11-22T17:01:44Z"
     },
     {
       "release": "v0.1.1",
-      "name": "Iris_0.1.1_amd64.AppImage",
+      "name": "iris-agent-toolkit-win32-x64.tar.gz",
       "downloads": 6,
-      "updatedAt": "2026-11-22T16:58:27Z"
+      "updatedAt": "2026-11-22T17:01:45Z"
+    },
+    {
+      "release": "v0.1.1",
+      "name": "iris-macos-15-intel-sbom.spdx.json",
+      "downloads": 6,
+      "updatedAt": "2026-11-22T17:13:03Z"
     },
     {
       "release": "v0.1.1",
@@ -1433,21 +1459,15 @@
     },
     {
       "release": "v0.1.1",
-      "name": "iris-agent-toolkit-manifest.json",
-      "downloads": 5,
-      "updatedAt": "2026-11-22T17:01:44Z"
+      "name": "SHA256SUMS-x86_64-apple-darwin.txt",
+      "downloads": 6,
+      "updatedAt": "2026-11-22T17:13:02Z"
     },
     {
       "release": "v0.1.1",
-      "name": "iris-agent-toolkit-win32-x64.tar.gz",
+      "name": "iris-windows-latest-sbom.spdx.json",
       "downloads": 5,
-      "updatedAt": "2026-11-22T17:01:45Z"
-    },
-    {
-      "release": "v0.1.1",
-      "name": "iris-macos-15-intel-sbom.spdx.json",
-      "downloads": 5,
-      "updatedAt": "2026-11-22T17:13:03Z"
+      "updatedAt": "2026-11-22T17:01:09Z"
     },
     {
       "release": "v0.1.1",
@@ -1469,15 +1489,9 @@
     },
     {
       "release": "v0.1.1",
-      "name": "SHA256SUMS-x86_64-apple-darwin.txt",
+      "name": "SHA256SUMS-x86_64-unknown-linux-gnu.txt",
       "downloads": 5,
-      "updatedAt": "2026-11-22T17:13:02Z"
-    },
-    {
-      "release": "v0.1.1",
-      "name": "iris-windows-latest-sbom.spdx.json",
-      "downloads": 4,
-      "updatedAt": "2026-11-22T17:01:09Z"
+      "updatedAt": "2026-11-22T16:58:44Z"
     },
     {
       "release": "v0.1.1",
@@ -1492,10 +1506,34 @@
       "updatedAt": "2026-11-22T17:12:27Z"
     },
     {
-      "release": "v0.1.1",
-      "name": "SHA256SUMS-x86_64-unknown-linux-gnu.txt",
-      "downloads": 4,
-      "updatedAt": "2026-11-22T16:58:44Z"
+      "release": "nightly-350-66548e6",
+      "name": "Iris_0.1.1_amd64.AppImage",
+      "downloads": 0,
+      "updatedAt": "2026-12-29T03:45:57Z"
+    },
+    {
+      "release": "nightly-350-66548e6",
+      "name": "Iris_0.1.1_amd64.deb",
+      "downloads": 0,
+      "updatedAt": "2026-12-29T03:45:52Z"
+    },
+    {
+      "release": "nightly-350-66548e6",
+      "name": "Iris_0.1.1_x64-setup.exe",
+      "downloads": 0,
+      "updatedAt": "2026-12-29T03:36:37Z"
+    },
+    {
+      "release": "nightly-350-66548e6",
+      "name": "Iris_0.1.1_x64.dmg",
+      "downloads": 0,
+      "updatedAt": "2026-12-29T03:48:26Z"
+    },
+    {
+      "release": "nightly-350-66548e6",
+      "name": "Iris_x64.app.tar.gz",
+      "downloads": 0,
+      "updatedAt": "2026-12-29T03:48:31Z"
     },
     {
       "release": "nightly-349-66548e6",
@@ -3034,7 +3072,7 @@
       "updatedAt": "2026-11-20T02:10:39Z"
     }
   ],
-  "updatedAt": "2026-12-28T06:54:17.528Z",
+  "updatedAt": "2026-12-29T07:21:10.335Z",
   "window14": {
     "views": {
       "count": 235,
