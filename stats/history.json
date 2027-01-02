@@ -1388,13 +1388,21 @@
       "watchers": 0,
       "releases": 48,
       "downloads": 182
+    },
+    {
+      "date": "2027-01-02",
+      "stars": 158,
+      "forks": 37,
+      "watchers": 0,
+      "releases": 49,
+      "downloads": 185
     }
   ],
   "releaseAssets": [
     {
       "release": "v0.1.1",
       "name": "Iris_0.1.1_x64-setup.exe",
-      "downloads": 28,
+      "downloads": 30,
       "updatedAt": "2026-11-22T17:00:47Z"
     },
     {
@@ -1406,7 +1414,7 @@
     {
       "release": "v0.1.1",
       "name": "SHA256SUMS-x86_64-pc-windows-msvc.txt",
-      "downloads": 11,
+      "downloads": 12,
       "updatedAt": "2026-11-22T17:01:09Z"
     },
     {
@@ -1528,6 +1536,36 @@
       "name": "Iris_x64.app.tar.gz.sig",
       "downloads": 5,
       "updatedAt": "2026-11-22T17:12:27Z"
+    },
+    {
+      "release": "nightly-354-66548e6",
+      "name": "Iris_0.1.1_amd64.AppImage",
+      "downloads": 0,
+      "updatedAt": "2027-01-02T01:55:11Z"
+    },
+    {
+      "release": "nightly-354-66548e6",
+      "name": "Iris_0.1.1_amd64.deb",
+      "downloads": 0,
+      "updatedAt": "2027-01-02T01:55:07Z"
+    },
+    {
+      "release": "nightly-354-66548e6",
+      "name": "Iris_0.1.1_x64-setup.exe",
+      "downloads": 0,
+      "updatedAt": "2027-01-02T01:56:40Z"
+    },
+    {
+      "release": "nightly-354-66548e6",
+      "name": "Iris_0.1.1_x64.dmg",
+      "downloads": 0,
+      "updatedAt": "2027-01-02T02:02:59Z"
+    },
+    {
+      "release": "nightly-354-66548e6",
+      "name": "Iris_x64.app.tar.gz",
+      "downloads": 0,
+      "updatedAt": "2027-01-02T02:03:03Z"
     },
     {
       "release": "nightly-353-66548e6",
@@ -3210,7 +3248,7 @@
       "updatedAt": "2026-11-20T02:10:39Z"
     }
   ],
-  "updatedAt": "2027-01-01T07:11:31.522Z",
+  "updatedAt": "2027-01-02T06:42:35.604Z",
   "window14": {
     "views": {
       "count": 235,
